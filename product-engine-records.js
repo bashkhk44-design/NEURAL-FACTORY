@@ -179,7 +179,7 @@ function createProductEngineRecords({ pool }) {
     return found.rows;
   }
 
-  async function transition({ context, productKey, recordId, fromStatuses, toStatus, result = {}, expectedUpdatedAt = null }) {
+  async function transition({ context, productKey, recordId, fromStatuses, toStatus, result = {}, expectedUpdatedAt = null, transactionClient = null }) {
     const tenant = requireContext(context);
     if (!ACTIVE_PRODUCT_KEYS.includes(productKey) ||
         !/^\d+$/.test(String(recordId || '')) ||
@@ -193,9 +193,11 @@ function createProductEngineRecords({ pool }) {
           (expectedUpdatedAt instanceof Date && Number.isFinite(expectedUpdatedAt.getTime()))))) {
       throw new TypeError('Invalid expected record update timestamp.');
     }
-    const client = await pool.connect();
+    const ownsTransaction = transactionClient === null;
+    const client = transactionClient || await pool.connect();
+    if (!client || typeof client.query !== 'function') throw new TypeError('A PostgreSQL transaction client is required.');
     try {
-      await client.query('BEGIN');
+      if (ownsTransaction) await client.query('BEGIN');
       const changed = await client.query(`
         UPDATE product_engine_records
         SET status = $7, result = $8::jsonb,
@@ -220,18 +222,18 @@ function createProductEngineRecords({ pool }) {
             'actorTelegramUserId',$5::text
           ))
       `, [tenant.projectId, String(recordId), productKey, toStatus, tenant.actorId]);
-      await client.query('COMMIT');
+      if (ownsTransaction) await client.query('COMMIT');
       return changed.rows[0];
     } catch (error) {
-      try { await client.query('ROLLBACK'); } catch (_) {}
+      if (ownsTransaction) try { await client.query('ROLLBACK'); } catch (_) {}
       throw error;
     } finally {
-      client.release();
+      if (ownsTransaction) client.release();
     }
   }
 
 
-  async function transitionMany({ context, transitions } = {}) {
+  async function transitionMany({ context, transitions, transactionClient = null } = {}) {
     const tenant = requireContext(context);
     if (!Array.isArray(transitions) || transitions.length < 2 || transitions.length > 10) {
       throw new TypeError('Atomic record transitions must contain between 2 and 10 records.');
@@ -270,9 +272,11 @@ function createProductEngineRecords({ pool }) {
       const right = BigInt(b.recordId);
       return left < right ? -1 : left > right ? 1 : 0;
     });
-    const client = await pool.connect();
+    const ownsTransaction = transactionClient === null;
+    const client = transactionClient || await pool.connect();
+    if (!client || typeof client.query !== 'function') throw new TypeError('A PostgreSQL transaction client is required.');
     try {
-      await client.query('BEGIN');
+      if (ownsTransaction) await client.query('BEGIN');
       const updated = [];
       for (const item of normalized) {
         const changed = await client.query(`
@@ -304,13 +308,13 @@ function createProductEngineRecords({ pool }) {
         `, [tenant.projectId, item.recordId, item.productKey, item.toStatus, tenant.actorId]);
         updated.push(changed.rows[0]);
       }
-      await client.query('COMMIT');
+      if (ownsTransaction) await client.query('COMMIT');
       return updated;
     } catch (error) {
-      try { await client.query('ROLLBACK'); } catch (_) {}
+      if (ownsTransaction) try { await client.query('ROLLBACK'); } catch (_) {}
       throw error;
     } finally {
-      client.release();
+      if (ownsTransaction) client.release();
     }
   }
 
