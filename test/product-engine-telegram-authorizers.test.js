@@ -27,19 +27,30 @@ test('rejects unsupported roles and malformed project identifiers', () => {
   assert.equal(auth.authorizeStaff({}), false);
 });
 
-test('owner workflow authorization binds actor and project to configured admin identity', () => {
+test('owner workflow authorization accepts the project owner and configured administrator only', () => {
   const auth = createProductEngineTelegramAuthorizers({ adminId: '7001' });
-  const context = {
-    actor: { telegramUserId: '7001' },
+  const ownerContext = {
+    tenant: { telegramUserId: '9001' },
+    actor: { telegramUserId: '9001' },
     project: { id: '42' }
   };
-  assert.equal(auth.authorizeOwner({ context, actorTelegramUserId: '7001', projectId: '42' }), true);
-  assert.equal(auth.authorizeOwner({ context, actorTelegramUserId: '8002', projectId: '42' }), false);
-  assert.equal(auth.authorizeOwner({ context, actorTelegramUserId: '7001', projectId: '99' }), false);
   assert.equal(auth.authorizeOwner({
-    context: { actor: { telegramUserId: '7001' }, project: { id: '99' } },
-    actorTelegramUserId: '7001',
-    projectId: '42'
+    context: ownerContext, actorTelegramUserId: '9001', projectId: '42'
+  }), true);
+  assert.equal(auth.authorizeOwner({
+    context: { ...ownerContext, actor: { telegramUserId: '8002' } },
+    actorTelegramUserId: '8002', projectId: '42'
+  }), false);
+  assert.equal(auth.authorizeOwner({
+    context: { ...ownerContext, actor: { telegramUserId: '7001' } },
+    actorTelegramUserId: '7001', projectId: '42'
+  }), true);
+  assert.equal(auth.authorizeOwner({
+    context: ownerContext, actorTelegramUserId: '9001', projectId: '99'
+  }), false);
+  assert.equal(auth.authorizeOwner({
+    context: { ...ownerContext, tenant: { telegramUserId: '9002' } },
+    actorTelegramUserId: '9001', projectId: '42'
   }), false);
 });
 
