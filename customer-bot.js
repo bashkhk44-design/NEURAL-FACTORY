@@ -44,6 +44,8 @@ function formatPrompt(prompt) {
   if (prompt.type === 'question') {
     const labels = {
       query: 'ما الذي تبحث عنه؟',
+      productId: 'أدخل رمز المنتج الذي تريد إضافته أو حذفه من السلة.',
+      quantity: 'كم قطعة تريد؟ أدخل عدداً من 1 إلى 99.',
       territory: 'ما الدولة أو المنطقة المطلوبة؟',
       accountId: 'أدخل رقم الحساب المطلوب.',
       description: 'اشرح الخدمة المطلوبة.',
