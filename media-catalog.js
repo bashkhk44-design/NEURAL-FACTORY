@@ -173,6 +173,22 @@ function createMediaCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       JOIN media_sources s
         ON s.project_id = a.project_id AND s.client_id = a.client_id
         AND s.source_code = a.source_code
+      JOIN clients c ON c.id = a.client_id AND c.telegram_user_id = $3
+      WHERE a.project_id = $1 AND a.client_id = $2
+        AND a.is_active = TRUE AND a.expires_at > $4
+        AND s.status = 'approved' AND s.rights_basis = ANY($5::text[])
+        AND $6 = ANY(s.allowed_territories)
+        AND (s.valid_from IS NULL OR s.valid_from <= $4)
+        AND (s.valid_until IS NULL OR s.valid_until > $4)
+        AND ($7::text = '' OR a.title ILIKE $8 OR a.summary ILIKE $8)
+      ORDER BY a.title ASC, a.item_code ASC
+      LIMIT $9
+    `, [tenant.projectId, tenant.clientId, tenant.telegramUserId,
+      new Date(clock()).toISOString(), RIGHTS_BASES, country, needle,
+      '%' + needle.replace(/[\\%_]/g, '\\      FROM media_assets a
+      JOIN media_sources s
+        ON s.project_id = a.project_id AND s.client_id = a.client_id
+        AND s.source_code = a.source_code
       WHERE a.project_id = $1 AND a.client_id = $2
         AND a.is_active = TRUE AND a.expires_at > $3
         AND s.status = 'approved' AND s.rights_basis = ANY($4::text[])
@@ -183,7 +199,7 @@ function createMediaCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       ORDER BY a.title ASC, a.item_code ASC
       LIMIT $8
     `, [tenant.projectId, tenant.clientId, new Date(clock()).toISOString(),
-      RIGHTS_BASES, country, needle, '%' + needle.replace(/[\\%_]/g, '\\$&') + '%', boundedLimit]);
+      RIGHTS_BASES, country, needle, '%' + needle.replace(/[\\%_]/g, '\\$&') + '%', boundedLimit]);') + '%', boundedLimit]);
     return result.rows.map(row => ({
       itemId: row.itemId, title: row.title, kind: row.kind, summary: row.summary,
       sourceId: row.sourceId, accessType: row.accessType,
@@ -211,15 +227,17 @@ function createMediaCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       JOIN media_sources s
         ON s.project_id = a.project_id AND s.client_id = a.client_id
         AND s.source_code = a.source_code
+      JOIN clients c ON c.id = a.client_id AND c.telegram_user_id = $3
       WHERE a.project_id = $1 AND a.client_id = $2
-        AND a.item_code = $3 AND a.source_code = $4
-        AND a.is_active = TRUE AND a.expires_at > $5
-        AND s.status = 'approved' AND s.rights_basis = ANY($6::text[])
-        AND $7 = ANY(s.allowed_territories)
-        AND (s.valid_from IS NULL OR s.valid_from <= $5)
-        AND (s.valid_until IS NULL OR s.valid_until > $5)
+        AND a.item_code = $4 AND a.source_code = $5
+        AND a.is_active = TRUE AND a.expires_at > $6
+        AND s.status = 'approved' AND s.rights_basis = ANY($7::text[])
+        AND $8 = ANY(s.allowed_territories)
+        AND (s.valid_from IS NULL OR s.valid_from <= $6)
+        AND (s.valid_until IS NULL OR s.valid_until > $6)
       LIMIT 1
-    `, [tenant.projectId, tenant.clientId, String(itemId || ''), String(sourceId || ''),
+    `, [tenant.projectId, tenant.clientId, tenant.telegramUserId,
+      String(itemId || ''), String(sourceId || ''),
       new Date(clock()).toISOString(), RIGHTS_BASES, country]);
     if (result.rowCount !== 1) throw new Error('Media asset is not available under current approved territorial rights.');
     const row = result.rows[0];
