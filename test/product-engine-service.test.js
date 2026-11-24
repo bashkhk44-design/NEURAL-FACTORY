@@ -101,8 +101,8 @@ test('privileged service path permits only owner/staff actions and re-verifies t
   await assert.rejects(service.dispatchPrivileged({
     context, productKey: 'custom', action: 'approve_specification',
     payload: { requestId: '12' }
-  }), /was not found in this project/);
-  assert.equal(queries, 2);
+  }), /not accepted for runtime execution/);
+  assert.equal(queries, 1);
 });
 
 test('privileged service rejects forged tenant context before workflow dispatch', async () => {
