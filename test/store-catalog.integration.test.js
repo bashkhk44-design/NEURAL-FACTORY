@@ -57,7 +57,7 @@ test('native store catalog enforces tenant ownership, concurrent stock reservati
     await assert.rejects(catalog.createProduct({
       context: otherTenant, productId: 'forbidden', title: 'Forbidden',
       priceMinor: 100, currency: 'TRY', stockQuantity: 1
-    }), /owner authorization/);
+    }), /project ownership could not be verified/);
 
     const records = createProductEngineRecords({ pool });
     const workflow = createStoreWorkflow({ records, catalog });
