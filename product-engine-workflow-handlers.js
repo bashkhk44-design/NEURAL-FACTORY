@@ -36,7 +36,7 @@ function createProductEngineWorkflowHandlers({
   });
   const workflows = {
     media: createMediaWorkflow({ records, media: adapters.media || null, clock }),
-    topups: createTopupsWorkflow({ records, provider: adapters.topups || null }),
+    topups: createTopupsWorkflow({ records, provider: adapters.topups || null, clock }),
     store: createStoreWorkflow({
       records, catalog: adapters.store || null, payments: paymentsWorkflow, clock
     }),
