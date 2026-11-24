@@ -22,6 +22,16 @@ test('Telegram ANALYST callback enqueues work instead of running the model inlin
   assert.doesNotMatch(handler, /analyzeProject\s*\(/);
 });
 
+test('project list does not expose DESIGNER or full execution before analyst readiness', () => {
+  const source = read('telegram-master.js');
+  const start = source.indexOf('async function showProjects');
+  const end = source.indexOf('function menu', start);
+  const listing = source.slice(start, end);
+
+  assert.match(listing, /project:ai:/);
+  assert.doesNotMatch(listing, /project:design:|project:pipeline:/);
+});
+
 test('Telegram DESIGNER callback requires current ready analysis and enqueues a durable job', () => {
   const source = read('telegram-master.js');
   const start = source.indexOf('bot.callbackQuery(/^project:design:(\\d+)$/');
