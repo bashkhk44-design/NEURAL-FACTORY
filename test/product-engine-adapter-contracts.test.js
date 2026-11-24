@@ -23,7 +23,7 @@ const adapters = {
     quoteCart() {}, reserveStock() {}, releaseStock() {},
     getQuoteStatus() {}, getReservationStatus() {}, getReleaseStatus() {}
   },
-  restaurant: { listMenu() {}, quoteOrder() {}, submitOrder() {}, getOrderStatus() {}, cancelOrder() {} },
+  restaurant: { listMenu() {}, quoteOrder() {}, getQuoteStatus() {}, submitOrder() {}, getOrderStatus() {}, cancelOrder() {} },
   booking: { searchAvailability() {}, reserveSlot() {}, confirmHold() {}, getReservationStatus() {}, cancelReservation() {} },
   services: { quoteService() {}, submitService() {}, getServiceStatus() {} },
   payments: { createPayment() {}, getPaymentStatus() {}, verifyWebhook() {} },
@@ -65,8 +65,11 @@ test('payments require a trusted webhook tenant resolver in addition to provider
 });
 
 test('support and custom privileged actions require their explicit authorization functions', () => {
+  const restaurant = inspectProductEngineDependencies({ productKey: 'restaurant', adapters, records, authorizeOwner: async () => true });
   const support = inspectProductEngineDependencies({ productKey: 'support', adapters, records });
   const custom = inspectProductEngineDependencies({ productKey: 'custom', adapters, records });
+  assert.equal(restaurant.ready, true);
+  assert.deepEqual(inspectProductEngineDependencies({ productKey: 'restaurant', adapters, records }).missing, ['authorizeOwner']);
   assert.deepEqual(support.missing, ['authorizeStaff']);
   assert.deepEqual(custom.missing, ['authorizeOwner']);
 });
