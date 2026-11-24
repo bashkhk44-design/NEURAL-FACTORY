@@ -16,7 +16,7 @@ function isProductEngineRuntimeReady(engine) {
     Array.isArray(engine.customerActions) &&
     engine.customerActions.length > 0 &&
     Array.isArray(engine.requiredIntegrations) &&
-    engine.requiredIntegrations.length === 0 &&
+    engine.requiredIntegrations.every(item => typeof item === 'string' && item.trim().length > 0) &&
     engine.adapterReadiness &&
     engine.adapterReadiness.ready === true &&
     Array.isArray(engine.adapterReadiness.missing) &&
