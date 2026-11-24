@@ -168,6 +168,8 @@ jobs:
         run: node --test test/media-catalog.integration.test.js
       - name: Exercise manual top-up fulfilment and refund queue on disposable PostgreSQL
         run: node --test test/topups-catalog.integration.test.js
+      - name: Exercise support tickets and staff authorization on disposable PostgreSQL
+        run: node --test test/support-workflow.integration.test.js
       - name: Exercise product engine Telegram tenant authorization on disposable PostgreSQL
         run: node --test test/product-engine-telegram-authorizers.integration.test.js
       - name: Exercise product engine topups records on disposable PostgreSQL
