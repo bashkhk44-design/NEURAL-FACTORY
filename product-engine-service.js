@@ -41,23 +41,20 @@ function createProductEngineService({
     pool, records, catalog: storeCatalog, authorizeOwner, clock
   });
   const effectiveAdapters = Object.freeze({ ...adapters, store: storeCatalog });
-  const engineDefinitions = definitions.map(engine => ({
-    ...engine,
-    adapterReadiness: inspectProductEngineDependencies({
+  const engineDefinitions = definitions.map(engine => {
+    const adapterReadiness = inspectProductEngineDependencies({
       productKey: engine?.productKey,
       adapters: effectiveAdapters,
       records,
       authorizeOwner,
       authorizeStaff
-    }),
-    unresolvedIntegrations: inspectProductEngineDependencies({
-      productKey: engine?.productKey,
-      adapters: effectiveAdapters,
-      records,
-      authorizeOwner,
-      authorizeStaff
-    }).missing
-  }));
+    });
+    return {
+      ...engine,
+      adapterReadiness,
+      unresolvedIntegrations: [...adapterReadiness.missing]
+    };
+  });
   const handlers = createProductEngineWorkflowHandlers({
     records,
     adapters: effectiveAdapters,
