@@ -10,6 +10,7 @@ test('native top-up catalog preserves quote snapshots and requires real evidence
   const { createProductEngineRecords } = require('../product-engine-records');
   const { createTopupsCatalog } = require('../topups-catalog');
   const { createTopupsWorkflow } = require('../product-engine-workflows/topups');
+  const { createProductEngineManualOperationsTelegram } = require('../product-engine-manual-operations-telegram');
   const suffix = String(Date.now()) + String(Math.floor(Math.random() * 100000));
   const ownerTelegramUserId = String(760000000000 + Math.floor(Math.random() * 30000000000));
   let clientId;
