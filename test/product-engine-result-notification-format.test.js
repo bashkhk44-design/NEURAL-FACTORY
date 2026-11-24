@@ -101,6 +101,33 @@ test('includes only validated HTTPS checkout links for pending payments', () => 
 });
 
 
+test('formats media catalog search results without exposing access URLs', () => {
+  const formatted = formatProductEngineResultNotification({
+    result: [
+      { itemId: 'movie-1', title: 'Example Film', kind: 'movie',
+        sourceId: 'licensed-1', sourceName: 'Licensed Library',
+        accessType: 'free', accessUrl: 'https://private.example/watch' }
+    ],
+    event: { productKey: 'media', action: 'search_catalog' },
+    record
+  });
+  assert.equal(formatted.payload.status, 'succeeded');
+  assert.match(formatted.payload.message, /Example Film/);
+  assert.match(formatted.payload.message, /Licensed Library/);
+  assert.match(formatted.payload.message, /movie-1/);
+  assert.doesNotMatch(formatted.payload.message, /private\\.example|accessUrl/);
+});
+
+test('reports an empty media search as a successful empty catalog result', () => {
+  const formatted = formatProductEngineResultNotification({
+    result: [],
+    event: { productKey: 'media', action: 'search_catalog' },
+    record
+  });
+  assert.equal(formatted.payload.status, 'succeeded');
+  assert.match(formatted.payload.message, /لم نعثر على عناصر متاحة/);
+});
+
 test('formats Store cart viewing with safe product labels and quantities', () => {
   const formatted = formatProductEngineResultNotification({
     result: { revision: 2, items: [
