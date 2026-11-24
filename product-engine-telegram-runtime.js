@@ -1,0 +1,126 @@
+'use strict';
+
+const { createProductEngineService } = require('./product-engine-service');
+const { createTelegramProductEngineDispatcher } = require('./product-engine-telegram');
+const { createTelegramPrivilegedProductEngineDispatcher } = require('./product-engine-telegram-privileged');
+const { createProductEngineTelegramAuthorizers } = require('./product-engine-telegram-authorizers');
+const { createProductEngineConversationRepository } = require('./product-engine-conversation-repository');
+const { createProductEngineConversationController } = require('./product-engine-conversation-controller');
+const { createProductEngineConversationOutboxWorker } = require('./product-engine-conversation-outbox-worker');
+const { createProductEngineResultNotificationRepository } = require('./product-engine-result-notification-repository');
+const { createProductEngineResultNotificationWorker } = require('./product-engine-result-notification-worker');
+const { createTelegramResultNotificationSender } = require('./product-engine-result-notification-sender');
+const { formatProductEngineResultNotification } = require('./product-engine-result-notification-format');
+
+function createConversationOutboxDispatch(service) {
+  if (!service || typeof service.dispatch !== 'function') {
+    throw new TypeError('A product-engine service with dispatch() is required');
+  }
+  return async ({ clientTelegramUserId, projectId, botId, productKey, action, payload }) => {
+    for (const [name, value] of Object.entries({
+      clientTelegramUserId, projectId, botId
+    })) {
+      if (!/^\d{1,20}$/.test(String(value ?? ''))) {
+        throw new TypeError('Trusted conversation dispatch ' + name + ' is invalid');
+      }
+    }
+    return service.dispatch({
+      clientTelegramUserId: String(clientTelegramUserId),
+      actorTelegramUserId: String(clientTelegramUserId),
+      projectId: String(projectId),
+      botId: String(botId),
+      productKey,
+      action,
+      payload
+    });
+  };
+}
+
+/**
+ * Compose the shared engine service, customer/master dispatchers, and durable
+ * conversation infrastructure. This factory does not register Telegram
+ * handlers or start background work; the host must attach handlers and manage
+ * the returned outbox worker within its own supervised lifecycle.
+ */
+function createProductEngineTelegramRuntime({
+  pool,
+  adminId,
+  adapters = {},
+  clock = () => Date.now(),
+  resolveConversationServerValues = async () => ({}),
+  decryptBotToken = null
+} = {}) {
+  if (!pool || typeof pool.query !== 'function' ||
+      typeof pool.connect !== 'function') {
+    throw new TypeError('A PostgreSQL pool with query/connect is required.');
+  }
+  if (typeof resolveConversationServerValues !== 'function') {
+    throw new TypeError('A trusted conversation server-value resolver is required');
+  }
+
+  const authorizers = createProductEngineTelegramAuthorizers({ adminId });
+  const service = createProductEngineService({
+    pool,
+    adapters,
+    authorizeOwner: authorizers.authorizeOwner,
+    authorizeStaff: authorizers.authorizeStaff,
+    clock
+  });
+  const createCustomerDispatcher = ({ projectId, botId } = {}) =>
+    createTelegramProductEngineDispatcher({ service, projectId, botId });
+  const privileged = createTelegramPrivilegedProductEngineDispatcher({
+    service,
+    pool,
+    authorizeActor: authorizers.authorizeActor
+  });
+
+  const conversationRepository = createProductEngineConversationRepository({ pool });
+  const conversations = createProductEngineConversationController({
+    repository: conversationRepository,
+    resolveServerValues: resolveConversationServerValues,
+    clock
+  });
+  const dispatchConversationEvent = createConversationOutboxDispatch(service);
+  const createConversationOutboxWorker = ({ workerId, ...workerOptions } = {}) =>
+    createProductEngineConversationOutboxWorker({
+      repository: conversationRepository,
+      dispatch: dispatchConversationEvent,
+      workerId,
+      formatResultNotification: formatProductEngineResultNotification,
+      ...workerOptions
+    });
+
+  const resultNotificationRepository = createProductEngineResultNotificationRepository({ pool });
+  const createResultNotificationWorker = ({ workerId, ...workerOptions } = {}) => {
+    if (typeof decryptBotToken !== 'function') {
+      throw new TypeError('A trusted bot-token decryptor is required for result notifications');
+    }
+    const deliver = createTelegramResultNotificationSender({
+      repository: resultNotificationRepository,
+      decryptToken: decryptBotToken
+    });
+    return createProductEngineResultNotificationWorker({
+      repository: resultNotificationRepository,
+      deliver,
+      workerId,
+      ...workerOptions
+    });
+  };
+
+  return Object.freeze({
+    service,
+    createCustomerDispatcher,
+    privileged,
+    conversations,
+    conversationRepository,
+    createConversationOutboxWorker,
+    resultNotificationRepository,
+    createResultNotificationWorker,
+    productKeys: service.productKeys
+  });
+}
+
+module.exports = {
+  createConversationOutboxDispatch,
+  createProductEngineTelegramRuntime
+};
