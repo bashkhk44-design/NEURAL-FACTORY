@@ -226,5 +226,6 @@ test('mocked customer conversation advances answers and formats media search res
   assert.equal(repository.notifications[0].payload.status, 'succeeded');
   assert.match(repository.notifications[0].payload.message, /Approved catalog result/);
   assert.match(repository.notifications[0].payload.message, /media-1/);
-  assert.doesNotMatch(repository.notifications[0].payload.message, /accessUrl|https?:\\/\\//);
+  assert.doesNotMatch(repository.notifications[0].payload.message, /accessUrl/);
+  assert.equal(repository.notifications[0].payload.message.includes('https://'), false);
 });
