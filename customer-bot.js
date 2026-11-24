@@ -15,12 +15,12 @@ function formatCustomerProductMenu(engines = listProductEngines(), adapterReadin
   const readinessByKey = new Map(adapterReadiness.map(item => [item.productKey, item]));
   const active = engines.map(engine => {
     const live = readinessByKey.get(engine.productKey);
+    const adapterReadiness = live?.adapterReadiness || live || engine.adapterReadiness;
     return {
       ...engine,
-      adapterReadiness: live || engine.adapterReadiness,
-      unresolvedIntegrations: live
-        ? [...(Array.isArray(live.missing) ? live.missing : [])]
-        : engine.unresolvedIntegrations
+      adapterReadiness,
+      unresolvedIntegrations: live?.unresolvedIntegrations ||
+        (Array.isArray(adapterReadiness?.missing) ? [...adapterReadiness.missing] : engine.unresolvedIntegrations)
     };
   }).filter(isCustomerEngineReady);
   if (!active.length) {
@@ -104,8 +104,8 @@ function registerCustomerBotHandlers(clientBot, record, {
     const liveReadiness = service.engineReadiness?.find(item => item.productKey === productKey);
     if (!engine || !isCustomerEngineReady({
       ...engine,
-      adapterReadiness: liveReadiness,
-      unresolvedIntegrations: liveReadiness?.missing || []
+      adapterReadiness: liveReadiness?.adapterReadiness || liveReadiness,
+      unresolvedIntegrations: liveReadiness?.unresolvedIntegrations || liveReadiness?.missing || []
     })) {
       await ctx.reply('هذا المحرك غير جاهز للتشغيل حالياً.');
       return;
