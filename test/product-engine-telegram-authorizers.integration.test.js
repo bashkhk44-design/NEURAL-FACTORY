@@ -153,6 +153,24 @@ test('owner specification approval remains available as a human control-plane ga
           if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
             return { rowCount: 0, rows: [] };
           }
+          if (/FROM client_projects p/.test(sql)) {
+            return { rowCount: 1, rows: [{
+              id: '42', client_id: '7', name: 'Demo project',
+              business_type: 'other', status: 'collecting_requirements',
+              telegram_user_id: '9001'
+            }] };
+          }
+          if (/FROM product_engine_records/.test(sql) && /FOR UPDATE/.test(sql)) {
+            return { rowCount: 1, rows: [structuredClone(original)] };
+          }
+          if (/SELECT COALESCE\(MAX\(version\), 0\) \+ 1/.test(sql)) {
+            return { rowCount: 1, rows: [{ next_version: 1 }] };
+          }
+          if (/INSERT INTO project_specs/.test(sql)) return { rowCount: 1, rows: [] };
+          if (/UPDATE client_projects/.test(sql)) return { rowCount: 1, rows: [{ id: '42' }] };
+          if (/INSERT INTO project_ai_jobs/.test(sql)) {
+            return { rowCount: 1, rows: [{ id: '77', status: 'queued' }] };
+          }
           if (/UPDATE product_engine_records/.test(sql)) {
             return {
               rowCount: 1,
@@ -165,7 +183,7 @@ test('owner specification approval remains available as a human control-plane ga
             };
           }
           if (/INSERT INTO project_events/.test(sql)) return { rowCount: 1, rows: [] };
-          throw new Error('Unexpected transaction query in owner approval integration test');
+          throw new Error('Unexpected transaction query in owner approval integration test: ' + sql);
         },
         release() {}
       };
@@ -194,6 +212,10 @@ test('owner specification approval remains available as a human control-plane ga
   assert.equal(approved.status, 'spec_approved');
   assert.equal(approved.result.approved, true);
   assert.equal(approved.result.approvedBy, '7001');
-  assert.equal(calls.filter(call => call.kind === 'pool').length, 3);
+  assert.equal(calls.filter(call => call.kind === 'pool').length, 2);
+  assert.equal(approved.result.platformSpecVersion, 1);
+  assert.equal(approved.result.analystJobId, '77');
+  assert.equal(calls.some(call => call.kind === 'client' && /INSERT INTO project_specs/.test(call.sql)), true);
+  assert.equal(calls.some(call => call.kind === 'client' && /INSERT INTO project_ai_jobs/.test(call.sql)), true);
   assert.equal(calls.some(call => call.kind === 'client' && /UPDATE product_engine_records/.test(call.sql)), true);
 });
