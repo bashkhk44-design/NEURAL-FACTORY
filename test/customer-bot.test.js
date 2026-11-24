@@ -63,7 +63,7 @@ test('customer bot exposes order confirmation, tracking, and cancellation comman
 test('customer product menu exposes only implemented engines with no unresolved integrations', () => {
   const engines = [
     { productKey: 'custom', displayName: 'طلبات مخصصة', implementationStatus: 'contract_only', customerFlows: ['submit_requirements'], requiredIntegrations: [] },
-    { productKey: 'store', displayName: 'متجر', implementationStatus: 'implemented', customerFlows: ['browse'], customerActions: ['browse_products'], requiredIntegrations: [], adapterReadiness: { ready: true, missing: [] } },
+    { productKey: 'store', displayName: 'متجر', implementationStatus: 'implemented', acceptanceEvidence: ['test.product-engine.store.checkout'], unresolvedIntegrations: [], customerFlows: ['browse'], customerActions: ['browse_products'], requiredIntegrations: ['tenant_scoped_catalog'], adapterReadiness: { ready: true, missing: [] } },
     { productKey: 'support', displayName: 'دعم', implementationStatus: 'implemented', customerFlows: [], requiredIntegrations: [] },
     { productKey: 'media', displayName: 'وسائط', implementationStatus: 'implemented', customerFlows: ['search'], requiredIntegrations: ['licensed_catalog_source'] }
   ];
@@ -80,7 +80,9 @@ test('customer engine readiness fails closed for missing or unresolved integrati
     displayName: 'Valid',
     customerFlows: ['browse'],
     customerActions: ['browse_products'],
-    requiredIntegrations: [],
+    requiredIntegrations: ['tenant_scoped_catalog'],
+    acceptanceEvidence: ['test.product-engine.store.checkout'],
+    unresolvedIntegrations: [],
     adapterReadiness: { ready: true, missing: [] }
   }), true);
   assert.equal(isCustomerEngineReady({
@@ -88,7 +90,9 @@ test('customer engine readiness fails closed for missing or unresolved integrati
     displayName: 'Missing adapters',
     customerFlows: ['browse'],
     customerActions: ['browse_products'],
-    requiredIntegrations: [],
+    requiredIntegrations: ['tenant_scoped_catalog'],
+    acceptanceEvidence: ['test.product-engine.store.checkout'],
+    unresolvedIntegrations: ['adapters.store.quoteCart'],
     adapterReadiness: { ready: false, missing: ['adapters.store.quoteCart'] }
   }), false);
   assert.equal(isCustomerEngineReady({
@@ -96,12 +100,18 @@ test('customer engine readiness fails closed for missing or unresolved integrati
     displayName: 'Unresolved',
     customerFlows: ['browse'],
     customerActions: ['browse_products'],
-    requiredIntegrations: ['postgres_inventory']
+    requiredIntegrations: ['postgres_inventory'],
+    acceptanceEvidence: ['test.product-engine.store.checkout'],
+    unresolvedIntegrations: ['postgres_inventory'],
+    adapterReadiness: { ready: false, missing: ['postgres_inventory'] }
   }), false);
   assert.equal(isCustomerEngineReady({
     implementationStatus: 'implemented',
     displayName: 'Missing metadata',
-    customerFlows: ['browse']
+    customerFlows: ['browse'],
+    requiredIntegrations: ['tenant_scoped_catalog'],
+    acceptanceEvidence: ['test.product-engine.store.checkout'],
+    unresolvedIntegrations: []
   }), false);
   assert.equal(isCustomerEngineReady({
     implementationStatus: 'implemented',
@@ -245,9 +255,11 @@ test('customer product menu uses live service adapter readiness rather than stal
   const engine = {
     productKey: 'store', displayName: 'متجر',
     implementationStatus: 'implemented',
+    acceptanceEvidence: ['test.product-engine.store.checkout'],
     customerFlows: ['browse'],
     customerActions: ['browse_products'],
-    requiredIntegrations: []
+    requiredIntegrations: ['tenant_scoped_catalog'],
+    unresolvedIntegrations: []
   };
   assert.match(
     formatCustomerProductMenu([engine], [{ productKey: 'store', ready: true, missing: [] }]),
