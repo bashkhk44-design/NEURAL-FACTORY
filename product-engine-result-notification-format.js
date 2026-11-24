@@ -89,6 +89,16 @@ function formatProductEngineResultNotification({ result, record } = {}) {
     message = 'طلبك يحتاج إلى متابعة. الحالة الحالية: ' + (LABELS[status] || 'قيد المتابعة') + '.';
   }
 
+  const checkoutUrl = result?.payment?.result?.checkoutUrl;
+  if (status === 'pending' && typeof checkoutUrl === 'string' && checkoutUrl.length <= 2000) {
+    try {
+      const parsed = new URL(checkoutUrl);
+      if (parsed.protocol === 'https:' && parsed.hostname && !parsed.username && !parsed.password) {
+        message += '\\nرابط إتمام الدفع: ' + parsed.toString();
+      }
+    } catch (_) {}
+  }
+
   const dispatchId = String(record?.id || '');
   if (!/^\d{1,20}$/.test(dispatchId)) throw new TypeError('A trusted dispatch record ID is required');
   return Object.freeze({
