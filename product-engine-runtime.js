@@ -212,7 +212,32 @@ function createProductEngineRuntime({
     }));
   }
 
-  return Object.freeze({ dispatch });
+  async function dispatchInternal({ productKey, action, payload = {} } = {}) {
+    const engine = engineMap.get(String(productKey));
+    if (!engine) throw new Error('Unknown product engine.');
+    if (!Array.isArray(engine.internalActions) ||
+        !engine.internalActions.includes(String(action))) {
+      throw new Error('Internal action is not declared by this product engine.');
+    }
+    if (!isProductEngineRuntimeReady(engine)) {
+      throw new Error('Product engine is not enabled for internal runtime execution.');
+    }
+    const handler = handlers[productKey];
+    if (!handler || typeof handler !== 'function') {
+      throw new Error('No runtime handler is registered for this product engine.');
+    }
+    const cleanPayload = assertSafePayload(payload);
+    // Internal handlers such as signed payment webhooks establish their own
+    // trusted tenant context after verifying the provider event. They are
+    // intentionally unreachable through customer dispatch.
+    return handler(Object.freeze({
+      action: String(action),
+      payload: cleanPayload,
+      context: null
+    }));
+  }
+
+  return Object.freeze({ dispatch, dispatchInternal });
 }
 
 module.exports = {
