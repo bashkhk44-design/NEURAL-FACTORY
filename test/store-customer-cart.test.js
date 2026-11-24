@@ -19,7 +19,7 @@ function poolWithCart(initial = []) {
     async query(sql, params = []) {
       calls.push({ sql, params });
       if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rowCount: 0, rows: [] };
-      if (sql.includes('SELECT product_code') && sql.includes('FROM store_products')) {
+      if (sql.includes('product_code') && sql.includes('FROM store_products')) {
         return { rowCount: 1, rows: [{ product_code: params[2] }] };
       }
       if (sql.includes('INSERT INTO store_customer_carts')) return { rowCount: 1, rows: [] };
