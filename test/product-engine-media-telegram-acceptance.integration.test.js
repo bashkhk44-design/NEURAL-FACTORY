@@ -33,7 +33,7 @@ test('Telegram media catalog search enforces approved rights and persists the Po
   });
 
   function update(updateId, text) {
-    const command = text.split(/\\s+/, 1)[0];
+    const command = text.split(/\s+/, 1)[0];
     return { update_id: updateId, message: {
       message_id: updateId, date: 1,
       from: { id: Number(ownerTelegramUserId), is_bot: false, first_name: 'Acceptance' },
