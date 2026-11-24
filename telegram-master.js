@@ -20,7 +20,10 @@ const runtimeDependencies = options.dependencies || (() => {
     ...require('./deployment-preflight-queue'),
     ...require('./capability-registry'),
     ...require('./project-capabilities'),
-    ...require('./product-engine-admin-view')
+    ...require('./product-engine-admin-view'),
+    ...require('./product-engine-service'),
+    ...require('./product-engine-telegram-authorizers'),
+    ...require('./product-engine-manual-operations-telegram')
   };
 })();
 
@@ -39,7 +42,10 @@ const {
   enqueueDeploymentPreflight, getLatestDeploymentPreflightJob, formatDeploymentPreflightJob,
   getProduct, getProductCapabilities, getApprovedCapabilityProfile,
   createCapabilityProfile, addCapability, approveCapabilityProfile, rejectCapabilityProfile,
-  formatProductEngineAdminStatus
+  formatProductEngineAdminStatus,
+  createProductEngineService,
+  createProductEngineTelegramAuthorizers,
+  createProductEngineManualOperationsTelegram
 } = runtimeDependencies;
 
 const botFactory = options.createBot || ((botToken) => new Bot(botToken, { client: { timeoutSeconds: 45 } }));
@@ -59,6 +65,24 @@ const pendingCapabilityActions = new Map();
 
 function isAdmin(ctx) {
   return isPrivateAdmin(ctx, adminId);
+}
+
+let manualOperations = null;
+if (typeof createProductEngineService === 'function' &&
+    typeof createProductEngineTelegramAuthorizers === 'function' &&
+    typeof createProductEngineManualOperationsTelegram === 'function') {
+  const engineAuthorizers = createProductEngineTelegramAuthorizers({ adminId });
+  const manualOperationsService = createProductEngineService({
+    pool,
+    authorizeOwner: engineAuthorizers.authorizeOwner,
+    authorizeStaff: engineAuthorizers.authorizeStaff
+  });
+  manualOperations = createProductEngineManualOperationsTelegram({
+    pool,
+    service: manualOperationsService,
+    isAdmin
+  });
+  manualOperations.register(bot);
 }
 
 function designKeyboard(projectId) {
@@ -177,6 +201,7 @@ function menu() {
     .text('🤖 البوتات').text('📁 المشاريع').row()
     .text('➕ إضافة بوت').text('📊 الإحصائيات').row()
     .text('⚙️ الإعدادات').text('🧠 المحركات').row()
+    .text('🧾 العمليات اليدوية').row()
     .text('🏠 الرئيسية')
     .resized();
 }
@@ -1460,6 +1485,10 @@ bot.on('message:text', async (ctx) => {
 
   // معالجة أزرار القائمة الرئيسية بعد إنهاء حالة الانتظار.
   if (text === '🧠 المحركات') return showProductEngines(ctx);
+  if (text === '🧾 العمليات اليدوية') {
+    return manualOperations ? manualOperations.showPending(ctx)
+      : ctx.reply('خدمة العمليات اليدوية غير متصلة حالياً.');
+  }
 
   if (text === '🏠 الرئيسية' || text === '/menu') {
     return ctx.reply('👑 القائمة الرئيسية', {
