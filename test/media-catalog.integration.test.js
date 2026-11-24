@@ -1,0 +1,115 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+test('native media catalog requires owner-attested rights and enforces tenant and territory boundaries on PostgreSQL', {
+  skip: !process.env.DATABASE_URL
+}, async () => {
+  const { pool } = require('../db');
+  const { createMediaCatalog } = require('../media-catalog');
+  const suffix = String(Date.now()) + String(Math.floor(Math.random() * 100000));
+  const ownerTelegramUserId = String(750000000000 + Math.floor(Math.random() * 40000000000));
+  let clientId;
+  let projectId;
+  let otherClientId;
+  let otherProjectId;
+  try {
+    pool.options.ssl = false;
+    const owner = await pool.query(
+      'INSERT INTO clients (telegram_user_id, first_name) VALUES ($1, $2) RETURNING id',
+      [ownerTelegramUserId, 'Media rights owner']
+    );
+    clientId = owner.rows[0].id;
+    const project = await pool.query(
+      `INSERT INTO client_projects (client_id, name, business_type, status)
+       VALUES ($1, $2, 'media', 'spec_approved') RETURNING id`,
+      [clientId, 'Media rights project ' + suffix]
+    );
+    projectId = project.rows[0].id;
+    const otherTelegramUserId = String(Number(ownerTelegramUserId) + 1);
+    const other = await pool.query(
+      'INSERT INTO clients (telegram_user_id, first_name) VALUES ($1, $2) RETURNING id',
+      [otherTelegramUserId, 'Other media tenant']
+    );
+    otherClientId = other.rows[0].id;
+    const otherProject = await pool.query(
+      `INSERT INTO client_projects (client_id, name, business_type, status)
+       VALUES ($1, $2, 'media', 'spec_approved') RETURNING id`,
+      [otherClientId, 'Other media project ' + suffix]
+    );
+    otherProjectId = otherProject.rows[0].id;
+
+    const context = {
+      tenant: { clientId: String(clientId), telegramUserId: ownerTelegramUserId },
+      actor: { telegramUserId: ownerTelegramUserId },
+      project: { id: String(projectId) }
+    };
+    const otherContext = {
+      tenant: { clientId: String(otherClientId), telegramUserId: otherTelegramUserId },
+      actor: { telegramUserId: otherTelegramUserId },
+      project: { id: String(otherProjectId) }
+    };
+    const authorizeOwner = async ({ context: supplied, actorTelegramUserId, projectId: target }) =>
+      supplied?.tenant?.telegramUserId === actorTelegramUserId &&
+      supplied?.actor?.telegramUserId === actorTelegramUserId &&
+      supplied?.project?.id === target &&
+      actorTelegramUserId === ownerTelegramUserId;
+    const catalog = createMediaCatalog({ pool, authorizeOwner });
+    const sourceId = 'licensed-' + suffix;
+    const now = Date.now();
+    const source = await catalog.createSource({
+      context, sourceId, name: 'Customer licensed library',
+      rightsBasis: 'licensed', rightsReference: 'contract-' + suffix,
+      allowedTerritories: ['TR'],
+      validFrom: new Date(now - 60_000).toISOString(),
+      validUntil: new Date(now + 86_400_000).toISOString()
+    });
+    assert.equal(source.status, 'pending');
+    const itemId = 'asset-' + suffix;
+    await catalog.createAsset({
+      context, itemId, sourceId, title: 'Authorized media asset', kind: 'movie',
+      summary: 'Licensed asset for the project', accessType: 'free',
+      accessUrl: 'https://cdn.example.invalid/media/' + itemId,
+      expiresAt: new Date(now + 3_600_000).toISOString()
+    });
+    assert.deepEqual(await catalog.searchCatalog({ context, query: 'Authorized', territory: 'TR' }), []);
+    await catalog.approveSource({ context, sourceId });
+    const rows = await catalog.searchCatalog({ context, query: 'Authorized', territory: 'TR' });
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].source.status, 'approved');
+    assert.equal(rows[0].source.rightsReference, 'contract-' + suffix);
+    assert.deepEqual(await catalog.searchCatalog({ context, query: 'Authorized', territory: 'SY' }), []);
+    assert.deepEqual(await catalog.searchCatalog({ context: otherContext, query: 'Authorized', territory: 'TR' }), []);
+
+    const resolved = await catalog.resolveAuthorizedAsset({
+      context, itemId, sourceId, territory: 'TR'
+    });
+    assert.equal(resolved.accessType, 'free');
+    assert.equal(resolved.source.rightsBasis, 'licensed');
+    await assert.rejects(catalog.resolveAuthorizedAsset({
+      context, itemId, sourceId, territory: 'SY'
+    }), /not available under current approved territorial rights/);
+    await assert.rejects(catalog.resolveAuthorizedAsset({
+      context: otherContext, itemId, sourceId, territory: 'TR'
+    }), /not available under current approved territorial rights/);
+
+    await assert.rejects(catalog.createSource({
+      context: { ...context, actor: { telegramUserId: '9999' } },
+      sourceId: 'forbidden', name: 'Forbidden source',
+      rightsBasis: 'owned', rightsReference: 'fake',
+      allowedTerritories: ['TR']
+    }), /verified owner authorization/);
+    await assert.rejects(catalog.createSource({
+      context, sourceId: 'expired-' + suffix, name: 'Expired license',
+      rightsBasis: 'licensed', rightsReference: 'expired-contract',
+      allowedTerritories: ['TR'],
+      validUntil: new Date(now - 1).toISOString()
+    }), /invalid or expired/);
+  } finally {
+    if (projectId) await pool.query('DELETE FROM client_projects WHERE id = $1', [projectId]);
+    if (otherProjectId) await pool.query('DELETE FROM client_projects WHERE id = $1', [otherProjectId]);
+    if (clientId) await pool.query('DELETE FROM clients WHERE id = $1', [clientId]);
+    if (otherClientId) await pool.query('DELETE FROM clients WHERE id = $1', [otherClientId]);
+  }
+});
