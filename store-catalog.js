@@ -17,6 +17,16 @@ function tenantOf(context) {
   return { projectId, clientId, telegramUserId };
 }
 
+function cartScopeOf(context) {
+  const tenant = tenantOf(context);
+  const shopperTelegramUserId = String(context?.actor?.telegramUserId || '');
+  const botId = String(context?.botId || '');
+  if (!/^\d+$/.test(shopperTelegramUserId) || !/^\d+$/.test(botId)) {
+    throw new TypeError('Verified customer Telegram actor and active bot context is required for the cart.');
+  }
+  return { projectId: tenant.projectId, clientId: tenant.clientId, shopperTelegramUserId, botId };
+}
+
 async function requireOwner(context, authorizeOwner) {
   const tenant = tenantOf(context);
   const actorTelegramUserId = String(context?.actor?.telegramUserId || '');
@@ -210,7 +220,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
         AND ($3::text = '' OR p.title ILIKE '%' || $3 || '%' OR p.product_code ILIKE '%' || $3 || '%')
       ORDER BY p.title, p.product_code
       LIMIT 50
-    `, [tenant.projectId, tenant.clientId, cleanQuery, tenant.telegramUserId]);
+    `, [tenant.projectId, tenant.clientId, cleanQuery, tenant.shopperTelegramUserId]);
     return result.rows.map(row => ({ ...row, priceMinor: Number(row.priceMinor) }));
   }
   function normalizeCartItems(value) {
@@ -231,15 +241,17 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
   }
 
   async function getCart({ context } = {}) {
-    const tenant = tenantOf(context);
+    const tenant = cartScopeOf(context);
     const result = await pool.query(`
       SELECT cart.items, cart.revision, cart.updated_at
       FROM store_customer_carts cart
-      JOIN clients c ON c.id = cart.client_id
+      JOIN telegram_bots b
+        ON b.id = $4 AND b.project_id = cart.project_id
+       AND b.client_id = cart.client_id AND b.active = TRUE
       WHERE cart.project_id = $1 AND cart.client_id = $2
-        AND cart.telegram_user_id = $3 AND c.telegram_user_id = $3
+        AND cart.telegram_user_id = $3
       LIMIT 1
-    `, [tenant.projectId, tenant.clientId, tenant.telegramUserId]);
+    `, [tenant.projectId, tenant.clientId, tenant.shopperTelegramUserId, tenant.botId]);
     if (!result.rowCount) return { items: [], revision: 0, updatedAt: null };
     return {
       items: normalizeCartItems(result.rows[0].items),
@@ -249,7 +261,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
   }
 
   async function setCartItem({ context, productId, quantity } = {}) {
-    const tenant = tenantOf(context);
+    const tenant = cartScopeOf(context);
     const code = String(productId || '');
     if (!CODE.test(code) || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
       throw new TypeError('Store cart item is invalid.');
@@ -258,23 +270,26 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
     try {
       await client.query('BEGIN');
       const product = await client.query(`
-        SELECT product_code
-        FROM store_products
-        WHERE project_id = $1 AND client_id = $2
-          AND product_code = $3 AND is_active = TRUE
-      `, [tenant.projectId, tenant.clientId, code]);
+        SELECT p.product_code
+        FROM store_products p
+        JOIN telegram_bots b
+          ON b.id = $4 AND b.project_id = p.project_id
+         AND b.client_id = p.client_id AND b.active = TRUE
+        WHERE p.project_id = $1 AND p.client_id = $2
+          AND p.product_code = $3 AND p.is_active = TRUE
+      `, [tenant.projectId, tenant.clientId, code, tenant.botId]);
       if (!product.rowCount) throw new Error('Store product is unavailable in this customer project.');
       await client.query(`
         INSERT INTO store_customer_carts (project_id, client_id, telegram_user_id, items)
         VALUES ($1, $2, $3, '[]'::jsonb)
         ON CONFLICT (project_id, client_id, telegram_user_id) DO NOTHING
-      `, [tenant.projectId, tenant.clientId, tenant.telegramUserId]);
+      `, [tenant.projectId, tenant.clientId, tenant.shopperTelegramUserId]);
       const current = await client.query(`
         SELECT items, revision
         FROM store_customer_carts
         WHERE project_id = $1 AND client_id = $2 AND telegram_user_id = $3
         FOR UPDATE
-      `, [tenant.projectId, tenant.clientId, tenant.telegramUserId]);
+      `, [tenant.projectId, tenant.clientId, tenant.shopperTelegramUserId]);
       if (current.rowCount !== 1) throw new Error('Customer cart could not be locked.');
       const items = normalizeCartItems(current.rows[0].items);
       const index = items.findIndex(item => item.productId === code);
@@ -304,18 +319,22 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
   }
 
   async function removeCartItem({ context, productId } = {}) {
-    const tenant = tenantOf(context);
+    const tenant = cartScopeOf(context);
     const code = String(productId || '');
     if (!CODE.test(code)) throw new TypeError('Store cart product ID is invalid.');
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       const current = await client.query(`
-        SELECT items
-        FROM store_customer_carts
-        WHERE project_id = $1 AND client_id = $2 AND telegram_user_id = $3
-        FOR UPDATE
-      `, [tenant.projectId, tenant.clientId, tenant.telegramUserId]);
+        SELECT cart.items
+        FROM store_customer_carts cart
+        JOIN telegram_bots b
+          ON b.id = $4 AND b.project_id = cart.project_id
+         AND b.client_id = cart.client_id AND b.active = TRUE
+        WHERE cart.project_id = $1 AND cart.client_id = $2
+          AND cart.telegram_user_id = $3
+        FOR UPDATE OF cart
+      `, [tenant.projectId, tenant.clientId, tenant.shopperTelegramUserId, tenant.botId]);
       if (!current.rowCount) {
         await client.query('COMMIT');
         return { items: [], revision: 0, updatedAt: null };
@@ -356,7 +375,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
         WHERE q.project_id = $1 AND q.client_id = $2 AND q.idempotency_key = $3
           AND c.telegram_user_id = $4
         FOR UPDATE OF q
-      `, [tenant.projectId, tenant.clientId, key, tenant.telegramUserId]);
+      `, [tenant.projectId, tenant.clientId, key, tenant.shopperTelegramUserId]);
       if (existing.rowCount) {
         if (existing.rows[0].request_hash !== hash) throw new Error('Store quote idempotency key was reused with different cart contents.');
         await client.query('COMMIT');
@@ -371,7 +390,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
           AND p.product_code = ANY($3::text[])
         ORDER BY p.product_code
         FOR SHARE OF p
-      `, [tenant.projectId, tenant.clientId, codes, tenant.telegramUserId]);
+      `, [tenant.projectId, tenant.clientId, codes, tenant.shopperTelegramUserId]);
       if (products.rowCount !== cleanItems.length) throw new Error('A requested store product is unavailable.');
       const quote = quoteFromRows(cleanItems, products.rows, clock() + QUOTE_TTL_MS);
       const inserted = await client.query(`
@@ -392,7 +411,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
         WHERE q.project_id = $1 AND q.client_id = $2 AND q.idempotency_key = $3
           AND c.telegram_user_id = $4
         FOR UPDATE OF q
-      `, [tenant.projectId, tenant.clientId, key, tenant.telegramUserId]);
+      `, [tenant.projectId, tenant.clientId, key, tenant.shopperTelegramUserId]);
       if (!raced.rowCount || raced.rows[0].request_hash !== hash) {
         throw new Error('Store quote idempotency key was reused with different cart contents.');
       }
@@ -415,7 +434,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       JOIN clients c ON c.id = q.client_id
       WHERE q.project_id = $1 AND q.client_id = $2
         AND c.telegram_user_id = $4 AND q.idempotency_key = $3
-    `, [tenant.projectId, tenant.clientId, key, tenant.telegramUserId]);
+    `, [tenant.projectId, tenant.clientId, key, tenant.shopperTelegramUserId]);
     if (!result.rowCount) return { status: 'not_found' };
     const quote = result.rows[0].quote;
     if (Date.parse(result.rows[0].expires_at) <= clock()) return { status: 'failed' };
@@ -438,7 +457,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
           AND c.telegram_user_id = $4
           AND r.product_key = 'store' AND r.record_type = 'store_order'
         FOR UPDATE OF r
-      `, [order, tenant.projectId, tenant.clientId, tenant.telegramUserId]);
+      `, [order, tenant.projectId, tenant.clientId, tenant.shopperTelegramUserId]);
       if (!orderResult.rowCount || orderResult.rows[0].idempotency_key !== key ||
           requestHash(validateItems(orderResult.rows[0].payload.items)) !== requestHash(cleanItems)) {
         throw new Error('Store order ownership or reservation contents could not be verified.');
@@ -516,7 +535,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
         WHERE s.project_id = $1 AND s.client_id = $2 AND s.order_record_id = $3
           AND c.telegram_user_id = $4
         FOR UPDATE OF s
-      `, [tenant.projectId, tenant.clientId, order, tenant.telegramUserId]);
+      `, [tenant.projectId, tenant.clientId, order, tenant.shopperTelegramUserId]);
       if (!found.rowCount) throw new Error('Store stock reservation was not found in this project.');
       const reservation = found.rows[0];
       if (reservation.status === 'released') {
@@ -562,7 +581,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       JOIN clients c ON c.id = s.client_id
       WHERE s.project_id = $1 AND s.client_id = $2 AND s.order_record_id = $3
         AND s.idempotency_key = $4 AND c.telegram_user_id = $5
-    `, [tenant.projectId, tenant.clientId, String(orderId || ''), key, tenant.telegramUserId]);
+    `, [tenant.projectId, tenant.clientId, String(orderId || ''), key, tenant.shopperTelegramUserId]);
     if (!result.rowCount) return { status: 'not_found' };
     return result.rows[0].status === 'reserved'
       ? { status: 'reserved', reservationReference: result.rows[0].reservation_reference }
@@ -581,7 +600,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       JOIN clients c ON c.id = s.client_id
       WHERE s.project_id = $1 AND s.client_id = $2 AND s.order_record_id = $3
         AND c.telegram_user_id = $4
-    `, [tenant.projectId, tenant.clientId, order, tenant.telegramUserId]);
+    `, [tenant.projectId, tenant.clientId, order, tenant.shopperTelegramUserId]);
     if (!result.rowCount) return { status: 'not_found' };
     if (result.rows[0].status === 'reserved') {
       return { status: 'reserved', reservationReference: result.rows[0].reservation_reference };
