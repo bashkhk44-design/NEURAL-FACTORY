@@ -9,7 +9,7 @@ async function initProjectAiJobsDatabase() {
       project_id BIGINT NOT NULL REFERENCES client_projects(id) ON DELETE CASCADE,
       spec_version INTEGER NOT NULL,
       job_type TEXT NOT NULL DEFAULT 'analysis',
-      retry_cycle INTEGER NOT NULL DEFAULT 1,
+      retry_cycle INTEGER NOT NULL DEFAULT 1 CHECK (retry_cycle >= 1),
       status TEXT NOT NULL DEFAULT 'queued',
       requested_by_admin TEXT NOT NULL,
       analysis JSONB,
@@ -27,7 +27,7 @@ async function initProjectAiJobsDatabase() {
       id BIGSERIAL PRIMARY KEY,
       job_id BIGINT NOT NULL REFERENCES project_ai_jobs(id) ON DELETE CASCADE,
       attempt_no INTEGER NOT NULL,
-      retry_cycle INTEGER NOT NULL DEFAULT 1,
+      retry_cycle INTEGER NOT NULL DEFAULT 1 CHECK (retry_cycle >= 1),
       status TEXT NOT NULL DEFAULT 'running',
       result JSONB,
       error TEXT,
@@ -393,8 +393,8 @@ async function failProjectAiJob(jobId, error) {
 }
 
 // Deprecated compatibility hook. Durable AI workers own their leases and
-// recover only after the configured lease timeout; the Telegram master must
-// never bulk-fail a running design job during its own restart.
+// recover only after the configured lease timeout; a service restart must not
+// bulk-fail work that may still be owned by a live worker.
 async function recoverInterruptedProjectAiJobs() {
   return 0;
 }
