@@ -19,7 +19,14 @@ test('real customer Telegram command handler keeps contract-only engines blocked
 
   const { Bot } = require('grammy');
   const replies = [];
-  const bot = new Bot('123456:TEST_ONLY_CUSTOMER_HANDLER_TOKEN');
+  const bot = new Bot('123456:TEST_ONLY_CUSTOMER_HANDLER_TOKEN', {
+    botInfo: {
+      id: 123456,
+      is_bot: true,
+      first_name: 'Customer Integration Bot',
+      username: 'customer_integration_test_bot'
+    }
+  });
   bot.api.config.use(async (_previous, method, payload) => {
     if (method !== 'sendMessage') {
       throw new Error('Unexpected Telegram API method in offline integration test: ' + method);
@@ -37,7 +44,7 @@ test('real customer Telegram command handler keeps contract-only engines blocked
   });
 
   function commandUpdate(updateId, text, telegramUserId) {
-    const command = text.split(/\\s+/, 1)[0];
+    const command = text.split(/\s+/, 1)[0];
     return {
       update_id: updateId,
       message: {
