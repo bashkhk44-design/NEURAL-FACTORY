@@ -23,6 +23,7 @@ on:
       - main
       - audit-hardening
       - feat/runtime-health-monitor
+      - 'nine-engine-*'
 
 permissions:
   contents: read
@@ -153,6 +154,10 @@ jobs:
         run: node --test test/capability-registry.integration.test.js
       - name: Exercise product engine conversation repository on disposable PostgreSQL
         run: node --test test/product-engine-conversation-repository.integration.test.js
+      - name: Exercise real Telegram conversation intake and fail-closed outbox dispatch on disposable PostgreSQL
+        run: node --test test/product-engine-telegram-conversation-outbox.integration.test.js
+      - name: Exercise PostgreSQL result notification persistence and delivery retries
+        run: node --test test/product-engine-result-notification-postgres.integration.test.js
       - name: Exercise real customer Telegram readiness gate on disposable PostgreSQL
         run: node --test test/product-engine-customer-runtime-gate.integration.test.js
       - name: Exercise product engine store records on disposable PostgreSQL
@@ -179,6 +184,8 @@ jobs:
         run: node --test test/product-engine-telegram-authorizers.integration.test.js
       - name: Exercise custom owner approval bridge and ANALYST enqueue on disposable PostgreSQL
         run: node --test test/product-engine-custom.postgres.integration.test.js
+      - name: Exercise real Telegram custom approval callback and ANALYST enqueue on disposable PostgreSQL
+        run: node --test test/product-engine-custom-approval-telegram.postgres.integration.test.js
       - name: Exercise product engine topups records on disposable PostgreSQL
         run: node --test test/product-engine-topups.integration.test.js
       - name: Verify schema, constraints, and preserved rows

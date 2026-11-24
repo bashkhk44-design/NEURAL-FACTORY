@@ -71,7 +71,11 @@ function formatPrompt(prompt) {
 
 function registerCustomerBotHandlers(clientBot, record, {
   propagateErrors = false,
-  productEngineTelegramRuntime = null
+  productEngineTelegramRuntime = null,
+  // Trusted dependency-injection seam for isolated acceptance tests. Production
+  // callers use the canonical registry unless they explicitly supply a resolver.
+  resolveCustomerEngine = getProductEngine,
+  resolveCustomerEngineReadiness = null
 } = {}) {
   const conversations = productEngineTelegramRuntime?.conversations;
   const service = productEngineTelegramRuntime?.service;
@@ -100,8 +104,10 @@ function registerCustomerBotHandlers(clientBot, record, {
       return;
     }
     const [productKey, action] = parts;
-    const engine = getProductEngine(productKey);
-    const liveReadiness = service.engineReadiness?.find(item => item.productKey === productKey);
+    const engine = resolveCustomerEngine(productKey);
+    const liveReadiness = resolveCustomerEngineReadiness
+      ? resolveCustomerEngineReadiness(productKey)
+      : service.engineReadiness?.find(item => item.productKey === productKey);
     if (!engine || !isCustomerEngineReady({
       ...engine,
       adapterReadiness: liveReadiness?.adapterReadiness || liveReadiness,

@@ -83,7 +83,9 @@ test('injected master webhook runtime handles updates without starting polling o
       authorizeOwner: async () => true,
       authorizeStaff: async () => false
     }),
-    createProductEngineManualOperationsTelegram: require('../product-engine-manual-operations-telegram').createProductEngineManualOperationsTelegram
+    createProductEngineManualOperationsTelegram: require('../product-engine-manual-operations-telegram').createProductEngineManualOperationsTelegram,
+    createProductEngineTelegramRuntime: () => ({ privileged: { dispatch: noop } }),
+    createProductEngineCustomApprovalTelegram: require('../product-engine-custom-approval-telegram').createProductEngineCustomApprovalTelegram
   };
 
   const runtime = createMasterRuntime({
@@ -101,7 +103,7 @@ test('injected master webhook runtime handles updates without starting polling o
   assert.equal(initCalls, 1, 'master bot must initialize before webhook updates');
 
   assert.ok(registeredHandlers > 0, 'master handlers should be registered');
-  for (const name of ['manual-operations', 'topup-complete', 'topup-fail', 'topup-refund-complete', 'payment-complete', 'payment-fail']) {
+  for (const name of ['manual-operations', 'topup-complete', 'topup-fail', 'topup-refund-complete', 'payment-complete', 'payment-fail', 'custom-pending', 'custom-approve']) {
     assert.ok(registeredCommands.includes(name), 'master bot should register /' + name);
   }
   assert.equal(startCalls, 0, 'creating a webhook runtime must not start polling');
