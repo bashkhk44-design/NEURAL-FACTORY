@@ -113,6 +113,8 @@ test('formats Store cart viewing with safe product labels and quantities', () =>
   assert.equal(formatted.payload.status, 'succeeded');
   assert.match(formatted.payload.message, /Blue shirt × 2/);
   assert.match(formatted.payload.message, /Cap × 1 — لم يعد متاحاً/);
+  assert.ok(formatted.payload.message.includes('\n'));
+  assert.equal(formatted.payload.message.includes('\\n'), false);
   assert.doesNotMatch(formatted.payload.message, /priceMinor|internalCost|token/);
 });
 
