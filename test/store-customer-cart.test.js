@@ -6,7 +6,9 @@ const { createStoreCatalog } = require('../store-catalog');
 
 const context = {
   tenant: { clientId: '9', telegramUserId: '7001' },
-  project: { id: '41' }
+  project: { id: '41' },
+  actor: { telegramUserId: '9001' },
+  botId: '77'
 };
 
 function poolWithCart(initial = []) {
@@ -55,9 +57,9 @@ test('persists a customer cart under the verified project, client, and Telegram 
   assert.deepEqual(saved.items, [{ productId: 'shirt-blue', quantity: 2 }]);
   assert.equal(saved.revision, 1);
   const productCheck = pool.calls.find(call => call.sql.includes('FROM store_products'));
-  assert.deepEqual(productCheck.params, ['41', '9', 'shirt-blue']);
+  assert.deepEqual(productCheck.params, ['41', '9', 'shirt-blue', '77']);
   const cartUpdate = pool.calls.find(call => call.sql.includes('UPDATE store_customer_carts'));
-  assert.deepEqual(cartUpdate.params.slice(0, 3), ['41', '9', '7001']);
+  assert.deepEqual(cartUpdate.params.slice(0, 3), ['41', '9', '9001']);
   assert.match(cartUpdate.sql, /project_id = \$1 AND client_id = \$2 AND telegram_user_id = \$3/);
 });
 
@@ -78,8 +80,8 @@ test('reads a durable cart using all tenant identity dimensions', async () => {
   const cart = await catalog.getCart({ context });
   assert.deepEqual(cart.items, [{ productId: 'shirt-blue', quantity: 2 }]);
   const read = pool.calls[0];
-  assert.deepEqual(read.params, ['41', '9', '7001']);
-  assert.match(read.sql, /c\.telegram_user_id = \$3/);
+  assert.deepEqual(read.params, ['41', '9', '9001', '77']);
+  assert.match(read.sql, /b\.active = TRUE/);
 });
 
 test('rejects malformed cart writes before opening a database transaction', async () => {
