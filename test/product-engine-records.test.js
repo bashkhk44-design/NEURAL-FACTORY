@@ -190,3 +190,48 @@ test('transition rejects malformed expected update timestamps before acquiring a
     fromStatuses: ['requested'], toStatus: 'confirmed', expectedUpdatedAt: 'not-a-date' }), /Invalid expected record update timestamp/);
   assert.equal(calls.length, 0);
 });
+
+test('transitionMany updates multiple tenant records and audit events in one transaction', async () => {
+  const { records, calls } = fixture();
+  const updated = await records.transitionMany({
+    context,
+    transitions: [
+      { productKey: 'store', recordId: '32', fromStatuses: ['awaiting_payment'], toStatus: 'paid', result: { paymentId: '31' } },
+      { productKey: 'payments', recordId: '31', fromStatuses: ['pending'], toStatus: 'succeeded', result: { providerEventId: 'evt_1' } }
+    ]
+  });
+  assert.equal(updated.length, 2);
+  assert.equal(calls.filter(call => call.sql === 'BEGIN').length, 1);
+  assert.equal(calls.filter(call => call.sql === 'COMMIT').length, 1);
+  assert.equal(calls.filter(call => call.sql.includes('UPDATE product_engine_records')).length, 2);
+  assert.equal(calls.filter(call => call.sql.includes('product_engine.record_transitioned')).length, 2);
+  const updates = calls.filter(call => call.sql.includes('UPDATE product_engine_records'));
+  assert.deepEqual(updates.map(call => call.params[0]), ['31', '32']);
+});
+
+test('transitionMany rolls back every record transition when any audit write fails', async () => {
+  const { records, calls } = fixture({ failProjectEvent: true });
+  await assert.rejects(records.transitionMany({
+    context,
+    transitions: [
+      { productKey: 'payments', recordId: '31', fromStatuses: ['pending'], toStatus: 'succeeded' },
+      { productKey: 'store', recordId: '32', fromStatuses: ['awaiting_payment'], toStatus: 'paid' }
+    ]
+  }), /audit insert failed/);
+  assert.equal(calls.filter(call => call.sql === 'BEGIN').length, 1);
+  assert.equal(calls.filter(call => call.sql === 'ROLLBACK').length, 1);
+  assert.equal(calls.some(call => call.sql === 'COMMIT'), false);
+});
+
+test('transitionMany rejects duplicate record targets and malformed batches before connecting', async () => {
+  const { records, calls } = fixture();
+  await assert.rejects(records.transitionMany({
+    context,
+    transitions: [
+      { productKey: 'payments', recordId: '31', fromStatuses: ['pending'], toStatus: 'succeeded' },
+      { productKey: 'store', recordId: '31', fromStatuses: ['awaiting_payment'], toStatus: 'paid' }
+    ]
+  }), /same record more than once/);
+  await assert.rejects(records.transitionMany({ context, transitions: [] }), /between 2 and 10/);
+  assert.equal(calls.length, 0);
+});
