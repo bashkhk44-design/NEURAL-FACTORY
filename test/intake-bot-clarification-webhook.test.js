@@ -55,7 +55,7 @@ class FakeBot {
 
 function makeRuntime(overrides = {}) {
   const bot = new FakeBot();
-  const calls = { answers: [], cancels: [], notices: [] };
+  const calls = { answers: [], cancels: [], notices: [], deliveryFailures: [] };
   const dependencies = {
     Bot: class {},
     InlineKeyboard: FakeInlineKeyboard,
@@ -75,7 +75,7 @@ function makeRuntime(overrides = {}) {
     createClientClarificationRequest: async () => ({
       requestId: 71, projectId: 31, specVersion: 5, telegramUserId: '9001'
     }),
-    markClientClarificationDeliveryFailed: async () => {},
+    markClientClarificationDeliveryFailed: async args => { calls.deliveryFailures.push(args); },
     getPendingClientClarification: async () => ({
       projectId: 31, requestId: 71, question: 'هل يوجد توصيل؟',
       specVersion: 5, currentSpecVersion: 5, isCurrent: true
@@ -244,10 +244,8 @@ test('admin clarification delivery creates a durable request and sends only to i
 test('failed Telegram clarification delivery is marked and does not leave an active request', async () => {
   const { runtime, bot, calls } = makeRuntime();
   const webhook = await runtime.createWebhookRuntime({ token: 'test-token' });
-  let marked = 0;
   const original = bot.api.sendMessage;
   bot.api.sendMessage = async () => { throw new Error('Telegram unavailable'); };
-  const dependencies = null;
   await assert.rejects(
     () => runtime.sendProjectClarificationToClient({
       projectId: 31,
@@ -258,7 +256,8 @@ test('failed Telegram clarification delivery is marked and does not leave an act
     }),
     /تعذر إرسال السؤال/
   );
-  assert.equal(marked, 0);
+  assert.equal(calls.deliveryFailures.length, 1);
+  assert.equal(calls.deliveryFailures[0].requestId, 71);
   bot.api.sendMessage = original;
   await webhook.stop();
 });
