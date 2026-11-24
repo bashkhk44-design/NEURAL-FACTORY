@@ -107,7 +107,7 @@ function createJourneyRepository(scope) {
   };
 }
 
-test('customer Telegram answers advance one field at a time and reach engine dispatch plus result notification', async () => {
+test('mocked customer conversation advances answers and formats media search results after dispatch', async () => {
   const scope = {
     botId: '92',
     projectId: '81',
@@ -224,5 +224,7 @@ test('customer Telegram answers advance one field at a time and reach engine dis
   assert.equal(repository.notifications.length, 1);
   assert.equal(repository.notifications[0].notificationKind, 'execution_result');
   assert.equal(repository.notifications[0].payload.status, 'succeeded');
-  assert.match(repository.notifications[0].payload.message, /تمت معالجة طلبك/);
+  assert.match(repository.notifications[0].payload.message, /Approved catalog result/);
+  assert.match(repository.notifications[0].payload.message, /media-1/);
+  assert.doesNotMatch(repository.notifications[0].payload.message, /accessUrl|https?:\\/\\//);
 });
