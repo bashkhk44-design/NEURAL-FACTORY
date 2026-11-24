@@ -33,6 +33,8 @@ test('shared customer bot factory registers start, help, and products commands',
   assert.match(replies[0], /\/products/);
   assert.match(replies[1], /مساعدة Test Activity/);
   assert.match(replies[1], /\/products/);
+  assert.match(replies[1], /\/confirm/);
+  assert.match(replies[1], /\/track/);
   assert.match(replies[2], /قيد الإعداد/);
   assert.match(replies[2], /لن تظهر أي خدمة/);
 });
