@@ -65,7 +65,17 @@ function createSupportWorkflow({ records, authorizeStaff = null }) {
       }
       const created = await records.create({ context, productKey: PRODUCT_KEY, recordType: TICKET_TYPE,
         status: 'open', idempotencyKey, payload: ticketPayload, result: { messageCount: 0 } });
-      if (!created.created) return { created: false, ticket: created.record };
+      if (!created.created) {
+        // A concurrent request may win the unique-key insert after the lookup
+        // above. Validate its initial message exactly as for an ordinary replay.
+        await addMessage({ context, ticket: created.record, body, senderType: 'customer',
+          idempotencyKey: 'ticket_' + created.record.id + '_initial' });
+        const ticket = created.record.status === 'message_write_failed'
+          ? await move(context, created.record, ['message_write_failed'], 'open',
+            { ...(created.record.result || {}), messageCount: 1 })
+          : created.record;
+        return { created: false, ticket };
+      }
       try {
         await addMessage({ context, ticket: created.record, body, senderType: 'customer',
           idempotencyKey: 'ticket_' + created.record.id + '_initial' });
