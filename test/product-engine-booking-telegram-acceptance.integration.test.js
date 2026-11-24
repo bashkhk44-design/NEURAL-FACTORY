@@ -20,7 +20,7 @@ test('Telegram booking availability intake dispatches through the engine service
 
   const suffix = String(Date.now()) + String(Math.floor(Math.random() * 100000));
   const ownerTelegramUserId = String(700000000000 + Math.floor(Math.random() * 90000000000));
-  const serviceId = 'ci_booking_' + suffix;
+  const serviceId = 'ci-booking-' + suffix;
   let clientId, projectId, botId;
   const replies = [];
   const bot = new Bot('123456:TEST_ONLY_BOOKING_ACCEPTANCE_TOKEN', {
@@ -117,6 +117,7 @@ test('Telegram booking availability intake dispatches through the engine service
       id: Number(botId), project_id: Number(projectId), client_id: Number(clientId),
       name: 'Booking Telegram acceptance'
     }, {
+      propagateErrors: true,
       productEngineTelegramRuntime: { conversations, conversationRepository, service },
       resolveCustomerEngine: productKey => productKey === 'booking'
         ? acceptedEngines.find(engine => engine.productKey === 'booking') : getProductEngine(productKey)
