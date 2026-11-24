@@ -9,7 +9,7 @@ function createConversationServerValueResolver({ pool } = {}) {
   if (!pool || typeof pool.query !== 'function') {
     throw new TypeError('A PostgreSQL query interface is required for conversation references');
   }
-  return async ({ scope, schema, serverContext = {} } = {}) => {
+  return async ({ scope, schema, answers = {}, serverContext = {} } = {}) => {
     const required = (schema?.fields || [])
       .filter(field => field.source === 'server' && field.required !== false);
     if (!required.length) return {};
