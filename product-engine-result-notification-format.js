@@ -94,8 +94,8 @@ function formatProductEngineResultNotification({ result, record } = {}) {
   if (status === 'awaiting_payment' &&
       result?.product_key === 'store' &&
       result?.record_type === 'store_order' &&
-      /^\\d{1,20}$/.test(String(result?.id || ''))) {
-    message += '\\nرقم الطلب: ' + String(result.id) +
+      /^\d{1,20}$/.test(String(result?.id || ''))) {
+    message += '\nرقم الطلب: ' + String(result.id) +
       '. لإتمام الدفع أرسل /pay ' + String(result.id) + '.';
   }
 
