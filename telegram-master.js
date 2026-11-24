@@ -563,7 +563,7 @@ bot.callbackQuery(/^project:design:review:(\d+):(\d+)$/, async (ctx) => {
   const projectId = Number(ctx.match[1]);
   const designJobId = Number(ctx.match[2]);
   try {
-    const result = await pool.query(\`
+    const result = await pool.query(`
       SELECT j.*
       FROM project_ai_jobs j
       JOIN client_projects p ON p.id = j.project_id
@@ -576,7 +576,7 @@ bot.callbackQuery(/^project:design:review:(\d+):(\d+)$/, async (ctx) => {
         AND j.job_type = 'design' AND j.status = 'completed'
         AND p.status = 'spec_approved'
       LIMIT 1
-    \`, [designJobId, projectId]);
+    `, [designJobId, projectId]);
 
     if (!result.rows[0]) {
       await ctx.answerCallbackQuery({ text: 'التصميم غير متاح أو قديم.' });
