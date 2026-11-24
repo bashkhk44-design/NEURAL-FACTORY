@@ -89,7 +89,7 @@ test('configured owner authorizer denies staff replies until a staff registry ex
 });
 
 
-test('owner approval reaches custom workflow through privileged path despite contract-only runtime gate', async () => {
+test('owner approval remains blocked until custom engine passes runtime acceptance gate', async () => {
   const crypto = require('node:crypto');
   const { createProductEngineService } = require('../product-engine-service');
   const auth = createProductEngineTelegramAuthorizers({ adminId: '7001' });
@@ -182,7 +182,7 @@ test('owner approval reaches custom workflow through privileged path despite con
     authorizeActor: auth.authorizeActor
   });
 
-  const approved = await dispatcher.dispatch({
+  await assert.rejects(dispatcher.dispatch({
     from: { id: 7001 },
     chat: { id: 7001, type: 'private' }
   }, {
@@ -190,11 +190,8 @@ test('owner approval reaches custom workflow through privileged path despite con
     productKey: 'custom',
     action: 'approve_specification',
     payload: { requestId: '12' }
-  });
+  }), /not accepted for runtime execution/);
 
-  assert.equal(approved.status, 'spec_approved');
-  assert.equal(approved.result.approved, true);
-  assert.equal(approved.result.approvedBy, '7001');
-  assert.equal(calls.filter(call => call.kind === 'pool').length, 3);
-  assert.equal(calls.some(call => call.kind === 'client' && /INSERT INTO project_events/.test(call.sql)), true);
+  assert.equal(calls.filter(call => call.kind === 'pool').length, 2);
+  assert.equal(calls.some(call => call.kind === 'client'), false);
 });
