@@ -93,7 +93,7 @@ test('project staff grants are tenant-scoped, permission-scoped, revocable, and 
       context: { ...context, actor: { telegramUserId: '9999' } },
       telegramUserId: String(Number(staffTelegramUserId) + 1),
       permissions: ['support.reply']
-    }), /verified owner/);
+    }), /verified project owner/);
     await assert.rejects(staff.grantStaff({
       context, telegramUserId: String(Number(staffTelegramUserId) + 1),
       permissions: ['payments.success']
