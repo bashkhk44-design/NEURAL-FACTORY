@@ -14,9 +14,29 @@ async function claimNextBot(pool, workerId, leaseSeconds = DEFAULT_LEASE_SECONDS
       FROM telegram_bots b
       LEFT JOIN bot_runtime_status s ON s.bot_id = b.id
       WHERE b.active = TRUE
-        AND b.token_ciphertext IS NOT NULL
         AND b.update_transport = 'polling'
+        AND b.token_ciphertext IS NOT NULL
         AND ($2::bigint IS NULL OR b.id = $2::bigint)
+        AND EXISTS (
+          SELECT 1
+          FROM client_projects p
+          JOIN project_specs s
+            ON s.project_id = p.id AND s.status = 'approved'
+          JOIN project_release_candidates r
+            ON r.project_id = p.id
+           AND r.spec_version = s.version
+           AND r.status = 'approved'
+          JOIN project_deployment_authorizations a
+            ON a.release_id = r.id AND a.status = 'authorized'
+          WHERE p.id = b.project_id
+            AND p.client_id = b.client_id
+            AND p.status = 'spec_approved'
+            AND s.version = (
+              SELECT MAX(latest.version)
+              FROM project_specs latest
+              WHERE latest.project_id = p.id AND latest.status = 'approved'
+            )
+        )
         AND (
           s.bot_id IS NULL
           OR s.status IN ('unknown', 'stopped', 'error')
@@ -32,29 +52,22 @@ async function claimNextBot(pool, workerId, leaseSeconds = DEFAULT_LEASE_SECONDS
       return null;
     }
     const botId = String(candidate.rows[0].id);
-    const ownership = await client.query(`
+    const claimResult = await client.query(`
       INSERT INTO bot_runtime_status
-        (bot_id, status, worker_id, last_heartbeat_at, updated_at)
-      VALUES ($1, 'starting', $2, NOW(), NOW())
+        (bot_id, status, worker_id, last_heartbeat_at, lease_generation, updated_at)
+      VALUES ($1, 'starting', $2, NOW(), 1, NOW())
       ON CONFLICT (bot_id) DO UPDATE SET
         status = 'starting',
         worker_id = EXCLUDED.worker_id,
         last_heartbeat_at = NOW(),
         last_error_code = NULL,
         last_error_message = NULL,
+        lease_generation = bot_runtime_status.lease_generation + 1,
         updated_at = NOW()
-      WHERE bot_runtime_status.worker_id = EXCLUDED.worker_id
-        OR bot_runtime_status.status IN ('unknown', 'stopped', 'error')
-        OR bot_runtime_status.last_heartbeat_at IS NULL
-        OR bot_runtime_status.last_heartbeat_at < NOW() - ($3::int * INTERVAL '1 second')
-      RETURNING bot_id
-    `, [botId, workerId, leaseSeconds]);
-    if (!ownership.rowCount) {
-      await client.query('COMMIT');
-      return null;
-    }
+      RETURNING lease_generation
+    `, [botId, workerId]);
     await client.query('COMMIT');
-    return botId;
+    return { botId, leaseGeneration: claimResult.rows[0].lease_generation };
   } catch (error) {
     try { await client.query('ROLLBACK'); } catch (_) {}
     throw error;
@@ -75,7 +88,7 @@ function createCustomerBotWorker({
   logger = console
 }) {
   if (!pool || typeof pool.connect !== 'function') throw new TypeError('PostgreSQL pool is required');
-  if (!runtime || typeof runtime.startBotById !== 'function') throw new TypeError('Bot runtime is required');
+  if (!runtime || typeof runtime.startClaimedBot !== 'function') throw new TypeError('Fenced bot runtime is required');
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 100) throw new RangeError('capacity must be between 1 and 100');
   if (!Number.isInteger(leaseSeconds) || leaseSeconds < 30) throw new RangeError('leaseSeconds must be at least 30 seconds');
   if (!Number.isInteger(pollIntervalMs) || pollIntervalMs < 500) throw new RangeError('pollIntervalMs must be at least 500ms');
@@ -143,6 +156,9 @@ function createCustomerBotWorker({
     if (!command) return false;
     const botId = String(command.bot_id);
     let commandLeaseLost = false;
+    let commandStartAttempted = false;
+    let commandClaimedBotId = null;
+    let commandClaimedGeneration = null;
     let commandHeartbeatBusy = false;
     let commandHeartbeatPromise = Promise.resolve();
     const commandHeartbeatIntervalMs = Math.max(1000, Math.floor(leaseSeconds * 1000 / 3));
@@ -168,68 +184,123 @@ function createCustomerBotWorker({
       })();
     }, commandHeartbeatIntervalMs);
     if (typeof commandHeartbeat.unref === 'function') commandHeartbeat.unref();
-    const assertCommandLease = () => {
-      if (commandLeaseLost) throw new Error('Manager command lease was lost before completion');
-    };
+
+    async function assertCommandLease() {
+      if (commandLeaseLost) {
+        const error = new Error('Manager command lease was lost; refusing further bot actions');
+        error.code = 'MANAGER_COMMAND_LEASE_LOST';
+        throw error;
+      }
+      const ownership = await pool.query(
+        `SELECT id FROM bot_runtime_commands
+         WHERE id = $1 AND claimed_by = $2 AND status = 'processing'
+           AND claimed_at >= NOW() - ($3::int * INTERVAL '1 second')`,
+        [command.id, workerId, leaseSeconds]
+      );
+      if (!ownership.rowCount) {
+        commandLeaseLost = true;
+        const error = new Error('Manager command lease is no longer owned; refusing further bot actions');
+        error.code = 'MANAGER_COMMAND_LEASE_LOST';
+        throw error;
+      }
+    }
+
     try {
+      await assertCommandLease();
       if (command.action === 'stop' || command.action === 'restart') {
-        await runtime.stopBotById(botId);
-        assertCommandLease();
-        await pool.query(`
-          UPDATE bot_runtime_status
-          SET status = 'stopped', worker_id = NULL,
-              last_heartbeat_at = NOW(), updated_at = NOW()
+        const stopOwner = await pool.query(`
+          SELECT worker_id, lease_generation
+          FROM bot_runtime_status
           WHERE bot_id = $1
-            AND (worker_id = $2 OR worker_id = $3 OR last_heartbeat_at < NOW() - ($4::int * INTERVAL '1 second') OR worker_id IS NULL)
-        `, [botId, workerId, command.target_worker_id, leaseSeconds]);
-        assertCommandLease();
+        `, [botId]);
+        if (stopOwner.rowCount === 1) {
+          if (typeof runtime.stopBotByLease !== 'function') {
+            throw new Error('Lease-fenced stop operation is unavailable; refusing an unscoped stop');
+          }
+          const stopResult = await runtime.stopBotByLease(botId, stopOwner.rows[0].lease_generation);
+          if (stopResult?.skipped) {
+            throw new Error('Manager stop was not applied because the bot runtime lease changed: ' +
+              String(stopResult.reason || 'lease_not_current'));
+          }
+        }
+        await assertCommandLease();
+        if (stopOwner.rowCount === 1) {
+          const stopped = await pool.query(`
+            UPDATE bot_runtime_status
+            SET status = 'stopped', worker_id = NULL,
+                last_heartbeat_at = NOW(), updated_at = NOW()
+            WHERE bot_id = $1
+              AND worker_id IS NOT DISTINCT FROM $5
+              AND lease_generation = $6
+              AND (worker_id = $2 OR worker_id = $3
+                OR last_heartbeat_at < NOW() - ($4::int * INTERVAL '1 second')
+                OR worker_id IS NULL)
+          `, [botId, workerId, command.target_worker_id, leaseSeconds,
+            stopOwner.rows[0].worker_id, stopOwner.rows[0].lease_generation]);
+          if (stopped.rowCount !== 1) {
+            throw new Error('Manager stop was not applied because the runtime is still owned by another live worker or its lease changed');
+          }
+        }
       }
       if (command.action === 'start' || command.action === 'restart') {
-        const claimedBotId = await claimNextBot(pool, workerId, leaseSeconds, botId);
-        assertCommandLease();
-        if (claimedBotId) {
-          await runtime.startBotById(claimedBotId);
-          assertCommandLease();
+        await assertCommandLease();
+        const claim = await claimNextBot(pool, workerId, leaseSeconds, botId);
+        if (claim) {
+          const claimedBotId = claim.botId;
+          commandClaimedBotId = claimedBotId;
+          commandClaimedGeneration = claim.leaseGeneration;
+          await assertCommandLease();
+          commandStartAttempted = true;
+          await runtime.startClaimedBot(claimedBotId, claim.leaseGeneration, leaseSeconds);
+          await assertCommandLease();
           if (command.auto_remediation_attempt_id) {
             const deadline = Date.now() + botReadyTimeoutMs;
             let healthy = false;
             while (Date.now() < deadline) {
-              assertCommandLease();
+              await assertCommandLease();
               const statusResult = await pool.query(`
-                SELECT status, worker_id, last_heartbeat_at
+                SELECT status, worker_id, last_heartbeat_at, lease_generation
                 FROM bot_runtime_status
                 WHERE bot_id = $1
               `, [botId]);
-              assertCommandLease();
               const status = statusResult.rows[0];
               const heartbeatAt = status?.last_heartbeat_at
                 ? new Date(status.last_heartbeat_at).getTime()
                 : 0;
               healthy = status?.status === 'running' &&
                 status.worker_id === workerId &&
+                String(status.lease_generation) === String(commandClaimedGeneration) &&
                 heartbeatAt > 0 &&
                 Date.now() - heartbeatAt <= leaseSeconds * 1000;
               if (healthy) break;
               await new Promise(resolve => setTimeout(resolve, botReadyPollMs));
             }
             if (!healthy) {
-              try { await runtime.stopBotById(botId); } catch (_) {}
+              if (commandClaimedGeneration !== null && commandClaimedGeneration !== undefined) {
+                if (typeof runtime.stopBotByLease !== 'function') {
+                  throw new Error('Lease-fenced stop operation is unavailable; refusing an unscoped automatic-remediation stop');
+                }
+                await runtime.stopBotByLease(commandClaimedBotId, commandClaimedGeneration);
+              }
               throw new Error('Automatic restart did not reach a healthy running state before timeout');
             }
           }
         } else {
           const owner = await pool.query(
-            'SELECT worker_id, last_heartbeat_at FROM bot_runtime_status WHERE bot_id = $1',
+            'SELECT worker_id, last_heartbeat_at, lease_generation FROM bot_runtime_status WHERE bot_id = $1',
             [botId]
           );
-          assertCommandLease();
           const status = owner.rows[0];
           const ownedHere = status?.worker_id === workerId;
           const ownerFresh = status?.last_heartbeat_at &&
             Date.now() - new Date(status.last_heartbeat_at).getTime() < leaseSeconds * 1000;
           if (ownedHere && ownerFresh) {
-            await runtime.startBotById(botId);
-            assertCommandLease();
+            await assertCommandLease();
+            commandClaimedBotId = botId;
+            commandClaimedGeneration = status.lease_generation;
+            commandStartAttempted = true;
+            await runtime.startClaimedBot(botId, status.lease_generation, leaseSeconds);
+            await assertCommandLease();
           } else {
             throw new Error('تعذر حجز البوت بأمان؛ قد يكون عاملاً آخر يملكه حالياً.');
           }
@@ -237,44 +308,64 @@ function createCustomerBotWorker({
       }
       clearInterval(commandHeartbeat);
       await commandHeartbeatPromise;
-      assertCommandLease();
+      await assertCommandLease();
       const completed = await pool.query(`
-        UPDATE bot_runtime_commands
-        SET status = 'completed', processed_at = NOW(), error_message = NULL
-        WHERE id = $1 AND claimed_by = $2 AND status = 'processing'
-          AND claimed_at >= NOW() - ($3::int * INTERVAL '1 second')
-        RETURNING auto_remediation_attempt_id
-      `, [command.id, workerId, leaseSeconds]);
-      if (!completed.rowCount) throw new Error('Manager command lease was lost before completion');
-      if (completed.rows[0].auto_remediation_attempt_id) {
-        await pool.query(`
+        WITH completed_command AS (
+          UPDATE bot_runtime_commands
+          SET status = 'completed', processed_at = NOW(), error_message = NULL
+          WHERE id = $1 AND claimed_by = $2 AND status = 'processing'
+            AND claimed_at >= NOW() - ($3::int * INTERVAL '1 second')
+          RETURNING auto_remediation_attempt_id
+        ),
+        completed_attempt AS (
           UPDATE bot_auto_remediation_attempts
           SET status = 'succeeded', finished_at = NOW(), error_message = NULL
-          WHERE id = $1 AND status IN ('queued','processing')
-        `, [completed.rows[0].auto_remediation_attempt_id]);
-      }
+          WHERE id = (SELECT auto_remediation_attempt_id FROM completed_command)
+            AND status IN ('queued','processing')
+          RETURNING id
+        )
+        SELECT auto_remediation_attempt_id FROM completed_command
+      `, [command.id, workerId, leaseSeconds]);
+      if (!completed.rowCount) throw new Error('Manager command lease was lost before completion');
       logger.log('Processed manager command ' + command.action + ' for bot ' + botId);
     } catch (error) {
       clearInterval(commandHeartbeat);
       await commandHeartbeatPromise;
-      if (commandLeaseLost && (command.action === 'start' || command.action === 'restart')) {
-        try { await runtime.stopBotById(botId); }
-        catch (stopError) { logger.error('Could not stop bot after manager command lease loss ' + botId + ': ' + stopError.message); }
+      if (error.code === 'MANAGER_COMMAND_LEASE_LOST' && commandStartAttempted && commandClaimedBotId) {
+        try {
+          if (typeof runtime.stopBotByLease !== 'function') {
+            throw new Error('Lease-fenced stop operation is unavailable; refusing an unscoped stop');
+          }
+          await runtime.stopBotByLease(commandClaimedBotId, commandClaimedGeneration);
+        } catch (stopError) {
+          logger.error('Could not stop stale manager-started bot ' + commandClaimedBotId + ': ' + stopError.message);
+        }
+      } else if (error.code === 'MANAGER_COMMAND_LEASE_LOST' && commandClaimedBotId) {
+        await pool.query(`
+          UPDATE bot_runtime_status
+          SET status = 'stopped', worker_id = NULL,
+              last_heartbeat_at = NOW(), updated_at = NOW()
+          WHERE bot_id = $1 AND worker_id = $2 AND status = 'starting'
+            AND lease_generation = $3
+        `, [commandClaimedBotId, workerId, commandClaimedGeneration]);
       }
       const failed = await pool.query(`
-        UPDATE bot_runtime_commands
-        SET status = 'failed', processed_at = NOW(), error_message = $3
-        WHERE id = $1 AND claimed_by = $2 AND status = 'processing'
-          AND claimed_at >= NOW() - ($4::int * INTERVAL '1 second')
-        RETURNING auto_remediation_attempt_id
-      `, [command.id, workerId, String(error.message || error).slice(0, 1000), leaseSeconds]);
-      if (failed.rowCount && failed.rows[0].auto_remediation_attempt_id) {
-        await pool.query(`
+        WITH failed_command AS (
+          UPDATE bot_runtime_commands
+          SET status = 'failed', processed_at = NOW(), error_message = $3
+          WHERE id = $1 AND claimed_by = $2 AND status = 'processing'
+            AND claimed_at >= NOW() - ($4::int * INTERVAL '1 second')
+          RETURNING auto_remediation_attempt_id
+        ),
+        failed_attempt AS (
           UPDATE bot_auto_remediation_attempts
-          SET status = 'failed', finished_at = NOW(), error_message = $2
-          WHERE id = $1 AND status IN ('queued','processing')
-        `, [failed.rows[0].auto_remediation_attempt_id, String(error.message || error).slice(0, 1000)]);
-      }
+          SET status = 'failed', finished_at = NOW(), error_message = $3
+          WHERE id = (SELECT auto_remediation_attempt_id FROM failed_command)
+            AND status IN ('queued','processing')
+          RETURNING id
+        )
+        SELECT auto_remediation_attempt_id FROM failed_command
+      `, [command.id, workerId, String(error.message || error).slice(0, 1000), leaseSeconds]);
       if (failed.rowCount) logger.error('Manager command failed for bot ' + botId + ': ' + error.message);
       else logger.error('Manager command ' + command.id + ' was no longer owned by worker ' + workerId + '; stale result ignored');
     } finally {
@@ -290,10 +381,11 @@ function createCustomerBotWorker({
     const owned = snapshot.filter(item => item.status !== 'stopped' && item.status !== 'error' && item.status !== 'conflict' && item.status !== 'unauthorized').length;
     if (owned >= capacity) return false;
 
-    const botId = await claimNextBot(pool, workerId, leaseSeconds);
-    if (!botId) return false;
+    const claim = await claimNextBot(pool, workerId, leaseSeconds);
+    if (!claim) return false;
+    const { botId, leaseGeneration } = claim;
     try {
-      await runtime.startBotById(botId);
+      await runtime.startClaimedBot(botId, leaseGeneration, leaseSeconds);
       logger.log('Customer bot assigned to worker ' + workerId + ': ' + botId);
       return true;
     } catch (error) {
@@ -303,8 +395,8 @@ function createCustomerBotWorker({
             last_error_code = 'WORKER_START_FAILED',
             last_error_message = $3,
             last_heartbeat_at = NOW(), updated_at = NOW()
-        WHERE bot_id = $1 AND worker_id = $2
-      `, [botId, workerId, String(error.message || error).slice(0, 1000)]);
+        WHERE bot_id = $1 AND worker_id = $2 AND lease_generation = $4
+      `, [botId, workerId, String(error.message || error).slice(0, 1000), leaseGeneration]);
       logger.error('Could not start customer bot ' + botId + ': ' + error.message);
       return true;
     }
@@ -382,21 +474,15 @@ async function main() {
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000
   });
-  const workerId = (process.env.CUSTOMER_BOT_WORKER_ID
-    ? process.env.CUSTOMER_BOT_WORKER_ID + ':'
-    : '') + randomUUID();
+  const workerId = process.env.CUSTOMER_BOT_WORKER_ID || randomUUID();
   let worker = null;
-  const leaseSeconds = Number(process.env.CUSTOMER_BOT_LEASE_SECONDS || DEFAULT_LEASE_SECONDS);
   const runtime = createBotRuntime({
     pool,
     decryptToken,
     createCustomerBot,
     workerId,
-    requireLease: true,
-    leaseSeconds,
-    heartbeatIntervalMs: Math.max(1000, Math.floor(leaseSeconds * 1000 / 3)),
+    heartbeatIntervalMs: Math.max(1000, Math.floor(Number(process.env.CUSTOMER_BOT_LEASE_SECONDS || DEFAULT_LEASE_SECONDS) * 1000 / 3)),
     maxBots: Number(process.env.CUSTOMER_BOT_WORKER_CAPACITY || DEFAULT_CAPACITY),
-    onLeaseLost: botId => console.error('Customer bot lease lost; local bot stopped:', botId),
     onStatusPersistError: error => {
       console.error('WORKER LEASE HEARTBEAT LOST; stopping owned bots:', error.message);
       if (worker) void worker.stop();
@@ -408,7 +494,7 @@ async function main() {
     runtime,
     workerId,
     capacity: Number(process.env.CUSTOMER_BOT_WORKER_CAPACITY || DEFAULT_CAPACITY),
-    leaseSeconds,
+    leaseSeconds: Number(process.env.CUSTOMER_BOT_LEASE_SECONDS || DEFAULT_LEASE_SECONDS),
     pollIntervalMs: Number(process.env.CUSTOMER_BOT_WORKER_POLL_MS || 3000)
   });
   let stopping = false;
