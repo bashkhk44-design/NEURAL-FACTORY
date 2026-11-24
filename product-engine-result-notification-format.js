@@ -94,7 +94,7 @@ function formatProductEngineResultNotification({ result, record } = {}) {
     try {
       const parsed = new URL(checkoutUrl);
       if (parsed.protocol === 'https:' && parsed.hostname && !parsed.username && !parsed.password) {
-        message += '\\nرابط إتمام الدفع: ' + parsed.toString();
+        message += '\nرابط إتمام الدفع: ' + parsed.toString();
       }
     } catch (_) {}
   }
