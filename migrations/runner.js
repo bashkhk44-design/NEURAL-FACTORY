@@ -37,7 +37,7 @@ const APPROVED_MIGRATION_CHECKSUMS = Object.freeze({
   '20261125_deprecate_games_product.sql': '020e9e061e1c5ac0cb26034f19896a9f89b2d06a4357501fc788e056713d0cbd',
   '20261126_immutable_registry_definitions.sql': '4c144c8ccfd683d24e44e0b232c46e7835279ec9bb76a3ea6da22ffc6a0bfb5a',
   '20261124_project_ai_job_retry_cycles.sql': '8e026b495b75da7ce01bbedc8dd3289b1ac3ae5b654e9931e9ceea6f3d2b39cd',
-  '20261124_store_catalog_inventory.sql': '2eb2672f6d260853db3b01b776855c1859841e6955b3463e48ffbcd6864e5636'
+  '20261124_store_catalog_inventory.sql': 'a23a831d224a18a1f3580e579ff5e0aa5e663e7c64ab1efd15047dc882e8313a'
 });
 
 const APPROVED_MIGRATION_FILES = Object.freeze(Object.keys(APPROVED_MIGRATION_CHECKSUMS));
