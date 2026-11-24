@@ -32,7 +32,7 @@ function createConversationServerValueResolver({ pool } = {}) {
           ON b.id = $4 AND b.project_id = cart.project_id
          AND b.client_id = cart.client_id AND b.active = TRUE
         WHERE cart.project_id = $1 AND cart.client_id = $2
-          AND cart.telegram_user_id = $3
+          AND cart.telegram_user_id = $3 AND cart.bot_id = $4
         LIMIT 1
       `, [projectId, clientId, telegramUserId, botId]);
       const items = cart.rowCount ? cart.rows[0].items : [];
