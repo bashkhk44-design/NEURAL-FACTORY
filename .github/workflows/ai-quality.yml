@@ -8,6 +8,7 @@ on:
       - foundation/durable-queue-workers-v1
       - feat/runtime-health-monitor
       - 'factory-*'
+      - 'store-*'
       - feat/safe-auto-remediation
       - audit-hardening
       - cloudflare-ci-staging-branch
