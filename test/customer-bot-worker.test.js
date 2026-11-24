@@ -262,7 +262,7 @@ test('Store contextual payment resolver returns only a tenant-owned payable orde
   assert.deepEqual(values, { orderId: '77' });
   assert.deepEqual(calls[0].params, ['77', '8', '9', '10', '17', ['awaiting_payment']]);
   assert.match(calls[0].sql, /r\.record_type = 'store_order'/);
-  assert.match(calls[0].sql, /r\.status = 'awaiting_payment'/);
+  assert.match(calls[0].sql, /r\.status = ANY\(\$6::text\[\]\)/);
   assert.match(calls[0].sql, /r\.payload->>'customerTelegramUserId' = \$4/);
   assert.match(calls[0].sql, /b\.active = TRUE/);
 });
