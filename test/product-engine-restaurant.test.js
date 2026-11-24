@@ -49,18 +49,18 @@ test('restaurant quote expiry uses the injected workflow clock', async () => {
 });
 
 test('restaurant confirmation rejects a quote expired according to the injected clock', async () => {
-  const fixedNow = Date.parse('2026-11-24T10:00:00.000Z');
-  const futureQuote = { ...quote(), expiresAt: new Date(fixedNow + 60_000).toISOString() };
-  const { workflow } = fixture({ quoteOrder: async () => futureQuote }, () => fixedNow);
+  let now = Date.parse('2026-11-24T10:00:00.000Z');
+  const futureQuote = { ...quote(), expiresAt: new Date(now + 60_000).toISOString() };
+  const { workflow } = fixture({
+    quoteOrder: async () => futureQuote,
+    submitOrder: async () => ({ status: 'accepted' })
+  }, () => now);
   const { order } = await request(workflow);
-  const expiredWorkflow = fixture({}, () => fixedNow + 60_001).workflow;
-  // The second workflow has its own repository, so assert the quote expiry at creation
-  // boundary separately; confirmation uses the same injected clock as the quote validator.
   assert.equal(order.status, 'quoted');
-  assert.ok(Date.parse(order.result.quote.expiresAt) > fixedNow);
-  await assert.rejects(expiredWorkflow.handle({
+  now += 60_001;
+  await assert.rejects(workflow.handle({
     action: 'confirm_order', context, payload: { orderId: order.id, confirmed: true }
-  }), /not found in this project/);
+  }), /quote has expired/);
 });
 
 test('restaurant workflow fails closed without an approved adapter', async () => {
