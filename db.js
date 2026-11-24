@@ -199,26 +199,143 @@ async function verifyDatabaseSchema() {
   return true;
 }
 
-async function insertTelegramBot({ name, username, token }) {
+async function insertTelegramBot({ name, username, token, projectId }) {
+  if (!/^\d+$/.test(String(projectId || ''))) {
+    throw new TypeError('A valid approved project id is required to register a customer bot');
+  }
   const encrypted = encryptToken(token);
 
   const result = await pool.query(
     `INSERT INTO telegram_bots
       (name, username, active, token_ciphertext,
-       token_iv, token_auth_tag, token_fingerprint)
-     VALUES ($1, $2, TRUE, $3, $4, $5, $6)
-     RETURNING id, name, username, active, created_at`,
+       token_iv, token_auth_tag, token_fingerprint, client_id, project_id)
+     SELECT $1, $2, TRUE, $3, $4, $5, $6, p.client_id, p.id
+     FROM client_projects p
+     WHERE p.id = $7
+       AND p.status = 'spec_approved'
+       AND EXISTS (
+         SELECT 1 FROM project_specs s
+         WHERE s.project_id = p.id AND s.status = 'approved'
+       )
+       AND EXISTS (
+         SELECT 1
+         FROM project_specs s
+         JOIN project_release_candidates r
+           ON r.project_id = s.project_id
+          AND r.spec_version = s.version
+          AND r.status = 'approved'
+         JOIN project_deployment_authorizations a
+           ON a.release_id = r.id AND a.status = 'authorized'
+         WHERE s.project_id = p.id
+           AND s.status = 'approved'
+           AND s.version = (
+             SELECT MAX(latest.version)
+             FROM project_specs latest
+             WHERE latest.project_id = p.id AND latest.status = 'approved'
+           )
+       )
+     RETURNING id, name, username, active, client_id, project_id, created_at`,
     [
       name,
       username,
       encrypted.ciphertext,
       encrypted.iv,
       encrypted.authTag,
-      encrypted.fingerprint
+      encrypted.fingerprint,
+      String(projectId)
     ]
   );
 
+  if (!result.rowCount) {
+    throw new Error('Project is not eligible for bot registration: ownership, approved spec, approved release and deployment authorization are required');
+  }
   return result.rows[0];
+}
+
+
+async function assignTelegramBotToProject({ botId, projectId }) {
+  if (!/^\d+$/.test(String(botId || '')) || !/^\d+$/.test(String(projectId || ''))) {
+    throw new TypeError('Valid bot and approved project ids are required');
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const bot = await client.query(`
+      SELECT id, client_id, project_id, active, update_transport
+      FROM telegram_bots
+      WHERE id = $1
+      FOR UPDATE
+    `, [String(botId)]);
+    if (!bot.rowCount) throw new Error('Bot not found');
+
+    if (bot.rows[0].project_id !== null) {
+      if (String(bot.rows[0].project_id) === String(projectId)) {
+        await client.query('COMMIT');
+        return bot.rows[0];
+      }
+      throw new Error('Bot is already assigned to another project; reassignment requires a separate audited transfer');
+    }
+    if (bot.rows[0].client_id !== null) {
+      throw new Error('Bot has a partial ownership assignment and requires manual data repair');
+    }
+
+    const project = await client.query(`
+      SELECT p.id, p.client_id
+      FROM client_projects p
+      WHERE p.id = $1
+        AND p.status = 'spec_approved'
+        AND EXISTS (
+          SELECT 1 FROM project_specs s
+          WHERE s.project_id = p.id
+            AND s.status = 'approved'
+            AND s.version = (
+              SELECT MAX(latest.version)
+              FROM project_specs latest
+              WHERE latest.project_id = p.id AND latest.status = 'approved'
+            )
+        )
+        AND EXISTS (
+          SELECT 1
+          FROM project_specs s
+          JOIN project_release_candidates r
+            ON r.project_id = p.id
+           AND r.spec_version = s.version
+           AND r.status = 'approved'
+          JOIN project_deployment_authorizations a
+            ON a.release_id = r.id AND a.status = 'authorized'
+          WHERE s.project_id = p.id
+            AND s.status = 'approved'
+            AND s.version = (
+              SELECT MAX(latest.version)
+              FROM project_specs latest
+              WHERE latest.project_id = p.id AND latest.status = 'approved'
+            )
+        )
+      LIMIT 1
+      FOR UPDATE
+    `, [String(projectId)]);
+    if (!project.rowCount) {
+      throw new Error('Project is not eligible: latest approved specification, release and deployment authorization are required');
+    }
+
+    const updated = await client.query(`
+      UPDATE telegram_bots
+      SET client_id = $2, project_id = $3
+      WHERE id = $1 AND client_id IS NULL AND project_id IS NULL
+      RETURNING id, name, username, client_id, project_id, active, update_transport
+    `, [String(botId), project.rows[0].client_id, project.rows[0].id]);
+    if (!updated.rowCount) throw new Error('Bot ownership changed during assignment');
+
+    await client.query('COMMIT');
+    return updated.rows[0];
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 
@@ -398,6 +515,7 @@ module.exports = {
   initDatabase,
   verifyDatabaseSchema,
   insertTelegramBot,
+  assignTelegramBotToProject,
   getActiveTelegramBots,
   decryptToken,
   encryptSecret,
