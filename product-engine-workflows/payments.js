@@ -121,7 +121,7 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
       }
       try {
         const response = await adapter.createPayment({ context, paymentId: String(created.record.id),
-          amountMinor, currency, description, reference, idempotencyKey: 'payment_' + created.record.id });
+          amountMinor, currency, description, reference, idempotencyKey: 'payment_' + created.record.id,\n          metadata: { paymentId: String(created.record.id) } });
         if (!response || !['pending','requires_action'].includes(response.status)) {
           throw new Error('Payment provider returned an invalid creation status.');
         }
@@ -214,14 +214,29 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
       }
       const eventId = bounded(String(event.eventId || ''), 'Provider event ID', 180);
       const providerReference = bounded(String(event.providerReference || ''), 'Provider payment reference', 180);
+      const internalPaymentId = event.paymentId ?? event.metadata?.paymentId ?? null;
+      if (internalPaymentId !== null && !/^[1-9]\\d{0,18}$/.test(String(internalPaymentId))) {
+        throw new Error('Verified webhook internal payment ID is invalid.');
+      }
       validateMoney(event.amountMinor, event.currency);
-      const resolved = await resolveWebhookContext({ providerReference, event });
+      const resolved = await resolveWebhookContext({
+        providerReference,
+        paymentId: internalPaymentId === null ? null : String(internalPaymentId),
+        event
+      });
       const webhookContext = resolved?.context;
-      if (!webhookContext?.tenant || !webhookContext?.project || !/^\d+$/.test(String(resolved?.paymentId || ''))) {
+      if (!webhookContext?.tenant || !webhookContext?.project || !/^[1-9]\\d{0,18}$/.test(String(resolved?.paymentId || ''))) {
         throw new Error('Webhook tenant and payment context could not be verified.');
       }
+      if (internalPaymentId !== null && String(resolved.paymentId) !== String(internalPaymentId)) {
+        throw new Error('Webhook internal payment ID does not match the resolved tenant record.');
+      }
       const payment = await getPayment(webhookContext, resolved.paymentId);
-      if (payment.result?.providerReference !== providerReference) {
+      const storedProviderReference = payment.result?.providerReference || null;
+      const earlyWebhook = internalPaymentId !== null &&
+        String(payment.id) === String(internalPaymentId) &&
+        ['creating','provider_request_pending','creation_reconciliation_required','reconciliation_required'].includes(payment.status);
+      if (storedProviderReference !== providerReference && !earlyWebhook) {
         throw new Error('Payment provider reference was not found for the resolved tenant.');
       }
       if (payment.payload.amountMinor !== event.amountMinor || payment.payload.currency !== event.currency) {
@@ -291,7 +306,7 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
           recordId: String(payment.id),
           fromStatuses: ['pending','provider_request_pending','reconciliation_required'],
           toStatus: target,
-          result: { ...payment.result, providerEventId: eventId, providerStatus: target }
+          result: { ...payment.result, providerReference, providerEventId: eventId, providerStatus: target }
         });
       }
       if (transitions.length === 0) {
