@@ -30,7 +30,8 @@ function validateSlot(slot) {
   return { slotId: slot.slotId, startsAt: new Date(slot.startsAt).toISOString(),
     endsAt: new Date(slot.endsAt).toISOString(), currency: slot.currency, amountMinor: slot.amountMinor };
 }
-function createBookingWorkflow({ records, booking = null }) {
+function createBookingWorkflow({ records, booking = null, clock = () => Date.now() }) {
+  if (typeof clock !== 'function') throw new TypeError('A booking workflow clock is required.');
   if (!records || ['create','findByIdempotencyKey','get','transition'].some(k => typeof records[k] !== 'function')) {
     throw new TypeError('The shared product-engine records repository is required.');
   }
@@ -85,7 +86,7 @@ function createBookingWorkflow({ records, booking = null }) {
           boundedText(String(response.holdReference), 'Hold reference');
         const expiresAt = response.expiresAt == null ? null : String(response.expiresAt);
         if (response.status === 'held' && (!holdReference || !expiresAt ||
-            !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now())) {
+            !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= clock())) {
           throw new Error('Booking provider returned an invalid or expired hold.');
         }
         const status = response.status === 'held' ? 'held' :
@@ -104,7 +105,7 @@ function createBookingWorkflow({ records, booking = null }) {
       const record = await getReservation(context, payload.reservationId);
       if (record.status !== 'held') throw new Error('Only an active held reservation can be confirmed.');
       if (!record.result?.holdReference || !Number.isFinite(Date.parse(record.result.expiresAt)) ||
-          Date.parse(record.result.expiresAt) <= Date.now()) throw new Error('Reservation hold has expired.');
+          Date.parse(record.result.expiresAt) <= clock()) throw new Error('Reservation hold has expired.');
       await move(context, record, ['held'], 'confirming', record.result);
       try {
         const response = await adapter.confirmHold({ context, holdReference: record.result.holdReference,
