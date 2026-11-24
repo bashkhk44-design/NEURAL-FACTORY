@@ -28,10 +28,9 @@ const {
   startBotRuntime, stopBotRuntime, startBotById, stopBotById,
   getRunningBotCount, getBotRuntimeStatus,
   createProjectAiJob, getLatestCompletedProjectAiJob,
-  startProjectAiJobAttempt, completeProjectAiJobAttempt, failProjectAiJobAttempt,
   recoverInterruptedProjectAiJobs,
   getProjectApprovalState, approveProjectMilestone, buildConstructionPoints,
-  startIntakeBot, stopIntakeBot, sendProjectClarificationToClient, analyzeProject, designProject,
+  startIntakeBot, stopIntakeBot, sendProjectClarificationToClient,
   runProjectPipeline, getGeminiModel, getReleaseCandidate, decideRelease,
   authorizeDeployment, reviewDeploymentReadiness, formatDeploymentReadinessReview,
   enqueueDeploymentPreflight, getLatestDeploymentPreflightJob, formatDeploymentPreflightJob
