@@ -1,5 +1,6 @@
 'use strict';
 
+const MAX_TELEGRAM_ID = 9223372036854775807n;
 const STAFF_PERMISSIONS = Object.freeze([
   'support.reply',
   'services.manage',
