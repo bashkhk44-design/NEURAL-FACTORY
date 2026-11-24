@@ -214,6 +214,22 @@ test('checkout quote rejects inconsistent totals and does not create a payable q
   assert.equal([...rows.values()][0].status, 'quote_reconciliation_required');
 });
 
+test('Store order persistence includes the verified shopper identity and isolates idempotency keys', async () => {
+  const { workflow, calls } = fixture({ catalog: { quoteCart: async () => quote() } });
+  await createQuote(workflow, 'store-shopper-idem-001');
+  const created = calls.find(call => call.method === 'create');
+  assert.equal(created.input.payload.customerTelegramUserId, '777');
+  const otherCustomer = { ...context, actor: { telegramUserId: '778' } };
+  await assert.rejects(workflow.handle({
+    action: 'request_checkout_quote',
+    context: otherCustomer,
+    payload: {
+      items: [{ productId: 'shirt-blue', quantity: 2 }],
+      idempotencyKey: 'store-shopper-idem-001'
+    }
+  }), /Idempotency key was already used for a different request/);
+});
+
 test('Store orders are bound to the Telegram shopper and cannot be read or changed by another shopper', async () => {
   const { workflow } = fixture({ catalog: { quoteCart: async () => quote() } });
   const { order } = await createQuote(workflow, 'store-owner-scope-0001');
