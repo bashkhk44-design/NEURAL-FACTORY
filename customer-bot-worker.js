@@ -21,8 +21,8 @@ function createConversationServerValueResolver({ pool } = {}) {
 
     if (schema.productKey === 'store' && schema.action === 'request_checkout_quote' &&
         required.length === 1 && required[0].name === 'items') {
-      if (!/^\\d{1,20}$/.test(projectId) || !/^\\d{1,20}$/.test(clientId) ||
-          !/^\\d{1,20}$/.test(telegramUserId) || !/^\\d{1,20}$/.test(botId)) {
+      if (!/^\d{1,20}$/.test(projectId) || !/^\d{1,20}$/.test(clientId) ||
+          !/^\d{1,20}$/.test(telegramUserId) || !/^\d{1,20}$/.test(botId)) {
         throw new TypeError('Verified Store customer scope is required to load the cart');
       }
       const cart = await pool.query(`
