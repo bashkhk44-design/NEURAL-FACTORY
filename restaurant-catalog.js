@@ -195,6 +195,11 @@ function createRestaurantCatalog({ pool, records, authorizeOwner = null, clock =
     }
     const request = { items: cleanItems, fulfillment: cleanFulfillment, note: cleanNote };
     const requestHash = hash(request);
+    const order = await getOrderRecord({ context, orderId, idempotencyKey: key });
+    if (!['quoting', 'quote_reconciliation_required'].includes(order.status) ||
+        hash(order.payload) !== requestHash) {
+      throw new Error('Restaurant quote does not match its owned order record.');
+    }
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -258,6 +263,10 @@ function createRestaurantCatalog({ pool, records, authorizeOwner = null, clock =
     const tenant = tenantOf(context);
     const key = String(idempotencyKey || '');
     if (!KEY.test(key) || !/^\d+$/.test(String(orderId || ''))) throw new TypeError('Restaurant quote lookup identity is invalid.');
+    const order = await getOrderRecord({ context, orderId, idempotencyKey: key });
+    if (!['quoting', 'quote_reconciliation_required'].includes(order.status)) {
+      throw new Error('Restaurant quote lookup does not match an active quote order.');
+    }
     const result = await pool.query(`
       SELECT q.quote, q.expires_at
       FROM restaurant_order_quotes q
@@ -276,7 +285,7 @@ function createRestaurantCatalog({ pool, records, authorizeOwner = null, clock =
     const id = String(orderId || '');
     if (!/^\d+$/.test(id)) throw new TypeError('Restaurant order ID is invalid.');
     const result = await pool.query(`
-      SELECT r.id, r.idempotency_key, r.status
+      SELECT r.id, r.idempotency_key, r.status, r.payload
       FROM product_engine_records r
       JOIN clients c ON c.id = r.client_id
       WHERE r.id = $1 AND r.project_id = $2 AND r.client_id = $3
