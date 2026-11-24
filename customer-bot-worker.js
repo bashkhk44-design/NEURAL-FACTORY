@@ -23,8 +23,8 @@ function createConversationServerValueResolver({ pool } = {}) {
         required.length === 2 &&
         required.some(field => field.name === 'itemId') &&
         required.some(field => field.name === 'sourceId')) {
-      if (!/^\\d{1,20}$/.test(projectId) || !/^\\d{1,20}$/.test(clientId) ||
-          !/^\\d{1,20}$/.test(telegramUserId) || !/^\\d{1,20}$/.test(botId)) {
+      if (!/^\d{1,20}$/.test(projectId) || !/^\d{1,20}$/.test(clientId) ||
+          !/^\d{1,20}$/.test(telegramUserId) || !/^\d{1,20}$/.test(botId)) {
         throw new TypeError('Verified media customer scope is required');
       }
       const beforeDispatch = serverContext.phase === 'before_dispatch';
