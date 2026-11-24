@@ -153,7 +153,7 @@ function createCustomWorkflow({ records, pool = null, authorizeOwner = null, clo
     if (action === 'approve_specification') {
       if (typeof authorizeOwner !== 'function') throw new Error('Owner authorization is not configured; specification approval is disabled.');
       const actorId = String(context.actor?.telegramUserId || '');
-      if (!/^\\d+$/.test(actorId)) throw new Error('A verified owner identity is required for specification approval.');
+      if (!/^\d+$/.test(actorId)) throw new Error('A verified owner identity is required for specification approval.');
       const record = await getRequest(context, payload.requestId);
       if (!record.result?.specification || !/^[a-f0-9]{64}$/.test(record.result.specificationSha256 || '')) {
         throw new Error('A submitted, integrity-checked specification is required for approval.');
