@@ -51,7 +51,7 @@ test('native store catalog enforces tenant ownership, concurrent stock reservati
     const listed = await catalog.listProducts({ context, query: 'Native catalog' });
     assert.equal(listed.length, 1);
     assert.equal(listed[0].productId, productId);
-    assert.equal(listed[0].priceMinor, '275');
+    assert.equal(listed[0].priceMinor, 275);
     assert.equal(listed[0].inStock, true);
     assert.deepEqual(await catalog.listProducts({ context: otherTenant }), []);
     await assert.rejects(catalog.createProduct({
