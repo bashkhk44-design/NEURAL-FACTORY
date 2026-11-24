@@ -121,7 +121,8 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
       }
       try {
         const response = await adapter.createPayment({ context, paymentId: String(created.record.id),
-          amountMinor, currency, description, reference, idempotencyKey: 'payment_' + created.record.id,\n          metadata: { paymentId: String(created.record.id) } });
+          amountMinor, currency, description, reference, idempotencyKey: 'payment_' + created.record.id,
+          metadata: { paymentId: String(created.record.id) } });
         if (!response || !['pending','requires_action'].includes(response.status)) {
           throw new Error('Payment provider returned an invalid creation status.');
         }
