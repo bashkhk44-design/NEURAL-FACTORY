@@ -168,7 +168,7 @@ test('Telegram top-up catalog intake dispatches through the real PostgreSQL engi
     });
 
     await bot.handleUpdate(update(931000001, '/engine topups browse_offers'));
-    assert.equal(replies.at(-1), 'أرسل قيمة الحقل: query');
+    assert.equal(replies.at(-1), 'ما الذي تبحث عنه؟');
     await bot.handleUpdate(update(931000002, 'game'));
     assert.equal(replies.at(-1), 'تم تسجيل طلبك في طابور التنفيذ.');
 
