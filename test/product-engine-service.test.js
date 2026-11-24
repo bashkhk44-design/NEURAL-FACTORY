@@ -25,13 +25,13 @@ test('product engine service composes records, nine handlers and guarded dispatc
   assert.equal(typeof service.dispatchInternal, 'function');
   assert.equal(typeof service.records.create, 'function');
   assert.equal(service.engineReadiness.length, 9);
-  assert.ok(service.engineReadiness.filter(item => !['store', 'restaurant'].includes(item.productKey)).every(item => item.ready === false));
-  assert.equal(service.engineReadiness.find(item => item.productKey === 'store').ready, true);
+  assert.ok(service.engineReadiness.every(item => item.ready === false));
+  assert.equal(service.engineReadiness.find(item => item.productKey === 'store').adapterReadiness.ready, true);
   assert.equal(typeof service.storeCatalog.createProduct, 'function');
   assert.equal(typeof service.storeCatalog.adjustStock, 'function');
   assert.equal(typeof service.storeDashboard.getOverview, 'function');
   assert.equal(typeof service.storeDashboard.listOrders, 'function');
-  assert.equal(service.engineReadiness.find(item => item.productKey === 'restaurant').ready, true);
+  assert.equal(service.engineReadiness.find(item => item.productKey === 'restaurant').adapterReadiness.ready, true);
   assert.equal(typeof service.restaurantCatalog.createMenuItem, 'function');
   assert.equal(typeof service.restaurantCatalog.updateOrderStatus, 'function');
 
