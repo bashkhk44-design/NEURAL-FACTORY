@@ -84,10 +84,7 @@ function requirementsFromPayload(payload) {
   return normalizeRequirements(requirements);
 }
 
-function createCustomWorkflow({ records, pool, authorizeOwner = null, clock = () => Date.now() }) {
-  if (!pool || typeof pool.connect !== 'function' || typeof pool.query !== 'function') {
-    throw new TypeError('A PostgreSQL pool is required for atomic custom specification approval.');
-  }
+function createCustomWorkflow({ records, pool = null, authorizeOwner = null, clock = () => Date.now() }) {
   if (!records || ['create', 'findByIdempotencyKey', 'get', 'transition'].some(k => typeof records[k] !== 'function')) {
     throw new TypeError('The shared product-engine records repository is required.');
   }
@@ -172,6 +169,9 @@ function createCustomWorkflow({ records, pool, authorizeOwner = null, clock = ()
       if (digest !== record.result.specificationSha256) throw new Error('Specification integrity verification failed.');
       const allowed = await authorizeOwner({ context, actorTelegramUserId: actorId, projectId: String(context.project.id) });
       if (allowed !== true) throw new Error('Owner authorization failed.');
+      if (!pool || typeof pool.connect !== 'function' || typeof pool.query !== 'function') {
+        throw new Error('Atomic custom approval is unavailable because its PostgreSQL transaction pool is not configured.');
+      }
 
       const client = await pool.connect();
       try {
