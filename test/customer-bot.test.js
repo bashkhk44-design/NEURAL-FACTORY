@@ -45,7 +45,9 @@ test('customer bot exposes order confirmation, tracking, and cancellation comman
     command(name, handler) { commands.set(name, handler); return this; },
     catch() { return this; }
   };
-  registerCustomerBotHandlers(bot, { id: 17, name: 'Store Bot' });
+  registerCustomerBotHandlers(bot, { id: 17, name: 'Store Bot' }, {
+    productEngineTelegramRuntime: { conversations: {}, service: {} }
+  });
   for (const name of ['confirm', 'track', 'cancel-order']) {
     assert.equal(typeof commands.get(name), 'function');
   }
