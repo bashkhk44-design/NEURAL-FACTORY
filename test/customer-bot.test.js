@@ -22,7 +22,7 @@ test('shared customer bot factory registers start, help, and products commands',
   registerCustomerBotHandlers(bot, { id: 17, name: 'Test Activity' });
 
   assert.equal(typeof errorHandler, 'function');
-  assert.deepEqual([...handlers.keys()], ['start', 'help', 'products', 'engine', 'pay', 'cancel']);
+  assert.deepEqual([...handlers.keys()], ['start', 'help', 'products', 'engine', 'confirm', 'track', 'cancel-order', 'pay', 'cancel']);
 
   await handlers.get('start')({ reply: async text => replies.push(text) });
   await handlers.get('help')({ reply: async text => replies.push(text) });
@@ -35,6 +35,25 @@ test('shared customer bot factory registers start, help, and products commands',
   assert.match(replies[1], /\/products/);
   assert.match(replies[2], /قيد الإعداد/);
   assert.match(replies[2], /لن تظهر أي خدمة/);
+});
+
+test('customer bot exposes order confirmation, tracking, and cancellation commands', async () => {
+  const commands = new Map();
+  const bot = {
+    command(name, handler) { commands.set(name, handler); return this; },
+    catch() { return this; }
+  };
+  registerCustomerBotHandlers(bot, { id: 17, name: 'Store Bot' });
+  for (const name of ['confirm', 'track', 'cancel-order']) {
+    assert.equal(typeof commands.get(name), 'function');
+  }
+  const replies = [];
+  const ctx = { match: 'not-an-order', reply: async value => replies.push(value) };
+  await commands.get('confirm')(ctx);
+  await commands.get('track')(ctx);
+  await commands.get('cancel-order')(ctx);
+  assert.equal(replies.length, 3);
+  assert.ok(replies.every(value => /رقم الطلب الصحيح/.test(value)));
 });
 
 test('customer product menu exposes only implemented engines with no unresolved integrations', () => {
