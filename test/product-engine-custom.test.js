@@ -177,9 +177,9 @@ test('approval fails closed without owner authorization and verified actor ident
   await assert.rejects(authorized.workflow.handle({ action: 'approve_specification', context, payload: { requestId: second.request.id } }), /verified owner identity/);
 });
 
-test('only an authorized project owner can approve an intact specification', async () => {
+test('only an authorized project owner can approve an intact specification and atomically queue ANALYST', async () => {
   let calls = 0;
-  const { workflow } = fixture({ authorizeOwner: async ({ projectId, actorTelegramUserId }) => {
+  const { workflow, state } = fixture({ authorizeOwner: async ({ projectId, actorTelegramUserId }) => {
     calls++;
     return projectId === '41' && actorTelegramUserId === '9001';
   } });
@@ -189,7 +189,14 @@ test('only an authorized project owner can approve an intact specification', asy
     context: { ...context, actor: { telegramUserId: '9001' } }, payload: { requestId: request.id } });
   assert.equal(approved.status, 'spec_approved');
   assert.equal(approved.result.approvedBy, '9001');
-  assert.equal(calls, 1);
+  assert.equal(approved.result.platformSpecVersion, 1);
+  assert.equal(approved.result.analystJobId, '500');
+  assert.deepEqual(state(), { projectStatus: 'spec_approved', specVersion: 1, specInserted: true, jobInserted: true });
+  const replay = await workflow.handle({ action: 'approve_specification',
+    context: { ...context, actor: { telegramUserId: '9001' } }, payload: { requestId: request.id } });
+  assert.equal(replay.replayed, true);
+  assert.equal(replay.result.analystJobId, '500');
+  assert.equal(calls, 2);
 });
 
 test('custom engine exposes no generated-code execution or deployment action', async () => {
