@@ -29,19 +29,22 @@ function createProductEngineWorkflowHandlers({
     throw new TypeError('Product-engine adapters must be an object.');
   }
 
+  const paymentsWorkflow = createPaymentsWorkflow({
+    records,
+    provider: adapters.payments || null,
+    resolveWebhookContext: adapters.resolvePaymentWebhookContext || null
+  });
   const workflows = {
     media: createMediaWorkflow({ records, media: adapters.media || null, clock }),
     topups: createTopupsWorkflow({ records, provider: adapters.topups || null }),
-    store: createStoreWorkflow({ records, catalog: adapters.store || null, clock }),
+    store: createStoreWorkflow({
+      records, catalog: adapters.store || null, payments: paymentsWorkflow, clock
+    }),
     restaurant: createRestaurantWorkflow({ records, restaurant: adapters.restaurant || null }),
     booking: createBookingWorkflow({ records, booking: adapters.booking || null }),
     services: createServicesWorkflow({ records, services: adapters.services || null }),
     support: createSupportWorkflow({ records, authorizeStaff }),
-    payments: createPaymentsWorkflow({
-      records,
-      provider: adapters.payments || null,
-      resolveWebhookContext: adapters.resolvePaymentWebhookContext || null
-    }),
+    payments: paymentsWorkflow,
     custom: createCustomWorkflow({ records, authorizeOwner })
   };
 
