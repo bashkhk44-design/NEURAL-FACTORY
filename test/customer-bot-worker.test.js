@@ -364,3 +364,100 @@ test('Store contextual payment resolver rejects malformed IDs and unsupported re
   }), /No trusted resolver/);
   assert.equal(queries, 0);
 });
+
+
+test('media access resolver derives item and source references from the tenant-scoped catalog', async () => {
+  const { createConversationServerValueResolver } = require('../customer-bot-worker');
+  const calls = [];
+  const resolver = createConversationServerValueResolver({
+    pool: {
+      async query(sql, params) {
+        calls.push({ sql, params });
+        return { rowCount: 1, rows: [{ itemId: 'media_42', sourceId: 'source_7' }] };
+      }
+    }
+  });
+  const scope = { botId: '17', projectId: '8', clientId: '9', telegramUserId: '10' };
+  const schema = {
+    productKey: 'media', action: 'request_access',
+    fields: [
+      { name: 'itemId', source: 'server', required: true },
+      { name: 'sourceId', source: 'server', required: true }
+    ]
+  };
+
+  assert.deepEqual(await resolver({
+    scope, schema, serverContext: { itemId: 'media_42' }
+  }), { itemId: 'media_42', sourceId: 'source_7' });
+  assert.deepEqual(calls[0].params, ['8', '9', 'media_42', '17', null, null]);
+  assert.match(calls[0].sql, /JOIN media_sources s/);
+  assert.match(calls[0].sql, /JOIN telegram_bots b/);
+  assert.match(calls[0].sql, /b\.active = TRUE/);
+  assert.match(calls[0].sql, /s\.status = 'approved'/);
+  assert.match(calls[0].sql, /\$6 = ANY\(s\.allowed_territories\)/);
+});
+
+test('media access resolver revalidates the same server-issued item and source against the selected territory before dispatch', async () => {
+  const { createConversationServerValueResolver } = require('../customer-bot-worker');
+  const calls = [];
+  const resolver = createConversationServerValueResolver({
+    pool: {
+      async query(sql, params) {
+        calls.push(params);
+        return { rowCount: 1, rows: [{ itemId: 'media_42', sourceId: 'source_7' }] };
+      }
+    }
+  });
+  const scope = { botId: '17', projectId: '8', clientId: '9', telegramUserId: '10' };
+  const schema = {
+    productKey: 'media', action: 'request_access',
+    fields: [
+      { name: 'itemId', source: 'server', required: true },
+      { name: 'sourceId', source: 'server', required: true }
+    ]
+  };
+  const initial = await resolver({ scope, schema, serverContext: { itemId: 'media_42' } });
+  const current = await resolver({
+    scope, schema, answers: { territory: 'TR' },
+    serverContext: { phase: 'before_dispatch', previousServerValues: initial }
+  });
+  assert.deepEqual(current, initial);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1], ['8', '9', 'media_42', '17', 'source_7', 'TR']);
+});
+
+test('media access resolver fails closed for unapproved, cross-project, changed-source, or unsupported selections', async () => {
+  const { createConversationServerValueResolver } = require('../customer-bot-worker');
+  let queries = 0;
+  const resolver = createConversationServerValueResolver({
+    pool: { async query() { queries += 1; return { rowCount: 0, rows: [] }; } }
+  });
+  const scope = { botId: '17', projectId: '8', clientId: '9', telegramUserId: '10' };
+  const schema = {
+    productKey: 'media', action: 'request_access',
+    fields: [
+      { name: 'itemId', source: 'server', required: true },
+      { name: 'sourceId', source: 'server', required: true }
+    ]
+  };
+  await assert.rejects(resolver({
+    scope, schema, serverContext: { itemId: 'media_42' }
+  }), /unavailable, outside approved rights, or belongs to another project/);
+  await assert.rejects(resolver({
+    scope, schema, answers: { territory: 'TR' },
+    serverContext: {
+      phase: 'before_dispatch',
+      previousServerValues: { itemId: 'media_42', sourceId: 'source_other' }
+    }
+  }), /unavailable, outside approved rights, or belongs to another project/);
+  await assert.rejects(resolver({
+    scope, schema, serverContext: { itemId: 'https://attacker.invalid/item' }
+  }), /valid selected media item and territory/);
+  await assert.rejects(resolver({
+    scope, schema: {
+      productKey: 'media', action: 'request_access',
+      fields: [{ name: 'sourceId', source: 'server', required: true }]
+    }, serverContext: { itemId: 'media_42' }
+  }), /No trusted resolver/);
+  assert.equal(queries, 2);
+});
