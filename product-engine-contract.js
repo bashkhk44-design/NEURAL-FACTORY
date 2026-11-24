@@ -29,7 +29,8 @@ function defineProductEngine(definition) {
     privilegedActions = [],
     internalActions = [],
     requiredIntegrations,
-    safetyRules
+    safetyRules,
+    acceptanceEvidence = []
   } = definition;
 
   if (!KEY.test(productKey || '')) throw new TypeError('Invalid product key.');
@@ -63,14 +64,26 @@ function defineProductEngine(definition) {
     throw new TypeError('Customer, privileged, and internal actions must be disjoint.');
   }
 
-  if (definition.implementationStatus !== 'contract_only') {
-    throw new TypeError('Engines remain contract_only until runtime acceptance tests pass.');
+  if (!['contract_only', 'implemented'].includes(definition.implementationStatus)) {
+    throw new TypeError('Engine implementation status must be contract_only or implemented.');
+  }
+  if (!Array.isArray(acceptanceEvidence) ||
+      acceptanceEvidence.some(item => typeof item !== 'string' || !/^[a-z0-9][a-z0-9._:-]{2,127}$/.test(item)) ||
+      new Set(acceptanceEvidence).size !== acceptanceEvidence.length) {
+    throw new TypeError('Engine acceptance evidence must be a unique list of stable test identifiers.');
+  }
+  if (definition.implementationStatus === 'implemented' && acceptanceEvidence.length === 0) {
+    throw new TypeError('An implemented engine requires explicit runtime acceptance test evidence.');
+  }
+  if (definition.implementationStatus === 'contract_only' && acceptanceEvidence.length > 0) {
+    throw new TypeError('Contract-only engines cannot claim runtime acceptance evidence.');
   }
 
   return Object.freeze({
     productKey,
     displayName,
-    implementationStatus: 'contract_only',
+    implementationStatus: definition.implementationStatus,
+    acceptanceEvidence: Object.freeze([...acceptanceEvidence]),
     customerFlows: Object.freeze([...customerFlows]),
     customerActions: cleanCustomerActions,
     privilegedActions: cleanPrivilegedActions,
