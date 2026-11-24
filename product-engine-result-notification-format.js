@@ -201,7 +201,7 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
           (item?.inStock === true ? ' — متوفر' : ' — غير متوفر حالياً');
       });
       message = 'المنتجات المتاحة في متجرك:' + '\n' + lines.join('\n');
-      if (result.length > items.length) message += '\\nتم عرض أول ' + items.length + ' منتجات فقط.';
+      if (result.length > items.length) message += '\nتم عرض أول ' + items.length + ' منتجات فقط.';
     }
   }
 
