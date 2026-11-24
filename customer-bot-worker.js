@@ -5,6 +5,57 @@ const { randomUUID } = require('node:crypto');
 const DEFAULT_CAPACITY = 25;
 const DEFAULT_LEASE_SECONDS = 90;
 
+function createConversationServerValueResolver({ pool } = {}) {
+  if (!pool || typeof pool.query !== 'function') {
+    throw new TypeError('A PostgreSQL query interface is required for conversation references');
+  }
+  return async ({ scope, schema, serverContext = {} } = {}) => {
+    const required = (schema?.fields || [])
+      .filter(field => field.source === 'server' && field.required !== false);
+    if (!required.length) return {};
+
+    if (schema.productKey !== 'store' || schema.action !== 'create_payment' ||
+        required.length !== 1 || required[0].name !== 'orderId') {
+      throw new Error('No trusted resolver is configured for required references: ' +
+        required.map(field => field.name).join(', '));
+    }
+
+    const projectId = String(scope?.projectId || '');
+    const clientId = String(scope?.clientId || '');
+    const telegramUserId = String(scope?.telegramUserId || '');
+    const botId = String(scope?.botId || '');
+    const requestedOrderId = String(serverContext.orderId || '');
+    if (!/^\\d{1,20}$/.test(projectId) || !/^\\d{1,20}$/.test(clientId) ||
+        !/^\\d{1,20}$/.test(telegramUserId) || !/^\\d{1,20}$/.test(botId) ||
+        !/^\\d{1,20}$/.test(requestedOrderId)) {
+      throw new TypeError('A valid Store order reference and verified tenant scope are required');
+    }
+
+    const found = await pool.query(`
+      SELECT r.id
+      FROM product_engine_records r
+      JOIN clients c ON c.id = r.client_id
+      JOIN telegram_bots b
+        ON b.id = $5
+       AND b.project_id = r.project_id
+       AND b.client_id = r.client_id
+       AND b.active = TRUE
+      WHERE r.id = $1
+        AND r.project_id = $2
+        AND r.client_id = $3
+        AND r.product_key = 'store'
+        AND r.record_type = 'store_order'
+        AND r.status = 'awaiting_payment'
+        AND c.telegram_user_id = $4
+      LIMIT 1
+    `, [requestedOrderId, projectId, clientId, telegramUserId, botId]);
+    if (!found.rowCount) {
+      throw new Error('Store order is not payable or does not belong to this customer bot and tenant');
+    }
+    return { orderId: String(found.rows[0].id) };
+  };
+}
+
 async function claimNextBot(pool, workerId, leaseSeconds = DEFAULT_LEASE_SECONDS, requestedBotId = null) {
   const client = await pool.connect();
   try {
@@ -499,16 +550,7 @@ async function main() {
     pool,
     adminId: process.env.ADMIN_TELEGRAM_ID,
     decryptBotToken: decryptToken,
-    resolveConversationServerValues: async ({ scope, schema }) => {
-      // Server references must be resolved by trusted DB-backed adapters.
-      // Until a resolver exists for a reference type, fail closed.
-      const required = schema.fields.filter(field => field.source === 'server' && field.required !== false);
-      if (required.length) {
-        throw new Error('No trusted resolver is configured for required references: ' +
-          required.map(field => field.name).join(', '));
-      }
-      return {};
-    }
+    resolveConversationServerValues: createConversationServerValueResolver({ pool })
   });
   const conversationOutboxWorker = productEngineTelegramRuntime.createConversationOutboxWorker({
     workerId: 'conversation-outbox:' + workerId,
@@ -570,4 +612,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { claimNextBot, createCustomerBotWorker, main };
+module.exports = { claimNextBot, createCustomerBotWorker, createConversationServerValueResolver, main };
