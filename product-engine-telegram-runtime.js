@@ -46,6 +46,8 @@ function createProductEngineTelegramRuntime({
   pool,
   adminId,
   adapters = {},
+  localProviders = null,
+  allowLocalSimulation = false,
   clock = () => Date.now(),
   resolveConversationServerValues = async () => ({}),
   decryptBotToken = null
@@ -62,6 +64,8 @@ function createProductEngineTelegramRuntime({
   const service = createProductEngineService({
     pool,
     adapters,
+    localProviders,
+    allowLocalSimulation,
     authorizeOwner: authorizers.authorizeOwner,
     authorizeStaff: authorizers.authorizeStaff,
     clock
