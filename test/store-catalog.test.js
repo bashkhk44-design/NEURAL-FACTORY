@@ -92,3 +92,35 @@ test('store cart validation rejects duplicates and malformed idempotency before 
   }), /idempotency key/);
   assert.equal(pool.calls.length, 0);
 });
+
+test('owner product listing includes inactive inventory only within the verified project', async () => {
+  const calls = [];
+  const pool = {
+    async query(sql, params) {
+      calls.push({ sql, params });
+      if (sql.includes('SELECT p.id')) return { rowCount: 1, rows: [{ id: '41' }] };
+      if (sql.includes('FROM store_products') && sql.includes('ORDER BY updated_at')) {
+        return { rowCount: 1, rows: [{
+          productId: 'hidden-item', title: 'Hidden item', description: '',
+          priceMinor: '1200', currency: 'TRY', availableQuantity: '0',
+          isActive: false, createdAt: '2026-11-24T00:00:00Z',
+          updatedAt: '2026-11-24T01:00:00Z'
+        }] };
+      }
+      throw new Error('Unexpected admin catalog query');
+    },
+    async connect() { throw new Error('Unexpected transaction connection'); }
+  };
+  const catalog = createStoreCatalog({
+    pool,
+    authorizeOwner: async ({ actorTelegramUserId, projectId }) =>
+      actorTelegramUserId === '9001' && projectId === '41'
+  });
+  const products = await catalog.listAdminProducts({ context, limit: 10 });
+  assert.equal(products.length, 1);
+  assert.equal(products[0].isActive, false);
+  assert.equal(products[0].availableQuantity, 0);
+  assert.deepEqual(calls[0].params, ['41', '9', '7001']);
+  assert.deepEqual(calls[1].params, ['41', '9', 10]);
+  assert.doesNotMatch(calls[1].sql, /is_active = TRUE/);
+});
