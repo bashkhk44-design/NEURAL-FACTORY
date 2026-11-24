@@ -22,7 +22,7 @@ test('shared customer bot factory registers start, help, and products commands',
   registerCustomerBotHandlers(bot, { id: 17, name: 'Test Activity' });
 
   assert.equal(typeof errorHandler, 'function');
-  assert.deepEqual([...handlers.keys()], ['start', 'help', 'products', 'engine', 'confirm', 'track', 'cancel-order', 'pay', 'cancel']);
+  assert.deepEqual([...handlers.keys()], ['start', 'help', 'products', 'engine', 'media-access', 'confirm', 'track', 'cancel-order', 'pay', 'cancel']);
 
   await handlers.get('start')({ reply: async text => replies.push(text) });
   await handlers.get('help')({ reply: async text => replies.push(text) });
@@ -359,6 +359,60 @@ test('customer pay command rejects malformed order IDs before starting a convers
     update: { update_id: 911 },
     from: { id: 10 },
     chat: { id: 10, type: 'private' },
+    reply: async value => replies.push(value)
+  });
+  assert.equal(started, false);
+  assert.match(replies[0], /الصيغة/);
+});
+
+
+test('customer media access command is registered but remains blocked while media engine is not ready', async () => {
+  const commands = new Map();
+  let started = false;
+  const bot = {
+    command(name, handler) { commands.set(name, handler); return this; },
+    on() { return this; },
+    catch() { return this; }
+  };
+  registerCustomerBotHandlers(bot, {
+    id: 17, project_id: 8, client_id: 9, name: 'Media Bot'
+  }, {
+    productEngineTelegramRuntime: {
+      conversations: { async start() { started = true; } },
+      service: { engineReadiness: [{ productKey: 'media', ready: true, missing: [] }] }
+    }
+  });
+  const replies = [];
+  const ctx = {
+    match: 'media_42',
+    update: { update_id: 920, message: { text: '/media-access media_42' } },
+    from: { id: 10 }, chat: { id: 10, type: 'private' },
+    reply: async value => replies.push(value)
+  };
+  await commands.get('media-access')(ctx);
+  assert.equal(started, false);
+  assert.match(replies[0], /غير جاهز/);
+});
+
+test('customer media access command rejects arbitrary references before resolver startup', async () => {
+  const commands = new Map();
+  let started = false;
+  const bot = {
+    command(name, handler) { commands.set(name, handler); return this; },
+    on() { return this; },
+    catch() { return this; }
+  };
+  registerCustomerBotHandlers(bot, { id: 17, project_id: 8, client_id: 9, name: 'Media Bot' }, {
+    productEngineTelegramRuntime: {
+      conversations: { async start() { started = true; } },
+      service: { engineReadiness: [] }
+    }
+  });
+  const replies = [];
+  await commands.get('media-access')({
+    match: 'https://attacker.invalid/item',
+    update: { update_id: 921 },
+    from: { id: 10 }, chat: { id: 10, type: 'private' },
     reply: async value => replies.push(value)
   });
   assert.equal(started, false);
