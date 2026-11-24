@@ -31,6 +31,9 @@ test('creates a durable clarification request only for the current approved spec
   const { pool, calls } = createPool((sql) => {
     if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rowCount: 0, rows: [] };
     if (sql.startsWith('SELECT id FROM clients')) return { rowCount: 1, rows: [{ id: 9 }] };
+    if (sql.startsWith('SELECT p.id AS project_id,') && sql.includes('source_spec_version')) {
+      return { rowCount: 0, rows: [] };
+    }
     if (sql.includes('FROM client_projects p')) return { rowCount: 1, rows: [{ id: 31, telegram_user_id: '9001', version: 5 }] };
     if (sql.includes("metadata->>'status' = 'pending'")) return { rowCount: 0, rows: [] };
     if (sql.startsWith('INSERT INTO client_conversations')) return { rowCount: 1, rows: [{ id: 81 }] };
@@ -49,6 +52,9 @@ test('does not create a second pending question for the same spec version', asyn
   const { pool, calls } = createPool((sql) => {
     if (sql === 'BEGIN' || sql === 'ROLLBACK') return { rowCount: 0, rows: [] };
     if (sql.startsWith('SELECT id FROM clients')) return { rowCount: 1, rows: [{ id: 9 }] };
+    if (sql.startsWith('SELECT p.id AS project_id,') && sql.includes('source_spec_version')) {
+      return { rowCount: 0, rows: [] };
+    }
     if (sql.includes('FROM client_projects p')) return { rowCount: 1, rows: [{ id: 31, telegram_user_id: '9001', version: 5 }] };
     if (sql.includes("metadata->>'status' = 'pending'")) return { rowCount: 1, rows: [{
       id: 82, project_id: 31, metadata: { spec_version: 5 }
@@ -66,6 +72,9 @@ test('allows only one pending clarification across all projects of a client', as
   const { pool, calls } = createPool((sql) => {
     if (sql === 'BEGIN' || sql === 'ROLLBACK') return { rowCount: 0, rows: [] };
     if (sql.startsWith('SELECT id FROM clients')) return { rowCount: 1, rows: [{ id: 9 }] };
+    if (sql.startsWith('SELECT p.id AS project_id,') && sql.includes('source_spec_version')) {
+      return { rowCount: 0, rows: [] };
+    }
     if (sql.includes('FROM client_projects p')) return { rowCount: 1, rows: [{ id: 31, client_id: 9, telegram_user_id: '9001', version: 5 }] };
     if (sql.includes('FROM client_conversations m')) return { rowCount: 1, rows: [{
       id: 90, project_id: 44, metadata: { spec_version: 3 }
@@ -83,6 +92,9 @@ test('refuses a stale clarification request before creating a pending message', 
   const { pool, calls } = createPool((sql) => {
     if (sql === 'BEGIN' || sql === 'ROLLBACK') return { rowCount: 0, rows: [] };
     if (sql.startsWith('SELECT id FROM clients')) return { rowCount: 1, rows: [{ id: 9 }] };
+    if (sql.startsWith('SELECT p.id AS project_id,') && sql.includes('source_spec_version')) {
+      return { rowCount: 0, rows: [] };
+    }
     if (sql.includes('FROM client_projects p')) return { rowCount: 1, rows: [{ id: 31, telegram_user_id: '9001', version: 6 }] };
     throw new Error('Unexpected SQL: ' + sql);
   });
@@ -155,6 +167,9 @@ test('stores a client answer and creates the next approved spec version atomical
   const { pool, calls } = createPool((sql) => {
     if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rowCount: 0, rows: [] };
     if (sql.startsWith('SELECT id FROM clients')) return { rowCount: 1, rows: [{ id: 9 }] };
+    if (sql.startsWith('SELECT p.id AS project_id,') && sql.includes('source_spec_version')) {
+      return { rowCount: 0, rows: [] };
+    }
     if (sql.includes('JOIN LATERAL') && sql.includes('request_metadata')) return { rowCount: 1, rows: [{
       id: 31, version: 5, spec: { description: 'متجر' }, request_id: 81,
       request_question: 'هل يوجد توصيل؟',
@@ -189,6 +204,9 @@ test('rejects an answer when its pending question belongs to an older spec versi
   const { pool, calls } = createPool((sql) => {
     if (sql === 'BEGIN' || sql === 'ROLLBACK') return { rowCount: 0, rows: [] };
     if (sql.startsWith('SELECT id FROM clients')) return { rowCount: 1, rows: [{ id: 9 }] };
+    if (sql.startsWith('SELECT p.id AS project_id,') && sql.includes('source_spec_version')) {
+      return { rowCount: 0, rows: [] };
+    }
     if (sql.includes('JOIN LATERAL') && sql.includes('request_metadata')) return { rowCount: 1, rows: [{
       id: 31, version: 6, spec: { description: 'متجر' }, request_id: 81,
       request_question: 'هل يوجد توصيل؟',
