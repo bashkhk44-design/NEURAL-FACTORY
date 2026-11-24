@@ -182,6 +182,8 @@ jobs:
         run: node --test test/product-engine-media-telegram-acceptance.integration.test.js
       - name: Exercise real Telegram manual payment request through engine service and PostgreSQL outbox
         run: node --test test/product-engine-payments-telegram-acceptance.integration.test.js
+      - name: Exercise real Telegram custom requirements intake through engine service and PostgreSQL outbox
+        run: node --test test/product-engine-custom-telegram-intake.integration.test.js
       - name: Exercise real Telegram support intake through engine service and PostgreSQL outbox
         run: node --test test/product-engine-support-telegram-acceptance.integration.test.js
       - name: Exercise real Telegram top-up catalog intake through engine service and PostgreSQL outbox
