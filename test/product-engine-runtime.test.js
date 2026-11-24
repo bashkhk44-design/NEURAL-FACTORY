@@ -269,7 +269,7 @@ test('internal dispatch remains disabled when engine readiness or payload valida
       productKey: 'store', implementationStatus: 'contract_only',
       displayName: 'Store', customerFlows: ['browse'],
       customerActions: ['browse_products'], internalActions: ['process_event'],
-      requiredIntegrations: [], adapterReadiness: { ready: true, missing: [] }
+      requiredIntegrations: ['verified_internal_dispatch'], unresolvedIntegrations: [], adapterReadiness: { ready: true, missing: [] }
     }],
     handlers: { store: async () => true }
   });
