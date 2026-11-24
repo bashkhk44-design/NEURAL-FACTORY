@@ -142,6 +142,17 @@ test('formats an empty Store cart explicitly', () => {
   assert.match(formatted.payload.message, /سلتك فارغة/);
 });
 
+test('quoted Store order notification directs the same customer to confirm the order', () => {
+  const formatted = formatProductEngineResultNotification({
+    result: { created: true, order: { id: '88', status: 'quoted' } },
+    event: { productKey: 'store', action: 'request_checkout_quote' },
+    record
+  });
+  assert.equal(formatted.payload.status, 'needs_customer_action');
+  assert.match(formatted.payload.message, /رقم الطلب: 88/);
+  assert.match(formatted.payload.message, /\\/confirm 88/);
+});
+
 test('awaiting-payment Store order notification includes the scoped customer payment command', () => {
   const formatted = formatProductEngineResultNotification({
     result: {
