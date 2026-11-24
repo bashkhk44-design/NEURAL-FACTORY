@@ -85,10 +85,20 @@ function createCustomerBotWorker({
   pollIntervalMs = 3000,
   botReadyTimeoutMs = 30000,
   botReadyPollMs = 1000,
-  logger = console
+  logger = console,
+  conversationOutboxWorker = null,
+  resultNotificationWorker = null
 }) {
   if (!pool || typeof pool.connect !== 'function') throw new TypeError('PostgreSQL pool is required');
   if (!runtime || typeof runtime.startClaimedBot !== 'function') throw new TypeError('Fenced bot runtime is required');
+  if (conversationOutboxWorker !== null &&
+      (!conversationOutboxWorker || typeof conversationOutboxWorker.processBatch !== 'function')) {
+    throw new TypeError('Conversation outbox worker must expose processBatch()');
+  }
+  if (resultNotificationWorker !== null &&
+      (!resultNotificationWorker || typeof resultNotificationWorker.processBatch !== 'function')) {
+    throw new TypeError('Result notification worker must expose processBatch()');
+  }
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 100) throw new RangeError('capacity must be between 1 and 100');
   if (!Number.isInteger(leaseSeconds) || leaseSeconds < 30) throw new RangeError('leaseSeconds must be at least 30 seconds');
   if (!Number.isInteger(pollIntervalMs) || pollIntervalMs < 500) throw new RangeError('pollIntervalMs must be at least 500ms');
@@ -376,7 +386,15 @@ function createCustomerBotWorker({
   }
 
   async function runOnce() {
-    if (await processNextCommand()) return true;
+    const commandProcessed = await processNextCommand();
+    const outboxBatch = conversationOutboxWorker
+      ? await conversationOutboxWorker.processBatch()
+      : null;
+    const notificationBatch = resultNotificationWorker
+      ? await resultNotificationWorker.processBatch()
+      : null;
+    if (commandProcessed || Number(outboxBatch?.claimed || 0) > 0 ||
+        Number(notificationBatch?.claimed || 0) > 0) return true;
     const snapshot = runtime.getRuntimeSnapshot();
     const owned = snapshot.filter(item => item.status !== 'stopped' && item.status !== 'error' && item.status !== 'conflict' && item.status !== 'unauthorized').length;
     if (owned >= capacity) return false;
@@ -476,6 +494,32 @@ async function main() {
   });
   const workerId = process.env.CUSTOMER_BOT_WORKER_ID || randomUUID();
   let worker = null;
+  const { createProductEngineTelegramRuntime } = require('./product-engine-telegram-runtime');
+  const productEngineTelegramRuntime = createProductEngineTelegramRuntime({
+    pool,
+    adminId: process.env.ADMIN_TELEGRAM_ID,
+    decryptBotToken: decryptToken,
+    resolveConversationServerValues: async ({ scope, schema }) => {
+      // Server references must be resolved by trusted DB-backed adapters.
+      // Until a resolver exists for a reference type, fail closed.
+      const required = schema.fields.filter(field => field.source === 'server' && field.required !== false);
+      if (required.length) {
+        throw new Error('No trusted resolver is configured for required references: ' +
+          required.map(field => field.name).join(', '));
+      }
+      return {};
+    }
+  });
+  const conversationOutboxWorker = productEngineTelegramRuntime.createConversationOutboxWorker({
+    workerId: 'conversation-outbox:' + workerId,
+    batchSize: Number(process.env.PRODUCT_ENGINE_OUTBOX_BATCH_SIZE || 5),
+    leaseSeconds: Number(process.env.PRODUCT_ENGINE_OUTBOX_LEASE_SECONDS || 60)
+  });
+  const resultNotificationWorker = productEngineTelegramRuntime.createResultNotificationWorker({
+    workerId: 'result-notification:' + workerId,
+    batchSize: Number(process.env.PRODUCT_ENGINE_NOTIFICATION_BATCH_SIZE || 10),
+    leaseSeconds: Number(process.env.PRODUCT_ENGINE_NOTIFICATION_LEASE_SECONDS || 60)
+  });
   const runtime = createBotRuntime({
     pool,
     decryptToken,
@@ -483,6 +527,7 @@ async function main() {
     workerId,
     heartbeatIntervalMs: Math.max(1000, Math.floor(Number(process.env.CUSTOMER_BOT_LEASE_SECONDS || DEFAULT_LEASE_SECONDS) * 1000 / 3)),
     maxBots: Number(process.env.CUSTOMER_BOT_WORKER_CAPACITY || DEFAULT_CAPACITY),
+    productEngineTelegramRuntime,
     onStatusPersistError: error => {
       console.error('WORKER LEASE HEARTBEAT LOST; stopping owned bots:', error.message);
       if (worker) void worker.stop();
@@ -495,7 +540,9 @@ async function main() {
     workerId,
     capacity: Number(process.env.CUSTOMER_BOT_WORKER_CAPACITY || DEFAULT_CAPACITY),
     leaseSeconds: Number(process.env.CUSTOMER_BOT_LEASE_SECONDS || DEFAULT_LEASE_SECONDS),
-    pollIntervalMs: Number(process.env.CUSTOMER_BOT_WORKER_POLL_MS || 3000)
+    pollIntervalMs: Number(process.env.CUSTOMER_BOT_WORKER_POLL_MS || 3000),
+    conversationOutboxWorker,
+    resultNotificationWorker
   });
   let stopping = false;
   const shutdown = async signal => {
