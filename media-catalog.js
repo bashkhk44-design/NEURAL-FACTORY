@@ -162,7 +162,7 @@ function createMediaCatalog({ pool, authorizeOwner = null, clock = () => Date.no
     if (!/^[A-Z]{2}$/.test(country)) throw new TypeError('A valid ISO alpha-2 territory is required.');
     const needle = String(query || '').trim().slice(0, 120);
     const boundedLimit = Number.isInteger(limit) ? Math.max(1, Math.min(50, limit)) : 50;
-    const result = await pool.query(`
+    const result = await pool.query(\`
       SELECT a.item_code AS "itemId", a.title, a.kind, a.summary,
         a.source_code AS "sourceId", a.access_type AS "accessType",
         s.name AS "sourceName", s.status AS "sourceStatus",
@@ -183,23 +183,9 @@ function createMediaCatalog({ pool, authorizeOwner = null, clock = () => Date.no
         AND ($7::text = '' OR a.title ILIKE $8 OR a.summary ILIKE $8)
       ORDER BY a.title ASC, a.item_code ASC
       LIMIT $9
-    `, [tenant.projectId, tenant.clientId, tenant.telegramUserId,
+    \`, [tenant.projectId, tenant.clientId, tenant.telegramUserId,
       new Date(clock()).toISOString(), RIGHTS_BASES, country, needle,
-      '%' + needle.replace(/[\\%_]/g, '\\      FROM media_assets a
-      JOIN media_sources s
-        ON s.project_id = a.project_id AND s.client_id = a.client_id
-        AND s.source_code = a.source_code
-      WHERE a.project_id = $1 AND a.client_id = $2
-        AND a.is_active = TRUE AND a.expires_at > $3
-        AND s.status = 'approved' AND s.rights_basis = ANY($4::text[])
-        AND $5 = ANY(s.allowed_territories)
-        AND (s.valid_from IS NULL OR s.valid_from <= $3)
-        AND (s.valid_until IS NULL OR s.valid_until > $3)
-        AND ($6::text = '' OR a.title ILIKE $7 OR a.summary ILIKE $7)
-      ORDER BY a.title ASC, a.item_code ASC
-      LIMIT $8
-    `, [tenant.projectId, tenant.clientId, new Date(clock()).toISOString(),
-      RIGHTS_BASES, country, needle, '%' + needle.replace(/[\\%_]/g, '\\$&') + '%', boundedLimit]);') + '%', boundedLimit]);
+      '%' + needle.replace(/[\\%_]/g, '\\$&') + '%', boundedLimit]);
     return result.rows.map(row => ({
       itemId: row.itemId, title: row.title, kind: row.kind, summary: row.summary,
       sourceId: row.sourceId, accessType: row.accessType,
