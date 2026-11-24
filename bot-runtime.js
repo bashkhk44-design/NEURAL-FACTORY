@@ -8,6 +8,7 @@ function createBotRuntime({
   pool,
   decryptToken,
   createCustomerBot,
+  productEngineTelegramRuntime = null,
   logger = console,
   maxBots = DEFAULT_MAX_BOTS,
   heartbeatIntervalMs = 30000,
@@ -246,7 +247,7 @@ function createBotRuntime({
         const startedAt = Date.now();
         try {
           await assertRuntimeLease(state);
-          state.bot = createCustomerBot(record, token);
+          state.bot = createCustomerBot(record, token, { productEngineTelegramRuntime });
           await assertRuntimeLease(state);
           setStatus(state, 'starting');
           await state.bot.start({
