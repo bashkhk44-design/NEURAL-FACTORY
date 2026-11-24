@@ -213,6 +213,134 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
     `, [tenant.projectId, tenant.clientId, cleanQuery, tenant.telegramUserId]);
     return result.rows.map(row => ({ ...row, priceMinor: Number(row.priceMinor) }));
   }
+  function normalizeCartItems(value) {
+    if (!Array.isArray(value) || value.length > MAX_ITEMS) {
+      throw new TypeError('Stored store cart is invalid.');
+    }
+    const seen = new Set();
+    return value.map(item => {
+      const productId = String(item?.productId || '');
+      const quantity = Number(item?.quantity);
+      if (!CODE.test(productId) || seen.has(productId) ||
+          !Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+        throw new TypeError('Stored store cart contains an invalid item.');
+      }
+      seen.add(productId);
+      return { productId, quantity };
+    });
+  }
+
+  async function getCart({ context } = {}) {
+    const tenant = tenantOf(context);
+    const result = await pool.query(`
+      SELECT cart.items, cart.revision, cart.updated_at
+      FROM store_customer_carts cart
+      JOIN clients c ON c.id = cart.client_id
+      WHERE cart.project_id = $1 AND cart.client_id = $2
+        AND cart.telegram_user_id = $3 AND c.telegram_user_id = $3
+      LIMIT 1
+    `, [tenant.projectId, tenant.clientId, tenant.telegramUserId]);
+    if (!result.rowCount) return { items: [], revision: 0, updatedAt: null };
+    return {
+      items: normalizeCartItems(result.rows[0].items),
+      revision: Number(result.rows[0].revision),
+      updatedAt: result.rows[0].updated_at
+    };
+  }
+
+  async function setCartItem({ context, productId, quantity } = {}) {
+    const tenant = tenantOf(context);
+    const code = String(productId || '');
+    if (!CODE.test(code) || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+      throw new TypeError('Store cart item is invalid.');
+    }
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const product = await client.query(`
+        SELECT product_code
+        FROM store_products
+        WHERE project_id = $1 AND client_id = $2
+          AND product_code = $3 AND is_active = TRUE
+      `, [tenant.projectId, tenant.clientId, code]);
+      if (!product.rowCount) throw new Error('Store product is unavailable in this customer project.');
+      await client.query(`
+        INSERT INTO store_customer_carts (project_id, client_id, telegram_user_id, items)
+        VALUES ($1, $2, $3, '[]'::jsonb)
+        ON CONFLICT (project_id, client_id, telegram_user_id) DO NOTHING
+      `, [tenant.projectId, tenant.clientId, tenant.telegramUserId]);
+      const current = await client.query(`
+        SELECT items, revision
+        FROM store_customer_carts
+        WHERE project_id = $1 AND client_id = $2 AND telegram_user_id = $3
+        FOR UPDATE
+      `, [tenant.projectId, tenant.clientId, tenant.telegramUserId]);
+      if (current.rowCount !== 1) throw new Error('Customer cart could not be locked.');
+      const items = normalizeCartItems(current.rows[0].items);
+      const index = items.findIndex(item => item.productId === code);
+      if (index >= 0) items[index] = { productId: code, quantity };
+      else {
+        if (items.length >= MAX_ITEMS) throw new RangeError('Store cart cannot contain more than 20 products.');
+        items.push({ productId: code, quantity });
+      }
+      const updated = await client.query(`
+        UPDATE store_customer_carts
+        SET items = $4::jsonb, revision = revision + 1, updated_at = NOW()
+        WHERE project_id = $1 AND client_id = $2 AND telegram_user_id = $3
+        RETURNING items, revision, updated_at
+      `, [tenant.projectId, tenant.clientId, tenant.telegramUserId, JSON.stringify(items)]);
+      await client.query('COMMIT');
+      return {
+        items: normalizeCartItems(updated.rows[0].items),
+        revision: Number(updated.rows[0].revision),
+        updatedAt: updated.rows[0].updated_at
+      };
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function removeCartItem({ context, productId } = {}) {
+    const tenant = tenantOf(context);
+    const code = String(productId || '');
+    if (!CODE.test(code)) throw new TypeError('Store cart product ID is invalid.');
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const current = await client.query(`
+        SELECT items
+        FROM store_customer_carts
+        WHERE project_id = $1 AND client_id = $2 AND telegram_user_id = $3
+        FOR UPDATE
+      `, [tenant.projectId, tenant.clientId, tenant.telegramUserId]);
+      if (!current.rowCount) {
+        await client.query('COMMIT');
+        return { items: [], revision: 0, updatedAt: null };
+      }
+      const items = normalizeCartItems(current.rows[0].items).filter(item => item.productId !== code);
+      const updated = await client.query(`
+        UPDATE store_customer_carts
+        SET items = $4::jsonb, revision = revision + 1, updated_at = NOW()
+        WHERE project_id = $1 AND client_id = $2 AND telegram_user_id = $3
+        RETURNING items, revision, updated_at
+      `, [tenant.projectId, tenant.clientId, tenant.telegramUserId, JSON.stringify(items)]);
+      await client.query('COMMIT');
+      return {
+        items: normalizeCartItems(updated.rows[0].items),
+        revision: Number(updated.rows[0].revision),
+        updatedAt: updated.rows[0].updated_at
+      };
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async function quoteCart({ context, items, idempotencyKey } = {}) {
     const tenant = tenantOf(context);
     const cleanItems = validateItems(items);
@@ -465,7 +593,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
   }
 
   return Object.freeze({
-    createProduct, updateProduct, adjustStock, listProducts, quoteCart,
+    createProduct, updateProduct, adjustStock, listProducts, getCart, setCartItem, removeCartItem, quoteCart,
     getQuoteStatus, reserveStock, releaseStock, getReservationStatus, getReleaseStatus
   });
 }
