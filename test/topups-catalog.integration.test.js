@@ -103,6 +103,21 @@ test('native top-up catalog preserves quote snapshots and requires real evidence
       context: otherContext, idempotencyKey, providerReference: submitted.result.providerReference
     })).status, 'pending');
 
+    const operationsMessages = [];
+    const manualOperations = createProductEngineManualOperationsTelegram({
+      pool,
+      service: { topupsCatalog: catalog, manualPaymentCatalog: {} },
+      isAdmin: async () => true,
+      logger: { error() {} }
+    });
+    await manualOperations.showPending({
+      from: { id: Number(ownerTelegramUserId) },
+      async reply(message) { operationsMessages.push(message); }
+    });
+    assert.match(operationsMessages[0], /game-account-7788/);
+    assert.match(operationsMessages[0], /القيمة المعتمدة: 1000 TRY/);
+    assert.match(operationsMessages[0], new RegExp('/topup-complete ' + projectId + ' ' + quoted.order.id));
+
     await assert.rejects(catalog.transitionTopupWorkItem({
       context: { ...context, actor: { telegramUserId: '9999' } },
       requestId: String(quoted.order.id), status: 'fulfilled',
@@ -134,6 +149,13 @@ test('native top-up catalog preserves quote snapshots and requires real evidence
       payload: { orderId: String(quoted.order.id), confirmed: true }
     });
     assert.equal(refundRequested.status, 'refund_pending');
+    const refundQueueMessages = [];
+    await manualOperations.showPending({
+      from: { id: Number(ownerTelegramUserId) },
+      async reply(message) { refundQueueMessages.push(message); }
+    });
+    assert.match(refundQueueMessages[0], /طلبات استرداد الشحن/);
+    assert.match(refundQueueMessages[0], new RegExp('/topup-refund-complete ' + projectId + ' ' + quoted.order.id));
     const refundKey = 'refund_' + String(quoted.order.id);
     assert.equal((await catalog.getRefundStatus({
       context, idempotencyKey: refundKey,
