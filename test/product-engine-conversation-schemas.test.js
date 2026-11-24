@@ -189,3 +189,11 @@ test('validates and normalizes server-issued values before a conversation can pe
     items: [{ productId: 'sku-1', quantity: '2' }]
   }), { items: [{ productId: 'sku-1', quantity: 2 }] });
 });
+
+test('Store payment action accepts only a server-issued order reference', () => {
+  const schema = getConversationActionSchema('store', 'create_payment');
+  assert.equal(schema.visibility, 'contextual');
+  assert.deepEqual(validateConversationServerValues(schema, { orderId: '77' }), { orderId: '77' });
+  assert.throws(() => validateConversationServerValues(schema, {}), /Missing server-issued orderId/);
+  assert.throws(() => validateConversationServerValues(schema, { orderId: '77', amountMinor: 1 }), /Unexpected server-managed/);
+});
