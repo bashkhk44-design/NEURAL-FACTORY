@@ -11,7 +11,7 @@ const {
   inspectAllProductEngineDependencies
 } = require('../product-engine-adapter-contracts');
 
-const records = Object.fromEntries(REQUIRED_RECORD_METHODS.map(name => [name, async () => ({})]));
+const records = Object.fromEntries([...REQUIRED_RECORD_METHODS, 'transitionMany'].map(name => [name, async () => ({})]));
 const adapters = {
   media: { searchCatalog() {}, resolveAuthorizedAsset() {} },
   topups: {
@@ -99,4 +99,14 @@ test('adapter manifest stays in parity with every workflow adapter call site', (
     if (contract.authorizers?.includes('authorizeStaff')) assert.match(source, /authorizeStaff/);
     if (contract.authorizers?.includes('authorizeOwner')) assert.match(source, /authorizeOwner/);
   }
+});
+
+test('Store and Payments require atomic record transitions while unrelated engines do not', () => {
+  const nonAtomicRecords = { ...records, transitionMany: undefined };
+  const store = inspectProductEngineDependencies({ productKey: 'store', adapters, records: nonAtomicRecords });
+  const payments = inspectProductEngineDependencies({ productKey: 'payments', adapters, records: nonAtomicRecords });
+  const media = inspectProductEngineDependencies({ productKey: 'media', adapters, records: nonAtomicRecords });
+  assert.deepEqual(store.missing, ['records.transitionMany']);
+  assert.deepEqual(payments.missing, ['records.transitionMany']);
+  assert.equal(media.ready, true);
 });
