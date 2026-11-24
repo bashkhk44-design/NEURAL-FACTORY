@@ -117,6 +117,27 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
     } catch (_) {}
   }
 
+  if (event?.productKey === 'media' && event.action === 'search_catalog') {
+    const items = Array.isArray(result) ? result.slice(0, 10) : [];
+    outcome = 'succeeded';
+    if (!items.length) {
+      message = 'لم نعثر على عناصر متاحة ضمن حقوق الاستخدام المعتمدة لهذه المنطقة.';
+    } else {
+      const lines = items.map(item => {
+        const title = String(item?.title || 'عنصر وسائط').slice(0, 120);
+        const kind = String(item?.kind || 'other').slice(0, 24);
+        const itemId = String(item?.itemId || '').slice(0, 100);
+        const sourceName = String(item?.sourceName || '').slice(0, 80);
+        return '• ' + title + ' (' + kind + ')' +
+          (sourceName ? ' — المصدر: ' + sourceName : '') +
+          (itemId ? ' — الرمز: ' + itemId : '');
+      });
+      message = 'نتائج البحث المتاحة وفق حقوق الاستخدام:';
+      if (lines.length) message += '\\n' + lines.join('\\n');
+      if (result.length > items.length) message += '\\nتم عرض أول ' + items.length + ' نتائج فقط.';
+    }
+  }
+
   if (event?.productKey === 'store' && event.action === 'view_cart') {
     const items = Array.isArray(result?.items) ? result.items : [];
     outcome = 'succeeded';
