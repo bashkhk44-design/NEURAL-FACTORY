@@ -31,7 +31,7 @@ function validateCheckoutUrl(value) {
   try { parsed = new URL(raw); }
   catch { throw new Error('Provider checkout URL must be a valid HTTPS URL.'); }
   if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) {
-    throw new Error('Provider checkout URL must be a valid HTTPS URL without embedded credentials.');
+    throw new Error('Provider checkout URL must use HTTPS and cannot include embedded credentials.');
   }
   return parsed.toString();
 }
