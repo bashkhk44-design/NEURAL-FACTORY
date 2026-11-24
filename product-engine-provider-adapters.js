@@ -1,6 +1,6 @@
 'use strict';
 
-const { createHmac, timingSafeEqual } = require('node:crypto');
+const { createHmac, createHash, timingSafeEqual } = require('node:crypto');
 
 const LOCAL_MODE = 'local_simulation';
 const QUOTE_TTL_MS = 5 * 60 * 1000;
@@ -66,6 +66,11 @@ function createLocalMediaAdapter({ assets = [], clock = () => Date.now() } = {})
   });
 }
 
+function tenantQuoteKey(context, idempotencyKey) {
+  const tenant = requireContext(context);
+  return [tenant.projectId, tenant.clientId, String(idempotencyKey)].join(':');
+}
+
 function createLocalTopupsAdapter({ offers = [], clock = () => Date.now() } = {}) {
   if (!Array.isArray(offers) || typeof clock !== 'function') throw new TypeError('Top-up offers and clock are invalid.');
   const quotes = new Map();
@@ -88,7 +93,7 @@ function createLocalTopupsAdapter({ offers = [], clock = () => Date.now() } = {}
         offerId, title: String(offer.title || offerId), amountMinor, currency: offer.currency,
         expiresAt: new Date(clock() + QUOTE_TTL_MS).toISOString()
       };
-      quotes.set(String(idempotencyKey), quote);
+      quotes.set(tenantQuoteKey(context, idempotencyKey), quote);
       return quote;
     },
     async submit({ context, order, idempotencyKey }) {
@@ -97,7 +102,7 @@ function createLocalTopupsAdapter({ offers = [], clock = () => Date.now() } = {}
     },
     async getQuoteStatus({ context, idempotencyKey }) {
       requireContext(context);
-      const quote = quotes.get(String(idempotencyKey));
+      const quote = quotes.get(tenantQuoteKey(context, idempotencyKey));
       return quote ? { status: 'quoted', quote } : { status: 'not_found' };
     },
     async getRefundStatus({ context }) { requireContext(context); return { status: 'pending', providerReference: null }; },
@@ -114,6 +119,14 @@ function createLocalBookingAdapter({ slots = [], clock = () => Date.now() } = {}
     const tenant = requireContext(context);
     return [tenant.projectId, tenant.clientId, serviceId, slotId].join(':');
   }
+  function tenantIdempotencyKey(context, key) {
+    const tenant = requireContext(context);
+    return [tenant.projectId, tenant.clientId, String(key)].join(':');
+  }
+  function ownsHold(context, hold) {
+    const tenant = requireContext(context);
+    return Boolean(hold && hold.slotKey.startsWith(tenant.projectId + ':' + tenant.clientId + ':'));
+  }
   function expire() {
     for (const [key, hold] of holds) if (hold.expiresAt <= clock() && hold.status === 'held') hold.status = 'expired';
   }
@@ -129,25 +142,26 @@ function createLocalBookingAdapter({ slots = [], clock = () => Date.now() } = {}
     },
     async reserveSlot({ context, serviceId, slotId, idempotencyKey }) {
       const key = scope(context, serviceId, slotId);
-      const prior = idempotency.get(String(idempotencyKey));
+      const scopedIdempotencyKey = tenantIdempotencyKey(context, idempotencyKey);
+      const prior = idempotency.get(scopedIdempotencyKey);
       if (prior) return { status: prior.status, holdReference: prior.holdReference, expiresAt: prior.expiresAt };
       expire();
       if (!slots.some(slot => slot.serviceId === serviceId && slot.slotId === slotId) ||
           [...holds.values()].some(hold => hold.slotKey === key && ['held', 'confirmed'].includes(hold.status))) {
         return { status: 'unavailable' };
       }
-      const holdReference = 'local-hold-' + String(idempotencyKey).slice(0, 100);
+      const holdReference = 'local-hold-' + createHash('sha256').update(scopedIdempotencyKey).digest('hex').slice(0, 32);
       const expiresAt = clock() + HOLD_TTL_MS;
       const hold = { slotKey: key, holdReference, expiresAt, status: 'held', bookingReference: null };
       holds.set(holdReference, hold);
-      idempotency.set(String(idempotencyKey), hold);
+      idempotency.set(scopedIdempotencyKey, hold);
       return { status: 'held', holdReference, expiresAt: new Date(expiresAt).toISOString() };
     },
     async confirmHold({ context, holdReference }) {
       requireContext(context);
       expire();
       const hold = holds.get(String(holdReference));
-      if (!hold || hold.status !== 'held') return { status: 'rejected' };
+      if (!ownsHold(context, hold) || hold.status !== 'held') return { status: 'rejected' };
       hold.status = 'confirmed';
       hold.bookingReference = 'local-booking-' + holdReference.slice(-100);
       return { status: 'confirmed', bookingReference: hold.bookingReference };
@@ -156,15 +170,15 @@ function createLocalBookingAdapter({ slots = [], clock = () => Date.now() } = {}
       requireContext(context);
       expire();
       const hold = holds.get(String(holdReference || '')) ||
-        [...holds.values()].find(item => item.bookingReference === bookingReference);
-      if (!hold) return { status: 'not_found' };
+        [...holds.values()].find(item => item.bookingReference === bookingReference && ownsHold(context, item));
+      if (!ownsHold(context, hold)) return { status: 'not_found' };
       return { status: hold.status, bookingReference: hold.bookingReference };
     },
     async cancelReservation({ context, holdReference, bookingReference }) {
       requireContext(context);
       const hold = holds.get(String(holdReference || '')) ||
-        [...holds.values()].find(item => item.bookingReference === bookingReference);
-      if (!hold || !['held', 'confirmed'].includes(hold.status)) return { status: 'rejected' };
+        [...holds.values()].find(item => item.bookingReference === bookingReference && ownsHold(context, item));
+      if (!ownsHold(context, hold) || !['held', 'confirmed'].includes(hold.status)) return { status: 'rejected' };
       hold.status = 'cancelled';
       return { status: 'cancelled' };
     }
