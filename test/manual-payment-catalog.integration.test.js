@@ -10,6 +10,7 @@ test('manual Payments adapter never fabricates success and atomically settles pa
   const { createProductEngineRecords } = require('../product-engine-records');
   const { createManualPaymentCatalog } = require('../manual-payment-catalog');
   const { createPaymentsWorkflow } = require('../product-engine-workflows/payments');
+  const { createProductEngineManualOperationsTelegram } = require('../product-engine-manual-operations-telegram');
   const suffix = String(Date.now()) + String(Math.floor(Math.random() * 100000));
   const ownerTelegramUserId = String(780000000000 + Math.floor(Math.random() * 10000000000));
   let clientId;
