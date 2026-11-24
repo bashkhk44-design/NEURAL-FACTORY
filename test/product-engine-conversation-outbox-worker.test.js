@@ -14,6 +14,7 @@ function makeRecord(overrides = {}) {
     bot_id: '3',
     project_id: '2',
     client_id: '1',
+    client_telegram_user_id: '80001',
     telegram_user_id: '90001',
     event_type: 'product_engine.dispatch',
     dedupe_key: 'outbox-key-0001',
@@ -97,7 +98,8 @@ test('outbox worker dispatches with database-owned tenant scope and completes un
   assert.equal(result.delivered, 1);
   assert.equal(result.retried, 0);
   assert.deepEqual(dispatched[0], {
-    clientTelegramUserId: '90001',
+    clientTelegramUserId: '80001',
+    actorTelegramUserId: '90001',
     projectId: '2',
     botId: '3',
     productKey: 'store',
