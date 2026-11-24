@@ -149,10 +149,7 @@ async function showProjects(ctx) {
 
     if (p.status === 'spec_approved') {
       const keyboard = new InlineKeyboard()
-        .text('🧠 AI ANALYST', `project:ai:${p.id}`)
-        .text('🎨 AI DESIGNER', `project:design:${p.id}`)
-        .row()
-        .text('🚀 تنفيذ المشروع بالكامل', `project:pipeline:${p.id}`);
+        .text('🧠 AI ANALYST', `project:ai:${p.id}`);
       await ctx.reply(message, { reply_markup: keyboard });
     } else {
       await ctx.reply(message);
