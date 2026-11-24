@@ -13,10 +13,16 @@ function formatCustomerProductMenu(engines = listProductEngines(), adapterReadin
   if (!Array.isArray(engines)) throw new TypeError('Product engine list must be an array.');
   if (!Array.isArray(adapterReadiness)) throw new TypeError('Product engine readiness must be an array.');
   const readinessByKey = new Map(adapterReadiness.map(item => [item.productKey, item]));
-  const active = engines.map(engine => ({
-    ...engine,
-    adapterReadiness: readinessByKey.get(engine.productKey) || engine.adapterReadiness
-  })).filter(isCustomerEngineReady);
+  const active = engines.map(engine => {
+    const live = readinessByKey.get(engine.productKey);
+    return {
+      ...engine,
+      adapterReadiness: live || engine.adapterReadiness,
+      unresolvedIntegrations: live
+        ? [...(Array.isArray(live.missing) ? live.missing : [])]
+        : engine.unresolvedIntegrations
+    };
+  }).filter(isCustomerEngineReady);
   if (!active.length) {
     return '🧩 خدمات هذا البوت قيد الإعداد حالياً.\n' +
       'لن تظهر أي خدمة قبل اكتمال تكاملاتها واختبارها واعتمادها.';
@@ -95,9 +101,11 @@ function registerCustomerBotHandlers(clientBot, record, {
     }
     const [productKey, action] = parts;
     const engine = getProductEngine(productKey);
+    const liveReadiness = service.engineReadiness?.find(item => item.productKey === productKey);
     if (!engine || !isCustomerEngineReady({
       ...engine,
-      adapterReadiness: service.engineReadiness?.find(item => item.productKey === productKey)
+      adapterReadiness: liveReadiness,
+      unresolvedIntegrations: liveReadiness?.missing || []
     })) {
       await ctx.reply('هذا المحرك غير جاهز للتشغيل حالياً.');
       return;
@@ -122,9 +130,11 @@ function registerCustomerBotHandlers(clientBot, record, {
       return;
     }
     const store = getProductEngine('store');
+    const liveReadiness = service.engineReadiness?.find(item => item.productKey === 'store');
     if (!store || !isCustomerEngineReady({
       ...store,
-      adapterReadiness: service.engineReadiness?.find(item => item.productKey === 'store')
+      adapterReadiness: liveReadiness,
+      unresolvedIntegrations: liveReadiness?.missing || []
     })) {
       await ctx.reply('خدمة المتجر غير جاهزة حالياً.');
       return;
