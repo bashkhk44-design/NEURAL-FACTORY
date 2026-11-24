@@ -9,15 +9,18 @@ const FULFILLMENT_TRANSITIONS = Object.freeze({
   ready: 'completed'
 });
 
-function requireOwnerContext(context, authorizeOwner) {
+async function requireOwnerContext(context, authorizeOwner) {
   const projectId = String(context?.project?.id || '');
   const clientId = String(context?.tenant?.clientId || '');
   const tenantTelegramUserId = String(context?.tenant?.telegramUserId || '');
   const actorTelegramUserId = String(context?.actor?.telegramUserId || '');
   if (!/^\d+$/.test(projectId) || !/^\d+$/.test(clientId) ||
       !/^\d+$/.test(tenantTelegramUserId) || !/^\d+$/.test(actorTelegramUserId) ||
-      typeof authorizeOwner !== 'function' ||
-      authorizeOwner({ context, actorTelegramUserId, projectId }) !== true) {
+      typeof authorizeOwner !== 'function') {
+    throw new Error('Store dashboard requires verified project-owner authorization.');
+  }
+  const authorized = await authorizeOwner({ context, actorTelegramUserId, projectId });
+  if (authorized !== true) {
     throw new Error('Store dashboard requires verified project-owner authorization.');
   }
   return { projectId, clientId, tenantTelegramUserId, actorTelegramUserId };
@@ -38,7 +41,7 @@ function createStoreDashboardService({
   const storeCatalog = catalog || createStoreCatalog({ pool, authorizeOwner, clock });
 
   async function assertOwner(context) {
-    const owner = requireOwnerContext(context, authorizeOwner);
+    const owner = await requireOwnerContext(context, authorizeOwner);
     const result = await pool.query(`
       SELECT p.id
       FROM client_projects p
