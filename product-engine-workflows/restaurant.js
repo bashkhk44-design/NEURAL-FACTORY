@@ -133,6 +133,31 @@ function createRestaurantWorkflow({ records, restaurant = null }) {
     }
     if (action === 'track_order') {
       const record = await getOrder(context, payload.orderId);
+      if (['quoting', 'quote_reconciliation_required'].includes(record.status)) {
+        const adapter = requireAdapter(restaurant, ['getQuoteStatus', 'quoteOrder']);
+        let response = await adapter.getQuoteStatus({
+          context, orderId: String(record.id), idempotencyKey: record.idempotency_key
+        });
+        if (!response || !['pending', 'not_found', 'quoted', 'expired'].includes(response.status)) {
+          throw new Error('Restaurant returned an invalid quote reconciliation status.');
+        }
+        if (response.status === 'pending') return record;
+        if (response.status === 'not_found') {
+          response = {
+            status: 'quoted',
+            quote: await adapter.quoteOrder({
+              context, ...record.payload, idempotencyKey: record.idempotency_key
+            })
+          };
+        }
+        if (response.status === 'expired') {
+          return move(context, record, [record.status], 'failed', {
+            ...record.result, quoteFailureReason: 'expired'
+          });
+        }
+        const quote = validateQuote(response.quote, record.payload.items);
+        return move(context, record, [record.status], 'quoted', { quote, quoteReconciled: true });
+      }
       if (['status_reconciliation_required', 'submitting', 'cancellation_reconciliation_required'].includes(record.status)) {
         const adapter = requireAdapter(restaurant, ['getOrderStatus']);
         const response = await adapter.getOrderStatus({ context, orderId: String(record.id),
@@ -141,7 +166,10 @@ function createRestaurantWorkflow({ records, restaurant = null }) {
           throw new Error('Restaurant returned an invalid order status.');
         }
         if (response.status === 'not_found' || response.status === 'pending') return record;
-        return move(context, record, [record.status], response.status, { ...record.result, statusReconciled: true });
+        return move(context, record, [record.status], response.status, {
+          ...record.result, statusReconciled: true,
+          restaurantReference: response.restaurantReference == null ? record.result?.restaurantReference : text(String(response.restaurantReference), 'Restaurant reference', 160)
+        });
       }
       return record;
     }
