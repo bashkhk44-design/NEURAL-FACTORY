@@ -83,6 +83,25 @@ test('support tickets persist and only project-granted staff can reply, with rev
     assert.equal(opened.ticket.status, 'open');
     const ticketId = String(opened.ticket.id);
 
+    const replayedOpen = await workflow.handle({
+      action: 'open_ticket', context: customerContext,
+      payload: {
+        subject: 'Cannot access account', category: 'account',
+        message: 'Login fails after password reset',
+        idempotencyKey: 'support-open-' + suffix
+      }
+    });
+    assert.equal(replayedOpen.created, false);
+    assert.equal(String(replayedOpen.ticket.id), ticketId);
+    await assert.rejects(workflow.handle({
+      action: 'open_ticket', context: customerContext,
+      payload: {
+        subject: 'Cannot access account', category: 'account',
+        message: 'A different initial message must not be silently accepted',
+        idempotencyKey: 'support-open-' + suffix
+      }
+    }), /already used for a different request/);
+
     await assert.rejects(workflow.handle({
       action: 'staff_reply',
       context: { ...ownerContext, actor: { telegramUserId: String(Number(staffTelegramUserId) + 1) } },
