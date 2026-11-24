@@ -10,6 +10,7 @@ test('all nine active product keys have one explicit engine contract', () => {
   assert.equal(new Set(engines.map(item => item.productKey)).size, 9);
   for (const engine of engines) {
     assert.equal(engine.implementationStatus, 'contract_only');
+    assert.deepEqual(engine.acceptanceEvidence, []);
     assert.ok(engine.customerFlows.length);
     assert.ok(engine.customerActions.length);
     assert.ok(Array.isArray(engine.privilegedActions));
