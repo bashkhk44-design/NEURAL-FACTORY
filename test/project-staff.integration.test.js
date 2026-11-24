@@ -61,10 +61,10 @@ test('project staff grants are tenant-scoped, permission-scoped, revocable, and 
     const staff = createProjectStaffRepository({ pool, authorizeOwner });
     const grants = await staff.grantStaff({
       context, telegramUserId: staffTelegramUserId,
-      permissions: ['support.reply', 'services.manage', 'topups.manage']
+      permissions: ['support.reply', 'services.manage', 'topups.manage', 'payments.manage']
     });
     assert.equal(grants.isActive, true);
-    assert.deepEqual(grants.permissions, ['services.manage', 'support.reply', 'topups.manage']);
+    assert.deepEqual(grants.permissions, ['payments.manage', 'services.manage', 'support.reply', 'topups.manage']);
     assert.equal(await staff.authorize({
       ...context, actor: { telegramUserId: staffTelegramUserId }
     }, 'support.reply'), true);
@@ -74,6 +74,9 @@ test('project staff grants are tenant-scoped, permission-scoped, revocable, and 
     assert.equal(await staff.authorize({
       ...context, actor: { telegramUserId: staffTelegramUserId }
     }, 'topups.manage'), true);
+    assert.equal(await staff.authorize({
+      ...context, actor: { telegramUserId: staffTelegramUserId }
+    }, 'payments.manage'), true);
     assert.equal(await staff.authorize({
       ...context, actor: { telegramUserId: staffTelegramUserId }
     }, 'store.manage'), false);
