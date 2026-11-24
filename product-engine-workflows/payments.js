@@ -236,7 +236,7 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
       const earlyWebhook = internalPaymentId !== null &&
         String(payment.id) === String(internalPaymentId) &&
         ['creating','provider_request_pending','creation_reconciliation_required','reconciliation_required'].includes(payment.status);
-      if (storedProviderReference !== providerReference && !earlyWebhook) {
+      if (storedProviderReference ? storedProviderReference !== providerReference : !earlyWebhook) {
         throw new Error('Payment provider reference was not found for the resolved tenant.');
       }
       if (payment.payload.amountMinor !== event.amountMinor || payment.payload.currency !== event.currency) {
