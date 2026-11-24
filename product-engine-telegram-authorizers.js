@@ -10,7 +10,7 @@ function createProductEngineTelegramAuthorizers({ adminId, staffRepository = nul
 
   function authorizeActor(ctx, { role, projectId, actorTelegramUserId } = {}) {
     const actorId = String(actorTelegramUserId ?? ctx?.from?.id ?? '');
-    if (!/^\\d+$/.test(String(projectId || '')) || !/^\\d{1,19}$/.test(actorId)) return false;
+    if (!/^\d+$/.test(String(projectId || '')) || !/^\d{1,19}$/.test(actorId)) return false;
     if (role === 'owner') {
       return isPrivateAdmin(ctx, configuredAdminId) &&
         String(ctx?.chat?.id) === actorId &&
