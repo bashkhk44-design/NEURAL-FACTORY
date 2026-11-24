@@ -435,7 +435,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       WHERE s.project_id = $1 AND s.client_id = $2 AND s.order_record_id = $3
         AND s.idempotency_key = $4 AND c.telegram_user_id = $5
     `, [tenant.projectId, tenant.clientId, String(orderId || ''), key, tenant.telegramUserId]);
-    if (!result.rowCount) return { status: 'pending' };
+    if (!result.rowCount) return { status: 'not_found' };
     return result.rows[0].status === 'reserved'
       ? { status: 'reserved', reservationReference: result.rows[0].reservation_reference }
       : { status: result.rows[0].status };
@@ -448,13 +448,16 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       throw new TypeError('Store stock release identity is invalid.');
     }
     const result = await pool.query(`
-      SELECT s.id, s.status
+      SELECT s.id, s.status, s.reservation_reference
       FROM store_stock_reservations s
       JOIN clients c ON c.id = s.client_id
       WHERE s.project_id = $1 AND s.client_id = $2 AND s.order_record_id = $3
         AND c.telegram_user_id = $4
     `, [tenant.projectId, tenant.clientId, order, tenant.telegramUserId]);
-    if (!result.rowCount || result.rows[0].status === 'reserved') return { status: 'pending' };
+    if (!result.rowCount) return { status: 'not_found' };
+    if (result.rows[0].status === 'reserved') {
+      return { status: 'reserved', reservationReference: result.rows[0].reservation_reference };
+    }
     if (result.rows[0].status === 'released') {
       return { status: 'released', reference: 'store-release-' + result.rows[0].id };
     }
