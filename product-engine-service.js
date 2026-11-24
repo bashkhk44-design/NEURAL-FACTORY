@@ -13,6 +13,7 @@ const { createBookingCatalog } = require('./booking-catalog');
 const { createServiceCatalog } = require('./service-catalog');
 const { createMediaCatalog } = require('./media-catalog');
 const { createTopupsCatalog } = require('./topups-catalog');
+const { createManualPaymentCatalog } = require('./manual-payment-catalog');
 
 const PRIVILEGED_ACTIONS = Object.freeze({
   approve_specification: 'custom',
@@ -72,7 +73,13 @@ function createProductEngineService({
   const serviceCatalog = createServiceCatalog({ pool, authorizeOwner, authorizeStaff, clock });
   const mediaCatalog = createMediaCatalog({ pool, authorizeOwner, clock });
   const topupsCatalog = createTopupsCatalog({ pool, authorizeOwner, authorizeStaff, clock });
-  const effectiveAdapters = Object.freeze({ ...adapters, topups: adapters.topups || topupsCatalog, media: adapters.media || mediaCatalog, store: storeCatalog, restaurant: restaurantCatalog, booking: adapters.booking || bookingCatalog, services: adapters.services || serviceCatalog });
+  const manualPaymentCatalog = createManualPaymentCatalog({ pool, authorizeOwner, authorizeStaff });
+  const paymentAdapter = adapters.payments || manualPaymentCatalog;
+  const paymentWebhookResolver = adapters.resolvePaymentWebhookContext ||
+    (paymentAdapter === manualPaymentCatalog ? manualPaymentCatalog.resolveWebhookContext : null);
+  const effectiveAdapters = Object.freeze({ ...adapters, payments: paymentAdapter,
+    resolvePaymentWebhookContext: paymentWebhookResolver,
+    topups: adapters.topups || topupsCatalog, media: adapters.media || mediaCatalog, store: storeCatalog, restaurant: restaurantCatalog, booking: adapters.booking || bookingCatalog, services: adapters.services || serviceCatalog });
   const engineDefinitions = definitions.map(engine => {
     const adapterReadiness = inspectProductEngineDependencies({
       productKey: engine?.productKey,
@@ -170,6 +177,8 @@ function createProductEngineService({
     serviceCatalog,
     mediaCatalog,
     topupsCatalog,
+    manualPaymentCatalog,
+    paymentMode: paymentAdapter.providerMode || 'external_provider',
     providerMode: allowLocalSimulation ? 'local_simulation' : 'external_only',
     productKeys: Object.freeze(Object.keys(handlers)),
     engineReadiness: Object.freeze(engineDefinitions.map(engine => Object.freeze({
