@@ -267,7 +267,7 @@ function createCustomWorkflow({ records, pool = null, authorizeOwner = null, clo
         `, [String(context.project.id), platformSpecVersion, JSON.stringify(canonicalSpec)]);
         const advanced = await client.query(`
           UPDATE client_projects
-          SET status = 'spec_approved', updated_at = NOW()
+          SET status = 'spec_approved'
           WHERE id = $1 AND client_id = $2 AND status = 'collecting_requirements'
           RETURNING id
         `, [String(context.project.id), String(context.tenant.clientId)]);
