@@ -1282,7 +1282,7 @@ bot.on('message:text', async (ctx) => {
   });
 });
 
-bot.callbackQuery(/^bot:add-project:(\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^bot:add-project:(\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
   const userId = ctx.from.id;
   const pending = pendingAdds.get(userId);
@@ -1305,12 +1305,12 @@ bot.callbackQuery(/^bot:add-project:(\\d+)$/, async (ctx) => {
       console.error('NEW CUSTOMER BOT START ERROR:', saved.id, runtimeError.message);
     }
     return ctx.reply(
-      'تم تسجيل البوت وربطه بالمشروع المعتمد.\\n' +
-      'الاسم: ' + saved.name + '\\n' +
-      'الحساب: @' + (saved.username || pending.username || 'غير معروف') + '\\n' +
-      'المشروع: #' + saved.project_id + '\\n' +
-      'رقم البوت: ' + saved.id + '\\n' +
-      'حالة التشغيل: ' + runtimeMessage + '\\n' +
+      'تم تسجيل البوت وربطه بالمشروع المعتمد.\n' +
+      'الاسم: ' + saved.name + '\n' +
+      'الحساب: @' + (saved.username || pending.username || 'غير معروف') + '\n' +
+      'المشروع: #' + saved.project_id + '\n' +
+      'رقم البوت: ' + saved.id + '\n' +
+      'حالة التشغيل: ' + runtimeMessage + '\n' +
       'تم حفظ Token بصورة مشفرة.',
       { reply_markup: menu() }
     );
@@ -1322,7 +1322,7 @@ bot.callbackQuery(/^bot:add-project:(\\d+)$/, async (ctx) => {
   }
 });
 
-bot.callbackQuery(/^bot:assign:(\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^bot:assign:(\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
   const botId = Number(ctx.match[1]);
   await ctx.answerCallbackQuery({ text: 'جارٍ تحميل المشاريع المعتمدة...' });
@@ -1364,7 +1364,7 @@ bot.callbackQuery(/^bot:assign:(\\d+)$/, async (ctx) => {
     { reply_markup: keyboard });
 });
 
-bot.callbackQuery(/^bot:assign-project:(\\d+):(\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^bot:assign-project:(\d+):(\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
   await ctx.answerCallbackQuery({ text: 'جارٍ التحقق من الملكية والاعتماد...' });
   try {
