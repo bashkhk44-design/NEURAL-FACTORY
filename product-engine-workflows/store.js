@@ -305,7 +305,7 @@ function createStoreWorkflow({ records, catalog = null, clock = () => Date.now()
       }
       if (['cancellation_requested', 'cancellation_reconciliation_required'].includes(record.status)) {
         const adapter = requireAdapter(catalog, ['getReleaseStatus', 'releaseStock']);
-        const response = await adapter.getReleaseStatus({
+        let response = await adapter.getReleaseStatus({
           context, orderId: String(record.id), idempotencyKey: 'release_' + String(record.id)
         });
         if (!response || !['pending', 'not_found', 'reserved', 'released'].includes(response.status)) {
