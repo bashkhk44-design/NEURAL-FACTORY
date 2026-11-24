@@ -20,6 +20,14 @@ test('customer bot receives the product engine conversation runtime and exposes 
   assert.match(customerBot, /conversationScope\(record, ctx\)/);
 });
 
+test('customer intake categories match the nine active engines and exclude retired games', () => {
+  const intake = read('intake-bot.js');
+  for (const key of ['restaurant', 'store', 'media', 'topups', 'booking', 'services', 'support', 'payments', 'other']) {
+    assert.match(intake, new RegExp("\\['" + key + "'"));
+  }
+  assert.doesNotMatch(intake, /\\['games'/);
+});
+
 test('customer bot worker supervises conversation dispatch and result notification outboxes', () => {
   const worker = read('customer-bot-worker.js');
   assert.match(worker, /createProductEngineTelegramRuntime/);
