@@ -92,6 +92,32 @@ test('native top-up catalog preserves quote snapshots and requires real evidence
     assert.equal(reconciled.status, 'quoted');
     assert.equal(reconciled.quote.amountMinor, 1000);
 
+    const tamperedQuote = await workflow.handle({
+      action: 'request_quote', context,
+      payload: {
+        offerId, accountId: 'game-account-7788', region: 'TR',
+        quantity: 2, idempotencyKey: 'topup-tamper-' + suffix
+      }
+    });
+    await records.transition({
+      context, productKey: 'topups', recordId: String(tamperedQuote.order.id),
+      fromStatuses: ['quoted'], toStatus: 'submitting',
+      result: tamperedQuote.order.result
+    });
+    await assert.rejects(catalog.submit({
+      context,
+      order: {
+        id: String(tamperedQuote.order.id), offerId, accountId: 'game-account-7788',
+        region: 'US', quantity: 2, amountMinor: 1000, currency: 'TRY'
+      },
+      idempotencyKey: 'topup-tamper-' + suffix
+    }), /details or idempotency key do not match|immutable quote snapshot/);
+    const tamperedWorkItem = await pool.query(
+      'SELECT id FROM topup_work_items WHERE request_record_id = $1',
+      [String(tamperedQuote.order.id)]
+    );
+    assert.equal(tamperedWorkItem.rowCount, 0);
+
     const submitted = await workflow.handle({
       action: 'confirm_order', context,
       payload: { orderId: String(quoted.order.id), confirmed: true }

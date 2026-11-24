@@ -165,7 +165,7 @@ function createTopupsCatalog({
     try {
       await client.query('BEGIN');
       const record = await client.query(`
-        SELECT id, payload, status FROM product_engine_records
+        SELECT id, payload, status, idempotency_key FROM product_engine_records
         WHERE id = $1 AND project_id = $2 AND client_id = $3
           AND product_key = 'topups' AND record_type = 'topup_order'
         FOR UPDATE
@@ -173,8 +173,26 @@ function createTopupsCatalog({
       if (record.rowCount !== 1 || record.rows[0].status !== 'submitting') {
         throw new Error('Top-up order is not in the required submission state.');
       }
+      // Bind submission to the complete immutable quote request, not only its price.
+      const requestPayload = {
+        offerId: String(record.rows[0].payload?.offerId || ''),
+        accountId: String(record.rows[0].payload?.accountId || ''),
+        region: record.rows[0].payload?.region == null
+          ? null : String(record.rows[0].payload.region),
+        quantity: Number(record.rows[0].payload?.quantity)
+      };
+      const requestHash = crypto.createHash('sha256')
+        .update(JSON.stringify(requestPayload))
+        .digest('hex');
+      if (record.rows[0].idempotency_key !== String(idempotencyKey) ||
+          requestPayload.offerId !== String(order.offerId || '') ||
+          requestPayload.accountId !== String(order.accountId || '') ||
+          requestPayload.region !== (order.region == null ? null : String(order.region)) ||
+          requestPayload.quantity !== Number(order.quantity)) {
+        throw new Error('Top-up order details or idempotency key do not match the reserved request.');
+      }
       const quoteRow = await client.query(`
-        SELECT q.offer_id, q.quote, q.expires_at, o.is_active
+        SELECT q.offer_id, q.quote, q.expires_at, q.request_hash, o.is_active
         FROM topup_quotes q
         JOIN topup_offers o
           ON o.id = q.offer_id AND o.project_id = q.project_id AND o.client_id = q.client_id
@@ -184,11 +202,10 @@ function createTopupsCatalog({
       const snapshot = quoteRow.rows[0]?.quote;
       if (quoteRow.rowCount !== 1 || quoteRow.rows[0].is_active !== true ||
           Date.parse(quoteRow.rows[0].expires_at) <= clock() ||
-          snapshot?.offerId !== order.offerId ||
+          quoteRow.rows[0].request_hash !== requestHash ||
+          snapshot?.offerId !== requestPayload.offerId ||
           snapshot?.amountMinor !== order.amountMinor ||
-          snapshot?.currency !== order.currency ||
-          record.rows[0].payload?.offerId !== order.offerId ||
-          record.rows[0].payload?.accountId !== order.accountId) {
+          snapshot?.currency !== order.currency) {
         throw new Error('Top-up order no longer matches its immutable quote snapshot.');
       }
       const providerReference = 'manual-topup-' + crypto.randomBytes(16).toString('hex');
