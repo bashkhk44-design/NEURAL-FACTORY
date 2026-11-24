@@ -413,12 +413,12 @@ async function getApprovedProjectForAnalysis(projectId) {
 
 async function showCapabilityDraft(ctx, profileId) {
   const result = await pool.query(
-    \`SELECT p.id, p.project_id, p.spec_version, p.profile_version, p.product_key, p.product_version, p.status,
+    `SELECT p.id, p.project_id, p.spec_version, p.profile_version, p.product_key, p.product_version, p.status,
             i.capability_key, i.capability_version, i.enabled, cd.display_name
      FROM project_capability_profiles p
      LEFT JOIN project_capability_items i ON i.profile_id = p.id
      LEFT JOIN capability_definitions cd ON cd.capability_key = i.capability_key AND cd.version = i.capability_version
-     WHERE p.id = $1 ORDER BY i.capability_key\`,
+     WHERE p.id = $1 ORDER BY i.capability_key`,
     [profileId]
   );
   if (!result.rowCount) return ctx.reply('ملف القدرات غير موجود.');
@@ -456,7 +456,7 @@ bot.callbackQuery(/^project:capabilities:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   try {
     const result = await pool.query(
-      \`SELECT p.id, p.name, p.business_type, p.status,
+      `SELECT p.id, p.name, p.business_type, p.status,
               s.version AS spec_version
        FROM client_projects p
        JOIN LATERAL (
@@ -464,7 +464,7 @@ bot.callbackQuery(/^project:capabilities:(\d+)$/, async (ctx) => {
          WHERE project_id = p.id AND status = 'approved'
          ORDER BY version DESC LIMIT 1
        ) s ON TRUE
-       WHERE p.id = $1 LIMIT 1\`,
+       WHERE p.id = $1 LIMIT 1`,
       [projectId]
     );
     if (!result.rowCount) return ctx.reply('المشروع غير موجود أو لا يملك مواصفات معتمدة.');
@@ -514,9 +514,9 @@ bot.callbackQuery(/^project:capabilities:create:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   try {
     const result = await pool.query(
-      \`SELECT p.business_type, s.version AS spec_version FROM client_projects p
+      `SELECT p.business_type, s.version AS spec_version FROM client_projects p
        JOIN LATERAL (SELECT version FROM project_specs WHERE project_id = p.id AND status = 'approved' ORDER BY version DESC LIMIT 1) s ON TRUE
-       WHERE p.id = $1 AND p.status = 'spec_approved'\`,
+       WHERE p.id = $1 AND p.status = 'spec_approved'`,
       [projectId]
     );
     if (!result.rowCount) return ctx.reply('المشروع غير موجود أو مواصفاته ليست معتمدة.');
@@ -526,7 +526,7 @@ bot.callbackQuery(/^project:capabilities:create:(\d+)$/, async (ctx) => {
     const capabilities = (await getProductCapabilities(productKey, 1)).filter(item => item.status === 'active');
     if (!capabilities.length) return ctx.reply('لا توجد قدرات مسجلة لهذا المنتج بعد. لن ننشئ ملفاً فارغاً أو نفترض محركات غير موجودة.');
     const draft = await pool.query(
-      \`SELECT id FROM project_capability_profiles WHERE project_id = $1 AND spec_version = $2 AND status = 'draft' ORDER BY profile_version DESC LIMIT 1\`,
+      `SELECT id FROM project_capability_profiles WHERE project_id = $1 AND spec_version = $2 AND status = 'draft' ORDER BY profile_version DESC LIMIT 1`,
       [projectId, result.rows[0].spec_version]
     );
     const profile = draft.rowCount ? draft.rows[0] : await createCapabilityProfile({
