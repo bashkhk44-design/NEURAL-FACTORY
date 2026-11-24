@@ -23,7 +23,7 @@ function poolWithCart(initial = []) {
         return { rowCount: 1, rows: [{ product_code: params[2] }] };
       }
       if (sql.includes('INSERT INTO store_customer_carts')) return { rowCount: 1, rows: [] };
-      if (sql.includes('SELECT items') && sql.includes('FOR UPDATE')) {
+      if ((sql.includes('SELECT items') || sql.includes('SELECT cart.items')) && sql.includes('FOR UPDATE')) {
         return { rowCount: 1, rows: [{ items, revision: String(revision) }] };
       }
       if (sql.includes('UPDATE store_customer_carts')) {
