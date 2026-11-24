@@ -25,6 +25,10 @@ function createProductEngineService({
     throw new TypeError('A PostgreSQL pool with query/connect is required.');
   }
 
+  if (!adapters || typeof adapters !== 'object' || Array.isArray(adapters)) {
+    throw new TypeError('Product-engine adapters must be an object.');
+  }
+
   const definitions = engines || listProductEngines();
   if (!Array.isArray(definitions)) {
     throw new TypeError('Product engine definitions must be an array.');
