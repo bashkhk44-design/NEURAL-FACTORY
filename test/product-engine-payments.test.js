@@ -45,8 +45,9 @@ async function createAwaitingStoreOrder(records, overrides = {}) {
 
 test('linked payment derives authority from exact tenant-owned store quote and locks one payment attempt',async()=>{
  let providerCalls=0;
+ let providerRequest;
  const{workflow,records,rows,batchCalls}=fixture({provider:{
-  createPayment:async()=>{providerCalls++;return{status:'pending',providerReference:'store-provider-1'};},
+  createPayment:async input=>{providerCalls++;providerRequest=input;return{status:'pending',providerReference:'store-provider-1'};},
   getPaymentStatus:async()=>({status:'pending'})
  }});
  const order=await createAwaitingStoreOrder(records);
@@ -60,6 +61,7 @@ test('linked payment derives authority from exact tenant-owned store quote and l
  assert.equal(rows.get(String(order.id)).status,'payment_pending');
  assert.equal(rows.get(String(order.id)).result.paymentId,String(first.payment.id));
  assert.equal(batchCalls.length,1);
+ assert.equal(providerRequest.metadata.paymentId,String(first.payment.id));
 });
 
 test('linked payment rejects mismatched amount or currency before contacting provider',async()=>{
@@ -148,7 +150,7 @@ test('accepts a verified webhook that arrives before provider createPayment retu
   },
   getPaymentStatus:async()=>({status:'pending',providerReference:'store-provider-early'}),
   verifyWebhook:async()=>event
- },resolver:async()=>({context,paymentId:'2'})});
+ },resolver:async input=>{assert.equal(input.paymentId,'2');return{context,paymentId:'2'};}});
  workflow=fixtureResult.workflow;
  const order=await createAwaitingStoreOrder(fixtureResult.records);
  const created=await workflow.handle({action:'create_payment',context,payload:{
