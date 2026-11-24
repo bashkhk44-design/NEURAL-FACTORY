@@ -17,14 +17,39 @@ test('real customer Telegram command handler keeps contract-only engines blocked
   let projectId;
   let botId;
 
-  const commands = new Map();
-  const listeners = new Map();
+  const { Bot } = require('grammy');
   const replies = [];
-  const bot = {
-    command(name, handler) { commands.set(name, handler); return this; },
-    on(filter, handler) { listeners.set(filter, handler); return this; },
-    catch() { return this; }
-  };
+  const bot = new Bot('123456:TEST_ONLY_CUSTOMER_HANDLER_TOKEN');
+  bot.api.config.use(async (_previous, method, payload) => {
+    if (method !== 'sendMessage') {
+      throw new Error('Unexpected Telegram API method in offline integration test: ' + method);
+    }
+    replies.push(payload.text);
+    return {
+      ok: true,
+      result: {
+        message_id: replies.length,
+        date: 1,
+        chat: { id: Number(payload.chat_id), type: 'private' },
+        text: payload.text
+      }
+    };
+  });
+
+  function commandUpdate(updateId, text, telegramUserId) {
+    const command = text.split(/\\s+/, 1)[0];
+    return {
+      update_id: updateId,
+      message: {
+        message_id: updateId,
+        date: 1,
+        from: { id: Number(telegramUserId), is_bot: false, first_name: 'Integration' },
+        chat: { id: Number(telegramUserId), type: 'private' },
+        text,
+        entities: [{ offset: 0, length: command.length, type: 'bot_command' }]
+      }
+    };
+  }
 
   try {
     const client = await pool.query(
@@ -64,23 +89,11 @@ test('real customer Telegram command handler keeps contract-only engines blocked
       name: 'Customer runtime gate integration'
     }, { productEngineTelegramRuntime: runtime });
 
-    const productsContext = {
-      async reply(message) { replies.push(message); }
-    };
-    await commands.get('products')(productsContext);
+    await bot.handleUpdate(commandUpdate(910000, '/products', ownerTelegramUserId));
     assert.match(replies.at(-1), /قيد الإعداد/);
 
-    const update = {
-      update_id: 910001,
-      message: { text: '/engine media search_catalog' }
-    };
-    await commands.get('engine')({
-      match: 'media search_catalog',
-      update,
-      from: { id: Number(ownerTelegramUserId) },
-      chat: { id: Number(ownerTelegramUserId), type: 'private' },
-      async reply(message) { replies.push(message); }
-    });
+    const update = commandUpdate(910001, '/engine media search_catalog', ownerTelegramUserId);
+    await bot.handleUpdate(update);
     assert.equal(replies.at(-1), 'هذا المحرك غير جاهز للتشغيل حالياً.');
 
     const sessions = await pool.query(
