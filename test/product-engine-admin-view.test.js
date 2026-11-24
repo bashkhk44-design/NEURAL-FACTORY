@@ -27,6 +27,8 @@ test('admin engine status rejects duplicate, missing, or malformed registry entr
 test('admin engine status cannot report readiness from an incomplete registry contract', () => {
   const engines = listProductEngines().map(engine => ({ ...engine }));
   engines[0].implementationStatus = 'implemented';
+  engines[0].acceptanceEvidence = ['test.product-engine.media.search'];
+  engines[0].unresolvedIntegrations = ['adapters.media.searchCatalog'];
   engines[0].adapterReadiness = { ready: false, missing: ['adapters.media.searchCatalog'] };
   const output = formatProductEngineAdminStatus(engines);
   assert.match(output, /الجاهز للتشغيل: 0\/9/);
