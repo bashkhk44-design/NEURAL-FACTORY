@@ -132,7 +132,10 @@ function createProductEngineService({
         !engine.privilegedActions.includes(action)) {
       throw new Error('Privileged action is not declared by this product engine.');
     }
-    if (!isProductEngineRuntimeReady(engine)) {
+    // Specification approval is a human control-plane gate, not product execution.
+    // The custom workflow independently verifies owner identity, submitted state,
+    // and the specification digest before recording approval.
+    if (action !== 'approve_specification' && !isProductEngineRuntimeReady(engine)) {
       throw new Error('Privileged product engine is not accepted for runtime execution.');
     }
 
