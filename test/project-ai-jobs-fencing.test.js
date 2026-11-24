@@ -62,9 +62,20 @@ test('retry-cycle migration safely handles databases before or after runtime pro
   assert.match(runner, /'20261124_project_ai_job_retry_cycles\.sql': '8e026b495b75da7ce01bbedc8dd3289b1ac3ae5b654e9931e9ceea6f3d2b39cd'/);
 });
 
-test('Telegram ANALYST and DESIGNER handlers use fenced attempts, not legacy unfenced updates', () => {
-  assert.match(master, /startProjectAiJobAttempt/);
-  assert.match(master, /completeProjectAiJobAttempt\(attempt\.id, job\.id/);
-  assert.match(master, /failProjectAiJobAttempt\(attempt\.id, job\.id/);
-  assert.doesNotMatch(master, /markProjectAiJobRunning|completeProjectAiJob\(|failProjectAiJob\(/);
+test('Telegram ANALYST and DESIGNER handlers enqueue work for the fenced durable worker', () => {
+  const aiStart = master.indexOf('bot.callbackQuery(/^project:ai:');
+  const designStart = master.indexOf('bot.callbackQuery(/^project:design:');
+  const approveStart = master.indexOf('bot.callbackQuery(/^project:approve:', designStart);
+  const aiHandler = master.slice(aiStart, designStart);
+  const designHandler = master.slice(designStart, approveStart);
+  const worker = read('project-ai-worker.js');
+
+  assert.match(aiHandler, /createProjectAiJob/);
+  assert.match(aiHandler, /طابور التنفيذ الخلفي/);
+  assert.doesNotMatch(aiHandler, /startProjectAiJobAttempt|analyzeProject\\s*\\(/);
+  assert.match(designHandler, /analysisJob\\.analysis\\.readiness !== 'ready_for_design'/);
+  assert.match(designHandler, /createProjectAiJob/);
+  assert.doesNotMatch(designHandler, /startProjectAiJobAttempt|designProject\\s*\\(/);
+  assert.match(worker, /String\\(latest\\.id\\) !== String\\(job\\.attempt_id\\)/);
+  assert.match(worker, /Number\\(latest\\.retry_cycle\\) !== Number\\(job\\.retry_cycle\\)/);
 });
