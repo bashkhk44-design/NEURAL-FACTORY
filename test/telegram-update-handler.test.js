@@ -284,3 +284,48 @@ test('Telegram update handler refuses completion after its inbox lease is lost',
   assert.equal(calls.some(sql => sql.includes("SET state = 'processed'")), false);
   assert.equal(calls.some(sql => sql.includes("SET state = 'failed'")), false);
 });
+
+
+test('webhook Telegram updates inject the canonical product-engine runtime into customer bots', async () => {
+  const productEngineTelegramRuntime = {
+    conversations: {},
+    service: {},
+    conversationRepository: {}
+  };
+  let receivedOptions;
+  const pool = {
+    async query(sql) {
+      if (sql.includes("SET state = 'processing'")) {
+        return {
+          rowCount: 1,
+          rows: [{
+            payload: { update_id: 901, message: { text: '/start' } },
+            id: 90,
+            name: 'Webhook engine bot',
+            token_ciphertext: 'encrypted'
+          }]
+        };
+      }
+      if (sql.includes("SET state = 'processed'")) return { rowCount: 1, rows: [] };
+      throw new Error('unexpected SQL');
+    }
+  };
+  const handler = createTelegramUpdateHandler({
+    pool,
+    decryptToken: () => 'webhook-test-token',
+    productEngineTelegramRuntime,
+    botFactory: (_record, _token, options) => {
+      receivedOptions = options;
+      return { async init() {}, async handleUpdate() {} };
+    }
+  });
+
+  const result = await handler({
+    id: 901,
+    locked_by: 'webhook-engine-worker',
+    payload: { botId: 90, updateId: 901 }
+  }, { workerId: 'webhook-engine-worker' });
+
+  assert.deepEqual(result, { processed: true, botId: 90, updateId: 901 });
+  assert.equal(receivedOptions.productEngineTelegramRuntime, productEngineTelegramRuntime);
+});
