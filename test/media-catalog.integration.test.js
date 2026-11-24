@@ -176,6 +176,16 @@ test('native media catalog requires owner-attested rights and enforces tenant an
     assert.equal(String(replayedAccess.access.id), String(accessResult.access.id));
     assert.equal(replayedAccess.access.status, 'authorized');
 
+    // A replay must not return a previously issued URL after the owner
+    // replaces the currently authorized asset URL.
+    await pool.query(
+      'UPDATE media_assets SET access_url = $1 WHERE project_id = $2 AND item_code = $3',
+      ['https://cdn.example.invalid/media/replaced-' + itemId, projectId, itemId]
+    );
+    await assert.rejects(workflow.handle({
+      action: 'request_access', payload: accessPayload, context
+    }), /no longer matches the current authorized asset/);
+
     await assert.rejects(catalog.createSource({
       context: { ...context, actor: { telegramUserId: '9999' } },
       sourceId: 'forbidden', name: 'Forbidden source',
