@@ -78,3 +78,24 @@ test('recognizes the media engine access result and its authorization failure', 
   assert.equal(failed.payload.status, 'failed');
   assert.doesNotMatch(JSON.stringify(authorized), /private\.example/);
 });
+
+test('includes only validated HTTPS checkout links for pending payments', () => {
+  const checkoutUrl = 'https://pay.example/checkout/session-42';
+  const formatted = formatProductEngineResultNotification({
+    result: { payment: { status: 'pending', result: { checkoutUrl } } },
+    record
+  });
+  assert.equal(formatted.payload.status, 'needs_customer_action');
+  assert.ok(formatted.payload.message.includes(checkoutUrl));
+  for (const unsafe of [
+    'http://pay.example/checkout/42',
+    'https://user:password@pay.example/checkout/42',
+    'javascript:alert(1)'
+  ]) {
+    const rejected = formatProductEngineResultNotification({
+      result: { payment: { status: 'pending', result: { checkoutUrl: unsafe } } },
+      record
+    });
+    assert.ok(!rejected.payload.message.includes(unsafe));
+  }
+});
