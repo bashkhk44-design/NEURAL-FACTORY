@@ -45,7 +45,9 @@ const APPROVED_MIGRATION_CHECKSUMS = Object.freeze({
   '20261124_project_staff_registry.sql': '4705b2df459f372fea4ca48b85f9c0663101f1451808725fdc218a395bf79690',
   '20261124_media_rights_catalog.sql': '65cd4c130d4577101cb832d4b29f2022a85a19c9b8df92c2d1f99138affbcfa3',
   '20261124_topups_manual_fulfillment.sql': '580f4f85d256b8e4ce121402344efc4edc98a1daa50c4ab0bea00bef07084026',
-  '20261124_project_staff_topups_permission.sql': '1534dadb39643259f7ecd7d8650a32723359658c585b741056900c3e5a1fef6e'
+  '20261124_project_staff_topups_permission.sql': '1534dadb39643259f7ecd7d8650a32723359658c585b741056900c3e5a1fef6e',
+  '20261124_manual_payment_intents.sql': 'eefb3c3c5090ef1bd4889bb1a173cb2198b1edcba4e6e02663e971d7393afe16',
+  '20261124_project_staff_payments_permission.sql': '37ee2567399a7b7380ee53e6ddcf5e3f6a22890f64857826b4ff9f510fd73565'
 });
 
 const APPROVED_MIGRATION_FILES = Object.freeze(Object.keys(APPROVED_MIGRATION_CHECKSUMS));
