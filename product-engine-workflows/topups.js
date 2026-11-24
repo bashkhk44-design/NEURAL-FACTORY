@@ -30,13 +30,13 @@ function requireIdempotencyKey(value) {
   return String(value);
 }
 
-function validateQuote(quote, expectedOfferId) {
+function validateQuote(quote, expectedOfferId, now = Date.now()) {
   if (!quote || typeof quote !== 'object' || Array.isArray(quote) ||
       quote.offerId !== expectedOfferId ||
       !Number.isSafeInteger(quote.amountMinor) || quote.amountMinor <= 0 ||
       !/^[A-Z]{3}$/.test(String(quote.currency || '')) ||
       typeof quote.expiresAt !== 'string' || !Number.isFinite(Date.parse(quote.expiresAt)) ||
-      Date.parse(quote.expiresAt) <= Date.now()) {
+      Date.parse(quote.expiresAt) <= now) {
     throw new Error('Top-up provider returned an invalid or expired quote.');
   }
   return {
@@ -70,7 +70,8 @@ function refundIdempotencyKey(record) {
   return 'refund_' + String(record.id);
 }
 
-function createTopupsWorkflow({ records, provider = null }) {
+function createTopupsWorkflow({ records, provider = null, clock = () => Date.now() }) {
+  if (typeof clock !== 'function') throw new TypeError('A top-up workflow clock is required.');
   if (!records || typeof records.create !== 'function' ||
       typeof records.findByIdempotencyKey !== 'function' ||
       typeof records.get !== 'function' || typeof records.transition !== 'function') {
@@ -164,7 +165,7 @@ function createTopupsWorkflow({ records, provider = null }) {
       try {
         const quote = validateQuote(await adapter.quote({
           context, offerId, accountId, region, quantity, idempotencyKey
-        }), offerId);
+        }), offerId, clock());
         const order = await transition(
           context, reservation.record, ['quoting'], 'quoted', { quote }
         );
@@ -191,7 +192,7 @@ function createTopupsWorkflow({ records, provider = null }) {
       const record = await getOrder(context, payload.orderId);
       if (record.status !== 'quoted') throw new Error('Only a quoted top-up order can be confirmed.');
       const quote = record.result?.quote;
-      if (!quote || !Number.isFinite(Date.parse(quote.expiresAt)) || Date.parse(quote.expiresAt) <= Date.now()) {
+      if (!quote || !Number.isFinite(Date.parse(quote.expiresAt)) || Date.parse(quote.expiresAt) <= clock()) {
         throw new Error('Top-up quote has expired; request a new quote.');
       }
       await transition(context, record, ['quoted'], 'submitting', record.result);
@@ -236,7 +237,7 @@ function createTopupsWorkflow({ records, provider = null }) {
         }
         if (response.status === 'pending') return record;
         if (response.status === 'quoted') {
-          const quote = validateQuote(response.quote, record.payload.offerId);
+          const quote = validateQuote(response.quote, record.payload.offerId, clock());
           return transition(context, record, [record.status], 'quoted', { quote });
         }
         return transition(context, record, [record.status], 'failed', {
