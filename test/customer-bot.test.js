@@ -22,7 +22,7 @@ test('shared customer bot factory registers start, help, and products commands',
   registerCustomerBotHandlers(bot, { id: 17, name: 'Test Activity' });
 
   assert.equal(typeof errorHandler, 'function');
-  assert.deepEqual([...handlers.keys()], ['start', 'help', 'products', 'engine', 'cancel']);
+  assert.deepEqual([...handlers.keys()], ['start', 'help', 'products', 'engine', 'pay', 'cancel']);
 
   await handlers.get('start')({ reply: async text => replies.push(text) });
   await handlers.get('help')({ reply: async text => replies.push(text) });
@@ -272,4 +272,78 @@ test('customer bot recognizes confirmation field names other than confirmed', as
 test('submitted conversation prompt reports queue acceptance without promising an unimplemented notification', () => {
   const { formatPrompt } = require('../customer-bot');
   assert.equal(formatPrompt({ type: 'submitted' }), 'تم تسجيل طلبك في طابور التنفيذ.');
+});
+
+
+test('customer pay command starts only the contextual Store payment action with a server-verified order locator', async () => {
+  const commands = new Map();
+  const calls = [];
+  const bot = {
+    command(name, handler) { commands.set(name, handler); return this; },
+    on() { return this; },
+    catch() { return this; }
+  };
+  const runtime = {
+    conversations: {
+      async start(input) {
+        calls.push(input);
+        return { prompt: { type: 'confirmation' } };
+      }
+    },
+    service: {
+      engineReadiness: [{
+        productKey: 'store',
+        ready: true,
+        missing: []
+      }]
+    }
+  };
+  registerCustomerBotHandlers(bot, {
+    id: 17, project_id: 8, client_id: 9, name: 'Store'
+  }, { productEngineTelegramRuntime: runtime });
+  const replies = [];
+  const update = { update_id: 910, message: { text: '/pay 77' } };
+  await commands.get('pay')({
+    match: '77',
+    update,
+    from: { id: 10 },
+    chat: { id: 10, type: 'private' },
+    reply: async value => replies.push(value)
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].productKey, 'store');
+  assert.equal(calls[0].action, 'create_payment');
+  assert.equal(calls[0].allowContextual, true);
+  assert.deepEqual(calls[0].serverContext, { orderId: '77' });
+  assert.deepEqual(calls[0].scope, {
+    botId: '17', projectId: '8', clientId: '9', telegramUserId: '10'
+  });
+  assert.equal(calls[0].updateId, '910');
+  assert.equal(replies[0], 'هل تؤكد تنفيذ هذا الإجراء؟ أرسل «تأكيد» للموافقة أو /cancel للإلغاء.');
+});
+
+test('customer pay command rejects malformed order IDs before starting a conversation', async () => {
+  const commands = new Map();
+  let started = false;
+  const bot = {
+    command(name, handler) { commands.set(name, handler); return this; },
+    on() { return this; },
+    catch() { return this; }
+  };
+  registerCustomerBotHandlers(bot, { id: 17, project_id: 8, client_id: 9, name: 'Store' }, {
+    productEngineTelegramRuntime: {
+      conversations: { async start() { started = true; } },
+      service: { engineReadiness: [{ productKey: 'store', ready: true, missing: [] }] }
+    }
+  });
+  const replies = [];
+  await commands.get('pay')({
+    match: '77; DROP TABLE product_engine_records',
+    update: { update_id: 911 },
+    from: { id: 10 },
+    chat: { id: 10, type: 'private' },
+    reply: async value => replies.push(value)
+  });
+  assert.equal(started, false);
+  assert.match(replies[0], /الصيغة/);
 });
