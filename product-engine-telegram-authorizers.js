@@ -2,7 +2,7 @@
 
 const { isPrivateAdmin } = require('./telegram-admin-auth');
 
-function createProductEngineTelegramAuthorizers({ adminId } = {}) {
+function createProductEngineTelegramAuthorizers({ adminId, staffRepository = null } = {}) {
   const configuredAdminId = String(adminId ?? '');
   if (!/^\d+$/.test(configuredAdminId)) {
     throw new TypeError('A numeric configured Telegram administrator ID is required.');
@@ -27,8 +27,9 @@ function createProductEngineTelegramAuthorizers({ adminId } = {}) {
 
   // Staff access remains denied until a persistent, auditable staff-role
   // registry and revocation path are implemented.
-  function authorizeStaff() {
-    return false;
+  function authorizeStaff(context, permission = 'support.reply') {
+    if (!staffRepository || typeof staffRepository.authorize !== 'function') return false;
+    return staffRepository.authorize(context, permission);
   }
 
   return Object.freeze({ authorizeActor, authorizeOwner, authorizeStaff });
