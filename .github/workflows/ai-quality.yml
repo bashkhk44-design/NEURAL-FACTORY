@@ -162,6 +162,8 @@ jobs:
         run: node --test test/booking-catalog.integration.test.js
       - name: Exercise native service catalog and owner-operated work queue on disposable PostgreSQL
         run: node --test test/service-catalog.integration.test.js
+      - name: Exercise project staff permissions and revocation on disposable PostgreSQL
+        run: node --test test/project-staff.integration.test.js
       - name: Exercise product engine Telegram tenant authorization on disposable PostgreSQL
         run: node --test test/product-engine-telegram-authorizers.integration.test.js
       - name: Exercise product engine topups records on disposable PostgreSQL
@@ -233,6 +235,7 @@ jobs:
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'booking_reservations')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'service_catalog')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'service_work_items')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'project_staff')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_conversation_sessions')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_conversation_outbox')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_result_notifications')
