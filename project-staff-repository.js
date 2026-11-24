@@ -6,7 +6,8 @@ const STAFF_PERMISSIONS = Object.freeze([
   'services.manage',
   'booking.manage',
   'restaurant.manage',
-  'store.manage'
+  'store.manage',
+  'topups.manage'
 ]);
 
 function tenantOf(context) {
