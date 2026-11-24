@@ -31,7 +31,7 @@ const {
   startProjectAiJobAttempt, completeProjectAiJobAttempt, failProjectAiJobAttempt,
   recoverInterruptedProjectAiJobs,
   getProjectApprovalState, approveProjectMilestone, buildConstructionPoints,
-  startIntakeBot, stopIntakeBot, analyzeProject, designProject,
+  startIntakeBot, stopIntakeBot, sendProjectClarificationToClient, analyzeProject, designProject,
   runProjectPipeline, getGeminiModel, getReleaseCandidate, decideRelease,
   authorizeDeployment, reviewDeploymentReadiness, formatDeploymentReadinessReview,
   enqueueDeploymentPreflight, getLatestDeploymentPreflightJob, formatDeploymentPreflightJob
@@ -406,38 +406,38 @@ bot.callbackQuery(/^project:ai:(\d+)$/, async (ctx) => {
   }
 
   const projectId = Number(ctx.match[1]);
-
-  await ctx.answerCallbackQuery({
-    text: 'جارٍ تجهيز تحليل المشروع...'
-  });
+  await ctx.answerCallbackQuery({ text: 'تم تسجيل طلب التحليل.' });
 
   try {
     const project = await getApprovedProjectForAnalysis(projectId);
+    if (!project) return ctx.reply('تعذر العثور على المشروع أو لا توجد مواصفات معتمدة له.');
 
-    if (!project) {
-      return ctx.reply(
-        'تعذر العثور على المشروع أو لا توجد مواصفات معتمدة له.'
-      );
+    const job = await createProjectAiJob({ projectId, adminTelegramId: ctx.from.id });
+    if (Number(job.spec_version) !== Number(project.spec_version)) {
+      return ctx.reply('تغير إصدار المواصفات أثناء تجهيز التحليل. أعد تحميل المشروع قبل المتابعة.');
     }
 
-    const job = await createProjectAiJob({
-      projectId,
-      adminTelegramId: ctx.from.id
-    });
-
     if (job.status === 'completed') {
-      const previousText = job.analysis && job.analysis.text;
-
-      if (previousText) {
-        await ctx.reply('هذا الإصدار محلل مسبقاً. التقرير المحفوظ:');
-        for (let i = 0; i < previousText.length; i += 3500) {
-          await ctx.reply(previousText.slice(i, i + 3500));
-        }
-        await ctx.reply('التحليل محفوظ. يمكنك الآن إنشاء تصميم المشروع:', {
+      const analysis = job.analysis || {};
+      await ctx.reply('هذا الإصدار محلل مسبقاً. التقرير المحفوظ:');
+      const report = String(analysis.text || 'لا يوجد تقرير نصي محفوظ.');
+      for (let i = 0; i < report.length; i += 3500) await ctx.reply(report.slice(i, i + 3500));
+      if (analysis.readiness === 'ready_for_design') {
+        await ctx.reply('اجتاز التحليل بوابة الجاهزية. يمكنك بدء التصميم:', {
           reply_markup: designKeyboard(projectId)
         });
       } else {
-        await ctx.reply('هذا الإصدار محلل مسبقاً، لكن لا يوجد نص تقرير محفوظ.');
+        const questions = analysis.structured?.blockingQuestions || [];
+        if (questions.length) {
+          await ctx.reply('⛔ توجد نقاط حاسمة تحتاج إجابة العميل قبل التصميم. أرسل السؤال التالي فقط:', {
+            reply_markup: new InlineKeyboard().text(
+              'إرسال السؤال التالي للعميل',
+              'project:clarify:' + projectId + ':' + job.spec_version + ':0'
+            )
+          });
+        } else {
+          await ctx.reply('⛔ التحليل لم يمنح موافقة التصميم. راجع المخاطر والأسئلة المفتوحة في التقرير.');
+        }
       }
       return;
     }
@@ -446,97 +446,85 @@ bot.callbackQuery(/^project:ai:(\d+)$/, async (ctx) => {
       return ctx.reply('⏳ تحليل هذا المشروع قيد التنفيذ بالفعل.');
     }
 
-    const attempt = await startProjectAiJobAttempt(job.id);
-
-    if (!attempt) {
-      return ctx.reply('⏳ المهمة قيد المعالجة أو تغيرت حالتها. تحقق من قائمة المهام.');
-    }
-
-    let analysis;
-
-    try {
-      await ctx.reply(
-        `🤖 بدأ AI ANALYST تحليل المشروع رقم ${projectId}.\n` +
-        'سأرسل التقرير عند انتهاء التحليل.'
-      );
-      analysis = await analyzeProject({ project });
-
-      const saved = await completeProjectAiJobAttempt(attempt.id, job.id, analysis);
-
-      if (!saved) {
-        throw new Error('تعذر حفظ نتيجة التحليل في قاعدة البيانات.');
-      }
-    } catch (error) {
-      try {
-        await failProjectAiJobAttempt(attempt.id, job.id, error.message);
-      } catch (dbError) {
-        console.error('AI JOB FAILURE SAVE ERROR:', dbError.message);
-      }
-
-      console.error('GEMINI ANALYSIS ERROR:', error.message);
-
-      await ctx.reply(
-        '❌ تعذر إكمال تحليل Gemini أو حفظ نتيجته.\n' +
-        'تم تسجيل فشل المهمة إن أمكن. تحقق من إعدادات Gemini وسجلات Render.'
-      );
-      return;
-    }
-
-    try {
-      await ctx.reply(
-        `✅ اكتمل تحليل المشروع رقم ${projectId}.\n` +
-        `النموذج: ${analysis.model}\n` +
-        'التقرير:'
-      );
-
-      for (let i = 0; i < analysis.text.length; i += 3500) {
-        await ctx.reply(analysis.text.slice(i, i + 3500));
-      }
-      await ctx.reply('اكتمل التحليل. الخطوة التالية هي تصميم تجربة البوت:', {
-        reply_markup: designKeyboard(projectId)
-      });
-    } catch (deliveryError) {
-      console.error('AI REPORT DELIVERY ERROR:', deliveryError.message);
-
-      try {
-        await ctx.reply(
-          '✅ التحليل اكتمل وحُفظ بنجاح، لكن تعذر إرسال التقرير كاملاً. ' +
-          'يمكنك طلب التحليل مرة أخرى لاستعادة التقرير المحفوظ.'
-        );
-      } catch (noticeError) {
-        console.error('AI DELIVERY NOTICE ERROR:', noticeError.message);
-      }
-    }
+    await ctx.reply(
+      '🕒 تم وضع AI ANALYST في طابور التنفيذ الخلفي للمشروع #' + projectId +
+      '\nسيعالج العامل المهمة ويحفظ النتيجة ويرسل التقرير عند اكتمالها.'
+    );
   } catch (error) {
     console.error('PROJECT AI HANDLER ERROR:', error.message);
-    await ctx.reply(
-      '❌ تعذر تجهيز مهمة التحليل. تحقق من قاعدة البيانات وحالة اعتماد المشروع.'
-    );
+    await ctx.reply('❌ تعذر تجهيز مهمة التحليل. تحقق من قاعدة البيانات وحالة اعتماد المشروع.');
   }
 });
 
-
-bot.callbackQuery(/^project:design:(\d+)$/, async (ctx) => {
-  if (!isAdmin(ctx)) {
-    return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
-  }
+bot.callbackQuery(/^project:clarify:(\d+):(\d+):(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
 
   const projectId = Number(ctx.match[1]);
-  await ctx.answerCallbackQuery({ text: 'جارٍ تجهيز التصميم...' });
+  const specVersion = Number(ctx.match[2]);
+  const questionIndex = Number(ctx.match[3]);
+
+  try {
+    if (typeof sendProjectClarificationToClient !== 'function') {
+      await ctx.answerCallbackQuery({ text: 'قناة استقبال العملاء غير متاحة.' });
+      return ctx.reply('لم يتم إنشاء طلب توضيح؛ قناة استقبال العملاء غير متصلة.');
+    }
+
+    const project = await getApprovedProjectForAnalysis(projectId);
+    if (!project || Number(project.spec_version) !== specVersion) {
+      await ctx.answerCallbackQuery({ text: 'انتهت صلاحية السؤال.' });
+      return ctx.reply('تغير إصدار المواصفات. لن نرسل سؤالاً مبنياً على تحليل قديم.');
+    }
+
+    const analysisJob = await getLatestCompletedProjectAiJob({ projectId, jobType: 'analysis' });
+    if (!analysisJob || Number(analysisJob.spec_version) !== specVersion) {
+      await ctx.answerCallbackQuery({ text: 'نتيجة التحليل لم تعد حديثة.' });
+      return ctx.reply('أعد تحليل أحدث إصدار معتمد قبل إرسال سؤال توضيحي.');
+    }
+
+    const questions = analysisJob.analysis?.structured?.blockingQuestions || [];
+    if (!Number.isSafeInteger(questionIndex) || questionIndex < 0 || !questions[questionIndex]?.question) {
+      await ctx.answerCallbackQuery({ text: 'السؤال غير موجود.' });
+      return ctx.reply('لم أجد هذا السؤال ضمن نتيجة التحليل المحفوظة.');
+    }
+
+    const request = await sendProjectClarificationToClient({
+      projectId,
+      specVersion,
+      questionIndex,
+      question: questions[questionIndex].question,
+      adminTelegramId: ctx.from.id
+    });
+    await ctx.answerCallbackQuery({ text: 'تم إرسال السؤال إلى العميل.' });
+    return ctx.reply(
+      '📨 تم إرسال السؤال مباشرة إلى العميل المرتبط بالمشروع #' + projectId +
+      '\nمعرف طلب الاستيضاح: ' + request.requestId +
+      '\nنسخة المواصفات: v' + specVersion +
+      '\n\nسيُحفظ جواب العميل في إصدار جديد، ولن يُستخدم التحليل القديم للتصميم.'
+    );
+  } catch (error) {
+    console.error('PROJECT CLARIFICATION START ERROR:', error.message);
+    await ctx.answerCallbackQuery({ text: 'تعذر إرسال السؤال.' });
+    return ctx.reply('❌ لم يتم إرسال السؤال: ' + String(error.message || error).slice(0, 220));
+  }
+});
+
+bot.callbackQuery(/^project:design:(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+
+  const projectId = Number(ctx.match[1]);
+  await ctx.answerCallbackQuery({ text: 'تم استلام طلب التصميم.' });
 
   try {
     const project = await getApprovedProjectForAnalysis(projectId);
-    if (!project) {
-      return ctx.reply('تعذر العثور على مشروع معتمد.');
+    if (!project) return ctx.reply('تعذر العثور على مشروع معتمد.');
+
+    const analysisJob = await getLatestCompletedProjectAiJob({ projectId, jobType: 'analysis' });
+    if (!analysisJob || !analysisJob.analysis?.text ||
+        Number(analysisJob.spec_version) !== Number(project.spec_version)) {
+      return ctx.reply('يجب إكمال AI ANALYST على أحدث إصدار معتمد أولاً.');
     }
-
-    const analysisJob = await getLatestCompletedProjectAiJob({
-      projectId,
-      jobType: 'analysis'
-    });
-
-    if (!analysisJob || !analysisJob.analysis || !analysisJob.analysis.text) {
-      return ctx.reply('يجب إكمال AI ANALYST أولاً قبل بدء التصميم.');
+    if (analysisJob.analysis.readiness !== 'ready_for_design') {
+      return ctx.reply('⛔ لا يمكن بدء التصميم: نتيجة التحليل الحالية تتطلب توضيحات أو معالجة مخاطر أولاً.');
     }
 
     const job = await createProjectAiJob({
@@ -544,6 +532,9 @@ bot.callbackQuery(/^project:design:(\d+)$/, async (ctx) => {
       adminTelegramId: ctx.from.id,
       jobType: 'design'
     });
+    if (Number(job.spec_version) !== Number(analysisJob.spec_version)) {
+      return ctx.reply('تغير إصدار المواصفات أثناء تجهيز مهمة التصميم. أعد تحليل الإصدار الحالي.');
+    }
 
     if (job.status === 'completed' && job.analysis?.text) {
       await ctx.reply('🎨 التصميم محفوظ مسبقاً:');
@@ -553,55 +544,52 @@ bot.callbackQuery(/^project:design:(\d+)$/, async (ctx) => {
       await sendProjectApprovalPanel(ctx, projectId, job);
       return;
     }
-
     if (job.status === 'running') {
       return ctx.reply('⏳ تصميم هذا المشروع قيد التنفيذ بالفعل.');
     }
-
-    const attempt = await startProjectAiJobAttempt(job.id);
-    if (!attempt) {
-      return ctx.reply('المهمة قيد المعالجة أو تغيرت حالتها. حاول التحقق لاحقاً.');
-    }
-
-    let design;
-    try {
-      await ctx.reply('🎨 بدأ AI DESIGNER إعداد تجربة المشروع. سأرسل وثيقة التصميم عند اكتمالها.');
-      design = await designProject({
-        project,
-        analysis: analysisJob.analysis
-      });
-
-      const saved = await completeProjectAiJobAttempt(attempt.id, job.id, design);
-      if (!saved) {
-        throw new Error('تعذر حفظ وثيقة التصميم في قاعدة البيانات.');
-      }
-    } catch (error) {
-      try {
-        await failProjectAiJobAttempt(attempt.id, job.id, error.message);
-      } catch (dbError) {
-        console.error('DESIGN JOB FAILURE SAVE ERROR:', dbError.message);
-      }
-
-      console.error('AI DESIGNER ERROR:', error.message);
-      await ctx.reply('❌ تعذر إكمال التصميم أو حفظه. تحقق من سجلات Render.');
-      return;
-    }
-
     await ctx.reply(
-      `✅ اكتمل تصميم المشروع رقم ${projectId}.\nالنموذج: ${design.model}\nوثيقة التصميم:`
+      '🎨 تم وضع AI DESIGNER في طابور التنفيذ الخلفي للمشروع #' + projectId +
+      '. سيبدأ بعد التحقق من نتيجة ANALYST الحالية.'
     );
-
-    for (let i = 0; i < design.text.length; i += 3500) {
-      await ctx.reply(design.text.slice(i, i + 3500));
-    }
-    await sendProjectApprovalPanel(ctx, projectId, job);
   } catch (error) {
     console.error('PROJECT DESIGN HANDLER ERROR:', error.message);
     await ctx.reply('❌ تعذر تجهيز مهمة التصميم. تحقق من قاعدة البيانات وحالة التحليل.');
   }
 });
 
+bot.callbackQuery(/^project:design:review:(\d+):(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
 
+  const projectId = Number(ctx.match[1]);
+  const designJobId = Number(ctx.match[2]);
+  try {
+    const result = await pool.query(\`
+      SELECT j.*
+      FROM project_ai_jobs j
+      JOIN client_projects p ON p.id = j.project_id
+      JOIN LATERAL (
+        SELECT version FROM project_specs
+        WHERE project_id = p.id AND status = 'approved'
+        ORDER BY version DESC LIMIT 1
+      ) current_spec ON current_spec.version = j.spec_version
+      WHERE j.id = $1 AND j.project_id = $2
+        AND j.job_type = 'design' AND j.status = 'completed'
+        AND p.status = 'spec_approved'
+      LIMIT 1
+    \`, [designJobId, projectId]);
+
+    if (!result.rows[0]) {
+      await ctx.answerCallbackQuery({ text: 'التصميم غير متاح أو قديم.' });
+      return ctx.reply('لم أجد وثيقة تصميم مكتملة ومطابقة لآخر نسخة معتمدة.');
+    }
+    await ctx.answerCallbackQuery({ text: 'تم تحميل وثيقة التصميم.' });
+    await sendProjectApprovalPanel(ctx, projectId, result.rows[0]);
+  } catch (error) {
+    console.error('PROJECT DESIGN REVIEW ERROR:', error.message);
+    await ctx.answerCallbackQuery({ text: 'تعذر تحميل التصميم.' });
+    await ctx.reply('تعذر تحميل لوحة اعتماد التصميم.');
+  }
+});
 
 
 bot.callbackQuery(/^project:approve:(points|design):(\d+):(\d+)$/, async (ctx) => {
