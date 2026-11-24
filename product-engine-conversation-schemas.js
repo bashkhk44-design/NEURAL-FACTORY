@@ -71,7 +71,7 @@ const schemas = [
     idempotency()
   ]),
   defineAction('store', 'confirm_checkout', [confirmation(), serverRef('orderId', 'store_order')], 'contextual'),
-  defineAction('store', 'create_payment', [serverRef('orderId', 'store_order')], 'contextual'),
+  defineAction('store', 'create_payment', [confirmation(), serverRef('orderId', 'store_order')], 'contextual'),
   defineAction('store', 'cancel_order', [confirmation(), serverRef('orderId', 'store_order')], 'contextual'),
   defineAction('store', 'track_order', [serverRef('orderId', 'store_order')], 'contextual'),
 
