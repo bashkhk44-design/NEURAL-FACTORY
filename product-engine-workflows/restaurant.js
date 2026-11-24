@@ -104,7 +104,7 @@ function createRestaurantWorkflow({ records, restaurant = null }) {
         status: 'quoting', idempotencyKey, payload: requestPayload, result: {} });
       if (!reservation.created) return { created: false, order: reservation.record, pending: true };
       try {
-        const quote = validateQuote(await adapter.quoteOrder({ context, ...requestPayload, idempotencyKey }), items);
+        const quote = validateQuote(await adapter.quoteOrder({ context, orderId: String(reservation.record.id), ...requestPayload, idempotencyKey }), items);
         return { created: true, order: await move(context, reservation.record, ['quoting'], 'quoted', { quote }) };
       } catch (error) {
         try { await move(context, reservation.record, ['quoting'], 'quote_reconciliation_required', { quoteReconciliationRequired: true }); } catch (_) {}
@@ -146,7 +146,7 @@ function createRestaurantWorkflow({ records, restaurant = null }) {
           response = {
             status: 'quoted',
             quote: await adapter.quoteOrder({
-              context, ...record.payload, idempotencyKey: record.idempotency_key
+              context, orderId: String(record.id), ...record.payload, idempotencyKey: record.idempotency_key
             })
           };
         }
