@@ -143,6 +143,25 @@ test('native booking catalog enforces tenant ownership, idempotency, single-slot
     await assert.rejects(catalog.reserveSlot({
       context, serviceId, slotId: secondSlotId, idempotencyKey: keys[results.indexOf(held)]
     }), /reused for a different slot/);
+
+    const nearTermSlotId = 'slot-near-term-' + suffix;
+    await catalog.createSlot({
+      context, serviceId, slotId: nearTermSlotId,
+      startsAt: new Date(now + 2 * 60 * 1000).toISOString(),
+      endsAt: new Date(now + 32 * 60 * 1000).toISOString()
+    });
+    const nearTermHold = await catalog.reserveSlot({
+      context, serviceId, slotId: nearTermSlotId,
+      idempotencyKey: 'booking-near-term-' + suffix
+    });
+    assert.equal(nearTermHold.status, 'held');
+    now += 3 * 60 * 1000;
+    assert.equal((await catalog.confirmHold({
+      context, holdReference: nearTermHold.holdReference
+    })).status, 'rejected');
+    assert.equal((await catalog.getReservationStatus({
+      context, holdReference: nearTermHold.holdReference
+    })).status, 'expired');
   } finally {
     if (projectId) await pool.query('DELETE FROM client_projects WHERE id = $1', [projectId]);
     if (otherProjectId) await pool.query('DELETE FROM client_projects WHERE id = $1', [otherProjectId]);
