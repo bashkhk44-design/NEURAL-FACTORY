@@ -238,3 +238,62 @@ test('rejects an invalid conversation outbox worker dependency', () => {
     pool: { connect() {} }, runtime, conversationOutboxWorker: {}
   }), /must expose processBatch/);
 });
+
+
+test('Store contextual payment resolver returns only a tenant-owned payable order reference', async () => {
+  const { createConversationServerValueResolver } = require('../customer-bot-worker');
+  const calls = [];
+  const resolver = createConversationServerValueResolver({
+    pool: {
+      async query(sql, params) {
+        calls.push({ sql, params });
+        return { rowCount: 1, rows: [{ id: '77' }] };
+      }
+    }
+  });
+  const values = await resolver({
+    scope: { botId: '17', projectId: '8', clientId: '9', telegramUserId: '10' },
+    schema: {
+      productKey: 'store', action: 'create_payment',
+      fields: [{ name: 'orderId', source: 'server', type: 'reference', required: true }]
+    },
+    serverContext: { orderId: '77' }
+  });
+  assert.deepEqual(values, { orderId: '77' });
+  assert.deepEqual(calls[0].params, ['77', '8', '9', '10', '17']);
+  assert.match(calls[0].sql, /r\.record_type = 'store_order'/);
+  assert.match(calls[0].sql, /r\.status = 'awaiting_payment'/);
+  assert.match(calls[0].sql, /c\.telegram_user_id = \$4/);
+  assert.match(calls[0].sql, /b\.active = TRUE/);
+});
+
+test('Store contextual payment resolver fails closed for cross-tenant, inactive, wrong-state or missing orders', async () => {
+  const { createConversationServerValueResolver } = require('../customer-bot-worker');
+  const resolver = createConversationServerValueResolver({
+    pool: { async query() { return { rowCount: 0, rows: [] }; } }
+  });
+  await assert.rejects(resolver({
+    scope: { botId: '17', projectId: '8', clientId: '9', telegramUserId: '10' },
+    schema: { productKey: 'store', action: 'create_payment', fields: [{ name: 'orderId', source: 'server' }] },
+    serverContext: { orderId: '77' }
+  }), /not payable or does not belong/);
+});
+
+test('Store contextual payment resolver rejects malformed IDs and unsupported required references', async () => {
+  const { createConversationServerValueResolver } = require('../customer-bot-worker');
+  let queries = 0;
+  const resolver = createConversationServerValueResolver({
+    pool: { async query() { queries += 1; return { rowCount: 0, rows: [] }; } }
+  });
+  await assert.rejects(resolver({
+    scope: { botId: '17', projectId: '8', clientId: '9', telegramUserId: '10' },
+    schema: { productKey: 'store', action: 'create_payment', fields: [{ name: 'orderId', source: 'server' }] },
+    serverContext: { orderId: '77 OR 1=1' }
+  }), /valid Store order reference/);
+  await assert.rejects(resolver({
+    scope: { botId: '17', projectId: '8', clientId: '9', telegramUserId: '10' },
+    schema: { productKey: 'booking', action: 'search_availability', fields: [{ name: 'serviceId', source: 'server' }] },
+    serverContext: { serviceId: '4' }
+  }), /No trusted resolver/);
+  assert.equal(queries, 0);
+});
