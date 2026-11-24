@@ -1,0 +1,104 @@
+'use strict';
+
+const STATUS_PATHS = Object.freeze([
+  ['status'],
+  ['order', 'status'],
+  ['request', 'status'],
+  ['reservation', 'status'],
+  ['payment', 'status'],
+  ['ticket', 'status'],
+  ['record', 'status'],
+  ['access', 'status']
+]);
+
+const SUCCESS = new Set([
+  'completed', 'confirmed', 'reserved', 'approved', 'paid',
+  'answered', 'cancelled', 'canceled', 'refunded', 'delivered', 'authorized'
+]);
+const REJECTED = new Set(['rejected', 'declined', 'refund_rejected', 'cancellation_rejected']);
+const FAILED = new Set(['failed', 'error', 'expired', 'out_of_stock', 'authorization_failed']);
+const NEEDS_ACTION = new Set([
+  'awaiting_payment', 'awaiting_customer', 'customer_action_required',
+  'pending', 'processing', 'quoting', 'quoted', 'submitted', 'created',
+  'open', 'awaiting_confirmation', 'spec_submitted', 'collecting_requirements'
+]);
+
+const LABELS = Object.freeze({
+  completed: 'مكتمل',
+  confirmed: 'مؤكد',
+  reserved: 'تم الحجز',
+  approved: 'تمت الموافقة',
+  paid: 'مدفوع',
+  quoted: 'تم إعداد عرض السعر',
+  submitted: 'تم الإرسال',
+  created: 'تم الإنشاء',
+  open: 'مفتوح',
+  answered: 'تمت الإجابة',
+  cancelled: 'ملغي',
+  canceled: 'ملغي',
+  refunded: 'تم رد المبلغ',
+  delivered: 'تم التسليم',
+  authorized: 'تم التحقق من صلاحية الوصول',
+  authorization_failed: 'تعذر التحقق من صلاحية الوصول',
+  refund_rejected: 'رُفض طلب الاسترداد',
+  cancellation_rejected: 'رُفض طلب الإلغاء',
+  rejected: 'مرفوض',
+  declined: 'غير مقبول',
+  failed: 'فشل',
+  error: 'خطأ في التنفيذ',
+  expired: 'انتهت الصلاحية',
+  out_of_stock: 'المنتج غير متوفر',
+  awaiting_payment: 'بانتظار الدفع',
+  awaiting_customer: 'بانتظار ردك',
+  customer_action_required: 'يتطلب إجراءً منك',
+  pending: 'قيد المعالجة',
+  processing: 'قيد المعالجة',
+  quoting: 'جارٍ إعداد عرض السعر',
+  awaiting_confirmation: 'بانتظار التأكيد',
+  spec_submitted: 'بانتظار مراجعة المواصفات',
+  collecting_requirements: 'جارٍ جمع المتطلبات'
+});
+
+function findStatus(result) {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return null;
+  for (const path of STATUS_PATHS) {
+    let value = result;
+    for (const key of path) value = value && typeof value === 'object' ? value[key] : undefined;
+    if (typeof value === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(value)) {
+      return value;
+    }
+  }
+  return null;
+}
+
+function formatProductEngineResultNotification({ result, record } = {}) {
+  const status = findStatus(result);
+  let outcome = 'needs_customer_action';
+  let message = 'تم تسجيل طلبك، لكن لم نتأكد بعد من نتيجته النهائية. يمكنك متابعة حالته من البوت.';
+
+  if (status && SUCCESS.has(status)) {
+    outcome = 'succeeded';
+    message = 'تمت معالجة طلبك. الحالة الحالية: ' + (LABELS[status] || 'تمت المعالجة') + '.';
+  } else if (status && REJECTED.has(status)) {
+    outcome = 'rejected';
+    message = 'لم تتم الموافقة على طلبك. الحالة الحالية: ' + (LABELS[status] || 'مرفوض') + '.';
+  } else if (status && FAILED.has(status)) {
+    outcome = 'failed';
+    message = 'تعذر إكمال طلبك. الحالة الحالية: ' + (LABELS[status] || 'تعذر التنفيذ') + '.';
+  } else if (status && NEEDS_ACTION.has(status)) {
+    message = 'طلبك يحتاج إلى متابعة. الحالة الحالية: ' + (LABELS[status] || 'قيد المتابعة') + '.';
+  }
+
+  const dispatchId = String(record?.id || '');
+  if (!/^\d{1,20}$/.test(dispatchId)) throw new TypeError('A trusted dispatch record ID is required');
+  return Object.freeze({
+    notificationKind: 'execution_result',
+    payload: Object.freeze({
+      resultId: 'dispatch-' + dispatchId,
+      status: outcome,
+      message
+    })
+  });
+}
+
+module.exports = { findStatus, formatProductEngineResultNotification };
