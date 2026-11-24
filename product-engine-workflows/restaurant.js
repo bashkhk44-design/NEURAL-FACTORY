@@ -33,13 +33,13 @@ function validateItems(items) {
     return { itemId, quantity };
   });
 }
-function validateQuote(value, requested) {
+function validateQuote(value, requested, now = Date.now()) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       !Number.isSafeInteger(value.amountMinor) || value.amountMinor <= 0 ||
       !/^[A-Z]{3}$/.test(String(value.currency || '')) ||
       !Array.isArray(value.items) || value.items.length !== requested.length ||
       typeof value.expiresAt !== 'string' || !Number.isFinite(Date.parse(value.expiresAt)) ||
-      Date.parse(value.expiresAt) <= Date.now()) {
+      Date.parse(value.expiresAt) <= now) {
     throw new Error('Restaurant returned an invalid or expired order quote.');
   }
   const expected = new Map(requested.map(item => [item.itemId, item.quantity]));
@@ -60,7 +60,8 @@ function validateQuote(value, requested) {
   return { items, amountMinor: total, currency: value.currency, expiresAt: new Date(value.expiresAt).toISOString() };
 }
 
-function createRestaurantWorkflow({ records, restaurant = null }) {
+function createRestaurantWorkflow({ records, restaurant = null, clock = () => Date.now() }) {
+  if (typeof clock !== 'function') throw new TypeError('A restaurant workflow clock is required.');
   if (!records || ['create','findByIdempotencyKey','get','transition'].some(k => typeof records[k] !== 'function')) {
     throw new TypeError('The shared product-engine records repository is required.');
   }
@@ -104,7 +105,7 @@ function createRestaurantWorkflow({ records, restaurant = null }) {
         status: 'quoting', idempotencyKey, payload: requestPayload, result: {} });
       if (!reservation.created) return { created: false, order: reservation.record, pending: true };
       try {
-        const quote = validateQuote(await adapter.quoteOrder({ context, orderId: String(reservation.record.id), ...requestPayload, idempotencyKey }), items);
+        const quote = validateQuote(await adapter.quoteOrder({ context, orderId: String(reservation.record.id), ...requestPayload, idempotencyKey }), items, clock());
         return { created: true, order: await move(context, reservation.record, ['quoting'], 'quoted', { quote }) };
       } catch (error) {
         try { await move(context, reservation.record, ['quoting'], 'quote_reconciliation_required', { quoteReconciliationRequired: true }); } catch (_) {}
@@ -116,7 +117,7 @@ function createRestaurantWorkflow({ records, restaurant = null }) {
       const adapter = requireAdapter(restaurant, ['submitOrder']);
       const record = await getOrder(context, payload.orderId);
       if (record.status !== 'quoted') throw new Error('Only a quoted restaurant order can be confirmed.');
-      if (!record.result?.quote || Date.parse(record.result.quote.expiresAt) <= Date.now()) throw new Error('Restaurant order quote has expired.');
+      if (!record.result?.quote || Date.parse(record.result.quote.expiresAt) <= clock()) throw new Error('Restaurant order quote has expired.');
       await move(context, record, ['quoted'], 'submitting', record.result);
       try {
         const response = await adapter.submitOrder({ context, orderId: String(record.id), ...record.payload,
@@ -155,7 +156,7 @@ function createRestaurantWorkflow({ records, restaurant = null }) {
             ...record.result, quoteFailureReason: 'expired'
           });
         }
-        const quote = validateQuote(response.quote, record.payload.items);
+        const quote = validateQuote(response.quote, record.payload.items, clock());
         return move(context, record, [record.status], 'quoted', { quote, quoteReconciled: true });
       }
       if (['status_reconciliation_required', 'submitting', 'cancellation_reconciliation_required'].includes(record.status)) {
