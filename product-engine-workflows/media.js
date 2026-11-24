@@ -61,7 +61,19 @@ function createMediaWorkflow({ records, media = null, clock = () => Date.now() }
     if (record.status !== 'authorized' || !futureExpiry(record.result?.expiresAt, clock())) {
       throw new Error('Existing media access is not active; request a new access authorization.');
     }
-    await verifyRights(adapter, context, itemId, sourceId, territory);
+    const resolved = await verifyRights(adapter, context, itemId, sourceId, territory);
+    const currentUrl = validHttpsUrl(String(resolved.accessUrl || ''), 'Authorized media access URL');
+    const currentExpiry = Date.parse(resolved.expiresAt);
+    const recordedExpiry = Date.parse(record.result?.expiresAt);
+    const currentAccessType = resolved.accessType === 'paid' ? 'paid' : 'free';
+    const currentRightsReference = text(String(resolved.source.rightsReference || ''), 'Rights reference', 300);
+    if (!futureExpiry(resolved.expiresAt, clock()) ||
+        currentUrl !== record.result?.accessUrl ||
+        !Number.isFinite(recordedExpiry) || currentExpiry !== recordedExpiry ||
+        currentAccessType !== record.result?.accessType ||
+        currentRightsReference !== record.result?.sourceRightsReference) {
+      throw new Error('Existing media access no longer matches the current authorized asset; request a new access authorization.');
+    }
     return { created: false, access: record };
   }
   async function handle({ action, payload = {}, context }) {
