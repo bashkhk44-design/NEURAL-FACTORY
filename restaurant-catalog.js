@@ -49,8 +49,16 @@ function validateItems(items) {
   });
 }
 
+function stable(value) {
+  if (Array.isArray(value)) return value.map(stable);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])]));
+  }
+  return value;
+}
+
 function hash(value) {
-  return crypto.createHash('sha256').update(JSON.stringify(value), 'utf8').digest('hex');
+  return crypto.createHash('sha256').update(JSON.stringify(stable(value)), 'utf8').digest('hex');
 }
 
 function buildQuote(items, rows, expiresAt) {
