@@ -72,7 +72,7 @@ function registerCustomerBotHandlers(clientBot, record, {
     await ctx.reply('أهلاً بك في ' + record.name + '\n\nاستخدم /products لعرض الخدمات و/help للمساعدة.');
   });
   clientBot.command('help', async ctx => {
-    await ctx.reply('مساعدة ' + record.name + '\n/products — الخدمات المتاحة\n/engine <product> <action> — بدء طلب\n/cancel — إلغاء الطلب الحالي');
+    await ctx.reply('مساعدة ' + record.name + '\n/products — الخدمات المتاحة\n/engine <product> <action> — بدء طلب\n/pay <orderId> — متابعة دفع طلب متجر مؤهل\n/cancel — إلغاء الطلب الحالي');
   });
   clientBot.command('products', async ctx => {
     await ctx.reply(formatCustomerProductMenu(
@@ -103,6 +103,37 @@ function registerCustomerBotHandlers(clientBot, record, {
     const scope = conversationScope(record, ctx);
     const result = await conversations.start({
       scope, productKey, action,
+      updateId: String(ctx.update.update_id),
+      updatePayload: ctx.update
+    });
+    await ctx.reply(formatPrompt(result.prompt));
+  });
+
+  clientBot.command('pay', async ctx => {
+    if (!conversations || !service) {
+      await ctx.reply('نظام الطلبات غير متصل حالياً.');
+      return;
+    }
+    const orderId = String(ctx.match || '').trim();
+    if (!/^\\d{1,20}$/.test(orderId)) {
+      await ctx.reply('الصيغة: /pay <orderId> — استخدم رقم الطلب الذي وصلك من البوت.');
+      return;
+    }
+    const store = getProductEngine('store');
+    if (!store || !isCustomerEngineReady({
+      ...store,
+      adapterReadiness: service.engineReadiness?.find(item => item.productKey === 'store')
+    })) {
+      await ctx.reply('خدمة المتجر غير جاهزة للدفع حالياً.');
+      return;
+    }
+    const scope = conversationScope(record, ctx);
+    const result = await conversations.start({
+      scope,
+      productKey: 'store',
+      action: 'create_payment',
+      allowContextual: true,
+      serverContext: { orderId },
       updateId: String(ctx.update.update_id),
       updatePayload: ctx.update
     });
