@@ -115,6 +115,7 @@ test('formats media catalog search results without exposing access URLs', () => 
   assert.match(formatted.payload.message, /Example Film/);
   assert.match(formatted.payload.message, /Licensed Library/);
   assert.match(formatted.payload.message, /movie-1/);
+  assert.match(formatted.payload.message, /\/media-access/);
   assert.doesNotMatch(formatted.payload.message, /private\.example|accessUrl/);
 });
 
