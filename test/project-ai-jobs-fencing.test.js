@@ -16,26 +16,26 @@ test('AI job completion locks the running job before checking the latest running
   const start = source.indexOf('async function completeProjectAiJobAttempt');
   const end = source.indexOf('async function failProjectAiJobAttempt', start);
   const body = source.slice(start, end);
-  const jobLock = body.indexOf("SELECT id\\n      FROM project_ai_jobs\\n      WHERE id = $1 AND status = 'running'\\n      FOR UPDATE");
-  const attemptLock = body.indexOf('SELECT id, status\\n      FROM project_ai_job_attempts');
-  const attemptMutation = body.indexOf('UPDATE project_ai_job_attempts');
+  const jobLock = body.search(/SELECT id\s+FROM project_ai_jobs\s+WHERE id = \$1 AND status = 'running'\s+FOR UPDATE/);
+  const attemptLock = body.search(/SELECT id, status\s+FROM project_ai_job_attempts/);
+  const attemptMutation = body.search(/UPDATE project_ai_job_attempts/);
   assert.ok(jobLock >= 0, 'completion must lock the live job row');
   assert.ok(attemptLock > jobLock, 'completion must check the latest attempt after locking the job');
   assert.ok(attemptMutation > attemptLock, 'completion must not mutate an attempt before proving ownership');
-  assert.match(body, /String\\(latestAttempt\\.rows\\[0\\]\\.id\\) !== String\\(attemptId\\)/);
+  assert.match(body, /String\(latestAttempt\.rows\[0\]\.id\) !== String\(attemptId\)/);
 });
 
 test('AI job failure uses the same job-then-attempt lock order and ownership fence', () => {
   const start = source.indexOf('async function failProjectAiJobAttempt');
   const end = source.indexOf('/* الوظائف القديمة', start);
   const body = source.slice(start, end);
-  const jobLock = body.indexOf("SELECT id\\n      FROM project_ai_jobs\\n      WHERE id = $1 AND status = 'running'\\n      FOR UPDATE");
-  const attemptLock = body.indexOf('SELECT id, status\\n      FROM project_ai_job_attempts');
-  const attemptMutation = body.indexOf('UPDATE project_ai_job_attempts');
+  const jobLock = body.search(/SELECT id\s+FROM project_ai_jobs\s+WHERE id = \$1 AND status = 'running'\s+FOR UPDATE/);
+  const attemptLock = body.search(/SELECT id, status\s+FROM project_ai_job_attempts/);
+  const attemptMutation = body.search(/UPDATE project_ai_job_attempts/);
   assert.ok(jobLock >= 0);
   assert.ok(attemptLock > jobLock);
   assert.ok(attemptMutation > attemptLock);
-  assert.match(body, /latestAttempt\\.rows\\[0\\]\\.status !== 'running'/);
+  assert.match(body, /latestAttempt\.rows\[0\]\.status !== 'running'/);
 });
 
 test('master restart cannot bulk-fail jobs still owned by durable workers', () => {
@@ -47,16 +47,16 @@ test('master restart cannot bulk-fail jobs still owned by durable workers', () =
 });
 
 test('retry-cycle identity is part of fresh AI job and attempt schemas', () => {
-  assert.match(source, /job_type TEXT NOT NULL DEFAULT 'analysis',[\\s\\S]*?retry_cycle INTEGER NOT NULL DEFAULT 1 CHECK \\(retry_cycle >= 1\\)/);
-  assert.match(source, /attempt_no INTEGER NOT NULL,[\\s\\S]*?retry_cycle INTEGER NOT NULL DEFAULT 1 CHECK \\(retry_cycle >= 1\\)/);
-  assert.match(source, /retry_cycle = project_ai_jobs\\.retry_cycle \\+ 1/);
-  assert.match(source, /Number\\(job\\.retry_cycle \\|\\| 1\\)/);
+  assert.match(source, /job_type TEXT NOT NULL DEFAULT 'analysis',[\s\S]*?retry_cycle INTEGER NOT NULL DEFAULT 1 CHECK \(retry_cycle >= 1\)/);
+  assert.match(source, /attempt_no INTEGER NOT NULL,[\s\S]*?retry_cycle INTEGER NOT NULL DEFAULT 1 CHECK \(retry_cycle >= 1\)/);
+  assert.match(source, /retry_cycle = project_ai_jobs\.retry_cycle \+ 1/);
+  assert.match(source, /Number\(job\.retry_cycle \|\| 1\)/);
 });
 
 test('retry-cycle migration safely handles databases before or after runtime project bootstrap', () => {
-  assert.match(migration, /to_regclass\\('public\\.project_ai_jobs'\\) IS NOT NULL/);
-  assert.match(migration, /to_regclass\\('public\\.project_ai_job_attempts'\\) IS NOT NULL/);
+  assert.match(migration, /to_regclass\('public\.project_ai_jobs'\) IS NOT NULL/);
+  assert.match(migration, /to_regclass\('public\.project_ai_job_attempts'\) IS NOT NULL/);
   assert.match(migration, /project_ai_jobs_retry_cycle_positive/);
   assert.match(migration, /project_ai_job_attempts_retry_cycle_positive/);
-  assert.match(runner, /'20261124_project_ai_job_retry_cycles\\.sql': '8e026b495b75da7ce01bbedc8dd3289b1ac3ae5b654e9931e9ceea6f3d2b39cd'/);
+  assert.match(runner, /'20261124_project_ai_job_retry_cycles\.sql': '8e026b495b75da7ce01bbedc8dd3289b1ac3ae5b654e9931e9ceea6f3d2b39cd'/);
 });
