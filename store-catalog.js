@@ -17,11 +17,11 @@ function tenantOf(context) {
   return { projectId, clientId, telegramUserId };
 }
 
-function requireOwner(context, authorizeOwner) {
+async function requireOwner(context, authorizeOwner) {
   const tenant = tenantOf(context);
   const actorTelegramUserId = String(context?.actor?.telegramUserId || '');
   if (!/^\d+$/.test(actorTelegramUserId) || typeof authorizeOwner !== 'function' ||
-      authorizeOwner({ context, actorTelegramUserId, projectId: tenant.projectId }) !== true) {
+      await authorizeOwner({ context, actorTelegramUserId, projectId: tenant.projectId }) !== true) {
     throw new Error('Store catalog administration requires verified owner authorization.');
   }
   return { ...tenant, actorTelegramUserId };
@@ -102,7 +102,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
   if (typeof clock !== 'function') throw new TypeError('A store catalog clock is required.');
 
   async function assertProjectOwner(context) {
-    const owner = requireOwner(context, authorizeOwner);
+    const owner = await requireOwner(context, authorizeOwner);
     const result = await pool.query(`
       SELECT p.id
       FROM client_projects p
@@ -349,16 +349,18 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
   async function releaseStock({ context, orderId, reservationReference, idempotencyKey } = {}) {
     const tenant = tenantOf(context);
     const order = String(orderId || '');
-    const key = validateIdempotencyKey(idempotencyKey);
+    if (!/^\\d+$/.test(order) || String(idempotencyKey || '') !== 'release_' + order) {
+      throw new TypeError('Store stock release identity is invalid.');
+    }
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       const found = await client.query(`
         SELECT id, status, reservation_reference, items
         FROM store_stock_reservations
-        WHERE project_id = $1 AND client_id = $2 AND order_record_id = $3 AND idempotency_key = $4
+        WHERE project_id = $1 AND client_id = $2 AND order_record_id = $3
         FOR UPDATE
-      `, [tenant.projectId, tenant.clientId, order, key]);
+      `, [tenant.projectId, tenant.clientId, order]);
       if (!found.rowCount) throw new Error('Store stock reservation was not found in this project.');
       const reservation = found.rows[0];
       if (reservation.status === 'released') {
@@ -410,12 +412,21 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
   }
 
   async function getReleaseStatus({ context, orderId, idempotencyKey } = {}) {
-    const result = await getReservationStatus({ context, orderId, idempotencyKey: String(idempotencyKey || '').replace(/^release_/, '') });
-    if (result.status === 'pending') return { status: 'pending' };
-    if (result.status === 'out_of_stock') return { status: 'pending' };
-    return result.status === 'reserved'
-      ? { status: 'pending' }
-      : { status: 'released', reference: 'store-release-' + String(orderId) };
+    const tenant = tenantOf(context);
+    const order = String(orderId || '');
+    if (!/^\\d+$/.test(order) || String(idempotencyKey || '') !== 'release_' + order) {
+      throw new TypeError('Store stock release identity is invalid.');
+    }
+    const result = await pool.query(`
+      SELECT id, status
+      FROM store_stock_reservations
+      WHERE project_id = $1 AND client_id = $2 AND order_record_id = $3
+    `, [tenant.projectId, tenant.clientId, order]);
+    if (!result.rowCount || result.rows[0].status === 'reserved') return { status: 'pending' };
+    if (result.rows[0].status === 'released') {
+      return { status: 'released', reference: 'store-release-' + result.rows[0].id };
+    }
+    return { status: 'pending' };
   }
 
   return Object.freeze({
