@@ -345,7 +345,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
         SET items = $4::jsonb, revision = revision + 1, updated_at = NOW()
         WHERE project_id = $1 AND client_id = $2 AND telegram_user_id = $3
         RETURNING items, revision, updated_at
-      `, [tenant.projectId, tenant.clientId, tenant.telegramUserId, JSON.stringify(items)]);
+      `, [tenant.projectId, tenant.clientId, tenant.shopperTelegramUserId, JSON.stringify(items)]);
       await client.query('COMMIT');
       return {
         items: normalizeCartItems(updated.rows[0].items),
