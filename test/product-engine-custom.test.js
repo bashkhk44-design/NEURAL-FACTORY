@@ -17,6 +17,51 @@ const requirements = {
 function fixture({ authorizeOwner = async () => true, raceBeforeTransition = false } = {}) {
   const rows = new Map();
   let next = 1;
+  let projectStatus = 'collecting_requirements';
+  let specVersion = 0;
+  let jobId = 500;
+  let specInserted = false;
+  let jobInserted = false;
+  const pool = {
+    async query() { return { rowCount: 0, rows: [] }; },
+    async connect() {
+      return {
+        async query(sql, params = []) {
+          const query = String(sql).replace(/\\s+/g, ' ').trim();
+          if (query === 'BEGIN' || query === 'COMMIT' || query === 'ROLLBACK') return { rowCount: 0, rows: [] };
+          if (query.includes('FROM client_projects p') && query.includes('FOR UPDATE OF p')) {
+            return { rowCount: 1, rows: [{ id: '41', client_id: '9', name: 'Test project', business_type: 'other', status: projectStatus, telegram_user_id: '7001' }] };
+          }
+          if (query.includes('FROM product_engine_records') && query.includes('FOR UPDATE')) {
+            const row = rows.get(String(params[0]));
+            return row ? { rowCount: 1, rows: [{ ...row, project_id: '41', client_id: '9', product_key: 'custom', result: structuredClone(row.result) }] } : { rowCount: 0, rows: [] };
+          }
+          if (query.includes('SELECT COALESCE(MAX(version), 0) + 1')) {
+            return { rowCount: 1, rows: [{ next_version: String(specVersion + 1) }] };
+          }
+          if (query.includes('INSERT INTO project_specs')) {
+            specVersion = Number(params[1]); specInserted = true;
+            return { rowCount: 1, rows: [] };
+          }
+          if (query.includes('UPDATE client_projects')) {
+            if (projectStatus !== 'collecting_requirements') return { rowCount: 0, rows: [] };
+            projectStatus = 'spec_approved'; return { rowCount: 1, rows: [{ id: '41' }] };
+          }
+          if (query.includes('INSERT INTO project_ai_jobs')) {
+            jobInserted = true; return { rowCount: 1, rows: [{ id: String(jobId), status: 'queued' }] };
+          }
+          if (query.includes("spec->'customApproval'")) {
+            return specInserted ? { rowCount: 1, rows: [{ version: specVersion, spec: {} }] } : { rowCount: 0, rows: [] };
+          }
+          if (query.includes('FROM project_ai_jobs') && query.includes('SELECT id, status')) {
+            return jobInserted ? { rowCount: 1, rows: [{ id: String(jobId), status: 'queued' }] } : { rowCount: 0, rows: [] };
+          }
+          throw new Error('Unexpected custom approval SQL: ' + query);
+        },
+        release() {}
+      };
+    }
+  };
   const records = {
     async findByIdempotencyKey({ idempotencyKey, payload }) {
       const row = [...rows.values()].find(item => item.idempotency_key === idempotencyKey);
@@ -56,7 +101,8 @@ function fixture({ authorizeOwner = async () => true, raceBeforeTransition = fal
       return record;
     }
   };
-  return { workflow: createCustomWorkflow({ records, authorizeOwner }), rows };
+  return { workflow: createCustomWorkflow({ records, pool, authorizeOwner }), rows,
+    state: () => ({ projectStatus, specVersion, specInserted, jobInserted }) };
 }
 
 async function createRequest(workflow) {
