@@ -132,12 +132,14 @@ function createProductEngineConversationOutboxWorker({
       if (!/^\d+$/.test(String(record.bot_id || '')) ||
           !/^\d+$/.test(String(record.project_id || '')) ||
           !/^\d+$/.test(String(record.client_id || '')) ||
+          !/^\d+$/.test(String(record.client_telegram_user_id || '')) ||
           !/^\d+$/.test(String(record.telegram_user_id || ''))) {
         throw new TypeError('Conversation outbox tenant scope is incomplete');
       }
 
       const result = await dispatch({
-        clientTelegramUserId: String(record.telegram_user_id),
+        clientTelegramUserId: String(record.client_telegram_user_id),
+        actorTelegramUserId: String(record.telegram_user_id),
         projectId: String(record.project_id),
         botId: String(record.bot_id),
         productKey: event.productKey,
