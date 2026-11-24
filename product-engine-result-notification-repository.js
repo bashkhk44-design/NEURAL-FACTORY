@@ -68,7 +68,9 @@ function createProductEngineResultNotificationRepository({ pool } = {}) {
              locked_by = $2, locked_at = NOW(), updated_at = NOW(),
              last_error_code = NULL
          WHERE id = ANY($1::bigint[])
-         RETURNING id, source_dispatch_outbox_id, session_id, bot_id, project_id,
+         RETURNING id, source_dispatch_outbox_id,
+                   'product_engine.result_notification'::text AS event_type,
+                   session_id, bot_id, project_id,
                    client_id, telegram_user_id, notification_kind, payload,
                    attempts, max_attempts, lease_generation, locked_by, locked_at`,
         [ids, owner]
@@ -166,7 +168,8 @@ function createProductEngineResultNotificationRepository({ pool } = {}) {
       telegramUserId: requiredId(telegramUserId, 'telegramUserId')
     };
     const result = await pool.query(
-      `SELECT b.id, b.project_id, b.client_id, b.transport_mode,
+      `SELECT b.id, b.project_id, b.client_id,
+              b.update_transport AS transport_mode,
               b.token_ciphertext, b.token_iv, b.token_auth_tag,
               c.telegram_user_id
        FROM telegram_bots b
@@ -185,7 +188,7 @@ function createProductEngineResultNotificationRepository({ pool } = {}) {
        WHERE b.id = $1 AND b.project_id = $2 AND b.client_id = $3
          AND c.telegram_user_id = $4
          AND b.active = TRUE AND b.token_ciphertext IS NOT NULL
-         AND b.transport_mode IN ('polling','webhook')
+         AND b.update_transport IN ('polling','webhook')
          AND p.status = 'spec_approved'
        LIMIT 1`,
       [scope.botId, scope.projectId, scope.clientId, scope.telegramUserId]

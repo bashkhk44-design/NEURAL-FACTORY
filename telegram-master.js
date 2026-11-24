@@ -23,7 +23,9 @@ const runtimeDependencies = options.dependencies || (() => {
     ...require('./product-engine-admin-view'),
     ...require('./product-engine-service'),
     ...require('./product-engine-telegram-authorizers'),
-    ...require('./product-engine-manual-operations-telegram')
+    ...require('./product-engine-manual-operations-telegram'),
+    ...require('./product-engine-telegram-runtime'),
+    ...require('./product-engine-custom-approval-telegram')
   };
 })();
 
@@ -45,7 +47,9 @@ const {
   formatProductEngineAdminStatus,
   createProductEngineService,
   createProductEngineTelegramAuthorizers,
-  createProductEngineManualOperationsTelegram
+  createProductEngineManualOperationsTelegram,
+  createProductEngineTelegramRuntime,
+  createProductEngineCustomApprovalTelegram
 } = runtimeDependencies;
 
 const botFactory = options.createBot || ((botToken) => new Bot(botToken, { client: { timeoutSeconds: 45 } }));
@@ -83,6 +87,18 @@ if (typeof createProductEngineService === 'function' &&
     isAdmin
   });
   manualOperations.register(bot);
+}
+
+let customApprovalTelegram = null;
+if (typeof createProductEngineTelegramRuntime === 'function' &&
+    typeof createProductEngineCustomApprovalTelegram === 'function') {
+  const productEngineRuntime = createProductEngineTelegramRuntime({ pool, adminId });
+  customApprovalTelegram = createProductEngineCustomApprovalTelegram({
+    pool,
+    dispatcher: productEngineRuntime.privileged,
+    isAdmin
+  });
+  customApprovalTelegram.register(bot);
 }
 
 function designKeyboard(projectId) {
