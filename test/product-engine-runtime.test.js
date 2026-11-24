@@ -280,6 +280,7 @@ test('internal dispatch remains disabled when engine readiness or payload valida
     pool: { query: async () => { throw new Error('database must not be queried'); } },
     engines: [{
       productKey: 'store', implementationStatus: 'implemented',
+      acceptanceEvidence: ['test.product-engine.store.acceptance'], unresolvedIntegrations: [],
       displayName: 'Store', customerFlows: ['browse'],
       customerActions: ['browse_products'], internalActions: ['process_event'],
       requiredIntegrations: [], adapterReadiness: { ready: true, missing: [] }
