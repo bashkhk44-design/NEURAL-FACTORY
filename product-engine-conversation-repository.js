@@ -500,14 +500,20 @@ function createProductEngineConversationRepository({ pool, clock = () => new Dat
       }
       const ids = candidates.rows.map(row => String(row.id));
       const claimed = await client.query(
-        `UPDATE product_engine_conversation_outbox
+        `UPDATE product_engine_conversation_outbox AS outbox
          SET status = 'processing', attempts = attempts + 1,
              lease_generation = lease_generation + 1,
              locked_by = $2, locked_at = NOW(), last_error = NULL
-         WHERE id = ANY($1::bigint[])
-         RETURNING id, session_id, bot_id, project_id, client_id, telegram_user_id,
-                   event_type, dedupe_key, payload, attempts, max_attempts,
-                   lease_generation, locked_by, locked_at, available_at`,
+         FROM clients AS owner
+         WHERE outbox.id = ANY($1::bigint[])
+           AND owner.id = outbox.client_id
+         RETURNING outbox.id, outbox.session_id, outbox.bot_id,
+                   outbox.project_id, outbox.client_id,
+                   owner.telegram_user_id AS client_telegram_user_id,
+                   outbox.telegram_user_id, outbox.event_type,
+                   outbox.dedupe_key, outbox.payload, outbox.attempts,
+                   outbox.max_attempts, outbox.lease_generation,
+                   outbox.locked_by, outbox.locked_at, outbox.available_at`,
         [ids, workerId]
       );
       await client.query('COMMIT');
