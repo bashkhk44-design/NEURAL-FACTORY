@@ -18,7 +18,7 @@ const WORKFLOW_ACTIONS = Object.freeze({
     internal: []
   },
   store: {
-    customer: ['browse_products', 'request_checkout_quote', 'confirm_checkout', 'create_payment', 'cancel_order', 'track_order'],
+    customer: ['browse_products', 'view_cart', 'add_to_cart', 'remove_from_cart', 'request_checkout_quote', 'confirm_checkout', 'create_payment', 'cancel_order', 'track_order'],
     privileged: [],
     internal: []
   },
