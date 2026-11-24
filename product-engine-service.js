@@ -3,6 +3,7 @@
 const { createProductEngineRecords } = require('./product-engine-records');
 const { createProductEngineWorkflowHandlers } = require('./product-engine-workflow-handlers');
 const { createProductEngineRuntime, assertSafePayload } = require('./product-engine-runtime');
+const { isProductEngineRuntimeReady } = require('./product-engine-readiness');
 const { listProductEngines } = require('./product-engine-registry');
 const { inspectProductEngineDependencies } = require('./product-engine-adapter-contracts');
 const { createStoreCatalog } = require('./store-catalog');
@@ -106,8 +107,8 @@ function createProductEngineService({
         !engine.privilegedActions.includes(action)) {
       throw new Error('Privileged action is not declared by this product engine.');
     }
-    if (!engine.adapterReadiness?.ready) {
-      throw new Error('Privileged product engine dependencies are not ready.');
+    if (!isProductEngineRuntimeReady(engine)) {
+      throw new Error('Privileged product engine is not accepted for runtime execution.');
     }
 
     const handler = handlers[productKey];
@@ -134,7 +135,15 @@ function createProductEngineService({
     storeDashboard,
     restaurantCatalog,
     productKeys: Object.freeze(Object.keys(handlers)),
-    engineReadiness: Object.freeze(engineDefinitions.map(engine => engine.adapterReadiness))
+    engineReadiness: Object.freeze(engineDefinitions.map(engine => Object.freeze({
+      productKey: engine.productKey,
+      implementationStatus: engine.implementationStatus,
+      acceptanceEvidence: engine.acceptanceEvidence,
+      ready: isProductEngineRuntimeReady(engine),
+      adapterReadiness: engine.adapterReadiness,
+      unresolvedIntegrations: engine.unresolvedIntegrations,
+      missing: engine.adapterReadiness.missing
+    })))
   });
 }
 
