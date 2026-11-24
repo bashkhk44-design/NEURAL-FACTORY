@@ -48,7 +48,7 @@ function createProductEngineManualOperationsTelegram({ pool, service, isAdmin, l
       return ctx.reply('خدمة العمليات اليدوية غير متصلة حالياً.');
     }
     try {
-      const [topups, payments] = await Promise.all([
+      const [topups, refunds, payments] = await Promise.all([
         pool.query(`
           SELECT p.id AS project_id, p.name AS project_name,
             w.request_record_id AS request_id,
@@ -63,6 +63,20 @@ function createProductEngineManualOperationsTelegram({ pool, service, isAdmin, l
           JOIN client_projects p ON p.id = w.project_id AND p.client_id = w.client_id
           WHERE w.status = 'pending'
           ORDER BY w.created_at ASC
+          LIMIT 20
+        `),
+        pool.query(`
+          SELECT p.id AS project_id, p.name AS project_name,
+            w.request_record_id AS request_id,
+            r.payload->>'offerId' AS offer_id,
+            r.payload->>'accountId' AS account_id,
+            w.provider_reference
+          FROM topup_work_items w
+          JOIN product_engine_records r
+            ON r.id = w.request_record_id AND r.project_id = w.project_id AND r.client_id = w.client_id
+          JOIN client_projects p ON p.id = w.project_id AND p.client_id = w.client_id
+          WHERE w.status = 'fulfilled' AND w.refund_status = 'pending'
+          ORDER BY w.updated_at ASC
           LIMIT 20
         `),
         pool.query(`
@@ -90,6 +104,16 @@ function createProductEngineManualOperationsTelegram({ pool, service, isAdmin, l
             ' | القيمة: ' + safeCell(row.amount_minor, 30) + ' ' + safeCell(row.currency, 3),
           '/topup-complete ' + safeCell(row.project_id, 20) + ' ' + safeCell(row.request_id, 20) + ' <مرجع التنفيذ>',
           '/topup-fail ' + safeCell(row.project_id, 20) + ' ' + safeCell(row.request_id, 20) + ' <سبب الفشل>'
+        );
+      }
+      lines.push('', '💸 طلبات استرداد الشحن:');
+      if (!refunds.rows.length) lines.push('لا توجد طلبات استرداد معلّقة.');
+      for (const row of refunds.rows) {
+        lines.push(
+          'المشروع #' + safeCell(row.project_id, 20) + ' — ' + safeCell(row.project_name),
+          'طلب #' + safeCell(row.request_id, 20) + ' | العرض: ' + safeCell(row.offer_id, 80),
+          'الحساب: ' + safeCell(row.account_id, 100),
+          '/topup-refund-complete ' + safeCell(row.project_id, 20) + ' ' + safeCell(row.request_id, 20) + ' <مرجع الاسترداد الحقيقي>'
         );
       }
       lines.push('', '💳 طلبات الدفع اليدوي:');
@@ -133,6 +157,14 @@ function createProductEngineManualOperationsTelegram({ pool, service, isAdmin, l
             ? { evidenceReference: parsed.evidence }
             : { failureReason: parsed.evidence })
         });
+      } else if (kind === 'topup_refund') {
+        if (!service.topupsCatalog || typeof service.topupsCatalog.transitionRefund !== 'function') {
+          throw new Error('Top-up refund operations are unavailable.');
+        }
+        await service.topupsCatalog.transitionRefund({
+          context, requestId: parsed.recordId, status,
+          evidenceReference: parsed.evidence
+        });
       } else {
         if (!service.manualPaymentCatalog || typeof service.manualPaymentCatalog.transitionPayment !== 'function') {
           throw new Error('Manual payment operations are unavailable.');
@@ -160,6 +192,7 @@ function createProductEngineManualOperationsTelegram({ pool, service, isAdmin, l
       bot.command('manual-operations', showPending);
       bot.command('topup-complete', ctx => transition(ctx, 'topup', 'fulfilled'));
       bot.command('topup-fail', ctx => transition(ctx, 'topup', 'failed'));
+      bot.command('topup-refund-complete', ctx => transition(ctx, 'topup_refund', 'refunded'));
       bot.command('payment-complete', ctx => transition(ctx, 'payment', 'succeeded'));
       bot.command('payment-fail', ctx => transition(ctx, 'payment', 'failed'));
       return this;
