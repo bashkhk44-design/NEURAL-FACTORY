@@ -155,6 +155,13 @@ test('native top-up catalog preserves quote snapshots and requires real evidence
       context, idempotencyKey: refundKey,
       providerReference: submitted.result.providerReference
     })).status, 'refunded');
+    const audit = await pool.query(
+      `SELECT event_type FROM project_events
+       WHERE project_id = $1 AND event_type IN ('topup.work_item.transitioned','topup.refund.transitioned')`,
+      [projectId]
+    );
+    assert.equal(audit.rows.filter(row => row.event_type === 'topup.work_item.transitioned').length, 1);
+    assert.equal(audit.rows.filter(row => row.event_type === 'topup.refund.transitioned').length, 1);
   } finally {
     if (projectId) await pool.query('DELETE FROM client_projects WHERE id = $1', [projectId]);
     if (otherProjectId) await pool.query('DELETE FROM client_projects WHERE id = $1', [otherProjectId]);
