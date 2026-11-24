@@ -135,7 +135,7 @@ function registerCustomerBotHandlers(clientBot, record, {
       await ctx.reply('الصيغة: /media-access <itemId> — استخدم الرمز الظاهر بجانب العنصر في نتائج البحث.');
       return;
     }
-    const media = getProductEngine('media');
+    const media = resolveCustomerEngine('media');
     const liveReadiness = service.engineReadiness?.find(item => item.productKey === 'media');
     if (!media || !isCustomerEngineReady({
       ...media,
