@@ -139,6 +139,27 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
     }
   }
 
+  if (event?.productKey === 'store' && event.action === 'browse_products') {
+    const items = Array.isArray(result) ? result.slice(0, 20) : [];
+    outcome = 'succeeded';
+    if (!items.length) {
+      message = 'لم نعثر على منتجات مطابقة لبحثك حالياً.';
+    } else {
+      const lines = items.map(item => {
+        const title = String(item?.title || item?.productId || 'منتج').slice(0, 120);
+        const productId = String(item?.productId || '').slice(0, 80);
+        const amount = Number(item?.priceMinor);
+        const currency = String(item?.currency || '').slice(0, 3);
+        const price = Number.isSafeInteger(amount) && amount >= 0 && /^[A-Z]{3}$/.test(currency)
+          ? ' — السعر: ' + amount + ' ' + currency : '';
+        return '• ' + title + (productId ? ' — الرمز: ' + productId : '') + price +
+          (item?.inStock === true ? ' — متوفر' : ' — غير متوفر حالياً');
+      });
+      message = 'المنتجات المتاحة في متجرك:' + '\\n' + lines.join('\\n');
+      if (result.length > items.length) message += '\\nتم عرض أول ' + items.length + ' منتجات فقط.';
+    }
+  }
+
   if (event?.productKey === 'store' && event.action === 'view_cart') {
     const items = Array.isArray(result?.items) ? result.items : [];
     outcome = 'succeeded';
