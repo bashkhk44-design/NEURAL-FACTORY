@@ -137,6 +137,11 @@ test('native store catalog enforces tenant ownership, concurrent stock reservati
       idempotencyKey: 'release_' + successfulOrderId
     });
     assert.equal(releaseReplay.status, 'released');
+    await assert.rejects(catalog.releaseStock({
+      context, orderId: successfulOrderId,
+      reservationReference: 'forged-reference-' + successfulOrderId,
+      idempotencyKey: 'release_' + successfulOrderId
+    }), /cannot be released with the supplied reference/);
     const releaseStatus = await catalog.getReleaseStatus({
       context, orderId: successfulOrderId,
       idempotencyKey: 'release_' + successfulOrderId
