@@ -154,8 +154,44 @@ function createManualPaymentCatalog({
     if (target === 'failed' && (!reason || reason.length > 500)) {
       throw new Error('A failure reason is required before marking payment failed.');
     }
+
+    const payment = await records.get({ context, productKey: 'payments', recordId });
+    if (!payment || payment.record_type !== 'payment') {
+      throw new Error('Manual payment record was not found in this project.');
+    }
+    const allowedStatuses = [
+      'pending', 'provider_request_pending',
+      'creation_reconciliation_required', 'reconciliation_required'
+    ];
+    const alreadySettled = payment.status === target;
+    if (!alreadySettled && !allowedStatuses.includes(payment.status)) {
+      throw new Error('Payment record is not in a manually settleable state.');
+    }
+    let order = null;
+    if (payment.payload?.storeOrderId) {
+      order = await records.get({
+        context, productKey: 'store', recordId: String(payment.payload.storeOrderId)
+      });
+      const quote = order?.result?.quote;
+      const expectedOrderStatus = target === 'succeeded' ? 'paid' : 'payment_failed';
+      if (!order || order.record_type !== 'store_order' ||
+          (alreadySettled ? order.status !== expectedOrderStatus : order.status !== 'payment_pending') ||
+          String(order.result?.paymentId || '') !== String(payment.id) ||
+          quote?.amountMinor !== payment.payload.amountMinor ||
+          quote?.currency !== payment.payload.currency ||
+          !order.result?.reservationReference) {
+        throw new Error('Linked Store order is not in the expected payment state.');
+      }
+    }
+
+    const paymentResult = {
+      ...(payment.result || {}),
+      providerStatus: target,
+      ...(target === 'succeeded'
+        ? { manualEvidenceReference: evidence }
+        : { manualFailureReason: reason })
+    };
     const client = await pool.connect();
-    let intent;
     try {
       await client.query('BEGIN');
       const current = await client.query(`
@@ -167,6 +203,7 @@ function createManualPaymentCatalog({
       `, [tenant.projectId, tenant.clientId, recordId]);
       if (current.rowCount !== 1) throw new Error('Manual payment intent was not found.');
       const row = current.rows[0];
+      let providerReference = row.providerReference;
       if (row.status === 'pending') {
         const updated = await client.query(`
           UPDATE manual_payment_intents
@@ -174,10 +211,10 @@ function createManualPaymentCatalog({
               updated_by_telegram_user_id = $4, updated_at = NOW()
           WHERE project_id = $5 AND client_id = $6 AND payment_record_id = $7
             AND status = 'pending'
-          RETURNING status, provider_reference AS "providerReference"
+          RETURNING provider_reference AS "providerReference"
         `, [target, evidence, reason, actorId, tenant.projectId, tenant.clientId, recordId]);
         if (updated.rowCount !== 1) throw new Error('Manual payment intent changed concurrently.');
-        intent = updated.rows[0];
+        providerReference = updated.rows[0].providerReference;
         await client.query(`
           INSERT INTO project_events(project_id, event_type, details)
           VALUES ($1, 'manual_payment.transitioned', jsonb_build_object(
@@ -186,76 +223,48 @@ function createManualPaymentCatalog({
             'actorTelegramUserId', $5::text
           ))
         `, [tenant.projectId, recordId, target, evidence, actorId]);
-      } else if (row.status === target &&
-          (target === 'succeeded' ? row.evidenceReference === evidence : row.failureReason === reason)) {
-        intent = { status: row.status, providerReference: row.providerReference };
-      } else {
+      } else if (row.status !== target ||
+          (target === 'succeeded' ? row.evidenceReference !== evidence : row.failureReason !== reason)) {
         throw new Error('Manual payment intent was already settled differently.');
       }
+
+      if (!alreadySettled) {
+        paymentResult.providerReference = providerReference;
+        if (order) {
+          await records.transitionMany({
+            context,
+            transactionClient: client,
+            transitions: [
+              {
+                productKey: 'payments', recordId: String(payment.id),
+                fromStatuses: [payment.status], toStatus: target, result: paymentResult
+              },
+              {
+                productKey: 'store', recordId: String(order.id),
+                fromStatuses: ['payment_pending'],
+                toStatus: target === 'succeeded' ? 'paid' : 'payment_failed',
+                result: { ...order.result, paymentId: String(payment.id) }
+              }
+            ]
+          });
+        } else {
+          await records.transition({
+            context, transactionClient: client,
+            productKey: 'payments', recordId: String(payment.id),
+            fromStatuses: [payment.status], toStatus: target, result: paymentResult
+          });
+        }
+      }
       await client.query('COMMIT');
+      return alreadySettled ? payment : {
+        ...payment, status: target, result: paymentResult
+      };
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});
       throw error;
     } finally {
       client.release();
     }
-
-    const payment = await records.get({
-      context, productKey: 'payments', recordId
-    });
-    if (!payment || payment.record_type !== 'payment') {
-      throw new Error('Manual payment record was not found in this project.');
-    }
-    if (payment.status === target) return payment;
-    const allowedStatuses = [
-      'pending', 'provider_request_pending',
-      'creation_reconciliation_required', 'reconciliation_required'
-    ];
-    if (!allowedStatuses.includes(payment.status)) {
-      throw new Error('Payment record is not in a manually settleable state.');
-    }
-    const paymentResult = {
-      ...(payment.result || {}),
-      providerReference: intent.providerReference,
-      providerStatus: target,
-      ...(target === 'succeeded'
-        ? { manualEvidenceReference: evidence }
-        : { manualFailureReason: reason })
-    };
-    if (payment.payload?.storeOrderId) {
-      const order = await records.get({
-        context, productKey: 'store', recordId: String(payment.payload.storeOrderId)
-      });
-      const quote = order?.result?.quote;
-      if (!order || order.record_type !== 'store_order' ||
-          order.status !== 'payment_pending' ||
-          String(order.result?.paymentId || '') !== String(payment.id) ||
-          quote?.amountMinor !== payment.payload.amountMinor ||
-          quote?.currency !== payment.payload.currency ||
-          !order.result?.reservationReference) {
-        throw new Error('Linked Store order is not in the expected payment-pending state.');
-      }
-      const updated = await records.transitionMany({
-        context,
-        transitions: [
-          {
-            productKey: 'payments', recordId: String(payment.id),
-            fromStatuses: [payment.status], toStatus: target, result: paymentResult
-          },
-          {
-            productKey: 'store', recordId: String(order.id),
-            fromStatuses: ['payment_pending'],
-            toStatus: target === 'succeeded' ? 'paid' : 'payment_failed',
-            result: { ...order.result, paymentId: String(payment.id) }
-          }
-        ]
-      });
-      return updated.find(item => String(item.id) === String(payment.id)) || payment;
-    }
-    return records.transition({
-      context, productKey: 'payments', recordId: String(payment.id),
-      fromStatuses: [payment.status], toStatus: target, result: paymentResult
-    });
   }
 
   return Object.freeze({
