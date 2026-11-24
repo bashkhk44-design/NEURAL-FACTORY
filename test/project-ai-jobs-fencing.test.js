@@ -68,14 +68,14 @@ test('Telegram ANALYST and DESIGNER handlers enqueue work for the fenced durable
   const approveStart = master.indexOf('bot.callbackQuery(/^project:approve:', designStart);
   const aiHandler = master.slice(aiStart, designStart);
   const designHandler = master.slice(designStart, approveStart);
-  const worker = read('project-ai-worker.js');
+  const worker = fs.readFileSync(path.join(__dirname, '..', 'project-ai-worker.js'), 'utf8');
 
   assert.match(aiHandler, /createProjectAiJob/);
   assert.match(aiHandler, /طابور التنفيذ الخلفي/);
-  assert.doesNotMatch(aiHandler, /startProjectAiJobAttempt|analyzeProject\\s*\\(/);
-  assert.match(designHandler, /analysisJob\\.analysis\\.readiness !== 'ready_for_design'/);
+  assert.doesNotMatch(aiHandler, /startProjectAiJobAttempt|analyzeProject\s*\(/);
+  assert.match(designHandler, /analysisJob\.analysis\.readiness !== 'ready_for_design'/);
   assert.match(designHandler, /createProjectAiJob/);
-  assert.doesNotMatch(designHandler, /startProjectAiJobAttempt|designProject\\s*\\(/);
-  assert.match(worker, /String\\(latest\\.id\\) !== String\\(job\\.attempt_id\\)/);
-  assert.match(worker, /Number\\(latest\\.retry_cycle\\) !== Number\\(job\\.retry_cycle\\)/);
+  assert.doesNotMatch(designHandler, /startProjectAiJobAttempt|designProject\s*\(/);
+  assert.match(worker, /String\(latest\.id\) !== String\(job\.attempt_id\)/);
+  assert.match(worker, /Number\(latest\.retry_cycle\) !== Number\(job\.retry_cycle\)/);
 });
