@@ -50,7 +50,7 @@ test('Telegram store catalog intake dispatches through the real PostgreSQL engin
   });
 
   function update(updateId, text) {
-    const command = text.split(/\\s+/, 1)[0];
+    const command = text.split(/\s+/, 1)[0];
     return {
       update_id: updateId,
       message: {
