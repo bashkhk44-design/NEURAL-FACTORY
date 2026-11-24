@@ -328,16 +328,34 @@ function createTopupsCatalog({
     const reason = failureReason == null ? null : text(String(failureReason), 'Top-up failure reason', 500);
     if (target === 'fulfilled' && !evidence) throw new Error('A real fulfilment reference is required before marking a top-up fulfilled.');
     if (target === 'failed' && !reason) throw new Error('A failure reason is required before marking a top-up failed.');
-    const result = await pool.query(`
-      UPDATE topup_work_items
-      SET status = $1, completion_reference = $2, failure_reason = $3,
-          updated_by_telegram_user_id = $4, updated_at = NOW()
-      WHERE project_id = $5 AND client_id = $6 AND request_record_id = $7
-        AND status = 'pending'
-      RETURNING status, completion_reference AS "completionReference"
-    `, [target, evidence, reason, actorId, tenant.projectId, tenant.clientId, recordId]);
-    if (result.rowCount !== 1) throw new Error('Top-up work item was not found or is no longer pending.');
-    return result.rows[0];
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await client.query(`
+        UPDATE topup_work_items
+        SET status = $1, completion_reference = $2, failure_reason = $3,
+            updated_by_telegram_user_id = $4, updated_at = NOW()
+        WHERE project_id = $5 AND client_id = $6 AND request_record_id = $7
+          AND status = 'pending'
+        RETURNING status, completion_reference AS "completionReference"
+      `, [target, evidence, reason, actorId, tenant.projectId, tenant.clientId, recordId]);
+      if (result.rowCount !== 1) throw new Error('Top-up work item was not found or is no longer pending.');
+      await client.query(`
+        INSERT INTO project_events(project_id, event_type, details)
+        VALUES ($1, 'topup.work_item.transitioned', jsonb_build_object(
+          'requestId', $2::text, 'status', $3::text,
+          'completionReference', $4::text,
+          'actorTelegramUserId', $5::text
+        ))
+      `, [tenant.projectId, recordId, target, evidence, actorId]);
+      await client.query('COMMIT');
+      return result.rows[0];
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async function transitionRefund({ context, requestId, status, evidenceReference = null } = {}) {
@@ -349,16 +367,34 @@ function createTopupsCatalog({
     }
     const evidence = evidenceReference == null ? null : text(String(evidenceReference), 'Refund evidence', 180);
     if (target === 'refunded' && !evidence) throw new Error('A real refund reference is required before marking a refund complete.');
-    const result = await pool.query(`
-      UPDATE topup_work_items
-      SET refund_status = $1, refund_reference = $2,
-          updated_by_telegram_user_id = $3, updated_at = NOW()
-      WHERE project_id = $4 AND client_id = $5 AND request_record_id = $6
-        AND status = 'fulfilled' AND refund_status = 'pending'
-      RETURNING refund_status AS status, refund_reference AS "refundReference"
-    `, [target, evidence, actorId, tenant.projectId, tenant.clientId, recordId]);
-    if (result.rowCount !== 1) throw new Error('Top-up refund was not found or is no longer pending.');
-    return result.rows[0];
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await client.query(`
+        UPDATE topup_work_items
+        SET refund_status = $1, refund_reference = $2,
+            updated_by_telegram_user_id = $3, updated_at = NOW()
+        WHERE project_id = $4 AND client_id = $5 AND request_record_id = $6
+          AND status = 'fulfilled' AND refund_status = 'pending'
+        RETURNING refund_status AS status, refund_reference AS "refundReference"
+      `, [target, evidence, actorId, tenant.projectId, tenant.clientId, recordId]);
+      if (result.rowCount !== 1) throw new Error('Top-up refund was not found or is no longer pending.');
+      await client.query(`
+        INSERT INTO project_events(project_id, event_type, details)
+        VALUES ($1, 'topup.refund.transitioned', jsonb_build_object(
+          'requestId', $2::text, 'status', $3::text,
+          'refundReference', $4::text,
+          'actorTelegramUserId', $5::text
+        ))
+      `, [tenant.projectId, recordId, target, evidence, actorId]);
+      await client.query('COMMIT');
+      return result.rows[0];
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   return Object.freeze({
