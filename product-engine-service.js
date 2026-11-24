@@ -20,6 +20,8 @@ function createProductEngineService({
   adapters = {},
   authorizeOwner = null,
   authorizeStaff = null,
+  localProviders = null,
+  allowLocalSimulation = false,
   clock = () => Date.now(),
   engines
 } = {}) {
@@ -30,6 +32,25 @@ function createProductEngineService({
 
   if (!adapters || typeof adapters !== 'object' || Array.isArray(adapters)) {
     throw new TypeError('Product-engine adapters must be an object.');
+  }
+
+  if (localProviders !== null) {
+    if (allowLocalSimulation !== true || localProviders.mode !== 'local_simulation' ||
+        !localProviders.adapters || typeof localProviders.adapters !== 'object' ||
+        typeof localProviders.resolvePaymentWebhookContext !== 'function') {
+      throw new Error('Local provider adapters require explicit local_simulation opt-in and a trusted webhook resolver.');
+    }
+    adapters = {
+      ...localProviders.adapters,
+      ...adapters,
+      resolvePaymentWebhookContext: adapters.resolvePaymentWebhookContext ||
+        localProviders.resolvePaymentWebhookContext
+    };
+  }
+  const hasUnapprovedLocalAdapter = ['media', 'topups', 'booking', 'services', 'payments']
+    .some(key => adapters[key]?.providerMode === 'local_simulation');
+  if (hasUnapprovedLocalAdapter && allowLocalSimulation !== true) {
+    throw new Error('Local simulation providers are disabled unless allowLocalSimulation is explicitly true.');
   }
 
   const definitions = engines || listProductEngines();
@@ -134,6 +155,7 @@ function createProductEngineService({
     storeCatalog,
     storeDashboard,
     restaurantCatalog,
+    providerMode: allowLocalSimulation ? 'local_simulation' : 'external_only',
     productKeys: Object.freeze(Object.keys(handlers)),
     engineReadiness: Object.freeze(engineDefinitions.map(engine => Object.freeze({
       productKey: engine.productKey,
