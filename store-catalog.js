@@ -280,16 +280,16 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       `, [tenant.projectId, tenant.clientId, code, tenant.botId]);
       if (!product.rowCount) throw new Error('Store product is unavailable in this customer project.');
       await client.query(`
-        INSERT INTO store_customer_carts (project_id, client_id, telegram_user_id, items)
-        VALUES ($1, $2, $3, '[]'::jsonb)
-        ON CONFLICT (project_id, client_id, telegram_user_id) DO NOTHING
-      `, [tenant.projectId, tenant.clientId, tenant.shopperTelegramUserId]);
+        INSERT INTO store_customer_carts (bot_id, project_id, client_id, telegram_user_id, items)
+        VALUES ($4, $1, $2, $3, '[]'::jsonb)
+        ON CONFLICT (bot_id, telegram_user_id) DO NOTHING
+      `, [tenant.projectId, tenant.clientId, tenant.shopperTelegramUserId, tenant.botId]);
       const current = await client.query(`
         SELECT items, revision
         FROM store_customer_carts
-        WHERE project_id = $1 AND client_id = $2 AND telegram_user_id = $3
+        WHERE project_id = $1 AND client_id = $2 AND telegram_user_id = $3 AND bot_id = $4
         FOR UPDATE
-      `, [tenant.projectId, tenant.clientId, tenant.shopperTelegramUserId]);
+      `, [tenant.projectId, tenant.clientId, tenant.shopperTelegramUserId, tenant.botId]);
       if (current.rowCount !== 1) throw new Error('Customer cart could not be locked.');
       const items = normalizeCartItems(current.rows[0].items);
       const index = items.findIndex(item => item.productId === code);
@@ -301,9 +301,9 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       const updated = await client.query(`
         UPDATE store_customer_carts
         SET items = $4::jsonb, revision = revision + 1, updated_at = NOW()
-        WHERE project_id = $1 AND client_id = $2 AND telegram_user_id = $3
+        WHERE project_id = $1 AND client_id = $2 AND telegram_user_id = $3 AND bot_id = $5
         RETURNING items, revision, updated_at
-      `, [tenant.projectId, tenant.clientId, tenant.shopperTelegramUserId, JSON.stringify(items)]);
+      `, [tenant.projectId, tenant.clientId, tenant.shopperTelegramUserId, JSON.stringify(items), tenant.botId]);
       await client.query('COMMIT');
       return {
         items: normalizeCartItems(updated.rows[0].items),
@@ -332,7 +332,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
           ON b.id = $4 AND b.project_id = cart.project_id
          AND b.client_id = cart.client_id AND b.active = TRUE
         WHERE cart.project_id = $1 AND cart.client_id = $2
-          AND cart.telegram_user_id = $3
+          AND cart.telegram_user_id = $3 AND cart.bot_id = $4
         FOR UPDATE OF cart
       `, [tenant.projectId, tenant.clientId, tenant.shopperTelegramUserId, tenant.botId]);
       if (!current.rowCount) {
