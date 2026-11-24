@@ -24,7 +24,7 @@ function createConversationServerValueResolver({ pool } = {}) {
     const clientId = String(scope?.clientId || '');
     const telegramUserId = String(scope?.telegramUserId || '');
     const botId = String(scope?.botId || '');
-    const requestedOrderId = String(serverContext.orderId || '');
+    const requestedOrderId = String(serverContext.orderId || serverContext.previousServerValues?.orderId || '');
     if (!/^\d{1,20}$/.test(projectId) || !/^\d{1,20}$/.test(clientId) ||
         !/^\d{1,20}$/.test(telegramUserId) || !/^\d{1,20}$/.test(botId) ||
         !/^\d{1,20}$/.test(requestedOrderId)) {
