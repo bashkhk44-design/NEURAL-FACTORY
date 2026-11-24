@@ -161,9 +161,12 @@ function createServiceCatalog({
         ) VALUES ($1, $2, $3, $4, $5, $6, 'accepted')
         ON CONFLICT (request_record_id) DO UPDATE
           SET request_record_id = EXCLUDED.request_record_id
+          WHERE service_work_items.project_id = EXCLUDED.project_id
+            AND service_work_items.client_id = EXCLUDED.client_id
         RETURNING provider_reference, status
       `, [tenant.projectId, tenant.clientId, definition.rows[0].id,
         recordId, String(idempotencyKey || 'service_' + recordId), providerReference]);
+      if (result.rowCount !== 1) throw new Error('Service work item idempotency conflicts with another tenant.');
       await client.query('COMMIT');
       return { status: 'accepted', providerReference: result.rows[0].provider_reference };
     } catch (error) {
@@ -197,9 +200,19 @@ function createServiceCatalog({
     if (!/^\d+$/.test(actorId)) throw new TypeError('A verified service operator is required.');
     const ownerAllowed = typeof authorizeOwner === 'function' &&
       await authorizeOwner({ context, actorTelegramUserId: actorId, projectId: tenant.projectId }) === true;
+    let verifiedOwner = false;
+    if (ownerAllowed) {
+      const owner = await pool.query(`
+        SELECT p.id FROM client_projects p
+        JOIN clients c ON c.id = p.client_id
+        WHERE p.id = $1 AND p.client_id = $2 AND c.telegram_user_id = $3
+        LIMIT 1
+      `, [tenant.projectId, tenant.clientId, tenant.telegramUserId]);
+      verifiedOwner = owner.rowCount === 1;
+    }
     const staffAllowed = typeof authorizeStaff === 'function' &&
       await authorizeStaff(context) === true;
-    if (!ownerAllowed && !staffAllowed) throw new Error('Service work-item transition requires owner or staff authorization.');
+    if (!verifiedOwner && !staffAllowed) throw new Error('Service work-item transition requires owner or staff authorization.');
     const recordId = String(requestId || '');
     if (!/^[1-9]\d{0,18}$/.test(recordId)) throw new TypeError('A valid service request ID is required.');
     const target = String(toStatus || '');
