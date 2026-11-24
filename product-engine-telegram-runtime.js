@@ -66,8 +66,8 @@ function createProductEngineTelegramRuntime({
     authorizeStaff: authorizers.authorizeStaff,
     clock
   });
-  const createCustomerDispatcher = ({ projectId, botId } = {}) =>
-    createTelegramProductEngineDispatcher({ service, projectId, botId });
+  const createCustomerDispatcher = ({ projectId, botId, clientTelegramUserId } = {}) =>
+    createTelegramProductEngineDispatcher({ service, projectId, botId, clientTelegramUserId });
   const privileged = createTelegramPrivilegedProductEngineDispatcher({
     service,
     pool,
