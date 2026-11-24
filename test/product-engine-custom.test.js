@@ -27,7 +27,7 @@ function fixture({ authorizeOwner = async () => true, raceBeforeTransition = fal
     async connect() {
       return {
         async query(sql, params = []) {
-          const query = String(sql).replace(/\\s+/g, ' ').trim();
+          const query = String(sql).replace(/\s+/g, ' ').trim();
           if (query === 'BEGIN' || query === 'COMMIT' || query === 'ROLLBACK') return { rowCount: 0, rows: [] };
           if (query.includes('FROM client_projects p') && query.includes('FOR UPDATE OF p')) {
             return { rowCount: 1, rows: [{ id: '41', client_id: '9', name: 'Test project', business_type: 'other', status: projectStatus, telegram_user_id: '7001' }] };
