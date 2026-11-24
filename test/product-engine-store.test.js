@@ -432,10 +432,12 @@ test('Store checkout delegates payment creation using the saved quote and order 
 test('Store checkout does not initiate payment while order is not awaiting payment', async () => {
   const paymentCalls = [];
   const { workflow } = fixture({
+    catalog: { quoteCart: async () => quote() },
     payments: { handle: async input => { paymentCalls.push(input); return {}; } }
   });
+  const { order } = await createQuote(workflow, 'store-payment-not-ready-01');
   await assert.rejects(workflow.handle({
-    action: 'create_payment', context, payload: { orderId: '999' }
-  }), /Store order was not found/);
+    action: 'create_payment', context, payload: { orderId: order.id }
+  }), /no active payment/);
   assert.equal(paymentCalls.length, 0);
 });
