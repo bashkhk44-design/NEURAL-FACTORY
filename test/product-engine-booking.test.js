@@ -22,3 +22,29 @@ test('concurrent duplicate request calls provider once in reservation repository
 test('provider slot conflict is stored as unavailable',async()=>{const{workflow}=fixture({reserveSlot:async()=>({status:'unavailable'})});const out=await request(workflow);assert.equal(out.reservation.status,'slot_unavailable');});
 test('confirmation requires explicit consent and reconciles timeout without blind repeat',async()=>{let confirms=0,lookups=0;const{workflow}=fixture({reserveSlot:async()=>({status:'held',holdReference:'hold-3',expiresAt:new Date(Date.now()+60000).toISOString()}),confirmHold:async()=>{confirms++;throw Error('timeout');},getReservationStatus:async()=>{lookups++;return{status:'confirmed'};}});const{reservation}=await request(workflow);await assert.rejects(workflow.handle({action:'confirm_reservation',context,payload:{reservationId:reservation.id,confirmed:false}}),/Explicit customer confirmation/);await assert.rejects(workflow.handle({action:'confirm_reservation',context,payload:{reservationId:reservation.id,confirmed:true}}),/timeout/);const final=await workflow.handle({action:'reconcile_reservation',context,payload:{reservationId:reservation.id}});assert.equal(final.status,'confirmed');assert.equal(confirms,1);assert.equal(lookups,1);});
 test('cancellation requires confirmation and uses stable key',async()=>{let key;const{workflow}=fixture({reserveSlot:async()=>({status:'held',holdReference:'hold-4',expiresAt:new Date(Date.now()+60000).toISOString()}),cancelReservation:async(x)=>{key=x.idempotencyKey;return{status:'cancelled'};}});const{reservation}=await request(workflow);await assert.rejects(workflow.handle({action:'cancel_reservation',context,payload:{reservationId:reservation.id,confirmed:false}}),/Explicit customer confirmation/);const out=await workflow.handle({action:'cancel_reservation',context,payload:{reservationId:reservation.id,confirmed:true}});assert.equal(out.status,'cancelled');assert.equal(key,'cancel_1');});
+
+test('booking hold expiry uses the injected workflow clock', async () => {
+  let now = Date.parse('2026-11-24T10:00:00.000Z');
+  const hold = {
+    status: 'held',
+    holdReference: 'hold-fixed',
+    expiresAt: new Date(now + 60_000).toISOString()
+  };
+  const { workflow } = fixture({
+    searchAvailability: async () => [slot()],
+    reserveSlot: async () => hold,
+    confirmHold: async () => ({ status: 'confirmed', bookingReference: 'booking-fixed' }),
+    getReservationStatus: async () => ({ status: 'held' }),
+    cancelReservation: async () => ({ status: 'cancelled' })
+  }, () => now);
+  const requested = await workflow.handle({
+    action: 'request_reservation', context,
+    payload: { serviceId: 'consultation', slotId: 'slot-1', idempotencyKey: 'booking-clock-0001' }
+  });
+  assert.equal(requested.reservation.status, 'held');
+  now += 60_001;
+  await assert.rejects(workflow.handle({
+    action: 'confirm_reservation', context,
+    payload: { reservationId: requested.reservation.id, confirmed: true }
+  }), /hold has expired/);
+});
