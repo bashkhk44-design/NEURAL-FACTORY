@@ -32,6 +32,8 @@ test('composes customer and privileged Telegram dispatchers without database acc
   assert.equal(typeof runtime.service.dispatch, 'function');
   assert.equal(typeof runtime.service.dispatchPrivileged, 'function');
   assert.equal(typeof runtime.createCustomerDispatcher, 'function');
+  assert.equal(typeof runtime.staffRepository.grantStaff, 'function');
+  assert.equal(typeof runtime.staffRepository.revokeStaff, 'function');
   assert.equal(typeof runtime.createCustomerDispatcher({ projectId: '7', botId: '12', clientTelegramUserId: '123456789' }).dispatch, 'function');
   assert.equal(typeof runtime.privileged.dispatch, 'function');
   assert.equal(Object.isFrozen(runtime), true);
