@@ -166,6 +166,8 @@ jobs:
         run: node --test test/project-staff.integration.test.js
       - name: Exercise tenant-scoped media rights and asset access on disposable PostgreSQL
         run: node --test test/media-catalog.integration.test.js
+      - name: Exercise manual top-up fulfilment and refund queue on disposable PostgreSQL
+        run: node --test test/topups-catalog.integration.test.js
       - name: Exercise product engine Telegram tenant authorization on disposable PostgreSQL
         run: node --test test/product-engine-telegram-authorizers.integration.test.js
       - name: Exercise product engine topups records on disposable PostgreSQL
@@ -240,6 +242,9 @@ jobs:
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'project_staff')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'media_sources')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'media_assets')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'topup_offers')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'topup_quotes')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'topup_work_items')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_conversation_sessions')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_conversation_outbox')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_result_notifications')
