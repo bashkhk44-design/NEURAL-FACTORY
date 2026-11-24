@@ -25,6 +25,16 @@ function validateMoney(amountMinor, currency) {
     throw new TypeError('Payment amount or currency is invalid.');
   }
 }
+function validateCheckoutUrl(value) {
+  const raw = bounded(String(value || ''), 'Checkout URL', 2000);
+  let parsed;
+  try { parsed = new URL(raw); }
+  catch { throw new Error('Provider checkout URL must be a valid HTTPS URL.'); }
+  if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) {
+    throw new Error('Provider checkout URL must be a valid HTTPS URL without embedded credentials.');
+  }
+  return parsed.toString();
+}
 function createPaymentsWorkflow({ records, provider = null, resolveWebhookContext = null }) {
   if (!records || ['create','findByIdempotencyKey','get','transition'].some(k => typeof records[k] !== 'function')) {
     throw new TypeError('The shared product-engine records repository is required.');
@@ -116,8 +126,7 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
           throw new Error('Payment provider returned an invalid creation status.');
         }
         const providerReference = bounded(String(response.providerReference || ''), 'Provider payment reference', 180);
-        const checkoutUrl = response.checkoutUrl == null ? null : bounded(String(response.checkoutUrl), 'Checkout URL', 2000);
-        if (checkoutUrl && !/^https:\/\//i.test(checkoutUrl)) throw new Error('Provider checkout URL must use HTTPS.');
+        const checkoutUrl = response.checkoutUrl == null ? null : validateCheckoutUrl(response.checkoutUrl);
         const result = await transition(context, created.record, ['creating'], 'pending',
           { providerReference, checkoutUrl, providerStatus: response.status,
             ...(storeOrderId ? { storeOrderId } : {}) });
