@@ -211,7 +211,7 @@ function createServiceCatalog({
       verifiedOwner = owner.rowCount === 1;
     }
     const staffAllowed = typeof authorizeStaff === 'function' &&
-      await authorizeStaff(context) === true;
+      await authorizeStaff(context, 'services.manage') === true;
     if (!verifiedOwner && !staffAllowed) throw new Error('Service work-item transition requires owner or staff authorization.');
     const recordId = String(requestId || '');
     if (!/^[1-9]\d{0,18}$/.test(recordId)) throw new TypeError('A valid service request ID is required.');
