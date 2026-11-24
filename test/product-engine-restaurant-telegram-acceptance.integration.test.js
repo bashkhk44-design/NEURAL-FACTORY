@@ -50,7 +50,7 @@ test('Telegram restaurant menu intake dispatches through the real PostgreSQL eng
   });
 
   function update(updateId, text) {
-    const command = text.split(/\\s+/, 1)[0];
+    const command = text.split(/\s+/, 1)[0];
     return {
       update_id: updateId,
       message: {
