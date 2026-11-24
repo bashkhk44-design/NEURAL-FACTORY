@@ -9,7 +9,9 @@ test('custom owner approval atomically publishes canonical specs and queues one 
   const { pool } = require('../db');
   const { createProductEngineRecords } = require('../product-engine-records');
   const { createCustomWorkflow } = require('../product-engine-workflows/custom');
+  const { initProjectDatabase } = require('../project-db');
   pool.options.ssl = false;
+  await initProjectDatabase();
   const records = createProductEngineRecords({ pool });
   const suffix = String(Date.now()) + String(Math.floor(Math.random() * 100000));
   const telegramUserId = String(710000000000 + Math.floor(Math.random() * 80000000000));
