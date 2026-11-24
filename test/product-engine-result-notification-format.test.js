@@ -99,3 +99,30 @@ test('includes only validated HTTPS checkout links for pending payments', () => 
     assert.ok(!rejected.payload.message.includes(unsafe));
   }
 });
+
+
+test('awaiting-payment Store order notification includes the scoped customer payment command', () => {
+  const formatted = formatProductEngineResultNotification({
+    result: {
+      id: '77',
+      product_key: 'store',
+      record_type: 'store_order',
+      status: 'awaiting_payment'
+    },
+    record
+  });
+  assert.equal(formatted.payload.status, 'needs_customer_action');
+  assert.match(formatted.payload.message, /رقم الطلب: 77/);
+  assert.match(formatted.payload.message, /\/pay 77/);
+});
+
+test('payment continuation locator is not exposed for other products or record types', () => {
+  for (const result of [
+    { id: '77', product_key: 'payments', record_type: 'payment', status: 'awaiting_payment' },
+    { id: '77', product_key: 'store', record_type: 'other', status: 'awaiting_payment' },
+    { id: 'bad-id', product_key: 'store', record_type: 'store_order', status: 'awaiting_payment' }
+  ]) {
+    const formatted = formatProductEngineResultNotification({ result, record });
+    assert.doesNotMatch(formatted.payload.message, /\/pay/);
+  }
+});
