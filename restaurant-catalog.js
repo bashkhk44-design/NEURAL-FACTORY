@@ -191,7 +191,7 @@ function createRestaurantCatalog({ pool, records, authorizeOwner = null, clock =
     return result.rows.map(row => ({ ...row, priceMinor: Number(row.priceMinor) }));
   }
 
-  async function quoteOrder({ context, items, fulfillment, note = '', idempotencyKey } = {}) {
+  async function quoteOrder({ context, orderId, items, fulfillment, note = '', idempotencyKey } = {}) {
     const tenant = tenantOf(context);
     const cleanItems = validateItems(items);
     const cleanFulfillment = String(fulfillment || '');
