@@ -51,7 +51,18 @@ function createSupportWorkflow({ records, authorizeStaff = null }) {
       const ticketPayload = { subject, category };
       const existing = await records.findByIdempotencyKey({ context, productKey: PRODUCT_KEY,
         recordType: TICKET_TYPE, idempotencyKey, payload: ticketPayload });
-      if (existing) return { created: false, ticket: existing };
+      if (existing) {
+        // The initial message is part of the original open-ticket request.
+        // Re-check it on replay so a reused ticket key cannot silently accept
+        // a different initial message body.
+        await addMessage({ context, ticket: existing, body, senderType: 'customer',
+          idempotencyKey: 'ticket_' + existing.id + '_initial' });
+        const ticket = existing.status === 'message_write_failed'
+          ? await move(context, existing, ['message_write_failed'], 'open',
+            { ...(existing.result || {}), messageCount: 1 })
+          : existing;
+        return { created: false, ticket };
+      }
       const created = await records.create({ context, productKey: PRODUCT_KEY, recordType: TICKET_TYPE,
         status: 'open', idempotencyKey, payload: ticketPayload, result: { messageCount: 0 } });
       if (!created.created) return { created: false, ticket: created.record };
