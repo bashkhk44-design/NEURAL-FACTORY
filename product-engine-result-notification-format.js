@@ -91,6 +91,14 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
     message = 'طلبك يحتاج إلى متابعة. الحالة الحالية: ' + (LABELS[status] || 'قيد المتابعة') + '.';
   }
 
+  if (event?.productKey === 'store' && event.action === 'request_checkout_quote' &&
+      result?.order?.status === 'quoted' &&
+      /^\\d{1,20}$/.test(String(result.order.id || ''))) {
+    outcome = 'needs_customer_action';
+    message = 'تم إعداد عرض السعر. رقم الطلب: ' + String(result.order.id) +
+      '. لمتابعة الشراء أرسل /confirm ' + String(result.order.id) + '.';
+  }
+
   if (status === 'awaiting_payment' &&
       result?.product_key === 'store' &&
       result?.record_type === 'store_order' &&
