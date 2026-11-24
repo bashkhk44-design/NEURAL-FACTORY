@@ -137,9 +137,9 @@ test('Telegram media catalog search enforces approved rights and persists the Po
     });
 
     await bot.handleUpdate(update(935000001, '/engine media search_catalog'));
-    assert.equal(replies.at(-1), 'أرسل قيمة الحقل: query');
+    assert.equal(replies.at(-1), 'ما الذي تبحث عنه؟');
     await bot.handleUpdate(update(935000002, 'acceptance film'));
-    assert.equal(replies.at(-1), 'أرسل قيمة الحقل: territory');
+    assert.equal(replies.at(-1), 'ما الدولة أو المنطقة المطلوبة؟');
     await bot.handleUpdate(update(935000003, 'TR'));
     assert.equal(replies.at(-1), 'تم تسجيل طلبك في طابور التنفيذ.');
 
