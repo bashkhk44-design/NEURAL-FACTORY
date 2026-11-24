@@ -216,9 +216,9 @@ function createRestaurantCatalog({ pool, records, authorizeOwner = null, clock =
         FROM restaurant_order_quotes q
         JOIN clients c ON c.id = q.client_id
         WHERE q.project_id = $1 AND q.client_id = $2 AND q.idempotency_key = $3
-          AND c.telegram_user_id = $4
+          AND c.telegram_user_id = $4 AND q.order_record_id = $5
         FOR UPDATE OF q
-      `, [tenant.projectId, tenant.clientId, key, tenant.telegramUserId]);
+      `, [tenant.projectId, tenant.clientId, key, tenant.telegramUserId, order.id]);
       if (existing.rowCount) {
         if (existing.rows[0].request_hash !== requestHash) throw new Error('Restaurant quote idempotency key was reused with different order contents.');
         await client.query('COMMIT');
@@ -237,11 +237,11 @@ function createRestaurantCatalog({ pool, records, authorizeOwner = null, clock =
       const quote = buildQuote(cleanItems, result.rows, clock() + QUOTE_TTL_MS);
       const inserted = await client.query(`
         INSERT INTO restaurant_order_quotes
-          (project_id, client_id, idempotency_key, request_hash, quote, expires_at)
-        VALUES ($1, $2, $3, $4, $5::jsonb, $6::timestamptz)
+          (project_id, client_id, order_record_id, idempotency_key, request_hash, quote, expires_at)
+        VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::timestamptz)
         ON CONFLICT (project_id, idempotency_key) DO NOTHING
         RETURNING quote
-      `, [tenant.projectId, tenant.clientId, key, requestHash, JSON.stringify(quote), quote.expiresAt]);
+      `, [tenant.projectId, tenant.clientId, order.id, key, requestHash, JSON.stringify(quote), quote.expiresAt]);
       if (inserted.rowCount) {
         await client.query('COMMIT');
         return inserted.rows[0].quote;
@@ -251,9 +251,9 @@ function createRestaurantCatalog({ pool, records, authorizeOwner = null, clock =
         FROM restaurant_order_quotes q
         JOIN clients c ON c.id = q.client_id
         WHERE q.project_id = $1 AND q.client_id = $2 AND q.idempotency_key = $3
-          AND c.telegram_user_id = $4
+          AND c.telegram_user_id = $4 AND q.order_record_id = $5
         FOR UPDATE OF q
-      `, [tenant.projectId, tenant.clientId, key, tenant.telegramUserId]);
+      `, [tenant.projectId, tenant.clientId, key, tenant.telegramUserId, order.id]);
       if (!raced.rowCount || raced.rows[0].request_hash !== requestHash) {
         throw new Error('Restaurant quote idempotency key was reused with different order contents.');
       }
@@ -280,9 +280,9 @@ function createRestaurantCatalog({ pool, records, authorizeOwner = null, clock =
       FROM restaurant_order_quotes q
       JOIN clients c ON c.id = q.client_id
       WHERE q.project_id = $1 AND q.client_id = $2 AND q.idempotency_key = $3
-        AND c.telegram_user_id = $4
+        AND c.telegram_user_id = $4 AND q.order_record_id = $5
       LIMIT 1
-    `, [tenant.projectId, tenant.clientId, key, tenant.telegramUserId]);
+    `, [tenant.projectId, tenant.clientId, key, tenant.telegramUserId, order.id]);
     if (!result.rowCount) return { status: 'not_found' };
     if (Date.parse(result.rows[0].expires_at) <= clock()) return { status: 'expired' };
     return { status: 'quoted', quote: result.rows[0].quote };
