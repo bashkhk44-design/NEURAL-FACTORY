@@ -22,6 +22,13 @@ function harness({ admin = true } = {}) {
       if (sql.includes('FROM client_projects p')) {
         return { rowCount: 1, rows: [{ project_id: '42', client_id: '9', telegram_user_id: '7001' }] };
       }
+      if (sql.includes('refund_status = ' + "'pending'")) {
+        return { rowCount: 1, rows: [{
+          project_id: '42', project_name: 'Top-up project',
+          request_id: '82', offer_id: 'credit-2', account_id: 'game-8899',
+          provider_reference: 'topup-ref-82'
+        }] };
+      }
       if (sql.includes('FROM topup_work_items')) {
         return { rowCount: 1, rows: [{
           project_id: '42', project_name: 'Top-up project',
@@ -74,6 +81,8 @@ test('manual operations list shows pending native top-ups and manual payments wi
   assert.equal(h.calls.length, 2);
   assert.match(h.replies[0], /طلبات الشحن/);
   assert.match(h.replies[0], /game-7788/);
+  assert.match(h.replies[0], /طلبات استرداد الشحن/);
+  assert.match(h.replies[0], /topup-refund-complete 42 82/);
   assert.match(h.replies[0], /طلبات الدفع اليدوي/);
   assert.match(h.replies[0], /payment-complete 42 91/);
   assert.equal(h.transitions.length, 0);
@@ -107,6 +116,18 @@ test('top-up completion resolves tenant from PostgreSQL and requires real eviden
     }
   });
   assert.match(h.replies[0], /تم تحديث طلب الشحن/);
+});
+
+
+test('manual top-up refund completion requires and records a real refund reference', async () => {
+  const h = harness();
+  await h.commands.get('topup-refund-complete')(h.ctx('42 82 refund-receipt-82'));
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.transitions[0].kind, 'topup_refund');
+  assert.equal(h.transitions[0].input.requestId, '82');
+  assert.equal(h.transitions[0].input.status, 'refunded');
+  assert.equal(h.transitions[0].input.evidenceReference, 'refund-receipt-82');
+  assert.match(h.replies[0], /تم تحديث استرداد الشحن/);
 });
 
 test('manual payment failure records a reason and never accepts a customer-supplied tenant context', async () => {
