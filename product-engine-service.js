@@ -11,6 +11,7 @@ const { createStoreDashboardService } = require('./store-dashboard-service');
 const { createRestaurantCatalog } = require('./restaurant-catalog');
 const { createBookingCatalog } = require('./booking-catalog');
 const { createServiceCatalog } = require('./service-catalog');
+const { createMediaCatalog } = require('./media-catalog');
 
 const PRIVILEGED_ACTIONS = Object.freeze({
   approve_specification: 'custom',
@@ -68,7 +69,8 @@ function createProductEngineService({
   const restaurantCatalog = adapters.restaurant || createRestaurantCatalog({ pool, records, authorizeOwner, clock });
   const bookingCatalog = createBookingCatalog({ pool, authorizeOwner, clock });
   const serviceCatalog = createServiceCatalog({ pool, authorizeOwner, authorizeStaff, clock });
-  const effectiveAdapters = Object.freeze({ ...adapters, store: storeCatalog, restaurant: restaurantCatalog, booking: adapters.booking || bookingCatalog, services: adapters.services || serviceCatalog });
+  const mediaCatalog = createMediaCatalog({ pool, authorizeOwner, clock });
+  const effectiveAdapters = Object.freeze({ ...adapters, media: adapters.media || mediaCatalog, store: storeCatalog, restaurant: restaurantCatalog, booking: adapters.booking || bookingCatalog, services: adapters.services || serviceCatalog });
   const engineDefinitions = definitions.map(engine => {
     const adapterReadiness = inspectProductEngineDependencies({
       productKey: engine?.productKey,
@@ -164,6 +166,7 @@ function createProductEngineService({
     restaurantCatalog,
     bookingCatalog,
     serviceCatalog,
+    mediaCatalog,
     providerMode: allowLocalSimulation ? 'local_simulation' : 'external_only',
     productKeys: Object.freeze(Object.keys(handlers)),
     engineReadiness: Object.freeze(engineDefinitions.map(engine => Object.freeze({
