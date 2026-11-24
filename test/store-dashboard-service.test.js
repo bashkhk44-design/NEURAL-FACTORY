@@ -136,3 +136,21 @@ test('fulfillment transitions are ordered, owner-only, and fenced by the previou
     context, orderId: '88', toStatus: 'shipped'
   }), /Unsupported Store fulfillment transition/);
 });
+
+
+test('owner dashboard awaits asynchronous authorization and rejects a denied owner', async () => {
+  const calls = [];
+  const pool = {
+    async query() { calls.push('tenant-query'); return { rowCount: 1, rows: [{ id: '42' }] }; },
+    async connect() { throw new Error('unexpected transaction'); }
+  };
+  const service = createStoreDashboardService({
+    pool,
+    authorizeOwner: async () => {
+      await Promise.resolve();
+      return false;
+    }
+  });
+  await assert.rejects(service.getOverview({ context }), /owner authorization/);
+  assert.deepEqual(calls, []);
+});
