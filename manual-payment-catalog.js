@@ -67,10 +67,13 @@ function createManualPaymentCatalog({
           SET payment_record_id = EXCLUDED.payment_record_id
           WHERE manual_payment_intents.project_id = EXCLUDED.project_id
             AND manual_payment_intents.client_id = EXCLUDED.client_id
+            AND manual_payment_intents.idempotency_key = EXCLUDED.idempotency_key
+            AND manual_payment_intents.amount_minor = EXCLUDED.amount_minor
+            AND manual_payment_intents.currency = EXCLUDED.currency
         RETURNING provider_reference AS "providerReference", status
       `, [tenant.projectId, tenant.clientId, recordId, key,
         providerReference, amountMinor, currency]);
-      if (result.rowCount !== 1) throw new Error('Manual payment idempotency conflicts with another tenant.');
+      if (result.rowCount !== 1) throw new Error('Manual payment idempotency key or immutable amount conflicts with the existing intent.');
       await client.query('COMMIT');
       return {
         status: result.rows[0].status,
