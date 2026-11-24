@@ -167,7 +167,22 @@ function createProjectStaffRepository({ pool, authorizeOwner, clock = () => Date
     return result.rowCount === 1;
   }
 
-  return Object.freeze({ grantStaff, revokeStaff, listStaff, authorize });
+  async function authorizeActor({ projectId, telegramUserId, permission = 'support.reply' } = {}) {
+    const project = String(projectId || '');
+    const actorId = String(telegramUserId || '');
+    if (!/^\\d+$/.test(project) || !/^\\d{1,20}$/.test(actorId) ||
+        BigInt(actorId) <= 0n || !STAFF_PERMISSIONS.includes(permission)) return false;
+    const result = await pool.query(`
+      SELECT 1 FROM project_staff
+      WHERE project_id = $1 AND telegram_user_id = $2
+        AND is_active = TRUE AND revoked_at IS NULL
+        AND permissions ? $3
+      LIMIT 1
+    `, [project, actorId, permission]);
+    return result.rowCount === 1;
+  }
+
+  return Object.freeze({ grantStaff, revokeStaff, listStaff, authorize, authorizeActor });
 }
 
 module.exports = { STAFF_PERMISSIONS, createProjectStaffRepository };
