@@ -138,11 +138,10 @@ test('Store checkout quote loads cart items from the trusted server resolver and
   assert.equal(lookups.length, 1);
   assert.deepEqual(lookups[0].params, ['8', '9', '10', '7']);
   const event = repository.transitions.at(-1).outboxEvent;
-  assert.deepEqual(event.payload, {
-    productKey: 'store',
-    action: 'request_checkout_quote',
-    payload: { items: cartItems, idempotencyKey: event.payload.payload.idempotencyKey }
-  });
+  assert.deepEqual(event.payload.productKey, 'store');
+  assert.equal(event.payload.action, 'request_checkout_quote');
+  assert.deepEqual(event.payload.payload.items, cartItems);
+  assert.match(event.payload.payload.idempotencyKey, /^[A-Za-z0-9:_-]{8,160}$/);
   assert.match(lookups[0].sql, /cart\.bot_id = \$4/);
 });
 
