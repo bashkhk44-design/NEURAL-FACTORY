@@ -152,7 +152,7 @@ test('quoted Store order notification directs the same customer to confirm the o
   });
   assert.equal(formatted.payload.status, 'needs_customer_action');
   assert.match(formatted.payload.message, /رقم الطلب: 88/);
-  assert.match(formatted.payload.message, /\\/confirm 88/);
+  assert.ok(formatted.payload.message.includes('/confirm 88'));
 });
 
 test('awaiting-payment Store order notification includes the scoped customer payment command', () => {
