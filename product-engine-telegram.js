@@ -10,7 +10,7 @@ const OWNER_OR_STAFF_ACTIONS = new Set([
  * from the trusted database bot record at construction time, never accepted
  * from Telegram message text, callback data, or request payload.
  */
-function createTelegramProductEngineDispatcher({ service, projectId, botId } = {}) {
+function createTelegramProductEngineDispatcher({ service, projectId, botId, clientTelegramUserId } = {}) {
   if (!service || typeof service.dispatch !== 'function') {
     throw new TypeError('A product engine service with dispatch() is required.');
   }
@@ -21,8 +21,13 @@ function createTelegramProductEngineDispatcher({ service, projectId, botId } = {
     throw new TypeError('A trusted database bot ID is required.');
   }
 
+  if (!/^\\d+$/.test(String(clientTelegramUserId || ''))) {
+    throw new TypeError('A trusted database client Telegram ID is required.');
+  }
+
   const trustedProjectId = String(projectId);
   const trustedBotId = String(botId);
+  const trustedClientTelegramUserId = String(clientTelegramUserId);
 
   async function dispatch(ctx, {
     productKey,
@@ -45,7 +50,7 @@ function createTelegramProductEngineDispatcher({ service, projectId, botId } = {
     }
 
     return service.dispatch({
-      clientTelegramUserId: String(telegramUserId),
+      clientTelegramUserId: trustedClientTelegramUserId,
       actorTelegramUserId: String(telegramUserId),
       projectId: trustedProjectId,
       botId: trustedBotId,
