@@ -11,6 +11,7 @@ const migration = fs.readFileSync(
   'utf8'
 );
 const runner = fs.readFileSync(path.join(__dirname, '..', 'migrations', 'runner.js'), 'utf8');
+const master = fs.readFileSync(path.join(__dirname, '..', 'telegram-master.js'), 'utf8');
 
 test('AI job completion locks the running job before checking the latest running attempt', () => {
   const start = source.indexOf('async function completeProjectAiJobAttempt');
@@ -59,4 +60,11 @@ test('retry-cycle migration safely handles databases before or after runtime pro
   assert.match(migration, /project_ai_jobs_retry_cycle_positive/);
   assert.match(migration, /project_ai_job_attempts_retry_cycle_positive/);
   assert.match(runner, /'20261124_project_ai_job_retry_cycles\.sql': '8e026b495b75da7ce01bbedc8dd3289b1ac3ae5b654e9931e9ceea6f3d2b39cd'/);
+});
+
+test('Telegram ANALYST and DESIGNER handlers use fenced attempts, not legacy unfenced updates', () => {
+  assert.match(master, /startProjectAiJobAttempt/);
+  assert.match(master, /completeProjectAiJobAttempt\(attempt\.id, job\.id/);
+  assert.match(master, /failProjectAiJobAttempt\(attempt\.id, job\.id/);
+  assert.doesNotMatch(master, /markProjectAiJobRunning|completeProjectAiJob\(|failProjectAiJob\(/);
 });
