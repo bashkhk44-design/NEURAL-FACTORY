@@ -25,9 +25,9 @@ function createConversationServerValueResolver({ pool } = {}) {
     const telegramUserId = String(scope?.telegramUserId || '');
     const botId = String(scope?.botId || '');
     const requestedOrderId = String(serverContext.orderId || '');
-    if (!/^\\d{1,20}$/.test(projectId) || !/^\\d{1,20}$/.test(clientId) ||
-        !/^\\d{1,20}$/.test(telegramUserId) || !/^\\d{1,20}$/.test(botId) ||
-        !/^\\d{1,20}$/.test(requestedOrderId)) {
+    if (!/^\d{1,20}$/.test(projectId) || !/^\d{1,20}$/.test(clientId) ||
+        !/^\d{1,20}$/.test(telegramUserId) || !/^\d{1,20}$/.test(botId) ||
+        !/^\d{1,20}$/.test(requestedOrderId)) {
       throw new TypeError('A valid Store order reference and verified tenant scope are required');
     }
 
