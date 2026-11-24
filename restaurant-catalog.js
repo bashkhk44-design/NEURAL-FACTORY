@@ -120,7 +120,7 @@ function createRestaurantCatalog({ pool, records, authorizeOwner = null, clock =
     const money = String(currency || '');
     if (!CODE.test(code) || !cleanTitle || cleanTitle.length > 120 ||
         cleanDescription.length > 300 || cleanCategory.length > 60 ||
-        !Number.isSafeInteger(amount) || amount < 0 || amount > MAX_SAFE ||
+        !Number.isSafeInteger(amount) || amount <= 0 || amount > MAX_SAFE ||
         !/^[A-Z]{3}$/.test(money) || typeof available !== 'boolean') {
       throw new TypeError('Restaurant menu item fields are invalid.');
     }
@@ -141,7 +141,7 @@ function createRestaurantCatalog({ pool, records, authorizeOwner = null, clock =
     if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.trim().length > 120)) throw new TypeError('Restaurant menu title is invalid.');
     if (description !== undefined && (typeof description !== 'string' || description.length > 300)) throw new TypeError('Restaurant menu description is invalid.');
     if (category !== undefined && (typeof category !== 'string' || category.length > 60)) throw new TypeError('Restaurant menu category is invalid.');
-    if (priceMinor !== undefined && (!Number.isSafeInteger(priceMinor) || priceMinor < 0 || priceMinor > MAX_SAFE)) throw new TypeError('Restaurant menu price is invalid.');
+    if (priceMinor !== undefined && (!Number.isSafeInteger(priceMinor) || priceMinor <= 0 || priceMinor > MAX_SAFE)) throw new TypeError('Restaurant menu price is invalid.');
     if (currency !== undefined && !/^[A-Z]{3}$/.test(String(currency))) throw new TypeError('Restaurant menu currency is invalid.');
     if (available !== undefined && typeof available !== 'boolean') throw new TypeError('Restaurant availability is invalid.');
     if (isActive !== undefined && typeof isActive !== 'boolean') throw new TypeError('Restaurant active state is invalid.');
