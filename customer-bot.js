@@ -115,7 +115,7 @@ function registerCustomerBotHandlers(clientBot, record, {
       return;
     }
     const orderId = String(ctx.match || '').trim();
-    if (!/^\\d{1,20}$/.test(orderId)) {
+    if (!/^\d{1,20}$/.test(orderId)) {
       await ctx.reply('الصيغة: /pay <orderId> — استخدم رقم الطلب الذي وصلك من البوت.');
       return;
     }
