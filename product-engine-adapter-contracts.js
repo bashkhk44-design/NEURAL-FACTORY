@@ -20,7 +20,7 @@ const PRODUCT_ENGINE_DEPENDENCY_CONTRACTS = Object.freeze({
   }),
   restaurant: Object.freeze({
     adapters: Object.freeze({ restaurant: Object.freeze([
-      'listMenu', 'quoteOrder', 'submitOrder', 'getOrderStatus', 'cancelOrder'
+      'listMenu', 'quoteOrder', 'getQuoteStatus', 'submitOrder', 'getOrderStatus', 'cancelOrder'
     ]) })
   }),
   booking: Object.freeze({
