@@ -148,8 +148,22 @@ test('dispatch fails closed while an engine is contract-only', async () => {
   await assert.rejects(runtime.dispatch(base), /not enabled for runtime execution/);
 });
 
-test('dispatch fails closed when an implemented engine still has unresolved integrations', async () => {
-  const fixture = makeFixture({}, { requiredIntegrations: ['postgres_inventory'] });
+test('dispatch allows declared integrations when their concrete adapters are ready', async () => {
+  const fixture = makeFixture({}, {
+    requiredIntegrations: ['postgres_inventory'],
+    adapterReadiness: { ready: true, missing: [] }
+  });
+  const result = await fixture.runtime.dispatch(base);
+  assert.deepEqual(result, { accepted: true, action: 'browse_products' });
+  assert.equal(fixture.calls.length, 1);
+  assert.equal(fixture.handled.length, 1);
+});
+
+test('dispatch fails closed when declared integrations are not backed by concrete adapters', async () => {
+  const fixture = makeFixture({}, {
+    requiredIntegrations: ['postgres_inventory'],
+    adapterReadiness: { ready: false, missing: ['adapters.store.reserveStock'] }
+  });
   await assert.rejects(fixture.runtime.dispatch(base), /not enabled for runtime execution/);
   assert.equal(fixture.calls.length, 0);
   assert.equal(fixture.handled.length, 0);
