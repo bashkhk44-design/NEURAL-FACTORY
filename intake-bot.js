@@ -86,7 +86,8 @@ function createIntakeRuntime({ dependencies = null, createBot = null } = {}) {
 const TYPES = [
   ['restaurant', '🍽️ مطعم'],
   ['store', '🛍️ متجر'],
-  ['games', '🎮 ألعاب ومسابقات'],
+  ['media', '🎬 وسائط ومحتوى'],
+  ['topups', '📱 شحن رصيد وخدمات رقمية'],
   ['booking', '📅 حجوزات'],
   ['services', '🛠️ خدمات'],
   ['support', '💬 خدمة عملاء'],
