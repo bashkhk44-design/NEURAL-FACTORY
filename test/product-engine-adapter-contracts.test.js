@@ -19,7 +19,8 @@ const adapters = {
     getRefundStatus() {}, getStatus() {}, refund() {}
   },
   store: {
-    listProducts() {}, quoteCart() {}, reserveStock() {}, releaseStock() {},
+    listProducts() {}, getCart() {}, setCartItem() {}, removeCartItem() {},
+    quoteCart() {}, reserveStock() {}, releaseStock() {},
     getQuoteStatus() {}, getReservationStatus() {}, getReleaseStatus() {}
   },
   restaurant: { listMenu() {}, quoteOrder() {}, submitOrder() {}, getOrderStatus() {}, cancelOrder() {} },
