@@ -28,6 +28,14 @@ const APPROVED_MIGRATION_CHECKSUMS = Object.freeze({
   '20261119_bot_update_transport.sql': '1c57cfc0efa0375708a5b62fcfa86d4be7bb2604436f00d0ce3bb8b084e688da',
   '20261120_telegram_conversation_idempotency.sql': 'f4d18b8d428de7040c99b3bde115ff03116320f5853529cee426478f2a89f9ef',
   '20261123_bot_runtime_lease_fencing.sql': '2384139fdd964c657ef9ce7257d6924bba5d3f19de4fd45cc0a97a429192d244',
+  '20261123_product_engine_records.sql': '55e0f336be78c72bedb854f60f7b3696e691c2135d24d7358f9959fdab37101c',
+  '20261123_product_engine_conversation_sessions.sql': 'a419ccf7ee76aebc0af90802caa5223dd10a126a745497a0be80d65d22dba26a',
+  '20261123_product_engine_conversation_outbox_fencing.sql': '0b60d642c1b7c237b4b3f2fbbcfd990acf349eaf80373c5284b1b4687b4bb2af',
+  '20261123_product_engine_result_notifications.sql': 'df9a86d897bd5c1f665651bc644d1412e049d9590a80f220a22783cc56872c10',
+  '20261123_product_games_engine.sql': '411835d68dad26a4c9cec73a36a2b0e0e7325534de7b0978c2c1ceccb3f0e0d4',
+  '20261124_product_capability_registry.sql': '71cc65a0bf96f61b841239808b9d1a5b8367ab21393f6886222b4cfb562b4e97',
+  '20261125_deprecate_games_product.sql': '020e9e061e1c5ac0cb26034f19896a9f89b2d06a4357501fc788e056713d0cbd',
+  '20261126_immutable_registry_definitions.sql': '4c144c8ccfd683d24e44e0b232c46e7835279ec9bb76a3ea6da22ffc6a0bfb5a',
   '20261124_project_ai_job_retry_cycles.sql': '8e026b495b75da7ce01bbedc8dd3289b1ac3ae5b654e9931e9ceea6f3d2b39cd'
 });
 
