@@ -73,7 +73,7 @@ function findStatus(result) {
   return null;
 }
 
-function formatProductEngineResultNotification({ result, record } = {}) {
+function formatProductEngineResultNotification({ result, record, event } = {}) {
   const status = findStatus(result);
   let outcome = 'needs_customer_action';
   let message = 'تم تسجيل طلبك، لكن لم نتأكد بعد من نتيجته النهائية. يمكنك متابعة حالته من البوت.';
@@ -107,6 +107,28 @@ function formatProductEngineResultNotification({ result, record } = {}) {
         message += '\nرابط إتمام الدفع: ' + parsed.toString();
       }
     } catch (_) {}
+  }
+
+  if (event?.productKey === 'store' && event.action === 'view_cart') {
+    const items = Array.isArray(result?.items) ? result.items : [];
+    outcome = 'succeeded';
+    if (!items.length) {
+      message = 'سلتك فارغة حالياً. تصفح المنتجات وأضف ما تريد شراءه.';
+    } else {
+      const lines = items.slice(0, 20).map(item => {
+        const title = String(item?.title || item?.productId || 'منتج').slice(0, 120);
+        const quantity = Number(item?.quantity);
+        return '• ' + title + ' × ' + (Number.isInteger(quantity) && quantity > 0 ? quantity : '?') +
+          (item?.unavailable === true ? ' — لم يعد متاحاً' : '');
+      });
+      message = 'محتويات سلتك:\\n' + lines.join('\\n');
+    }
+  } else if (event?.productKey === 'store' && event.action === 'add_to_cart') {
+    outcome = 'succeeded';
+    message = 'تم تحديث سلتك وحفظ الكمية المطلوبة.';
+  } else if (event?.productKey === 'store' && event.action === 'remove_from_cart') {
+    outcome = 'succeeded';
+    message = 'تم حذف المنتج من سلتك وتحديثها.';
   }
 
   const dispatchId = String(record?.id || '');
