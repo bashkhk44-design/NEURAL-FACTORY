@@ -49,7 +49,14 @@ function createProductEngineService({
       records,
       authorizeOwner,
       authorizeStaff
-    })
+    }),
+    unresolvedIntegrations: inspectProductEngineDependencies({
+      productKey: engine?.productKey,
+      adapters: effectiveAdapters,
+      records,
+      authorizeOwner,
+      authorizeStaff
+    }).missing
   }));
   const handlers = createProductEngineWorkflowHandlers({
     records,
