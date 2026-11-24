@@ -30,7 +30,7 @@ function createLocalMediaAdapter({ assets = [], clock = () => Date.now() } = {})
       asset.source?.status === 'approved' &&
       ['owned', 'licensed', 'customer_authorized'].includes(asset.source.rightsBasis) &&
       typeof asset.source.rightsReference === 'string' && asset.source.rightsReference.trim() &&
-      Array.isArray(asset.source.allowedTerritories) && asset.source.allowedTerritories.includes(territory) &&
+      Array.isArray(asset.source.allowedTerritories) && asset.source.allowedTerritories.length > 0 && asset.source.allowedTerritories.includes(territory) &&
       (!asset.source.validFrom || Date.parse(asset.source.validFrom) <= clock()) &&
       (!asset.source.validUntil || Date.parse(asset.source.validUntil) > clock());
   }
@@ -174,9 +174,9 @@ function createLocalBookingAdapter({ slots = [], clock = () => Date.now() } = {}
 function createLocalServicesAdapter({ services = [], clock = () => Date.now() } = {}) {
   if (!Array.isArray(services) || typeof clock !== 'function') throw new TypeError('Service fixtures and clock are invalid.');
   return freezeProvider('local-services-pending-only', {
-    async quoteService({ context, service }) {
+    async quoteService({ context, serviceId }) {
       requireContext(context);
-      const definition = services.find(item => item.serviceId === service.serviceId);
+      const definition = services.find(item => item.serviceId === serviceId);
       if (!definition) throw new Error('Local service fixture is not configured.');
       return {
         amountMinor: definition.amountMinor,
@@ -265,7 +265,8 @@ function createPaymentWebhookContextResolver({ pool } = {}) {
   };
 }
 
-function createLocalProductEngineAdapters({ media = {}, topups = {}, booking = {}, services = {}, payments = {} } = {}) {
+function createLocalProductEngineAdapters({ pool, media = {}, topups = {}, booking = {}, services = {}, payments = {} } = {}) {
+  if (!pool || typeof pool.query !== 'function') throw new TypeError('A PostgreSQL query interface is required for local payment webhook tenant resolution.');
   const adapters = {
     media: createLocalMediaAdapter(media),
     topups: createLocalTopupsAdapter(topups),
@@ -276,7 +277,7 @@ function createLocalProductEngineAdapters({ media = {}, topups = {}, booking = {
   return Object.freeze({
     mode: LOCAL_MODE,
     adapters: Object.freeze(adapters),
-    resolvePaymentWebhookContext: null
+    resolvePaymentWebhookContext: createPaymentWebhookContextResolver({ pool })
   });
 }
 
