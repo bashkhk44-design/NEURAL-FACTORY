@@ -4,6 +4,7 @@ const { createProductEngineService } = require('./product-engine-service');
 const { createTelegramProductEngineDispatcher } = require('./product-engine-telegram');
 const { createTelegramPrivilegedProductEngineDispatcher } = require('./product-engine-telegram-privileged');
 const { createProductEngineTelegramAuthorizers } = require('./product-engine-telegram-authorizers');
+const { createProjectStaffRepository } = require('./project-staff-repository');
 const { createProductEngineConversationRepository } = require('./product-engine-conversation-repository');
 const { createProductEngineConversationController } = require('./product-engine-conversation-controller');
 const { createProductEngineConversationOutboxWorker } = require('./product-engine-conversation-outbox-worker');
@@ -60,7 +61,11 @@ function createProductEngineTelegramRuntime({
     throw new TypeError('A trusted conversation server-value resolver is required');
   }
 
-  const authorizers = createProductEngineTelegramAuthorizers({ adminId });
+  const ownerAuthorizers = createProductEngineTelegramAuthorizers({ adminId });
+  const staffRepository = createProjectStaffRepository({
+    pool, authorizeOwner: ownerAuthorizers.authorizeOwner, clock
+  });
+  const authorizers = createProductEngineTelegramAuthorizers({ adminId, staffRepository });
   const service = createProductEngineService({
     pool,
     adapters,
@@ -120,6 +125,7 @@ function createProductEngineTelegramRuntime({
     createConversationOutboxWorker,
     resultNotificationRepository,
     createResultNotificationWorker,
+    staffRepository,
     productKeys: service.productKeys
   });
 }
