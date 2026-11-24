@@ -102,7 +102,10 @@ test('native store catalog enforces tenant ownership, concurrent stock reservati
       'SELECT available_quantity FROM store_products WHERE project_id = $1 AND product_code = $2',
       [projectId, productId]
     );
-    assert.equal(Number(inventoryAfterReservation.rows[0].available_quantity), 1);
+    assert.equal(
+      Number(inventoryAfterReservation.rows[0].available_quantity),
+      5 - successfulItems[0].quantity
+    );
 
     const cancelled = await workflow.handle({
       action: 'cancel_order', context,
