@@ -14,7 +14,8 @@ const PRODUCT_ENGINE_DEPENDENCY_CONTRACTS = Object.freeze({
   }),
   store: Object.freeze({
     adapters: Object.freeze({ store: Object.freeze([
-      'listProducts', 'quoteCart', 'reserveStock', 'releaseStock',
+      'listProducts', 'getCart', 'setCartItem', 'removeCartItem',
+      'quoteCart', 'reserveStock', 'releaseStock',
       'getQuoteStatus', 'getReservationStatus', 'getReleaseStatus'
     ]) })
   }),
