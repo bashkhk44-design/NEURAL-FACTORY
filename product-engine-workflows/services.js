@@ -21,14 +21,15 @@ function validateQuote(quote) {
       !Number.isSafeInteger(quote.amountMinor) || quote.amountMinor < 0 ||
       !/^[A-Z]{3}$/.test(String(quote.currency || '')) ||
       typeof quote.expiresAt !== 'string' || !Number.isFinite(Date.parse(quote.expiresAt)) ||
-      Date.parse(quote.expiresAt) <= Date.now() ||
+      Date.parse(quote.expiresAt) <= clock() ||
       typeof quote.summary !== 'string' || !quote.summary.trim() || quote.summary.length > 1000) {
     throw new Error('Service provider returned an invalid or expired quote.');
   }
   return { amountMinor: quote.amountMinor, currency: quote.currency,
     summary: quote.summary.trim(), expiresAt: new Date(quote.expiresAt).toISOString() };
 }
-function createServicesWorkflow({ records, services = null }) {
+function createServicesWorkflow({ records, services = null, clock = () => Date.now() }) {
+  if (typeof clock !== 'function') throw new TypeError('A services workflow clock is required.');
   if (!records || ['create','findByIdempotencyKey','get','transition'].some(k => typeof records[k] !== 'function')) {
     throw new TypeError('The shared product-engine records repository is required.');
   }
