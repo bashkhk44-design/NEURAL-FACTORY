@@ -89,3 +89,47 @@ test('cancellation requires confirmation and uses a stable idempotency key', asy
   const result=await workflow.handle({action:'cancel_order',context,payload:{orderId:order.id,confirmed:true}});
   assert.equal(result.status,'cancelled'); assert.equal(key,'cancel_1');
 });
+
+test('quote reconciliation retrieves a quote committed before the response was lost', async () => {
+  let quoteCalls = 0, statusCalls = 0;
+  const savedQuote = quote();
+  const { workflow, rows } = fixture({
+    quoteOrder: async () => {
+      quoteCalls++;
+      throw new Error('response lost after commit');
+    },
+    getQuoteStatus: async () => {
+      statusCalls++;
+      return { status: 'quoted', quote: savedQuote };
+    }
+  });
+  await assert.rejects(request(workflow), /response lost after commit/);
+  const record = [...rows.values()][0];
+  assert.equal(record.status, 'quote_reconciliation_required');
+  const recovered = await workflow.handle({
+    action: 'track_order', context, payload: { orderId: record.id }
+  });
+  assert.equal(recovered.status, 'quoted');
+  assert.equal(recovered.result.quote.amountMinor, 1000);
+  assert.equal(quoteCalls, 1);
+  assert.equal(statusCalls, 1);
+});
+
+test('a definitively missing restaurant quote is safely retried with the same key', async () => {
+  let quoteCalls = 0;
+  const { workflow, rows } = fixture({
+    quoteOrder: async () => {
+      quoteCalls++;
+      if (quoteCalls === 1) throw new Error('quote did not commit');
+      return quote();
+    },
+    getQuoteStatus: async () => ({ status: 'not_found' })
+  });
+  await assert.rejects(request(workflow), /quote did not commit/);
+  const record = [...rows.values()][0];
+  const recovered = await workflow.handle({
+    action: 'track_order', context, payload: { orderId: record.id }
+  });
+  assert.equal(recovered.status, 'quoted');
+  assert.equal(quoteCalls, 2);
+});
