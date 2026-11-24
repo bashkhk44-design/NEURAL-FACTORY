@@ -140,10 +140,31 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
       if (payment.status !== 'pending' && payment.status !== 'reconciliation_required') {
         throw new Error('Payment is not in a state that accepts provider settlement.');
       }
-      const updated = await transition(webhookContext, payment, ['pending','reconciliation_required'], target,
-        { ...payment.result, providerEventId: eventId, providerStatus: target });
-      await transition(webhookContext, eventRecord, ['received'], 'applied', { paymentId: String(payment.id) });
-      return { duplicate: false, payment: updated };
+      if (typeof records.transitionMany !== 'function') {
+        throw new Error('Atomic record transition support is required to apply a payment webhook safely.');
+      }
+      const updatedRecords = await records.transitionMany({
+        context: webhookContext,
+        transitions: [
+          {
+            productKey: PRODUCT_KEY,
+            recordId: String(payment.id),
+            fromStatuses: ['pending','reconciliation_required'],
+            toStatus: target,
+            result: { ...payment.result, providerEventId: eventId, providerStatus: target }
+          },
+          {
+            productKey: PRODUCT_KEY,
+            recordId: String(eventRecord.id),
+            fromStatuses: ['received'],
+            toStatus: 'applied',
+            result: { paymentId: String(payment.id) }
+          }
+        ]
+      });
+      const updatedPayment = updatedRecords.find(record => String(record.id) === String(payment.id));
+      if (!updatedPayment) throw new Error('Atomic payment settlement did not return the updated payment record.');
+      return { duplicate: false, payment: updatedPayment };
     }
     throw new Error('Unsupported payments action.');
   }
