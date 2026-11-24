@@ -16,6 +16,7 @@ on:
   pull_request:
     branches:
       - main
+      - product-engine-kernel-unification-2026-11-24
       - audit-hardening
       - feat/runtime-health-monitor
 
