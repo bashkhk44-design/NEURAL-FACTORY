@@ -397,6 +397,22 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
   intakeMode = mode;
 
   intakeBot.command('start', async (ctx) => {
+    const pendingClarification = typeof getPendingClientClarification === 'function'
+      ? await getPendingClientClarification({ pool, telegramUserId: ctx.from.id })
+      : null;
+    if (pendingClarification) {
+      if (!pendingClarification.isCurrent) {
+        await ctx.reply('انتهت صلاحية السؤال التوضيحي لأن مواصفات المشروع تغيرت. أبلغ الإدارة لإعادة التحليل وإرسال سؤال جديد.');
+        return;
+      }
+      await ctx.reply(
+        '⏳ لديك سؤال توضيحي مفتوح للمشروع #' + pendingClarification.projectId +
+        ' (المواصفات v' + pendingClarification.specVersion + '):\n\n' +
+        pendingClarification.question + '\n\nأرسل إجابتك أو استخدم /cancel لإلغاء السؤال.'
+      );
+      return;
+    }
+
     let session = await getIntakeSession(ctx.from.id);
 
     if (session) {
@@ -441,7 +457,30 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
     );
   });
 
-  intakeBot.command('new', beginProject);
+  intakeBot.command('cancel', async (ctx) => {
+    if (typeof cancelClientClarification !== 'function') {
+      return ctx.reply('تعذر التحقق من طلب الاستيضاح حالياً. حاول لاحقاً.');
+    }
+    const result = await cancelClientClarification({ pool, telegramUserId: ctx.from.id });
+    if (result.cancelled) {
+      return ctx.reply('تم إلغاء السؤال التوضيحي للمشروع #' + result.projectId +
+        '. يمكنك متابعة طلبك أو بدء طلب جديد باستخدام /new.');
+    }
+    return ctx.reply('لا يوجد سؤال توضيحي نشط لإلغائه.');
+  });
+
+  intakeBot.command('new', async (ctx) => {
+    const pendingClarification = typeof getPendingClientClarification === 'function'
+      ? await getPendingClientClarification({ pool, telegramUserId: ctx.from.id })
+      : null;
+    if (pendingClarification?.isCurrent) {
+      return ctx.reply(
+        'لا يمكن بدء مشروع جديد قبل حسم السؤال التوضيحي المفتوح للمشروع #' +
+        pendingClarification.projectId + '. أرسل إجابتك أو استخدم /cancel لإلغاء السؤال.'
+      );
+    }
+    return beginProject(ctx);
+  });
 
   intakeBot.command('services', async (ctx) => {
     await ctx.reply(
