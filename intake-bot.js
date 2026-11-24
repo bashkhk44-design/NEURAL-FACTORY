@@ -62,8 +62,8 @@ function createIntakeRuntime({ dependencies = null, createBot = null } = {}) {
     try {
       await intakeBot.api.sendMessage(Number(request.telegramUserId),
         '📝 سؤال توضيحي من فريق المصنع لمشروعك #' + request.projectId +
-        ' (المواصفات v' + request.specVersion + ')\\n\\n' + request.question +
-        '\\n\\nأرسل إجابتك برسالة نصية واحدة. لا ترسل كلمات مرور أو رموز تحقق أو مفاتيح API.');
+        ' (المواصفات v' + request.specVersion + ')\n\n' + request.question +
+        '\n\nأرسل إجابتك برسالة نصية واحدة. لا ترسل كلمات مرور أو رموز تحقق أو مفاتيح API.');
       return request;
     } catch (error) {
       await markClientClarificationDeliveryFailed({
@@ -791,17 +791,17 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
         await ctx.reply(saved.duplicate
           ? 'تم حفظ هذه الإجابة مسبقاً. لم ننشئ إصداراً مكرراً.'
           : 'وصلتنا إجابتك وحُفظت ضمن مواصفات المشروع #' + saved.projectId +
-            '\\nالإصدار السابق: v' + saved.previousVersion +
-            '\\nالإصدار الجديد: v' + saved.version +
-            '\\nمهمة إعادة التحليل: #' + saved.aiJobId + ' (' + saved.aiJobStatus + ')' +
-            '\\n\\nلن يُستخدم التحليل القديم للتصميم.');
+            '\nالإصدار السابق: v' + saved.previousVersion +
+            '\nالإصدار الجديد: v' + saved.version +
+            '\nمهمة إعادة التحليل: #' + saved.aiJobId + ' (' + saved.aiJobStatus + ')' +
+            '\n\nلن يُستخدم التحليل القديم للتصميم.');
         if (!saved.duplicate && typeof notifyAdmin === 'function') {
           try {
             await notifyAdmin({
               text: 'وصل جواب العميل على سؤال توضيحي للمشروع #' + saved.projectId +
-                '\\nالإصدار السابق: v' + saved.previousVersion +
-                '\\nالإصدار الجديد: v' + saved.version +
-                '\\nمهمة AI ANALYST في الطابور: #' + saved.aiJobId,
+                '\nالإصدار السابق: v' + saved.previousVersion +
+                '\nالإصدار الجديد: v' + saved.version +
+                '\nمهمة AI ANALYST في الطابور: #' + saved.aiJobId,
               extra: { reply_markup: new InlineKeyboard()
                 .text('إعادة تحليل الإصدار الجديد', 'project:ai:' + saved.projectId) }
             });
