@@ -22,6 +22,13 @@ async function initProjectAiJobsDatabase() {
     )
   `);
 
+  // Reconcile older installations where CREATE TABLE IF NOT EXISTS preserved
+  // project_ai_jobs without the uniqueness required by ON CONFLICT callers.
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS project_ai_jobs_project_spec_type_uq
+    ON project_ai_jobs(project_id, spec_version, job_type)
+  `);
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS project_ai_job_attempts (
       id BIGSERIAL PRIMARY KEY,
