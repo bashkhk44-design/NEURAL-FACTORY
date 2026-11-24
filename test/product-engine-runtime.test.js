@@ -41,7 +41,7 @@ function makeFixture(overrides = {}, engineOverrides = {}) {
     unresolvedIntegrations: [],
     customerFlows: ['browse_products', 'checkout'],
     customerActions: ['browse_products', 'request_checkout_quote'],
-    requiredIntegrations: [],
+    requiredIntegrations: ['postgres_inventory'],
     adapterReadiness: { ready: true, missing: [] },
     ...engineOverrides
   };
@@ -151,7 +151,7 @@ test('dispatch fails closed while an engine is contract-only', async () => {
 });
 
 test('dispatch fails closed when an implemented engine still has unresolved integrations', async () => {
-  const fixture = makeFixture({}, { requiredIntegrations: ['postgres_inventory'] });
+  const fixture = makeFixture({}, { requiredIntegrations: ['postgres_inventory'], unresolvedIntegrations: ['adapters.store.quoteCart'] });
   await assert.rejects(fixture.runtime.dispatch(base), /not enabled for runtime execution/);
   assert.equal(fixture.calls.length, 0);
   assert.equal(fixture.handled.length, 0);
@@ -213,7 +213,9 @@ test('internal dispatch invokes only explicitly declared internal actions withou
     customerFlows: ['browse_products'],
     customerActions: ['browse_products'],
     internalActions: ['process_verified_event'],
-    requiredIntegrations: [],
+    acceptanceEvidence: ['test.product-engine.store.acceptance'],
+    unresolvedIntegrations: [],
+    requiredIntegrations: ['postgres_inventory'],
     adapterReadiness: { ready: true, missing: [] }
   };
   const runtime = createProductEngineRuntime({
@@ -240,9 +242,11 @@ test('internal dispatch cannot invoke customer, privileged, or undeclared action
     pool: { query: async () => { throw new Error('database must not be queried'); } },
     engines: [{
       productKey: 'store', implementationStatus: 'implemented',
+      acceptanceEvidence: ['test.product-engine.store.acceptance'], unresolvedIntegrations: [],
       displayName: 'Store', customerFlows: ['browse'],
       customerActions: ['browse_products'], internalActions: ['process_event'],
-      requiredIntegrations: [], adapterReadiness: { ready: true, missing: [] }
+      requiredIntegrations: ['postgres_inventory'], unresolvedIntegrations: [],
+      acceptanceEvidence: ['test.product-engine.store.acceptance'], adapterReadiness: { ready: true, missing: [] }
     }],
     handlers: { store: async () => true }
   });
