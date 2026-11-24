@@ -196,3 +196,45 @@ test('releases a claimed starting bot if manager command lease is lost before st
   assert.deepEqual(releasedClaims, [['43', 'worker-b', '2']]);
   assert.equal(ownershipChecks, 4);
 });
+
+
+test('customer worker supervises the fenced conversation outbox batch', async () => {
+  const pool = {
+    async connect() {
+      return {
+        async query(sql) {
+          if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rowCount: 0, rows: [] };
+          if (sql.includes('SELECT c.id, c.bot_id')) return { rowCount: 0, rows: [] };
+          throw new Error('Unexpected SQL: ' + sql.slice(0, 80));
+        },
+        release() {}
+      };
+    }
+  };
+  let batches = 0;
+  const runtime = {
+    getRuntimeSnapshot: () => [],
+    async startClaimedBot() {},
+    async stopBotRuntime() {}
+  };
+  const worker = createCustomerBotWorker({
+    pool, runtime, workerId: 'worker-outbox', capacity: 2,
+    leaseSeconds: 90, pollIntervalMs: 500,
+    conversationOutboxWorker: {
+      async processBatch() {
+        batches += 1;
+        return { claimed: 2, delivered: 1, retried: 1 };
+      }
+    },
+    logger: { log() {}, error() {} }
+  });
+  assert.equal(await worker.runOnce(), true);
+  assert.equal(batches, 1);
+});
+
+test('rejects an invalid conversation outbox worker dependency', () => {
+  const runtime = { getRuntimeSnapshot: () => [], startClaimedBot() {}, stopBotRuntime() {} };
+  assert.throws(() => createCustomerBotWorker({
+    pool: { connect() {} }, runtime, conversationOutboxWorker: {}
+  }), /must expose processBatch/);
+});
