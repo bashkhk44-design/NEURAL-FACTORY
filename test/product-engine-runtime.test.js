@@ -194,3 +194,92 @@ test('handler receives an immutable approved capability snapshot', async () => {
   assert.equal(Object.isFrozen(received.product), true);
   assert.throws(() => { received.product.key = 'payments'; }, TypeError);
 });
+
+
+test('internal dispatch invokes only explicitly declared internal actions without customer tenant input', async () => {
+  const snapshot = {
+    schemaVersion: 1, projectId: '41', specVersion: 2, profileVersion: 1,
+    product: { key: 'store', version: 1 }, capabilities: []
+  };
+  const calls = [];
+  const engine = {
+    productKey: 'store',
+    displayName: 'Store',
+    implementationStatus: 'implemented',
+    customerFlows: ['browse_products'],
+    customerActions: ['browse_products'],
+    internalActions: ['process_verified_event'],
+    requiredIntegrations: [],
+    adapterReadiness: { ready: true, missing: [] }
+  };
+  const runtime = createProductEngineRuntime({
+    pool: { async query() { throw new Error('internal dispatch must not query tenant ownership'); } },
+    engines: [engine],
+    handlers: { store: async input => { calls.push(input); return { accepted: true }; } }
+  });
+  const result = await runtime.dispatchInternal({
+    productKey: 'store',
+    action: 'process_verified_event',
+    payload: { eventId: 'evt_1' }
+  });
+  assert.deepEqual(result, { accepted: true });
+  assert.deepEqual(calls, [{
+    action: 'process_verified_event',
+    payload: { eventId: 'evt_1' },
+    context: null
+  }]);
+});
+
+test('internal dispatch cannot invoke customer, privileged, or undeclared actions', async () => {
+  const fixture = makeFixture();
+  const runtime = createProductEngineRuntime({
+    pool: { query: async () => { throw new Error('database must not be queried'); } },
+    engines: [{
+      productKey: 'store', implementationStatus: 'implemented',
+      displayName: 'Store', customerFlows: ['browse'],
+      customerActions: ['browse_products'], internalActions: ['process_event'],
+      requiredIntegrations: [], adapterReadiness: { ready: true, missing: [] }
+    }],
+    handlers: { store: async () => true }
+  });
+  await assert.rejects(runtime.dispatchInternal({
+    productKey: 'store', action: 'browse_products', payload: {}
+  }), /Internal action is not declared/);
+  await assert.rejects(runtime.dispatchInternal({
+    productKey: 'store', action: 'approve_specification', payload: {}
+  }), /Internal action is not declared/);
+  await assert.rejects(runtime.dispatchInternal({
+    productKey: 'store', action: 'unknown', payload: {}
+  }), /Internal action is not declared/);
+  assert.equal(fixture.calls.length, 0);
+});
+
+test('internal dispatch remains disabled when engine readiness or payload validation fails', async () => {
+  const runtime = createProductEngineRuntime({
+    pool: { query: async () => { throw new Error('database must not be queried'); } },
+    engines: [{
+      productKey: 'store', implementationStatus: 'contract_only',
+      displayName: 'Store', customerFlows: ['browse'],
+      customerActions: ['browse_products'], internalActions: ['process_event'],
+      requiredIntegrations: [], adapterReadiness: { ready: true, missing: [] }
+    }],
+    handlers: { store: async () => true }
+  });
+  await assert.rejects(runtime.dispatchInternal({
+    productKey: 'store', action: 'process_event', payload: {}
+  }), /not enabled for internal runtime execution/);
+  const readyRuntime = createProductEngineRuntime({
+    pool: { query: async () => { throw new Error('database must not be queried'); } },
+    engines: [{
+      productKey: 'store', implementationStatus: 'implemented',
+      displayName: 'Store', customerFlows: ['browse'],
+      customerActions: ['browse_products'], internalActions: ['process_event'],
+      requiredIntegrations: [], adapterReadiness: { ready: true, missing: [] }
+    }],
+    handlers: { store: async () => true }
+  });
+  await assert.rejects(readyRuntime.dispatchInternal({
+    productKey: 'store', action: 'process_event',
+    payload: { oversized: 'x'.repeat(33 * 1024) }
+  }), /32 KiB/);
+});
