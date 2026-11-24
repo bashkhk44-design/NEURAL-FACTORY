@@ -1,37 +1,170 @@
 'use strict';
 
 const { Bot } = require('grammy');
+const { listProductEngines, getProductEngine } = require('./product-engine-registry');
+const { isProductEngineRuntimeReady } = require('./product-engine-readiness');
+const { getConversationActionSchema } = require('./product-engine-conversation-schemas');
 
-function registerCustomerBotHandlers(clientBot, record) {
-  clientBot.command('start', async (ctx) => {
-    await ctx.reply(
-      'أهلاً بك في ' + record.name + ' 👋\n\n' +
-      'هذا بوت النشاط، وسيتم إعداد خدماته قريباً.'
-    );
+function isCustomerEngineReady(engine) {
+  return isProductEngineRuntimeReady(engine);
+}
+
+function formatCustomerProductMenu(engines = listProductEngines(), adapterReadiness = []) {
+  if (!Array.isArray(engines)) throw new TypeError('Product engine list must be an array.');
+  if (!Array.isArray(adapterReadiness)) throw new TypeError('Product engine readiness must be an array.');
+  const readinessByKey = new Map(adapterReadiness.map(item => [item.productKey, item]));
+  const active = engines.map(engine => ({
+    ...engine,
+    adapterReadiness: readinessByKey.get(engine.productKey) || engine.adapterReadiness
+  })).filter(isCustomerEngineReady);
+  if (!active.length) {
+    return '🧩 خدمات هذا البوت قيد الإعداد حالياً.\n' +
+      'لن تظهر أي خدمة قبل اكتمال تكاملاتها واختبارها واعتمادها.';
+  }
+  return '🧩 الخدمات المتاحة حالياً:\n\n' +
+    active.map((engine, index) => (index + 1) + '. ' + engine.displayName).join('\n');
+}
+
+function conversationScope(record, ctx) {
+  const telegramUserId = ctx?.from?.id;
+  if (!Number.isSafeInteger(telegramUserId) || telegramUserId <= 0 ||
+      ctx?.chat?.type !== 'private' || ctx.chat.id !== telegramUserId) {
+    throw new Error('المحادثات متاحة فقط ضمن المحادثة الخاصة مع صاحب الطلب.');
+  }
+  return {
+    botId: String(record.id),
+    projectId: String(record.project_id),
+    clientId: String(record.client_id),
+    telegramUserId: String(telegramUserId)
+  };
+}
+
+function formatPrompt(prompt) {
+  if (!prompt) return 'تعذر متابعة الطلب. أرسل /cancel ثم ابدأ من جديد.';
+  if (prompt.type === 'question') {
+    const labels = {
+      query: 'ما الذي تبحث عنه؟',
+      territory: 'ما الدولة أو المنطقة المطلوبة؟',
+      accountId: 'أدخل رقم الحساب المطلوب.',
+      description: 'اشرح الخدمة المطلوبة.',
+      from: 'أدخل وقت البداية بصيغة ISO 8601 مع المنطقة الزمنية.',
+      to: 'أدخل وقت النهاية بصيغة ISO 8601 مع المنطقة الزمنية.',
+      customerNote: 'أضف ملاحظة (أو أرسل تخطي).',
+      fulfillment: 'اختر طريقة الاستلام: pickup أو dine_in.',
+      note: 'أضف ملاحظة (أو أرسل تخطي).'
+    };
+    return labels[prompt.field] || ('أرسل قيمة الحقل: ' + prompt.field);
+  }
+  if (prompt.type === 'confirmation') return 'هل تؤكد تنفيذ هذا الإجراء؟ أرسل «تأكيد» للموافقة أو /cancel للإلغاء.';
+  if (prompt.type === 'submitted') return 'تم تسجيل طلبك في طابور التنفيذ.';
+  if (prompt.type === 'in_progress') return 'لديك محادثة طلب نشطة بالفعل. أكمل الإجابة السابقة أو أرسل /cancel.';
+  return 'تعذر متابعة الطلب.';
+}
+
+function registerCustomerBotHandlers(clientBot, record, {
+  propagateErrors = false,
+  productEngineTelegramRuntime = null
+} = {}) {
+  const conversations = productEngineTelegramRuntime?.conversations;
+  const service = productEngineTelegramRuntime?.service;
+
+  clientBot.command('start', async ctx => {
+    await ctx.reply('أهلاً بك في ' + record.name + '\n\nاستخدم /products لعرض الخدمات و/help للمساعدة.');
+  });
+  clientBot.command('help', async ctx => {
+    await ctx.reply('مساعدة ' + record.name + '\n/products — الخدمات المتاحة\n/engine <product> <action> — بدء طلب\n/cancel — إلغاء الطلب الحالي');
+  });
+  clientBot.command('products', async ctx => {
+    await ctx.reply(formatCustomerProductMenu(
+      listProductEngines(),
+      service?.engineReadiness || []
+    ));
   });
 
-  clientBot.command('help', async (ctx) => {
-    await ctx.reply(
-      'مساعدة ' + record.name + '\n\n' +
-      'سيتم تفعيل خدمات هذا البوت بعد إعداد مواصفاته.'
-    );
+  clientBot.command('engine', async ctx => {
+    if (!conversations || !service) {
+      await ctx.reply('نظام الطلبات غير متصل حالياً.');
+      return;
+    }
+    const parts = String(ctx.match || '').trim().split(/\s+/);
+    if (parts.length !== 2 || !parts[0] || !parts[1]) {
+      await ctx.reply('الصيغة: /engine <product> <action>');
+      return;
+    }
+    const [productKey, action] = parts;
+    const engine = getProductEngine(productKey);
+    if (!engine || !isCustomerEngineReady({
+      ...engine,
+      adapterReadiness: service.engineReadiness?.find(item => item.productKey === productKey)
+    })) {
+      await ctx.reply('هذا المحرك غير جاهز للتشغيل حالياً.');
+      return;
+    }
+    const scope = conversationScope(record, ctx);
+    const result = await conversations.start({
+      scope, productKey, action,
+      updateId: String(ctx.update.update_id),
+      updatePayload: ctx.update
+    });
+    await ctx.reply(formatPrompt(result.prompt));
   });
 
-  clientBot.catch((err) => {
-    console.error(
-      'CUSTOMER BOT ' + record.id + ' UPDATE ERROR:',
-      err.error_code || '',
-      err.message || ''
-    );
+  clientBot.command('cancel', async ctx => {
+    if (!conversations) {
+      await ctx.reply('لا توجد محادثة طلب متاحة حالياً.');
+      return;
+    }
+    const scope = conversationScope(record, ctx);
+    await conversations.cancel({
+      scope,
+      updateId: String(ctx.update.update_id),
+      updatePayload: ctx.update
+    });
+    await ctx.reply('تم إلغاء الطلب الحالي.');
   });
 
+  if (typeof clientBot.on === 'function') {
+    clientBot.on('message:text', async ctx => {
+      if (!conversations || /^\//.test(ctx.message.text.trim())) return;
+      const scope = conversationScope(record, ctx);
+      const session = await productEngineTelegramRuntime.conversationRepository?.getSession(scope);
+      if (!session || session.status !== 'active') return;
+      const update = {
+        scope,
+        updateId: String(ctx.update.update_id),
+        updatePayload: ctx.update
+      };
+      const sessionState = session.state && typeof session.state === 'object' ? session.state : {};
+      const schema = getConversationActionSchema(sessionState.productKey, sessionState.action);
+      const confirmationField = schema?.fields.find(field => field.source === 'confirmation');
+      const isConfirmationStep = Boolean(confirmationField && session.step_key === confirmationField.name);
+      const result = ctx.message.text.trim() === 'تأكيد' && isConfirmationStep
+        ? await conversations.confirm(update)
+        : await conversations.answer({
+            ...update,
+            value: ctx.message.text.trim() === 'تخطي' ? null : ctx.message.text
+          });
+      await ctx.reply(formatPrompt(result.prompt));
+    });
+  }
+
+  clientBot.catch(err => {
+    console.error('CUSTOMER BOT ' + record.id + ' UPDATE ERROR:', err.error_code || '', err.message || '');
+    if (propagateErrors) throw err;
+  });
   return clientBot;
 }
 
-// Single source of truth for both polling and durable-queue transports.
-function createCustomerBot(record, token) {
+function createCustomerBot(record, token, options = {}) {
   const clientBot = new Bot(token, { client: { timeoutSeconds: 45 } });
-  return registerCustomerBotHandlers(clientBot, record);
+  return registerCustomerBotHandlers(clientBot, record, options);
 }
 
-module.exports = { createCustomerBot, registerCustomerBotHandlers };
+module.exports = {
+  createCustomerBot,
+  registerCustomerBotHandlers,
+  formatCustomerProductMenu,
+  isCustomerEngineReady,
+  conversationScope,
+  formatPrompt
+};
