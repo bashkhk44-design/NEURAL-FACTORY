@@ -1,0 +1,176 @@
+'use strict';
+
+const STATUS_PATHS = Object.freeze([
+  ['status'],
+  ['order', 'status'],
+  ['request', 'status'],
+  ['reservation', 'status'],
+  ['payment', 'status'],
+  ['ticket', 'status'],
+  ['record', 'status'],
+  ['access', 'status']
+]);
+
+const SUCCESS = new Set([
+  'completed', 'confirmed', 'reserved', 'approved', 'paid',
+  'answered', 'cancelled', 'canceled', 'refunded', 'delivered', 'authorized'
+]);
+const REJECTED = new Set(['rejected', 'declined', 'refund_rejected', 'cancellation_rejected']);
+const FAILED = new Set(['failed', 'error', 'expired', 'out_of_stock', 'authorization_failed', 'payment_failed']);
+const NEEDS_ACTION = new Set([
+  'awaiting_payment', 'payment_pending', 'awaiting_customer', 'customer_action_required',
+  'pending', 'processing', 'quoting', 'quoted', 'submitted', 'created',
+  'open', 'awaiting_confirmation', 'spec_submitted', 'collecting_requirements'
+]);
+
+const LABELS = Object.freeze({
+  completed: 'مكتمل',
+  confirmed: 'مؤكد',
+  reserved: 'تم الحجز',
+  approved: 'تمت الموافقة',
+  paid: 'مدفوع',
+  quoted: 'تم إعداد عرض السعر',
+  submitted: 'تم الإرسال',
+  created: 'تم الإنشاء',
+  open: 'مفتوح',
+  answered: 'تمت الإجابة',
+  cancelled: 'ملغي',
+  canceled: 'ملغي',
+  refunded: 'تم رد المبلغ',
+  delivered: 'تم التسليم',
+  authorized: 'تم التحقق من صلاحية الوصول',
+  authorization_failed: 'تعذر التحقق من صلاحية الوصول',
+  refund_rejected: 'رُفض طلب الاسترداد',
+  cancellation_rejected: 'رُفض طلب الإلغاء',
+  rejected: 'مرفوض',
+  declined: 'غير مقبول',
+  failed: 'فشل',
+  error: 'خطأ في التنفيذ',
+  expired: 'انتهت الصلاحية',
+  out_of_stock: 'المنتج غير متوفر',
+  awaiting_payment: 'بانتظار الدفع',
+  payment_pending: 'عملية الدفع قيد التحقق',
+  payment_failed: 'فشلت عملية الدفع',
+  awaiting_customer: 'بانتظار ردك',
+  customer_action_required: 'يتطلب إجراءً منك',
+  pending: 'قيد المعالجة',
+  processing: 'قيد المعالجة',
+  quoting: 'جارٍ إعداد عرض السعر',
+  awaiting_confirmation: 'بانتظار التأكيد',
+  spec_submitted: 'بانتظار مراجعة المواصفات',
+  collecting_requirements: 'جارٍ جمع المتطلبات'
+});
+
+function findStatus(result) {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return null;
+  for (const path of STATUS_PATHS) {
+    let value = result;
+    for (const key of path) value = value && typeof value === 'object' ? value[key] : undefined;
+    if (typeof value === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(value)) {
+      return value;
+    }
+  }
+  return null;
+}
+
+function formatProductEngineResultNotification({ result, record, event } = {}) {
+  const status = findStatus(result);
+  let outcome = 'needs_customer_action';
+  let message = 'تم تسجيل طلبك، لكن لم نتأكد بعد من نتيجته النهائية. يمكنك متابعة حالته من البوت.';
+
+  if (status && SUCCESS.has(status)) {
+    outcome = 'succeeded';
+    message = 'تمت معالجة طلبك. الحالة الحالية: ' + (LABELS[status] || 'تمت المعالجة') + '.';
+  } else if (status && REJECTED.has(status)) {
+    outcome = 'rejected';
+    message = 'لم تتم الموافقة على طلبك. الحالة الحالية: ' + (LABELS[status] || 'مرفوض') + '.';
+  } else if (status && FAILED.has(status)) {
+    outcome = 'failed';
+    message = 'تعذر إكمال طلبك. الحالة الحالية: ' + (LABELS[status] || 'تعذر التنفيذ') + '.';
+  } else if (status && NEEDS_ACTION.has(status)) {
+    message = 'طلبك يحتاج إلى متابعة. الحالة الحالية: ' + (LABELS[status] || 'قيد المتابعة') + '.';
+  }
+
+  if (event?.productKey === 'store' && event.action === 'request_checkout_quote' &&
+      result?.order?.status === 'quoted' &&
+      /^\d{1,20}$/.test(String(result.order.id || ''))) {
+    outcome = 'needs_customer_action';
+    message = 'تم إعداد عرض السعر. رقم الطلب: ' + String(result.order.id) +
+      '. لمتابعة الشراء أرسل /confirm ' + String(result.order.id) + '.';
+  }
+
+  if (status === 'awaiting_payment' &&
+      result?.product_key === 'store' &&
+      result?.record_type === 'store_order' &&
+      /^\d{1,20}$/.test(String(result?.id || ''))) {
+    message += '\nرقم الطلب: ' + String(result.id) +
+      '. لإتمام الدفع أرسل /pay ' + String(result.id) + '.';
+  }
+
+  const checkoutUrl = result?.payment?.result?.checkoutUrl;
+  if (status === 'pending' && typeof checkoutUrl === 'string' && checkoutUrl.length <= 2000) {
+    try {
+      const parsed = new URL(checkoutUrl);
+      if (parsed.protocol === 'https:' && parsed.hostname && !parsed.username && !parsed.password) {
+        message += '\nرابط إتمام الدفع: ' + parsed.toString();
+      }
+    } catch (_) {}
+  }
+
+  if (event?.productKey === 'media' && event.action === 'search_catalog') {
+    const items = Array.isArray(result) ? result.slice(0, 10) : [];
+    outcome = 'succeeded';
+    if (!items.length) {
+      message = 'لم نعثر على عناصر متاحة ضمن حقوق الاستخدام المعتمدة لهذه المنطقة.';
+    } else {
+      const lines = items.map(item => {
+        const title = String(item?.title || 'عنصر وسائط').slice(0, 120);
+        const kind = String(item?.kind || 'other').slice(0, 24);
+        const itemId = String(item?.itemId || '').slice(0, 100);
+        const sourceName = String(item?.sourceName || '').slice(0, 80);
+        return '• ' + title + ' (' + kind + ')' +
+          (sourceName ? ' — المصدر: ' + sourceName : '') +
+          (itemId ? ' — الرمز: ' + itemId : '');
+      });
+      message = 'نتائج البحث المتاحة وفق حقوق الاستخدام:';
+      if (lines.length) message += '\n' + lines.join('\n');
+      if (result.length > items.length) message += '\nتم عرض أول ' + items.length + ' نتائج فقط.';
+      message += '\nلطلب الوصول إلى عنصر، أرسل /media-access متبوعاً برمزه.';
+    }
+  }
+
+  if (event?.productKey === 'store' && event.action === 'view_cart') {
+    const items = Array.isArray(result?.items) ? result.items : [];
+    outcome = 'succeeded';
+    if (!items.length) {
+      message = 'سلتك فارغة حالياً. تصفح المنتجات وأضف ما تريد شراءه.';
+    } else {
+      const lines = items.slice(0, 20).map(item => {
+        const title = String(item?.title || item?.productId || 'منتج').slice(0, 120);
+        const quantity = Number(item?.quantity);
+        return '• ' + title + ' × ' + (Number.isInteger(quantity) && quantity > 0 ? quantity : '?') +
+          (item?.unavailable === true ? ' — لم يعد متاحاً' : '');
+      });
+      message = 'محتويات سلتك:\n' + lines.join('\n');
+    }
+  } else if (event?.productKey === 'store' && event.action === 'add_to_cart') {
+    outcome = 'succeeded';
+    message = 'تم تحديث سلتك وحفظ الكمية المطلوبة.';
+  } else if (event?.productKey === 'store' && event.action === 'remove_from_cart') {
+    outcome = 'succeeded';
+    message = 'تم حذف المنتج من سلتك وتحديثها.';
+  }
+
+  const dispatchId = String(record?.id || '');
+  if (!/^\d{1,20}$/.test(dispatchId)) throw new TypeError('A trusted dispatch record ID is required');
+  return Object.freeze({
+    notificationKind: 'execution_result',
+    payload: Object.freeze({
+      resultId: 'dispatch-' + dispatchId,
+      status: outcome,
+      message
+    })
+  });
+}
+
+module.exports = { findStatus, formatProductEngineResultNotification };

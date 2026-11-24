@@ -7,10 +7,16 @@ on:
       - feature/ai-suite-hardening
       - foundation/durable-queue-workers-v1
       - feat/runtime-health-monitor
+      - 'factory-*'
+      - 'store-*'
+      - 'payment-*'
+      - 'nine-engine-*'
+      - 'restaurant-*'
       - feat/safe-auto-remediation
       - audit-hardening
       - cloudflare-ci-staging-branch
       - 'cloudflare-*'
+      - 'factory-*'
   pull_request:
     branches:
       - main
@@ -138,6 +144,40 @@ jobs:
         run: node --test test/auto-remediation.integration.test.js
       - name: Exercise release approval and immutable artifact workflow
         run: node --test test/project-release.integration.test.js
+      - name: Exercise durable project AI worker on disposable PostgreSQL
+        run: node --test test/project-ai-worker.postgres.integration.test.js
+      - name: Exercise customer analyst clarification on disposable PostgreSQL
+        run: node --test test/project-spec-clarifications.postgres.integration.test.js
+      - name: Exercise capability registry on disposable PostgreSQL
+        run: node --test test/capability-registry.integration.test.js
+      - name: Exercise product engine conversation repository on disposable PostgreSQL
+        run: node --test test/product-engine-conversation-repository.integration.test.js
+      - name: Exercise product engine store records on disposable PostgreSQL
+        run: node --test test/product-engine-store.integration.test.js
+      - name: Exercise native store catalog and inventory on disposable PostgreSQL
+        run: node --test test/store-catalog.integration.test.js
+      - name: Exercise native restaurant menu and order lifecycle on disposable PostgreSQL
+        run: node --test test/restaurant-catalog.integration.test.js
+      - name: Exercise native booking services and atomic reservations on disposable PostgreSQL
+        run: node --test test/booking-catalog.integration.test.js
+      - name: Exercise native service catalog and owner-operated work queue on disposable PostgreSQL
+        run: node --test test/service-catalog.integration.test.js
+      - name: Exercise project staff permissions and revocation on disposable PostgreSQL
+        run: node --test test/project-staff.integration.test.js
+      - name: Exercise tenant-scoped media rights and asset access on disposable PostgreSQL
+        run: node --test test/media-catalog.integration.test.js
+      - name: Exercise manual top-up fulfilment and refund queue on disposable PostgreSQL
+        run: node --test test/topups-catalog.integration.test.js
+      - name: Exercise support tickets and staff authorization on disposable PostgreSQL
+        run: node --test test/support-workflow.integration.test.js
+      - name: Exercise manual payment settlement and linked Store order atomicity on disposable PostgreSQL
+        run: node --test test/manual-payment-catalog.integration.test.js
+      - name: Exercise product engine Telegram tenant authorization on disposable PostgreSQL
+        run: node --test test/product-engine-telegram-authorizers.integration.test.js
+      - name: Exercise custom owner approval bridge and ANALYST enqueue on disposable PostgreSQL
+        run: node --test test/product-engine-custom.postgres.integration.test.js
+      - name: Exercise product engine topups records on disposable PostgreSQL
+        run: node --test test/product-engine-topups.integration.test.js
       - name: Verify schema, constraints, and preserved rows
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
@@ -194,6 +234,41 @@ jobs:
                 'ai_usage_project_requires_client',
                 'platform_audit_project_requires_client'
               );
+            IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_records')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'store_products')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'store_checkout_quotes')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'store_stock_reservations')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'restaurant_menu_items')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'restaurant_order_quotes')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'booking_services')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'booking_slots')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'booking_reservations')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'service_catalog')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'service_work_items')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'project_staff')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'media_sources')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'media_assets')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'topup_offers')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'topup_quotes')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'topup_work_items')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_conversation_sessions')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_conversation_outbox')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_result_notifications')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_catalog')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'capability_definitions')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'project_capability_profiles')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_games') THEN
+              RAISE EXCEPTION 'Product engine schema migrations were not fully applied';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1 FROM product_catalog WHERE product_key = 'games' AND status = 'deprecated'
+            ) THEN
+              RAISE EXCEPTION 'Legacy games product must remain deprecated';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'product_catalog_version_immutable' AND NOT tgisinternal)
+               OR NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'capability_definitions_version_immutable' AND NOT tgisinternal) THEN
+              RAISE EXCEPTION 'Immutable product/capability definition guards were not installed';
+            END IF;
             IF migration_count <> 1 OR bot_count <> 1 OR table_count <> 5
                OR ownership_constraint_count <> 4 OR command_table_count <> 1
                OR command_migration_count <> 1 THEN

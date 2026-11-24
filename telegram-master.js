@@ -17,23 +17,35 @@ const runtimeDependencies = options.dependencies || (() => {
     ...require('./ai-router'),
     ...require('./project-release'),
     ...require('./deployment-readiness-telegram'),
-    ...require('./deployment-preflight-queue')
+    ...require('./deployment-preflight-queue'),
+    ...require('./capability-registry'),
+    ...require('./project-capabilities'),
+    ...require('./product-engine-admin-view'),
+    ...require('./product-engine-service'),
+    ...require('./product-engine-telegram-authorizers'),
+    ...require('./product-engine-manual-operations-telegram')
   };
 })();
 
 const {
   Bot, Keyboard, InlineKeyboard, isPrivateAdmin,
-  pool, verifyDatabaseSchema, insertTelegramBot, acquireTelegramRuntimeLock,
+  pool, verifyDatabaseSchema, insertTelegramBot, assignTelegramBotToProject, acquireTelegramRuntimeLock,
   isTelegramRuntimeLockHeld, releaseTelegramRuntimeLock, setRuntimeLockFailureHandler,
   startBotRuntime, stopBotRuntime, startBotById, stopBotById,
   getRunningBotCount, getBotRuntimeStatus,
-  createProjectAiJob, getLatestCompletedProjectAiJob, markProjectAiJobRunning,
-  completeProjectAiJob, failProjectAiJob, recoverInterruptedProjectAiJobs,
+  createProjectAiJob, getLatestCompletedProjectAiJob,
+  recoverInterruptedProjectAiJobs,
   getProjectApprovalState, approveProjectMilestone, buildConstructionPoints,
-  startIntakeBot, stopIntakeBot, analyzeProject, designProject,
+  startIntakeBot, stopIntakeBot, sendProjectClarificationToClient,
   runProjectPipeline, getGeminiModel, getReleaseCandidate, decideRelease,
   authorizeDeployment, reviewDeploymentReadiness, formatDeploymentReadinessReview,
-  enqueueDeploymentPreflight, getLatestDeploymentPreflightJob, formatDeploymentPreflightJob
+  enqueueDeploymentPreflight, getLatestDeploymentPreflightJob, formatDeploymentPreflightJob,
+  getProduct, getProductCapabilities, getApprovedCapabilityProfile,
+  createCapabilityProfile, addCapability, approveCapabilityProfile, rejectCapabilityProfile,
+  formatProductEngineAdminStatus,
+  createProductEngineService,
+  createProductEngineTelegramAuthorizers,
+  createProductEngineManualOperationsTelegram
 } = runtimeDependencies;
 
 const botFactory = options.createBot || ((botToken) => new Bot(botToken, { client: { timeoutSeconds: 45 } }));
@@ -49,9 +61,28 @@ if (!token || !adminId) {
 
 const bot = botFactory(token);
 const pendingAdds = new Map();
+const pendingCapabilityActions = new Map();
 
 function isAdmin(ctx) {
   return isPrivateAdmin(ctx, adminId);
+}
+
+let manualOperations = null;
+if (typeof createProductEngineService === 'function' &&
+    typeof createProductEngineTelegramAuthorizers === 'function' &&
+    typeof createProductEngineManualOperationsTelegram === 'function') {
+  const engineAuthorizers = createProductEngineTelegramAuthorizers({ adminId });
+  const manualOperationsService = createProductEngineService({
+    pool,
+    authorizeOwner: engineAuthorizers.authorizeOwner,
+    authorizeStaff: engineAuthorizers.authorizeStaff
+  });
+  manualOperations = createProductEngineManualOperationsTelegram({
+    pool,
+    service: manualOperationsService,
+    isAdmin
+  });
+  manualOperations.register(bot);
 }
 
 function designKeyboard(projectId) {
@@ -150,9 +181,7 @@ async function showProjects(ctx) {
     if (p.status === 'spec_approved') {
       const keyboard = new InlineKeyboard()
         .text('🧠 AI ANALYST', `project:ai:${p.id}`)
-        .text('🎨 AI DESIGNER', `project:design:${p.id}`)
-        .row()
-        .text('🚀 تنفيذ المشروع بالكامل', `project:pipeline:${p.id}`);
+        .text('🧩 ملف القدرات', `project:capabilities:${p.id}`);
       await ctx.reply(message, { reply_markup: keyboard });
     } else {
       await ctx.reply(message);
@@ -161,17 +190,25 @@ async function showProjects(ctx) {
 }
 
 
+async function showProductEngines(ctx) {
+  const message = formatProductEngineAdminStatus();
+  if (ctx.callbackQuery) return ctx.editMessageText(message, { reply_markup: menu() });
+  return ctx.reply(message, { reply_markup: menu() });
+}
+
 function menu() {
   return new Keyboard()
     .text('🤖 البوتات').text('📁 المشاريع').row()
     .text('➕ إضافة بوت').text('📊 الإحصائيات').row()
-    .text('⚙️ الإعدادات').text('🏠 الرئيسية')
+    .text('⚙️ الإعدادات').text('🧠 المحركات').row()
+    .text('🧾 العمليات اليدوية').row()
+    .text('🏠 الرئيسية')
     .resized();
 }
 
 async function getBots() {
   const result = await pool.query(
-    'SELECT id, name, username, active FROM telegram_bots ORDER BY id DESC'
+    'SELECT id, name, username, active, client_id, project_id, update_transport FROM telegram_bots ORDER BY id DESC'
   );
   return result.rows;
 }
@@ -255,9 +292,12 @@ async function showBots(ctx, requestedPage = 0) {
       (b.username ? ' (@' + b.username + ')' : '') +
       '\n' + (statusLabels[runtimeStatus] || runtimeStatus) +
       (CUSTOMER_BOT_WORKER_MODE && external?.worker_id ? ' | العامل: ' + external.worker_id.slice(0, 8) : '') +
-      ' | ' + (b.active ? 'مفعّل' : 'معطّل')
+      ' | ' + (b.active ? 'مفعّل' : 'معطّل') +
+      ' | المشروع: ' + (b.project_id ? '#' + b.project_id : 'غير مربوط')
     );
-    if (b.active) {
+    if (!b.project_id || !b.client_id) {
+      keyboard.text('🔗 ربط بمشروع', 'bot:assign:' + b.id).row();
+    } else if (b.active) {
       keyboard.text('⏹ #' + b.id, 'bot:stop:' + b.id)
         .text('🔄', 'bot:restart:' + b.id).row();
     } else {
@@ -396,44 +436,216 @@ async function getApprovedProjectForAnalysis(projectId) {
   return result.rows[0] || null;
 }
 
+async function showCapabilityDraft(ctx, profileId) {
+  const result = await pool.query(
+    `SELECT p.id, p.project_id, p.spec_version, p.profile_version, p.product_key, p.product_version, p.status,
+            i.capability_key, i.capability_version, i.enabled, cd.display_name
+     FROM project_capability_profiles p
+     LEFT JOIN project_capability_items i ON i.profile_id = p.id
+     LEFT JOIN capability_definitions cd ON cd.capability_key = i.capability_key AND cd.version = i.capability_version
+     WHERE p.id = $1 ORDER BY i.capability_key`,
+    [profileId]
+  );
+  if (!result.rowCount) return ctx.reply('ملف القدرات غير موجود.');
+  const profile = result.rows[0];
+  if (profile.status !== 'draft') return ctx.reply('ملف القدرات ليس مسودة قابلة للتعديل.');
+  const capabilities = (await getProductCapabilities(profile.product_key, profile.product_version)).filter(item => item.status === 'active');
+  const selected = new Set(result.rows.filter(row => row.capability_key).map(row => row.capability_key + '@' + row.capability_version));
+  const keyboard = new InlineKeyboard();
+  for (let index = 0; index < capabilities.length; index += 1) {
+    const item = capabilities[index];
+    if (selected.has(item.capability_key + '@' + item.capability_version)) continue;
+    if (item.required) {
+      keyboard.text('🔒 تفعيل ' + item.display_name, 'project:cap:add:' + profile.id + ':' + index + ':1').row();
+    } else {
+      keyboard.text('✅ تفعيل ' + item.display_name, 'project:cap:add:' + profile.id + ':' + index + ':1')
+        .text('◻️ معطلة', 'project:cap:add:' + profile.id + ':' + index + ':0').row();
+    }
+  }
+  if (selected.size) keyboard.text('✅ اعتماد ملف القدرات', 'project:capabilities:approve:' + profile.id).row();
+  keyboard.text('❌ رفض المسودة', 'project:capabilities:reject:' + profile.id);
+  const lines = ['🧩 إعداد ملف القدرات — مسودة', 'المشروع: #' + profile.project_id,
+    'المواصفات: v' + profile.spec_version, 'الملف: v' + profile.profile_version,
+    'المنتج: ' + profile.product_key + ' v' + profile.product_version, '', 'القدرات المختارة:'];
+  if (!selected.size) lines.push('لم تتم إضافة قدرات بعد.');
+  for (const item of result.rows) if (item.capability_key) {
+    lines.push('• ' + item.display_name + ' (' + item.capability_key + ' v' + item.capability_version + ') — ' + (item.enabled ? 'مفعّلة' : 'متوقفة'));
+  }
+  lines.push('', 'اختر قدرة لإضافتها ثم أرسل إعداداتها بصيغة JSON. لا ترسل كلمات مرور أو Tokens أو مفاتيح سرية.');
+  return ctx.reply(lines.join('\n'), { reply_markup: keyboard });
+}
+
+bot.callbackQuery(/^project:capabilities:(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const projectId = Number(ctx.match[1]);
+  await ctx.answerCallbackQuery();
+  try {
+    const result = await pool.query(
+      `SELECT p.id, p.name, p.business_type, p.status,
+              s.version AS spec_version
+       FROM client_projects p
+       JOIN LATERAL (
+         SELECT version FROM project_specs
+         WHERE project_id = p.id AND status = 'approved'
+         ORDER BY version DESC LIMIT 1
+       ) s ON TRUE
+       WHERE p.id = $1 LIMIT 1`,
+      [projectId]
+    );
+    if (!result.rowCount) return ctx.reply('المشروع غير موجود أو لا يملك مواصفات معتمدة.');
+    const project = result.rows[0];
+    if (project.status !== 'spec_approved') return ctx.reply('لا يمكن مراجعة قدرات هذا المشروع قبل اعتماد مواصفاته.');
+    const productKey = project.business_type === 'other' ? 'custom' : project.business_type;
+    const product = await getProduct(productKey, 1);
+    if (!product || product.status !== 'active') {
+      return ctx.reply('🧩 سجل القدرات\n\nنوع المنتج (' + productKey +
+        ') غير مسجل بإصدار نشط في كتالوج المصنع. لن نخمن القدرات أو ننشئ ملفاً افتراضياً.');
+    }
+    const capabilities = await getProductCapabilities(productKey, 1);
+    const approved = await getApprovedCapabilityProfile(projectId, project.spec_version);
+    const lines = [
+      '🧩 سجل قدرات المشروع #' + projectId,
+      'المنتج: ' + product.display_name + ' v' + product.version,
+      'نسخة المواصفات: ' + project.spec_version,
+      'حالة ملف القدرات: ' + (approved ? 'معتمد' : 'لا يوجد ملف قدرات معتمد'),
+      ''
+    ];
+    if (!capabilities.length) {
+      lines.push('لا توجد قدرات معرفة لهذا المنتج حتى الآن.');
+      lines.push('وجود المنتج في الكتالوج لا يعني أن محركاته منفذة أو مختبرة.');
+    } else {
+      for (const item of capabilities) {
+        lines.push((item.required ? '🔒 إلزامية' : '◻️ اختيارية') +
+          ' | ' + item.capability_key + ' v' + item.capability_version +
+          ' | افتراضي: ' + (item.default_enabled ? 'مفعّلة' : 'متوقفة') +
+          ' | الحالة: ' + item.status);
+      }
+    }
+    const keyboard = new InlineKeyboard();
+    if (!approved && capabilities.length) keyboard.text('➕ إنشاء / متابعة مسودة القدرات', 'project:capabilities:create:' + projectId);
+    lines.push('', approved ? 'ملف القدرات معتمد وثابت.' :
+      capabilities.length ? 'يمكنك إنشاء مسودة وإضافة القدرات المعرفة ثم اعتمادها بعد التحقق.' :
+      'لا يمكن إنشاء ملف قبل تسجيل قدرات فعلية لهذا المنتج.');
+    return ctx.reply(lines.join('\n'), { reply_markup: keyboard });
+  } catch (error) {
+    console.error('PROJECT CAPABILITY REVIEW ERROR:', error.message);
+    return ctx.reply('تعذر قراءة سجل القدرات لهذا المشروع. لم يتم إجراء أي تعديل.');
+  }
+});
+
+bot.callbackQuery(/^project:capabilities:create:(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const projectId = Number(ctx.match[1]);
+  await ctx.answerCallbackQuery();
+  try {
+    const result = await pool.query(
+      `SELECT p.business_type, s.version AS spec_version FROM client_projects p
+       JOIN LATERAL (SELECT version FROM project_specs WHERE project_id = p.id AND status = 'approved' ORDER BY version DESC LIMIT 1) s ON TRUE
+       WHERE p.id = $1 AND p.status = 'spec_approved'`,
+      [projectId]
+    );
+    if (!result.rowCount) return ctx.reply('المشروع غير موجود أو مواصفاته ليست معتمدة.');
+    const productKey = result.rows[0].business_type === 'other' ? 'custom' : result.rows[0].business_type;
+    const product = await getProduct(productKey, 1);
+    if (!product || product.status !== 'active') return ctx.reply('إصدار المنتج غير نشط أو غير مسجل.');
+    const capabilities = (await getProductCapabilities(productKey, 1)).filter(item => item.status === 'active');
+    if (!capabilities.length) return ctx.reply('لا توجد قدرات مسجلة لهذا المنتج بعد. لن ننشئ ملفاً فارغاً أو نفترض محركات غير موجودة.');
+    const draft = await pool.query(
+      `SELECT id FROM project_capability_profiles WHERE project_id = $1 AND spec_version = $2 AND status = 'draft' ORDER BY profile_version DESC LIMIT 1`,
+      [projectId, result.rows[0].spec_version]
+    );
+    const profile = draft.rowCount ? draft.rows[0] : await createCapabilityProfile({
+      projectId, specVersion: result.rows[0].spec_version, productKey, productVersion: 1
+    });
+    return showCapabilityDraft(ctx, profile.id);
+  } catch (error) {
+    return ctx.reply('تعذر إنشاء مسودة القدرات: ' + String(error.message || error).slice(0, 200));
+  }
+});
+
+bot.callbackQuery(/^project:cap:add:(\d+):(\d+):([01])$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const profileId = Number(ctx.match[1]), capabilityIndex = Number(ctx.match[2]), enabled = ctx.match[3] === '1';
+  await ctx.answerCallbackQuery();
+  try {
+    const result = await pool.query('SELECT status, product_key, product_version FROM project_capability_profiles WHERE id = $1', [profileId]);
+    if (!result.rowCount || result.rows[0].status !== 'draft') return ctx.reply('المسودة غير موجودة أو غير قابلة للتعديل.');
+    const capabilities = (await getProductCapabilities(result.rows[0].product_key, result.rows[0].product_version)).filter(item => item.status === 'active');
+    const allowed = capabilities[capabilityIndex];
+    if (!allowed || (allowed.required && !enabled)) return ctx.reply('هذه القدرة غير متاحة أو لا يمكن تعطيلها لأنها إلزامية.');
+    pendingCapabilityActions.set(ctx.from.id, {
+      step: 'configuration', profileId, capabilityKey: allowed.capability_key,
+      capabilityVersion: Number(allowed.capability_version), enabled
+    });
+    return ctx.reply('أرسل إعدادات ' + allowed.capability_key +
+      ' ككائن JSON.\nلا ترسل أي أسرار. مثال: {"mode":"basic"}\nللإلغاء أرسل: إلغاء');
+  } catch (error) {
+    return ctx.reply('تعذر بدء إعداد القدرة: ' + String(error.message || error).slice(0, 180));
+  }
+});
+
+bot.callbackQuery(/^project:capabilities:approve:(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const profileId = Number(ctx.match[1]);
+  await ctx.answerCallbackQuery({ text: 'جارٍ التحقق والاعتماد...' });
+  try {
+    const approved = await approveCapabilityProfile(profileId, String(ctx.from.id));
+    return ctx.reply('✅ تم اعتماد ملف القدرات للمشروع #' + approved.project_id +
+      '\nالبصمة SHA-256: ' + approved.snapshot_sha256 +
+      '\nالملف ثابت الآن. لم يتم تفعيل النشر أو التشغيل.');
+  } catch (error) {
+    return ctx.reply('لم يتم اعتماد ملف القدرات: ' + String(error.message || error).slice(0, 240));
+  }
+});
+
+bot.callbackQuery(/^project:capabilities:reject:(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const profileId = Number(ctx.match[1]);
+  const result = await pool.query('SELECT status FROM project_capability_profiles WHERE id = $1', [profileId]);
+  if (!result.rowCount || result.rows[0].status !== 'draft') return ctx.answerCallbackQuery({ text: 'المسودة غير قابلة للرفض.' });
+  await ctx.answerCallbackQuery();
+  pendingCapabilityActions.set(ctx.from.id, { step: 'rejection_reason', profileId });
+  return ctx.reply('أرسل سبب رفض ملف القدرات. للإلغاء أرسل: إلغاء');
+});
+
 bot.callbackQuery(/^project:ai:(\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) {
     return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
   }
 
   const projectId = Number(ctx.match[1]);
-
-  await ctx.answerCallbackQuery({
-    text: 'جارٍ تجهيز تحليل المشروع...'
-  });
+  await ctx.answerCallbackQuery({ text: 'تم تسجيل طلب التحليل.' });
 
   try {
     const project = await getApprovedProjectForAnalysis(projectId);
+    if (!project) return ctx.reply('تعذر العثور على المشروع أو لا توجد مواصفات معتمدة له.');
 
-    if (!project) {
-      return ctx.reply(
-        'تعذر العثور على المشروع أو لا توجد مواصفات معتمدة له.'
-      );
+    const job = await createProjectAiJob({ projectId, adminTelegramId: ctx.from.id });
+    if (Number(job.spec_version) !== Number(project.spec_version)) {
+      return ctx.reply('تغير إصدار المواصفات أثناء تجهيز التحليل. أعد تحميل المشروع قبل المتابعة.');
     }
 
-    const job = await createProjectAiJob({
-      projectId,
-      adminTelegramId: ctx.from.id
-    });
-
     if (job.status === 'completed') {
-      const previousText = job.analysis && job.analysis.text;
-
-      if (previousText) {
-        await ctx.reply('هذا الإصدار محلل مسبقاً. التقرير المحفوظ:');
-        for (let i = 0; i < previousText.length; i += 3500) {
-          await ctx.reply(previousText.slice(i, i + 3500));
-        }
-        await ctx.reply('التحليل محفوظ. يمكنك الآن إنشاء تصميم المشروع:', {
+      const analysis = job.analysis || {};
+      await ctx.reply('هذا الإصدار محلل مسبقاً. التقرير المحفوظ:');
+      const report = String(analysis.text || 'لا يوجد تقرير نصي محفوظ.');
+      for (let i = 0; i < report.length; i += 3500) await ctx.reply(report.slice(i, i + 3500));
+      if (analysis.readiness === 'ready_for_design') {
+        await ctx.reply('اجتاز التحليل بوابة الجاهزية. يمكنك بدء التصميم:', {
           reply_markup: designKeyboard(projectId)
         });
       } else {
-        await ctx.reply('هذا الإصدار محلل مسبقاً، لكن لا يوجد نص تقرير محفوظ.');
+        const questions = analysis.structured?.blockingQuestions || [];
+        if (questions.length) {
+          await ctx.reply('⛔ توجد نقاط حاسمة تحتاج إجابة العميل قبل التصميم. أرسل السؤال التالي فقط:', {
+            reply_markup: new InlineKeyboard().text(
+              'إرسال السؤال التالي للعميل',
+              'project:clarify:' + projectId + ':' + job.spec_version + ':0'
+            )
+          });
+        } else {
+          await ctx.reply('⛔ التحليل لم يمنح موافقة التصميم. راجع المخاطر والأسئلة المفتوحة في التقرير.');
+        }
       }
       return;
     }
@@ -442,98 +654,85 @@ bot.callbackQuery(/^project:ai:(\d+)$/, async (ctx) => {
       return ctx.reply('⏳ تحليل هذا المشروع قيد التنفيذ بالفعل.');
     }
 
-    const claimed = await markProjectAiJobRunning(job.id);
-
-    if (!claimed) {
-      return ctx.reply('⏳ المهمة قيد المعالجة أو تغيرت حالتها. تحقق من قائمة المهام.');
-    }
-
     await ctx.reply(
-      `🤖 بدأ AI ANALYST تحليل المشروع رقم ${projectId}.\n` +
-      'سأرسل التقرير عند انتهاء التحليل.'
+      '🕒 تم وضع AI ANALYST في طابور التنفيذ الخلفي للمشروع #' + projectId +
+      '\nسيعالج العامل المهمة ويحفظ النتيجة ويرسل التقرير عند اكتمالها.'
     );
-
-    let analysis;
-
-    try {
-      analysis = await analyzeProject({ project });
-
-      const saved = await completeProjectAiJob(job.id, analysis);
-
-      if (!saved) {
-        throw new Error('تعذر حفظ نتيجة التحليل في قاعدة البيانات.');
-      }
-    } catch (error) {
-      try {
-        await failProjectAiJob(job.id, error.message);
-      } catch (dbError) {
-        console.error('AI JOB FAILURE SAVE ERROR:', dbError.message);
-      }
-
-      console.error('GEMINI ANALYSIS ERROR:', error.message);
-
-      await ctx.reply(
-        '❌ تعذر إكمال تحليل Gemini أو حفظ نتيجته.\n' +
-        'تم تسجيل فشل المهمة إن أمكن. تحقق من إعدادات Gemini وسجلات Render.'
-      );
-      return;
-    }
-
-    try {
-      await ctx.reply(
-        `✅ اكتمل تحليل المشروع رقم ${projectId}.\n` +
-        `النموذج: ${analysis.model}\n` +
-        'التقرير:'
-      );
-
-      for (let i = 0; i < analysis.text.length; i += 3500) {
-        await ctx.reply(analysis.text.slice(i, i + 3500));
-      }
-      await ctx.reply('اكتمل التحليل. الخطوة التالية هي تصميم تجربة البوت:', {
-        reply_markup: designKeyboard(projectId)
-      });
-    } catch (deliveryError) {
-      console.error('AI REPORT DELIVERY ERROR:', deliveryError.message);
-
-      try {
-        await ctx.reply(
-          '✅ التحليل اكتمل وحُفظ بنجاح، لكن تعذر إرسال التقرير كاملاً. ' +
-          'يمكنك طلب التحليل مرة أخرى لاستعادة التقرير المحفوظ.'
-        );
-      } catch (noticeError) {
-        console.error('AI DELIVERY NOTICE ERROR:', noticeError.message);
-      }
-    }
   } catch (error) {
     console.error('PROJECT AI HANDLER ERROR:', error.message);
-    await ctx.reply(
-      '❌ تعذر تجهيز مهمة التحليل. تحقق من قاعدة البيانات وحالة اعتماد المشروع.'
-    );
+    await ctx.reply('❌ تعذر تجهيز مهمة التحليل. تحقق من قاعدة البيانات وحالة اعتماد المشروع.');
   }
 });
 
-
-bot.callbackQuery(/^project:design:(\d+)$/, async (ctx) => {
-  if (!isAdmin(ctx)) {
-    return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
-  }
+bot.callbackQuery(/^project:clarify:(\d+):(\d+):(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
 
   const projectId = Number(ctx.match[1]);
-  await ctx.answerCallbackQuery({ text: 'جارٍ تجهيز التصميم...' });
+  const specVersion = Number(ctx.match[2]);
+  const questionIndex = Number(ctx.match[3]);
+
+  try {
+    if (typeof sendProjectClarificationToClient !== 'function') {
+      await ctx.answerCallbackQuery({ text: 'قناة استقبال العملاء غير متاحة.' });
+      return ctx.reply('لم يتم إنشاء طلب توضيح؛ قناة استقبال العملاء غير متصلة.');
+    }
+
+    const project = await getApprovedProjectForAnalysis(projectId);
+    if (!project || Number(project.spec_version) !== specVersion) {
+      await ctx.answerCallbackQuery({ text: 'انتهت صلاحية السؤال.' });
+      return ctx.reply('تغير إصدار المواصفات. لن نرسل سؤالاً مبنياً على تحليل قديم.');
+    }
+
+    const analysisJob = await getLatestCompletedProjectAiJob({ projectId, jobType: 'analysis' });
+    if (!analysisJob || Number(analysisJob.spec_version) !== specVersion) {
+      await ctx.answerCallbackQuery({ text: 'نتيجة التحليل لم تعد حديثة.' });
+      return ctx.reply('أعد تحليل أحدث إصدار معتمد قبل إرسال سؤال توضيحي.');
+    }
+
+    const questions = analysisJob.analysis?.structured?.blockingQuestions || [];
+    if (!Number.isSafeInteger(questionIndex) || questionIndex < 0 || !questions[questionIndex]?.question) {
+      await ctx.answerCallbackQuery({ text: 'السؤال غير موجود.' });
+      return ctx.reply('لم أجد هذا السؤال ضمن نتيجة التحليل المحفوظة.');
+    }
+
+    const request = await sendProjectClarificationToClient({
+      projectId,
+      specVersion,
+      questionIndex,
+      question: questions[questionIndex].question,
+      adminTelegramId: ctx.from.id
+    });
+    await ctx.answerCallbackQuery({ text: 'تم إرسال السؤال إلى العميل.' });
+    return ctx.reply(
+      '📨 تم إرسال السؤال مباشرة إلى العميل المرتبط بالمشروع #' + projectId +
+      '\nمعرف طلب الاستيضاح: ' + request.requestId +
+      '\nنسخة المواصفات: v' + specVersion +
+      '\n\nسيُحفظ جواب العميل في إصدار جديد، ولن يُستخدم التحليل القديم للتصميم.'
+    );
+  } catch (error) {
+    console.error('PROJECT CLARIFICATION START ERROR:', error.message);
+    await ctx.answerCallbackQuery({ text: 'تعذر إرسال السؤال.' });
+    return ctx.reply('❌ لم يتم إرسال السؤال: ' + String(error.message || error).slice(0, 220));
+  }
+});
+
+bot.callbackQuery(/^project:design:(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+
+  const projectId = Number(ctx.match[1]);
+  await ctx.answerCallbackQuery({ text: 'تم استلام طلب التصميم.' });
 
   try {
     const project = await getApprovedProjectForAnalysis(projectId);
-    if (!project) {
-      return ctx.reply('تعذر العثور على مشروع معتمد.');
+    if (!project) return ctx.reply('تعذر العثور على مشروع معتمد.');
+
+    const analysisJob = await getLatestCompletedProjectAiJob({ projectId, jobType: 'analysis' });
+    if (!analysisJob || !analysisJob.analysis?.text ||
+        Number(analysisJob.spec_version) !== Number(project.spec_version)) {
+      return ctx.reply('يجب إكمال AI ANALYST على أحدث إصدار معتمد أولاً.');
     }
-
-    const analysisJob = await getLatestCompletedProjectAiJob({
-      projectId,
-      jobType: 'analysis'
-    });
-
-    if (!analysisJob || !analysisJob.analysis || !analysisJob.analysis.text) {
-      return ctx.reply('يجب إكمال AI ANALYST أولاً قبل بدء التصميم.');
+    if (analysisJob.analysis.readiness !== 'ready_for_design') {
+      return ctx.reply('⛔ لا يمكن بدء التصميم: نتيجة التحليل الحالية تتطلب توضيحات أو معالجة مخاطر أولاً.');
     }
 
     const job = await createProjectAiJob({
@@ -541,6 +740,9 @@ bot.callbackQuery(/^project:design:(\d+)$/, async (ctx) => {
       adminTelegramId: ctx.from.id,
       jobType: 'design'
     });
+    if (Number(job.spec_version) !== Number(analysisJob.spec_version)) {
+      return ctx.reply('تغير إصدار المواصفات أثناء تجهيز مهمة التصميم. أعد تحليل الإصدار الحالي.');
+    }
 
     if (job.status === 'completed' && job.analysis?.text) {
       await ctx.reply('🎨 التصميم محفوظ مسبقاً:');
@@ -550,56 +752,52 @@ bot.callbackQuery(/^project:design:(\d+)$/, async (ctx) => {
       await sendProjectApprovalPanel(ctx, projectId, job);
       return;
     }
-
     if (job.status === 'running') {
       return ctx.reply('⏳ تصميم هذا المشروع قيد التنفيذ بالفعل.');
     }
-
-    const claimed = await markProjectAiJobRunning(job.id);
-    if (!claimed) {
-      return ctx.reply('المهمة قيد المعالجة أو تغيرت حالتها. حاول التحقق لاحقاً.');
-    }
-
-    await ctx.reply('🎨 بدأ AI DESIGNER إعداد تجربة المشروع. سأرسل وثيقة التصميم عند اكتمالها.');
-
-    let design;
-    try {
-      design = await designProject({
-        project,
-        analysis: analysisJob.analysis
-      });
-
-      const saved = await completeProjectAiJob(job.id, design);
-      if (!saved) {
-        throw new Error('تعذر حفظ وثيقة التصميم في قاعدة البيانات.');
-      }
-    } catch (error) {
-      try {
-        await failProjectAiJob(job.id, error.message);
-      } catch (dbError) {
-        console.error('DESIGN JOB FAILURE SAVE ERROR:', dbError.message);
-      }
-
-      console.error('AI DESIGNER ERROR:', error.message);
-      await ctx.reply('❌ تعذر إكمال التصميم أو حفظه. تحقق من سجلات Render.');
-      return;
-    }
-
     await ctx.reply(
-      `✅ اكتمل تصميم المشروع رقم ${projectId}.\nالنموذج: ${design.model}\nوثيقة التصميم:`
+      '🎨 تم وضع AI DESIGNER في طابور التنفيذ الخلفي للمشروع #' + projectId +
+      '. سيبدأ بعد التحقق من نتيجة ANALYST الحالية.'
     );
-
-    for (let i = 0; i < design.text.length; i += 3500) {
-      await ctx.reply(design.text.slice(i, i + 3500));
-    }
-    await sendProjectApprovalPanel(ctx, projectId, job);
   } catch (error) {
     console.error('PROJECT DESIGN HANDLER ERROR:', error.message);
     await ctx.reply('❌ تعذر تجهيز مهمة التصميم. تحقق من قاعدة البيانات وحالة التحليل.');
   }
 });
 
+bot.callbackQuery(/^project:design:review:(\d+):(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
 
+  const projectId = Number(ctx.match[1]);
+  const designJobId = Number(ctx.match[2]);
+  try {
+    const result = await pool.query(`
+      SELECT j.*
+      FROM project_ai_jobs j
+      JOIN client_projects p ON p.id = j.project_id
+      JOIN LATERAL (
+        SELECT version FROM project_specs
+        WHERE project_id = p.id AND status = 'approved'
+        ORDER BY version DESC LIMIT 1
+      ) current_spec ON current_spec.version = j.spec_version
+      WHERE j.id = $1 AND j.project_id = $2
+        AND j.job_type = 'design' AND j.status = 'completed'
+        AND p.status = 'spec_approved'
+      LIMIT 1
+    `, [designJobId, projectId]);
+
+    if (!result.rows[0]) {
+      await ctx.answerCallbackQuery({ text: 'التصميم غير متاح أو قديم.' });
+      return ctx.reply('لم أجد وثيقة تصميم مكتملة ومطابقة لآخر نسخة معتمدة.');
+    }
+    await ctx.answerCallbackQuery({ text: 'تم تحميل وثيقة التصميم.' });
+    await sendProjectApprovalPanel(ctx, projectId, result.rows[0]);
+  } catch (error) {
+    console.error('PROJECT DESIGN REVIEW ERROR:', error.message);
+    await ctx.answerCallbackQuery({ text: 'تعذر تحميل التصميم.' });
+    await ctx.reply('تعذر تحميل لوحة اعتماد التصميم.');
+  }
+});
 
 
 bot.callbackQuery(/^project:approve:(points|design):(\d+):(\d+)$/, async (ctx) => {
@@ -1090,13 +1288,52 @@ bot.on('message:text', async (ctx) => {
     '🏠 الرئيسية', '/menu',
     '🤖 البوتات', '📁 المشاريع',
     '➕ إضافة بوت', '📊 الإحصائيات',
-    '⚙️ الإعدادات'
+    '⚙️ الإعدادات', '🧠 المحركات'
   ];
 
   // أزرار القائمة لها الأولوية دائماً على حالة الإضافة المعلقة.
   if (menuCommands.includes(text)) {
     pendingAdds.delete(userId);
+    pendingCapabilityActions.delete(userId);
   } else {
+    const capabilityPending = pendingCapabilityActions.get(userId);
+    if (capabilityPending) {
+      if (text === 'إلغاء' || text === 'الغاء') {
+        pendingCapabilityActions.delete(userId);
+        return ctx.reply('تم إلغاء الإدخال. بقي ملف القدرات مسودة دون اعتماد.');
+      }
+      if (capabilityPending.step === 'configuration') {
+        let configuration;
+        try {
+          configuration = JSON.parse(text);
+          if (!configuration || typeof configuration !== 'object' || Array.isArray(configuration)) throw new Error('invalid object');
+        } catch (_) {
+          return ctx.reply('صيغة JSON غير صحيحة. أرسل كائناً مثل {"mode":"basic"} أو أرسل إلغاء.');
+        }
+        pendingCapabilityActions.delete(userId);
+        try {
+          await addCapability({
+            profileId: capabilityPending.profileId,
+            capabilityKey: capabilityPending.capabilityKey,
+            capabilityVersion: capabilityPending.capabilityVersion,
+            configuration,
+            enabled: capabilityPending.enabled
+          });
+          return showCapabilityDraft(ctx, capabilityPending.profileId);
+        } catch (error) {
+          return ctx.reply('تعذر حفظ إعداد القدرة: ' + String(error.message || error).slice(0, 220));
+        }
+      }
+      if (capabilityPending.step === 'rejection_reason') {
+        pendingCapabilityActions.delete(userId);
+        try {
+          await rejectCapabilityProfile(capabilityPending.profileId, text.trim());
+          return ctx.reply('تم رفض ملف القدرات وتسجيل سبب الرفض في سجل أحداث المشروع.');
+        } catch (error) {
+          return ctx.reply('تعذر رفض ملف القدرات: ' + String(error.message || error).slice(0, 180));
+        }
+      }
+    }
     const pending = pendingAdds.get(userId);
 
     if (pending) {
@@ -1144,11 +1381,61 @@ bot.on('message:text', async (ctx) => {
           });
           const me = await candidate.api.getMe();
 
-          const saved = await insertTelegramBot({
+          const eligibleProjects = await pool.query(`
+            SELECT p.id, p.name, p.business_type
+            FROM client_projects p
+            WHERE p.status = 'spec_approved'
+              AND EXISTS (
+                SELECT 1 FROM project_specs s
+                WHERE s.project_id = p.id AND s.status = 'approved'
+              )
+              AND EXISTS (
+                SELECT 1
+                FROM project_specs s
+                JOIN project_release_candidates r
+                  ON r.project_id = s.project_id
+                 AND r.spec_version = s.version
+                 AND r.status = 'approved'
+                JOIN project_deployment_authorizations a
+                  ON a.release_id = r.id AND a.status = 'authorized'
+                WHERE s.project_id = p.id
+                  AND s.status = 'approved'
+                  AND s.version = (
+                    SELECT MAX(latest.version)
+                    FROM project_specs latest
+                    WHERE latest.project_id = p.id AND latest.status = 'approved'
+                  )
+              )
+            ORDER BY p.updated_at DESC, p.id DESC
+            LIMIT 50
+          `);
+
+          if (!eligibleProjects.rowCount) {
+            pendingAdds.delete(userId);
+            return ctx.reply(
+              'تم التحقق من Token، لكن لا يوجد مشروع مستوفٍ لشروط التسجيل والتشغيل حالياً. يجب اعتماد المواصفات والإصدار وإصدار تصريح التشغيل أولاً.',
+              { reply_markup: menu() }
+            );
+          }
+
+          pendingAdds.set(userId, {
+            step: 'project',
             name: pending.name,
             username: me.username || null,
             token: newToken
           });
+
+          const projectKeyboard = new InlineKeyboard();
+          for (const project of eligibleProjects.rows) {
+            projectKeyboard
+              .text((project.name || 'مشروع') + ' #' + project.id, 'bot:add-project:' + project.id)
+              .row();
+          }
+
+          return ctx.reply(
+            'تم التحقق من Token بنجاح. اختر المشروع المعتمد الذي سيتبع له هذا البوت. لن يتم حفظ البوت أو تشغيله قبل ربطه بالمشروع.',
+            { reply_markup: projectKeyboard }
+          );
 
           let runtimeMessage = '⚠️ تم تسجيله، لكن لم يبدأ التشغيل؛ راجع السعة أو سجل الأخطاء.';
           try {
@@ -1197,6 +1484,12 @@ bot.on('message:text', async (ctx) => {
   }
 
   // معالجة أزرار القائمة الرئيسية بعد إنهاء حالة الانتظار.
+  if (text === '🧠 المحركات') return showProductEngines(ctx);
+  if (text === '🧾 العمليات اليدوية') {
+    return manualOperations ? manualOperations.showPending(ctx)
+      : ctx.reply('خدمة العمليات اليدوية غير متصلة حالياً.');
+  }
+
   if (text === '🏠 الرئيسية' || text === '/menu') {
     return ctx.reply('👑 القائمة الرئيسية', {
       reply_markup: menu()
@@ -1227,6 +1520,104 @@ bot.on('message:text', async (ctx) => {
   return ctx.reply('اختر أحد أزرار القائمة.', {
     reply_markup: menu()
   });
+});
+
+bot.callbackQuery(/^bot:add-project:(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const userId = ctx.from.id;
+  const pending = pendingAdds.get(userId);
+  if (!pending || pending.step !== 'project' || !pending.token) {
+    await ctx.answerCallbackQuery({ text: 'انتهت جلسة الإضافة. ابدأ من جديد.' });
+    return ctx.reply('انتهت جلسة إضافة البوت. أعد العملية من قائمة الإدارة.', { reply_markup: menu() });
+  }
+  const projectId = Number(ctx.match[1]);
+  await ctx.answerCallbackQuery({ text: 'جارٍ ربط البوت بالمشروع...' });
+  try {
+    const saved = await insertTelegramBot({
+      name: pending.name, username: pending.username, token: pending.token, projectId
+    });
+    pendingAdds.delete(userId);
+    let runtimeMessage = 'تم التسجيل والربط، لكن التشغيل تعذر؛ راجع حالة الإصدار والسعة.';
+    try {
+      const state = await startBotById(saved.id);
+      runtimeMessage = state.status === 'running' ? 'يعمل الآن' : 'حالة التشغيل: ' + state.status;
+    } catch (runtimeError) {
+      console.error('NEW CUSTOMER BOT START ERROR:', saved.id, runtimeError.message);
+    }
+    return ctx.reply(
+      'تم تسجيل البوت وربطه بالمشروع المعتمد.\n' +
+      'الاسم: ' + saved.name + '\n' +
+      'الحساب: @' + (saved.username || pending.username || 'غير معروف') + '\n' +
+      'المشروع: #' + saved.project_id + '\n' +
+      'رقم البوت: ' + saved.id + '\n' +
+      'حالة التشغيل: ' + runtimeMessage + '\n' +
+      'تم حفظ Token بصورة مشفرة.',
+      { reply_markup: menu() }
+    );
+  } catch (error) {
+    pendingAdds.delete(userId);
+    console.error('BOT PROJECT ASSIGNMENT ERROR:', error.code || '', error.message);
+    if (error.code === '23505') return ctx.reply('هذا البوت مسجل مسبقاً.', { reply_markup: menu() });
+    return ctx.reply('تعذر تسجيل البوت. قد يكون المشروع فقد اعتماده أو تصريح تشغيله. لم يتم تجاوز شروط الملكية والاعتماد.', { reply_markup: menu() });
+  }
+});
+
+bot.callbackQuery(/^bot:assign:(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const botId = Number(ctx.match[1]);
+  await ctx.answerCallbackQuery({ text: 'جارٍ تحميل المشاريع المعتمدة...' });
+  const projects = await pool.query(`
+    SELECT p.id, p.name
+    FROM client_projects p
+    WHERE p.status = 'spec_approved'
+      AND EXISTS (
+        SELECT 1 FROM project_specs s
+        WHERE s.project_id = p.id AND s.status = 'approved'
+          AND s.version = (
+            SELECT MAX(latest.version) FROM project_specs latest
+            WHERE latest.project_id = p.id AND latest.status = 'approved'
+          )
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM project_specs s
+        JOIN project_release_candidates r
+          ON r.project_id = p.id AND r.spec_version = s.version AND r.status = 'approved'
+        JOIN project_deployment_authorizations a
+          ON a.release_id = r.id AND a.status = 'authorized'
+        WHERE s.project_id = p.id AND s.status = 'approved'
+          AND s.version = (
+            SELECT MAX(latest.version) FROM project_specs latest
+            WHERE latest.project_id = p.id AND latest.status = 'approved'
+          )
+      )
+    ORDER BY p.updated_at DESC, p.id DESC
+    LIMIT 50
+  `);
+  if (!projects.rowCount) return ctx.reply('لا توجد مشاريع مستوفية لشروط ربط البوت حالياً.');
+  const keyboard = new InlineKeyboard();
+  for (const project of projects.rows) {
+    keyboard.text((project.name || 'مشروع') + ' #' + project.id,
+      'bot:assign-project:' + botId + ':' + project.id).row();
+  }
+  return ctx.reply('اختر المشروع المعتمد لربط البوت #' + botId + '. لا يمكن نقل بوت مرتبط مسبقاً إلى مشروع آخر.',
+    { reply_markup: keyboard });
+});
+
+bot.callbackQuery(/^bot:assign-project:(\d+):(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  await ctx.answerCallbackQuery({ text: 'جارٍ التحقق من الملكية والاعتماد...' });
+  try {
+    const assigned = await assignTelegramBotToProject({
+      botId: Number(ctx.match[1]), projectId: Number(ctx.match[2])
+    });
+    return ctx.reply('تم ربط البوت #' + assigned.id + ' بالمشروع #' + assigned.project_id +
+      '. التشغيل لن يبدأ إلا بعد امتلاك العامل للـ lease والتحقق من التفويض.', { reply_markup: menu() });
+  } catch (error) {
+    console.error('BOT PROJECT ASSIGNMENT ERROR:', error.message);
+    return ctx.reply('تعذر ربط البوت: ' + String(error.message || error).slice(0, 400),
+      { reply_markup: menu() });
+  }
 });
 
 bot.catch((err) => {

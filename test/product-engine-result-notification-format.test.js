@@ -1,0 +1,210 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  findStatus,
+  formatProductEngineResultNotification
+} = require('../product-engine-result-notification-format');
+
+const record = { id: '41' };
+
+test('formats explicit successful outcomes without exposing raw engine result data', () => {
+  for (const result of [
+    { status: 'completed', accessToken: 'must-not-leak' },
+    { order: { status: 'confirmed', providerReference: 'private-ref' } },
+    { request: { status: 'completed' } }
+  ]) {
+    const formatted = formatProductEngineResultNotification({ result, record });
+    assert.equal(formatted.payload.status, 'succeeded');
+    assert.match(formatted.payload.message, /الحالة الحالية/);
+    assert.doesNotMatch(JSON.stringify(formatted), /must-not-leak|private-ref/);
+    assert.equal(formatted.payload.resultId, 'dispatch-41');
+  }
+});
+
+test('does not claim success when the dispatch result has no recognized outcome', () => {
+  for (const result of [null, {}, { accepted: true }, { status: 'provider_unknown' }]) {
+    const formatted = formatProductEngineResultNotification({ result, record });
+    assert.equal(formatted.payload.status, 'needs_customer_action');
+    assert.match(formatted.payload.message, /لم نتأكد بعد من نتيجته النهائية/);
+  }
+});
+
+test('does not treat intermediate or review states as completed work', () => {
+  for (const status of ['quoted', 'submitted', 'created', 'open', 'pending', 'processing']) {
+    const formatted = formatProductEngineResultNotification({ result: { status }, record });
+    assert.equal(formatted.payload.status, 'needs_customer_action', status);
+    assert.match(formatted.payload.message, /يحتاج إلى متابعة/);
+  }
+});
+
+test('maps rejected and failed engine outcomes to distinct customer messages', () => {
+  const rejected = formatProductEngineResultNotification({
+    result: { request: { status: 'rejected' } }, record
+  });
+  const failed = formatProductEngineResultNotification({
+    result: { order: { status: 'out_of_stock' } }, record
+  });
+  assert.equal(rejected.payload.status, 'rejected');
+  assert.equal(failed.payload.status, 'failed');
+  assert.notEqual(rejected.payload.message, failed.payload.message);
+});
+
+test('maps customer-action and pending states without reporting completion', () => {
+  for (const status of ['awaiting_payment', 'pending', 'processing', 'spec_submitted']) {
+    const formatted = formatProductEngineResultNotification({ result: { status }, record });
+    assert.equal(formatted.payload.status, 'needs_customer_action');
+    assert.match(formatted.payload.message, /يحتاج إلى متابعة/);
+  }
+});
+
+test('uses only explicitly whitelisted status locations and rejects missing dispatch identity', () => {
+  assert.equal(findStatus({ metadata: { status: 'completed' } }), null);
+  assert.throws(() => formatProductEngineResultNotification({ result: { status: 'completed' }, record: {} }),
+    /trusted dispatch record ID/);
+});
+
+test('recognizes the media engine access result and its authorization failure', () => {
+  const authorized = formatProductEngineResultNotification({
+    result: { access: { status: 'authorized', accessUrl: 'https://private.example/file' } },
+    record
+  });
+  const failed = formatProductEngineResultNotification({
+    result: { access: { status: 'authorization_failed' } },
+    record
+  });
+  assert.equal(authorized.payload.status, 'succeeded');
+  assert.equal(failed.payload.status, 'failed');
+  assert.doesNotMatch(JSON.stringify(authorized), /private\.example/);
+});
+
+test('includes only validated HTTPS checkout links for pending payments', () => {
+  const checkoutUrl = 'https://pay.example/checkout/session-42';
+  const formatted = formatProductEngineResultNotification({
+    result: { payment: { status: 'pending', result: { checkoutUrl } } },
+    record
+  });
+  assert.equal(formatted.payload.status, 'needs_customer_action');
+  assert.ok(formatted.payload.message.includes(checkoutUrl));
+  for (const unsafe of [
+    'http://pay.example/checkout/42',
+    'https://user:password@pay.example/checkout/42',
+    'javascript:alert(1)'
+  ]) {
+    const rejected = formatProductEngineResultNotification({
+      result: { payment: { status: 'pending', result: { checkoutUrl: unsafe } } },
+      record
+    });
+    assert.ok(!rejected.payload.message.includes(unsafe));
+  }
+});
+
+
+test('formats media catalog search results without exposing access URLs', () => {
+  const formatted = formatProductEngineResultNotification({
+    result: [
+      { itemId: 'movie-1', title: 'Example Film', kind: 'movie',
+        sourceId: 'licensed-1', sourceName: 'Licensed Library',
+        accessType: 'free', accessUrl: 'https://private.example/watch' }
+    ],
+    event: { productKey: 'media', action: 'search_catalog' },
+    record
+  });
+  assert.equal(formatted.payload.status, 'succeeded');
+  assert.match(formatted.payload.message, /Example Film/);
+  assert.match(formatted.payload.message, /Licensed Library/);
+  assert.match(formatted.payload.message, /movie-1/);
+  assert.match(formatted.payload.message, /\/media-access/);
+  assert.doesNotMatch(formatted.payload.message, /private\.example|accessUrl/);
+});
+
+test('reports an empty media search as a successful empty catalog result', () => {
+  const formatted = formatProductEngineResultNotification({
+    result: [],
+    event: { productKey: 'media', action: 'search_catalog' },
+    record
+  });
+  assert.equal(formatted.payload.status, 'succeeded');
+  assert.match(formatted.payload.message, /لم نعثر على عناصر متاحة/);
+});
+
+test('formats Store cart viewing with safe product labels and quantities', () => {
+  const formatted = formatProductEngineResultNotification({
+    result: { revision: 2, items: [
+      { productId: 'sku-1', title: 'Blue shirt', quantity: 2 },
+      { productId: 'sku-2', title: 'Cap', quantity: 1, unavailable: true }
+    ] },
+    event: { productKey: 'store', action: 'view_cart' },
+    record
+  });
+  assert.equal(formatted.payload.status, 'succeeded');
+  assert.match(formatted.payload.message, /Blue shirt × 2/);
+  assert.match(formatted.payload.message, /Cap × 1 — لم يعد متاحاً/);
+  assert.ok(formatted.payload.message.includes('\n'));
+  assert.equal(formatted.payload.message.includes('\\n'), false);
+  assert.doesNotMatch(formatted.payload.message, /priceMinor|internalCost|token/);
+});
+
+test('formats Store cart mutation outcomes without claiming payment or order completion', () => {
+  const added = formatProductEngineResultNotification({
+    result: { items: [{ productId: 'sku-1', quantity: 2 }] },
+    event: { productKey: 'store', action: 'add_to_cart' },
+    record
+  });
+  const removed = formatProductEngineResultNotification({
+    result: { items: [] },
+    event: { productKey: 'store', action: 'remove_from_cart' },
+    record
+  });
+  assert.equal(added.payload.status, 'succeeded');
+  assert.equal(removed.payload.status, 'succeeded');
+  assert.match(added.payload.message, /تم تحديث سلتك/);
+  assert.match(removed.payload.message, /تم حذف المنتج/);
+});
+
+test('formats an empty Store cart explicitly', () => {
+  const formatted = formatProductEngineResultNotification({
+    result: { items: [] },
+    event: { productKey: 'store', action: 'view_cart' },
+    record
+  });
+  assert.match(formatted.payload.message, /سلتك فارغة/);
+});
+
+test('quoted Store order notification directs the same customer to confirm the order', () => {
+  const formatted = formatProductEngineResultNotification({
+    result: { created: true, order: { id: '88', status: 'quoted' } },
+    event: { productKey: 'store', action: 'request_checkout_quote' },
+    record
+  });
+  assert.equal(formatted.payload.status, 'needs_customer_action');
+  assert.match(formatted.payload.message, /رقم الطلب: 88/);
+  assert.ok(formatted.payload.message.includes('/confirm 88'));
+});
+
+test('awaiting-payment Store order notification includes the scoped customer payment command', () => {
+  const formatted = formatProductEngineResultNotification({
+    result: {
+      id: '77',
+      product_key: 'store',
+      record_type: 'store_order',
+      status: 'awaiting_payment'
+    },
+    record
+  });
+  assert.equal(formatted.payload.status, 'needs_customer_action');
+  assert.match(formatted.payload.message, /رقم الطلب: 77/);
+  assert.match(formatted.payload.message, /\/pay 77/);
+});
+
+test('payment continuation locator is not exposed for other products or record types', () => {
+  for (const result of [
+    { id: '77', product_key: 'payments', record_type: 'payment', status: 'awaiting_payment' },
+    { id: '77', product_key: 'store', record_type: 'other', status: 'awaiting_payment' },
+    { id: 'bad-id', product_key: 'store', record_type: 'store_order', status: 'awaiting_payment' }
+  ]) {
+    const formatted = formatProductEngineResultNotification({ result, record });
+    assert.doesNotMatch(formatted.payload.message, /\/pay/);
+  }
+});
