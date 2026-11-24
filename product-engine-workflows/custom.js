@@ -46,7 +46,8 @@ function normalizeRequirements(input) {
     throw new TypeError('Provide between 1 and 30 requested features.');
   }
   const features = input.features.map((item, i) => boundedText(item, 'Feature ' + (i + 1), 240));
-  const constraints = input.constraints == null ? '' : boundedText(input.constraints, 'Constraints', 1500);
+  const constraints = input.constraints == null || input.constraints === ''
+    ? '' : boundedText(input.constraints, 'Constraints', 1500);
   const references = input.references == null ? [] : input.references;
   if (!Array.isArray(references) || references.length > 10) throw new TypeError('At most 10 reference URLs are allowed.');
   const safeReferences = references.map((value, i) => {
