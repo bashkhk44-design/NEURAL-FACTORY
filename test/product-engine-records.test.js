@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { ACTIVE_PRODUCT_KEYS, createProductEngineRecords } = require('../product-engine-records');
 
-function fixture({ duplicateRecord = null, lookupRecord = null, failProjectEvent = false } = {}) {
+function fixture({ duplicateRecord = null, lookupRecord = null, failProjectEvent = false, failSecondUpdate = false } = {}) {
   const calls = [];
   const pool = {
     async query(sql, params) {
@@ -15,6 +15,7 @@ function fixture({ duplicateRecord = null, lookupRecord = null, failProjectEvent
       return { rowCount: 0, rows: [] };
     },
     async connect() {
+      let updateCount = 0;
       return {
         async query(sql, params) {
           calls.push({ sql, params });
@@ -32,6 +33,8 @@ function fixture({ duplicateRecord = null, lookupRecord = null, failProjectEvent
             throw new Error('audit insert failed');
           }
           if (sql.includes('UPDATE product_engine_records')) {
+            updateCount++;
+            if (failSecondUpdate && updateCount === 2) return { rowCount: 0, rows: [] };
             return { rowCount: 1, rows: [{ id: '31', project_id: '41', client_id: '9', product_key: 'topups', status: 'confirmed' }] };
           }
           return { rowCount: 0, rows: [] };
@@ -233,5 +236,31 @@ test('transitionMany rejects duplicate record targets and malformed batches befo
     ]
   }), /same record more than once/);
   await assert.rejects(records.transitionMany({ context, transitions: [] }), /between 2 and 10/);
+  assert.equal(calls.length, 0);
+});
+
+test('transitionMany rolls back the first update when a later record state no longer matches', async () => {
+  const { records, calls } = fixture({ failSecondUpdate: true });
+  await assert.rejects(records.transitionMany({
+    context,
+    transitions: [
+      { productKey: 'payments', recordId: '31', fromStatuses: ['pending'], toStatus: 'succeeded' },
+      { productKey: 'store', recordId: '32', fromStatuses: ['awaiting_payment'], toStatus: 'paid' }
+    ]
+  }), /Atomic record transition rejected/);
+  assert.equal(calls.filter(call => call.sql.includes('UPDATE product_engine_records')).length, 2);
+  assert.equal(calls.filter(call => call.sql === 'ROLLBACK').length, 1);
+  assert.equal(calls.some(call => call.sql === 'COMMIT'), false);
+});
+
+test('transitionMany rejects non-canonical numeric IDs before opening a transaction', async () => {
+  const { records, calls } = fixture();
+  await assert.rejects(records.transitionMany({
+    context,
+    transitions: [
+      { productKey: 'payments', recordId: '031', fromStatuses: ['pending'], toStatus: 'succeeded' },
+      { productKey: 'store', recordId: '32', fromStatuses: ['awaiting_payment'], toStatus: 'paid' }
+    ]
+  }), /Invalid atomic record transition/);
   assert.equal(calls.length, 0);
 });
