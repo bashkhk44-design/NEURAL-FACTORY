@@ -8,7 +8,48 @@ const { createCustomerBotWorker } = require('../customer-bot-worker');
 const databaseUrl = process.env.DATABASE_URL;
 const enabled = Boolean(databaseUrl && process.env.DATABASE_SSL === 'disable');
 
+let projectSchemaPromise = null;
+
+async function ensureProjectSchema(pool) {
+  if (!projectSchemaPromise) {
+    projectSchemaPromise = (async () => {
+      await pool.query(`
+        ALTER TABLE client_projects
+        ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'spec_approved'
+      `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS project_specs (
+          id BIGSERIAL PRIMARY KEY,
+          project_id BIGINT NOT NULL REFERENCES client_projects(id) ON DELETE CASCADE,
+          version INTEGER NOT NULL,
+          spec JSONB NOT NULL DEFAULT '{}'::jsonb,
+          status TEXT NOT NULL DEFAULT 'draft',
+          approved_at TIMESTAMPTZ,
+          UNIQUE (project_id, version)
+        )
+      `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS project_ai_jobs (
+          id BIGSERIAL PRIMARY KEY,
+          project_id BIGINT NOT NULL REFERENCES client_projects(id) ON DELETE CASCADE,
+          spec_version INTEGER NOT NULL,
+          job_type TEXT NOT NULL,
+          status TEXT NOT NULL,
+          requested_by_admin TEXT NOT NULL,
+          analysis JSONB
+        )
+      `);
+      const { pool: sharedPool } = require('../db');
+      sharedPool.options.ssl = false;
+      const { initProjectReleaseDatabase } = require('../project-release');
+      await initProjectReleaseDatabase();
+    })();
+  }
+  return projectSchemaPromise;
+}
+
 async function createAuthorizedBotFixture(pool, name, username) {
+  await ensureProjectSchema(pool);
   const uniqueTelegramId = String(700000000 + Math.floor(Math.random() * 90000000));
   const client = await pool.query(
     'INSERT INTO clients (telegram_user_id) VALUES ($1) RETURNING id',
