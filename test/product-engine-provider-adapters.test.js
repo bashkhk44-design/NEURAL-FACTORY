@@ -87,6 +87,13 @@ test('local booking adapter holds a slot once, confirms it, and prevents a secon
   assert.equal((await adapter.reserveSlot({
     context, serviceId: 'consultation', slotId: 'slot-1', idempotencyKey: 'booking-local-0002'
   })).status, 'unavailable');
+  const otherTenant = {
+    tenant: { clientId: '10', telegramUserId: '8002' },
+    actor: { telegramUserId: '8002' }, project: { id: '43' }
+  };
+  assert.equal((await adapter.confirmHold({ context: otherTenant, holdReference: held.holdReference })).status, 'rejected');
+  assert.equal((await adapter.getReservationStatus({ context: otherTenant, holdReference: held.holdReference })).status, 'not_found');
+  assert.equal((await adapter.cancelReservation({ context: otherTenant, holdReference: held.holdReference })).status, 'rejected');
   const confirmed = await adapter.confirmHold({ context, holdReference: held.holdReference });
   assert.equal(confirmed.status, 'confirmed');
   assert.equal((await adapter.getReservationStatus({
