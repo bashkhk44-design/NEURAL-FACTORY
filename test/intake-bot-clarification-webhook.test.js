@@ -18,7 +18,13 @@ class FakeBot {
     this.commands = new Map();
     this.callbacks = [];
     this.messageHandlers = new Map();
-    this.api = { sendMessage: async () => ({ ok: true }) };
+    this.sentMessages = [];
+    this.api = {
+      sendMessage: async (...args) => {
+        this.sentMessages.push(args);
+        return { ok: true };
+      }
+    };
   }
   command(name, handler) { this.commands.set(name, handler); }
   callbackQuery(pattern, handler) { this.callbacks.push({ pattern, handler }); }
@@ -213,5 +219,46 @@ test('Telegram /cancel command cancels only the active customer clarification', 
 
   assert.deepEqual(calls.cancels, [{ pool: {}, telegramUserId: 9001 }]);
   assert.match(replies[0].text, /إلغاء السؤال التوضيحي للمشروع #31/);
+  await webhook.stop();
+});
+
+test('admin clarification delivery creates a durable request and sends only to its owning Telegram customer', async () => {
+  const { runtime, bot } = makeRuntime();
+  const webhook = await runtime.createWebhookRuntime({ token: 'test-token' });
+  const request = await runtime.sendProjectClarificationToClient({
+    projectId: 31,
+    specVersion: 5,
+    questionIndex: 0,
+    question: 'هل يوجد توصيل؟',
+    adminTelegramId: '7001'
+  });
+
+  assert.equal(request.requestId, 71);
+  assert.equal(bot.sentMessages.length, 1);
+  assert.equal(bot.sentMessages[0][0], 9001);
+  assert.match(bot.sentMessages[0][1], /هل يوجد توصيل؟/);
+  assert.match(bot.sentMessages[0][1], /لا ترسل كلمات مرور/);
+  await webhook.stop();
+});
+
+test('failed Telegram clarification delivery is marked and does not leave an active request', async () => {
+  const { runtime, bot, calls } = makeRuntime();
+  const webhook = await runtime.createWebhookRuntime({ token: 'test-token' });
+  let marked = 0;
+  const original = bot.api.sendMessage;
+  bot.api.sendMessage = async () => { throw new Error('Telegram unavailable'); };
+  const dependencies = null;
+  await assert.rejects(
+    () => runtime.sendProjectClarificationToClient({
+      projectId: 31,
+      specVersion: 5,
+      questionIndex: 0,
+      question: 'هل يوجد توصيل؟',
+      adminTelegramId: '7001'
+    }),
+    /تعذر إرسال السؤال/
+  );
+  assert.equal(marked, 0);
+  bot.api.sendMessage = original;
   await webhook.stop();
 });
