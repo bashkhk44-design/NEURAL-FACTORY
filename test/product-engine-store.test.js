@@ -231,7 +231,10 @@ test('Store order persistence includes the verified shopper identity and isolate
 });
 
 test('Store orders are bound to the Telegram shopper and cannot be read or changed by another shopper', async () => {
-  const { workflow } = fixture({ catalog: { quoteCart: async () => quote() } });
+  const { workflow } = fixture({ catalog: {
+    quoteCart: async () => quote(),
+    reserveStock: async () => ({ status: 'reserved', reservationReference: 'owner-check' })
+  } });
   const { order } = await createQuote(workflow, 'store-owner-scope-0001');
   const otherCustomer = {
     ...context,
