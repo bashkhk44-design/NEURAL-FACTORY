@@ -37,6 +37,8 @@ function makeFixture(overrides = {}, engineOverrides = {}) {
     productKey: 'store',
     displayName: 'Store',
     implementationStatus: 'implemented',
+    acceptanceEvidence: ['test.product-engine.store.acceptance'],
+    unresolvedIntegrations: [],
     customerFlows: ['browse_products', 'checkout'],
     customerActions: ['browse_products', 'request_checkout_quote'],
     requiredIntegrations: [],
@@ -161,6 +163,8 @@ test('dispatch fails closed when required integration metadata is missing', asyn
     engines: [{
       productKey: 'store',
       implementationStatus: 'implemented',
+      acceptanceEvidence: ['test.product-engine.store.acceptance'],
+      unresolvedIntegrations: [],
       customerFlows: ['browse_products'],
       customerActions: ['browse_products']
     }],
