@@ -135,16 +135,16 @@ test('mocked customer conversation advances answers and formats media search res
     engineReadiness: [],
     async dispatch(input) {
       dispatched.push(input);
-      return {
-        status: 'completed',
-        items: [{
-          itemId: 'media-1',
-          title: 'Approved catalog result',
-          kind: 'movie',
-          sourceId: 'source-1',
-          accessType: 'free'
-        }]
-      };
+      // The production media search workflow returns an array of catalog items,
+      // not an object containing status/items. Keep this fixture contract exact.
+      return [{
+        itemId: 'media-1',
+        title: 'Approved catalog result',
+        kind: 'movie',
+        sourceId: 'source-1',
+        accessType: 'free',
+        sourceName: 'Approved source'
+      }];
     }
   };
 
