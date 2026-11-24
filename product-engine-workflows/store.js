@@ -94,7 +94,7 @@ function validateReference(value, label) {
 
 function customerTelegramUserId(context) {
   const value = String(context?.actor?.telegramUserId || '');
-  if (!/^\\d{1,20}$/.test(value)) {
+  if (!/^\d{1,20}$/.test(value)) {
     throw new TypeError('A verified Telegram customer identity is required for Store orders.');
   }
   return value;
