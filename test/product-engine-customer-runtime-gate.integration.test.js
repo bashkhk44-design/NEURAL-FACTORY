@@ -1,0 +1,102 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+test('real customer Telegram command handler keeps contract-only engines blocked against PostgreSQL runtime', {
+  skip: !process.env.DATABASE_URL
+}, async () => {
+  const { pool } = require('../db');
+  const { createProductEngineTelegramRuntime } = require('../product-engine-telegram-runtime');
+  const { registerCustomerBotHandlers } = require('../customer-bot');
+  const { listProductEngines } = require('../product-engine-registry');
+
+  const suffix = String(Date.now()) + String(Math.floor(Math.random() * 100000));
+  const ownerTelegramUserId = String(700000000000 + Math.floor(Math.random() * 90000000000));
+  let clientId;
+  let projectId;
+  let botId;
+
+  const commands = new Map();
+  const listeners = new Map();
+  const replies = [];
+  const bot = {
+    command(name, handler) { commands.set(name, handler); return this; },
+    on(filter, handler) { listeners.set(filter, handler); return this; },
+    catch() { return this; }
+  };
+
+  try {
+    const client = await pool.query(
+      'INSERT INTO clients (telegram_user_id, first_name) VALUES ($1, $2) RETURNING id',
+      [ownerTelegramUserId, 'Customer runtime gate integration']
+    );
+    clientId = client.rows[0].id;
+
+    const project = await pool.query(
+      "INSERT INTO client_projects (client_id, name, business_type, status) VALUES ($1, $2, 'store', 'spec_approved') RETURNING id",
+      [clientId, 'Customer runtime gate integration ' + suffix]
+    );
+    projectId = project.rows[0].id;
+
+    const telegramBot = await pool.query(
+      'INSERT INTO telegram_bots (name, username, client_id, project_id) VALUES ($1, $2, $3, $4) RETURNING id',
+      ['Customer runtime gate integration ' + suffix, 'ci_runtime_gate_' + suffix, clientId, projectId]
+    );
+    botId = telegramBot.rows[0].id;
+
+    const runtime = createProductEngineTelegramRuntime({
+      pool,
+      adminId: ownerTelegramUserId
+    });
+    const engines = listProductEngines();
+    assert.equal(engines.length, 9);
+    assert.equal(runtime.service.engineReadiness.length, 9);
+    for (const engine of runtime.service.engineReadiness) {
+      assert.equal(engine.ready, false, engine.productKey + ' must remain blocked until accepted');
+      assert.equal(engine.implementationStatus, 'contract_only');
+    }
+
+    registerCustomerBotHandlers(bot, {
+      id: Number(botId),
+      project_id: Number(projectId),
+      client_id: Number(clientId),
+      name: 'Customer runtime gate integration'
+    }, { productEngineTelegramRuntime: runtime });
+
+    const productsContext = {
+      async reply(message) { replies.push(message); }
+    };
+    await commands.get('products')(productsContext);
+    assert.match(replies.at(-1), /قيد الإعداد/);
+
+    const update = {
+      update_id: 910001,
+      message: { text: '/engine media search_catalog' }
+    };
+    await commands.get('engine')({
+      match: 'media search_catalog',
+      update,
+      from: { id: Number(ownerTelegramUserId) },
+      chat: { id: Number(ownerTelegramUserId), type: 'private' },
+      async reply(message) { replies.push(message); }
+    });
+    assert.equal(replies.at(-1), 'هذا المحرك غير جاهز للتشغيل حالياً.');
+
+    const sessions = await pool.query(
+      'SELECT id FROM product_engine_conversation_sessions WHERE bot_id = $1',
+      [botId]
+    );
+    assert.equal(sessions.rowCount, 0);
+
+    const receipts = await pool.query(
+      'SELECT id FROM product_engine_update_receipts WHERE bot_id = $1 AND update_id = $2',
+      [botId, String(update.update_id)]
+    );
+    assert.equal(receipts.rowCount, 0);
+  } finally {
+    if (botId) await pool.query('DELETE FROM telegram_bots WHERE id = $1', [botId]);
+    if (projectId) await pool.query('DELETE FROM client_projects WHERE id = $1', [projectId]);
+    if (clientId) await pool.query('DELETE FROM clients WHERE id = $1', [clientId]);
+  }
+});
