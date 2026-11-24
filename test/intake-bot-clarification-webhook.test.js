@@ -15,6 +15,7 @@ class FakeInlineKeyboard {
 
 class FakeBot {
   constructor() {
+    this.init = async () => {};
     this.commands = new Map();
     this.callbacks = [];
     this.messageHandlers = new Map();
