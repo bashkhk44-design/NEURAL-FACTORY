@@ -35,7 +35,7 @@ function createConversationServerValueResolver({ pool } = {}) {
         ? String(serverContext.previousServerValues?.sourceId || '')
         : '';
       const territory = beforeDispatch
-        ? String(serverContext.answers?.territory || '').toUpperCase()
+        ? String(answers.territory || '').toUpperCase()
         : null;
       if (!/^[A-Za-z0-9_-]{1,100}$/.test(requestedItemId) ||
           (beforeDispatch && !/^[A-Za-z0-9_-]{1,100}$/.test(previousSourceId)) ||
