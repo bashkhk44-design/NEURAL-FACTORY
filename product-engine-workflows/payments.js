@@ -39,6 +39,26 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
     return records.transition({ context, productKey: PRODUCT_KEY, recordId: String(record.id),
       fromStatuses: from, toStatus: to, result });
   }
+  async function getStoreOrder(context, id) {
+    if (!/^[1-9]\\d*$/.test(String(id || ''))) throw new TypeError('A valid store order ID is required.');
+    const order = await records.get({ context, productKey: 'store', recordId: String(id) });
+    if (!order || order.record_type !== 'store_order') {
+      throw new Error('Linked store order was not found in this project.');
+    }
+    return order;
+  }
+  function validateLinkedStoreOrder(order, amountMinor, currency, expectedStatus) {
+    const quote = order.result?.quote;
+    if (order.status !== expectedStatus ||
+        !quote || quote.amountMinor !== amountMinor || quote.currency !== currency ||
+        !Number.isSafeInteger(quote.amountMinor) || quote.amountMinor <= 0 ||
+        !/^[A-Z]{3}$/.test(String(quote.currency || '')) ||
+        typeof order.result?.reservationReference !== 'string' ||
+        !order.result.reservationReference.trim()) {
+      throw new Error('Store order state, reservation, amount, or currency does not match the payment request.');
+    }
+    return quote;
+  }
   async function handle({ action, payload = {}, context }) {
     if (action === 'create_payment') {
       if (!context?.tenant || !context?.project) throw new TypeError('Verified project and tenant context is required.');
@@ -49,14 +69,46 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
       const reference = payload.reference == null ? null : bounded(String(payload.reference), 'Payment reference', 120);
       const idempotencyKey = bounded(String(payload.idempotencyKey || ''), 'Idempotency key', 120);
       if (!KEY.test(idempotencyKey)) throw new TypeError('Idempotency key is invalid.');
-      const paymentPayload = { amountMinor, currency, description, reference };
+      const storeOrderId = payload.storeOrderId == null ? null : String(payload.storeOrderId);
+      const paymentPayload = {
+        amountMinor, currency, description, reference,
+        ...(storeOrderId ? { storeOrderId } : {})
+      };
       const existing = await records.findByIdempotencyKey({ context, productKey: PRODUCT_KEY,
         recordType: PAYMENT_TYPE, idempotencyKey, payload: paymentPayload });
       if (existing) return { created: false, payment: existing };
+      let storeOrder = null;
+      if (storeOrderId) {
+        if (typeof records.transitionMany !== 'function') {
+          throw new Error('Atomic record transition support is required for linked store payments.');
+        }
+        storeOrder = await getStoreOrder(context, storeOrderId);
+        validateLinkedStoreOrder(storeOrder, amountMinor, currency, 'awaiting_payment');
+      }
       const adapter = requireAdapter(provider, ['createPayment','getPaymentStatus']);
       const created = await records.create({ context, productKey: PRODUCT_KEY, recordType: PAYMENT_TYPE,
         status: 'creating', idempotencyKey, payload: paymentPayload, result: {} });
       if (!created.created) return { created: false, payment: created.record };
+      if (storeOrder) {
+        try {
+          await records.transitionMany({
+            context,
+            transitions: [
+              { productKey: PRODUCT_KEY, recordId: String(created.record.id),
+                fromStatuses: ['creating'], toStatus: 'creating', result: { storeOrderId } },
+              { productKey: 'store', recordId: String(storeOrder.id),
+                fromStatuses: ['awaiting_payment'], toStatus: 'payment_pending',
+                result: { ...storeOrder.result, paymentId: String(created.record.id) } }
+            ]
+          });
+        } catch (error) {
+          try {
+            await transition(context, created.record, ['creating'], 'failed',
+              { creationFailureReason: 'store_order_unavailable' });
+          } catch (_) {}
+          throw error;
+        }
+      }
       try {
         const response = await adapter.createPayment({ context, paymentId: String(created.record.id),
           amountMinor, currency, description, reference, idempotencyKey: 'payment_' + created.record.id });
@@ -67,7 +119,8 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
         const checkoutUrl = response.checkoutUrl == null ? null : bounded(String(response.checkoutUrl), 'Checkout URL', 2000);
         if (checkoutUrl && !/^https:\/\//i.test(checkoutUrl)) throw new Error('Provider checkout URL must use HTTPS.');
         const result = await transition(context, created.record, ['creating'], 'pending',
-          { providerReference, checkoutUrl, providerStatus: response.status });
+          { providerReference, checkoutUrl, providerStatus: response.status,
+            ...(storeOrderId ? { storeOrderId } : {}) });
         return { created: true, payment: result };
       } catch (error) {
         try { await transition(context, created.record, ['creating'], 'creation_reconciliation_required',
