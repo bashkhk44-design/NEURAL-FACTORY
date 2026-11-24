@@ -203,13 +203,10 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
       },
       resolveWebhookContext: async () => ({ context, paymentId: linkedPaymentId })
     });
-    const linked = await payments.handle({
+    const storePaymentWorkflow = createStoreWorkflow({ records, payments });
+    const linked = await storePaymentWorkflow.handle({
       action: 'create_payment', context,
-      payload: {
-        amountMinor: 600, currency: 'TRY', description: 'CI store checkout',
-        idempotencyKey: 'ci-payment-' + suffix,
-        storeOrderId: String(paymentOrder.record.id)
-      }
+      payload: { orderId: String(paymentOrder.record.id) }
     });
     linkedPaymentId = String(linked.payment.id);
     assert.equal(linked.payment.status, 'pending');
