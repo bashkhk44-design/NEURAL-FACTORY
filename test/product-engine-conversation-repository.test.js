@@ -57,29 +57,29 @@ test('identifiers and flow keys reject malformed or unsafe values', async () => 
   assert.throws(() => validateKey('Store Checkout', 'flowKey'), TypeError);
 });
 
-test('conversation repository rejects Telegram senders who do not own the customer bot', async () => {
+test('conversation repository accepts an end user who is not the customer-bot owner', async () => {
   const { createProductEngineConversationRepository } = require('../product-engine-conversation-repository');
-  let queryText = '';
-  let queryValues = [];
+  const calls = [];
   const repository = createProductEngineConversationRepository({
     pool: {
       connect() {},
       async query(sql, values) {
-        queryText = sql;
-        queryValues = values;
+        calls.push({ sql, values });
+        if (sql.includes('SELECT b.id AS "botId"')) {
+          return { rowCount: 1, rows: [{ botId: '12', projectId: '34', clientId: '56' }] };
+        }
         return { rowCount: 0, rows: [] };
       }
     }
   });
-  await assert.rejects(
-    repository.getSession({
-      botId: '12', projectId: '34', clientId: '56', telegramUserId: '789'
-    }),
-    /not the verified owner/
-  );
-  assert.match(queryText, /JOIN clients c ON c\.id = b\.client_id/);
-  assert.match(queryText, /c\.telegram_user_id = \$2/);
-  assert.deepEqual(queryValues, ['12', '789']);
+  const session = await repository.getSession({
+    botId: '12', projectId: '34', clientId: '56', telegramUserId: '789'
+  });
+  assert.equal(session, null);
+  assert.match(calls[0].sql, /JOIN clients c ON c\.id = b\.client_id/);
+  assert.doesNotMatch(calls[0].sql, /c\.telegram_user_id = \$2/);
+  assert.deepEqual(calls[0].values, ['12']);
+  assert.deepEqual(calls[1].values, ['12', '34', '56', '789']);
 });
 
 test('conversation migration is checksum-approved and included in the runner manifest', () => {
