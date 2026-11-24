@@ -208,3 +208,34 @@ test('payment continuation locator is not exposed for other products or record t
     assert.doesNotMatch(formatted.payload.message, /\/pay/);
   }
 });
+
+test('formats booking availability slots with customer-safe time, slot ID, and price', () => {
+  const formatted = formatProductEngineResultNotification({
+    result: [{
+      slotId: 'slot-42',
+      startsAt: '2026-11-26T10:00:00.000Z',
+      endsAt: '2026-11-26T11:00:00.000Z',
+      amountMinor: 2500,
+      currency: 'TRY',
+      providerSecret: 'must-not-leak'
+    }],
+    event: { productKey: 'booking', action: 'search_availability' },
+    record
+  });
+  assert.equal(formatted.payload.status, 'succeeded');
+  assert.match(formatted.payload.message, /المواعيد المتاحة/);
+  assert.match(formatted.payload.message, /slot-42/);
+  assert.match(formatted.payload.message, /2500 TRY/);
+  assert.doesNotMatch(formatted.payload.message, /providerSecret|must-not-leak/);
+});
+
+test('reports an empty booking availability search without implying a reservation', () => {
+  const formatted = formatProductEngineResultNotification({
+    result: [],
+    event: { productKey: 'booking', action: 'search_availability' },
+    record
+  });
+  assert.equal(formatted.payload.status, 'succeeded');
+  assert.match(formatted.payload.message, /لا توجد مواعيد متاحة/);
+  assert.doesNotMatch(formatted.payload.message, /تم الحجز/);
+});
