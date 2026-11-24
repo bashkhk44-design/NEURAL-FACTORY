@@ -111,6 +111,49 @@ function registerCustomerBotHandlers(clientBot, record, {
     await ctx.reply(formatPrompt(result.prompt));
   });
 
+  async function startStoreOrderAction(ctx, action, label) {
+    if (!conversations || !service) {
+      await ctx.reply('نظام الطلبات غير متصل حالياً.');
+      return;
+    }
+    const orderId = String(ctx.match || '').trim();
+    if (!/^\\d{1,20}$/.test(orderId)) {
+      await ctx.reply('أدخل رقم الطلب الصحيح بعد الأمر.');
+      return;
+    }
+    const store = getProductEngine('store');
+    if (!store || !isCustomerEngineReady({
+      ...store,
+      adapterReadiness: service.engineReadiness?.find(item => item.productKey === 'store')
+    })) {
+      await ctx.reply('خدمة المتجر غير جاهزة حالياً.');
+      return;
+    }
+    const scope = conversationScope(record, ctx);
+    const result = await conversations.start({
+      scope,
+      productKey: 'store',
+      action,
+      allowContextual: true,
+      serverContext: { orderId },
+      updateId: String(ctx.update.update_id),
+      updatePayload: ctx.update
+    });
+    await ctx.reply(formatPrompt(result.prompt));
+  }
+
+  clientBot.command('confirm', async ctx => {
+    await startStoreOrderAction(ctx, 'confirm_checkout', 'تأكيد الطلب');
+  });
+
+  clientBot.command('track', async ctx => {
+    await startStoreOrderAction(ctx, 'track_order', 'متابعة الطلب');
+  });
+
+  clientBot.command('cancel-order', async ctx => {
+    await startStoreOrderAction(ctx, 'cancel_order', 'إلغاء الطلب');
+  });
+
   clientBot.command('pay', async ctx => {
     if (!conversations || !service) {
       await ctx.reply('نظام الطلبات غير متصل حالياً.');
