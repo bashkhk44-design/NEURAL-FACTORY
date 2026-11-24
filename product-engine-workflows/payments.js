@@ -40,7 +40,7 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
       fromStatuses: from, toStatus: to, result });
   }
   async function getStoreOrder(context, id) {
-    if (!/^[1-9]\\d*$/.test(String(id || ''))) throw new TypeError('A valid store order ID is required.');
+    if (!/^[1-9]\d*$/.test(String(id || ''))) throw new TypeError('A valid store order ID is required.');
     const order = await records.get({ context, productKey: 'store', recordId: String(id) });
     if (!order || order.record_type !== 'store_order') {
       throw new Error('Linked store order was not found in this project.');
