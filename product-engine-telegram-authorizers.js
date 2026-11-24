@@ -15,10 +15,14 @@ function createProductEngineTelegramAuthorizers({ adminId } = {}) {
   }
 
   function authorizeOwner({ context, actorTelegramUserId, projectId } = {}) {
+    const actorId = String(actorTelegramUserId || '');
+    const tenantOwnerId = String(context?.tenant?.telegramUserId || '');
     return /^\d+$/.test(String(projectId || '')) &&
+      /^\d+$/.test(actorId) &&
+      /^\d+$/.test(tenantOwnerId) &&
       String(context?.project?.id || '') === String(projectId) &&
-      String(context?.actor?.telegramUserId || '') === String(actorTelegramUserId || '') &&
-      String(actorTelegramUserId || '') === configuredAdminId;
+      String(context?.actor?.telegramUserId || '') === actorId &&
+      (actorId === tenantOwnerId || actorId === configuredAdminId);
   }
 
   // Staff access remains denied until a persistent, auditable staff-role
