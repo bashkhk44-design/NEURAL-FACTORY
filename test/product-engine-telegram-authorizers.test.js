@@ -59,3 +59,33 @@ test('rejects missing or invalid configured administrator IDs', () => {
     assert.throws(() => createProductEngineTelegramAuthorizers({ adminId }), /numeric configured Telegram administrator ID/);
   }
 });
+
+test('delegates staff authorization to the persistent project permission registry', async () => {
+  const calls = [];
+  const staffRepository = {
+    async authorize(context, permission) {
+      calls.push({ kind: 'context', context, permission });
+      return permission === 'services.manage';
+    },
+    async authorizeActor(input) {
+      calls.push({ kind: 'telegram', ...input });
+      return input.projectId === '42' && input.telegramUserId === '7001' &&
+        input.permission === 'support.reply';
+    }
+  };
+  const auth = createProductEngineTelegramAuthorizers({ adminId: '7001', staffRepository });
+  const context = {
+    tenant: { clientId: '9', telegramUserId: '9001' },
+    actor: { telegramUserId: '7001' },
+    project: { id: '42' }
+  };
+  assert.equal(await auth.authorizeStaff(context, 'services.manage'), true);
+  assert.equal(await auth.authorizeStaff(context, 'store.manage'), false);
+  assert.equal(await auth.authorizeActor(adminContext, {
+    role: 'staff', projectId: '42', actorTelegramUserId: '7001'
+  }), true);
+  assert.equal(await auth.authorizeActor(adminContext, {
+    role: 'staff', projectId: '99', actorTelegramUserId: '7001'
+  }), false);
+  assert.equal(calls.length, 4);
+});
