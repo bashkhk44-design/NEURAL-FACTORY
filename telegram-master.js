@@ -27,8 +27,9 @@ const {
   isTelegramRuntimeLockHeld, releaseTelegramRuntimeLock, setRuntimeLockFailureHandler,
   startBotRuntime, stopBotRuntime, startBotById, stopBotById,
   getRunningBotCount, getBotRuntimeStatus,
-  createProjectAiJob, getLatestCompletedProjectAiJob, markProjectAiJobRunning,
-  completeProjectAiJob, failProjectAiJob, recoverInterruptedProjectAiJobs,
+  createProjectAiJob, getLatestCompletedProjectAiJob,
+  startProjectAiJobAttempt, completeProjectAiJobAttempt, failProjectAiJobAttempt,
+  recoverInterruptedProjectAiJobs,
   getProjectApprovalState, approveProjectMilestone, buildConstructionPoints,
   startIntakeBot, stopIntakeBot, analyzeProject, designProject,
   runProjectPipeline, getGeminiModel, getReleaseCandidate, decideRelease,
@@ -445,9 +446,9 @@ bot.callbackQuery(/^project:ai:(\d+)$/, async (ctx) => {
       return ctx.reply('⏳ تحليل هذا المشروع قيد التنفيذ بالفعل.');
     }
 
-    const claimed = await markProjectAiJobRunning(job.id);
+    const attempt = await startProjectAiJobAttempt(job.id);
 
-    if (!claimed) {
+    if (!attempt) {
       return ctx.reply('⏳ المهمة قيد المعالجة أو تغيرت حالتها. تحقق من قائمة المهام.');
     }
 
@@ -461,14 +462,14 @@ bot.callbackQuery(/^project:ai:(\d+)$/, async (ctx) => {
     try {
       analysis = await analyzeProject({ project });
 
-      const saved = await completeProjectAiJob(job.id, analysis);
+      const saved = await completeProjectAiJobAttempt(attempt.id, job.id, analysis);
 
       if (!saved) {
         throw new Error('تعذر حفظ نتيجة التحليل في قاعدة البيانات.');
       }
     } catch (error) {
       try {
-        await failProjectAiJob(job.id, error.message);
+        await failProjectAiJobAttempt(attempt.id, job.id, error.message);
       } catch (dbError) {
         console.error('AI JOB FAILURE SAVE ERROR:', dbError.message);
       }
@@ -558,8 +559,8 @@ bot.callbackQuery(/^project:design:(\d+)$/, async (ctx) => {
       return ctx.reply('⏳ تصميم هذا المشروع قيد التنفيذ بالفعل.');
     }
 
-    const claimed = await markProjectAiJobRunning(job.id);
-    if (!claimed) {
+    const attempt = await startProjectAiJobAttempt(job.id);
+    if (!attempt) {
       return ctx.reply('المهمة قيد المعالجة أو تغيرت حالتها. حاول التحقق لاحقاً.');
     }
 
@@ -572,13 +573,13 @@ bot.callbackQuery(/^project:design:(\d+)$/, async (ctx) => {
         analysis: analysisJob.analysis
       });
 
-      const saved = await completeProjectAiJob(job.id, design);
+      const saved = await completeProjectAiJobAttempt(attempt.id, job.id, design);
       if (!saved) {
         throw new Error('تعذر حفظ وثيقة التصميم في قاعدة البيانات.');
       }
     } catch (error) {
       try {
-        await failProjectAiJob(job.id, error.message);
+        await failProjectAiJobAttempt(attempt.id, job.id, error.message);
       } catch (dbError) {
         console.error('DESIGN JOB FAILURE SAVE ERROR:', dbError.message);
       }
