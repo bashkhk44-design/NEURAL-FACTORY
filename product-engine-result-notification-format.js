@@ -129,7 +129,7 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
         return '• ' + title + ' × ' + (Number.isInteger(quantity) && quantity > 0 ? quantity : '?') +
           (item?.unavailable === true ? ' — لم يعد متاحاً' : '');
       });
-      message = 'محتويات سلتك:\\n' + lines.join('\\n');
+      message = 'محتويات سلتك:\n' + lines.join('\n');
     }
   } else if (event?.productKey === 'store' && event.action === 'add_to_cart') {
     outcome = 'succeeded';
