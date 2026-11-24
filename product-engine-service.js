@@ -7,6 +7,7 @@ const { listProductEngines } = require('./product-engine-registry');
 const { inspectProductEngineDependencies } = require('./product-engine-adapter-contracts');
 const { createStoreCatalog } = require('./store-catalog');
 const { createStoreDashboardService } = require('./store-dashboard-service');
+const { createRestaurantCatalog } = require('./restaurant-catalog');
 
 const PRIVILEGED_ACTIONS = Object.freeze({
   approve_specification: 'custom',
@@ -40,7 +41,8 @@ function createProductEngineService({
   const storeDashboard = createStoreDashboardService({
     pool, records, catalog: storeCatalog, authorizeOwner, clock
   });
-  const effectiveAdapters = Object.freeze({ ...adapters, store: storeCatalog });
+  const restaurantCatalog = adapters.restaurant || createRestaurantCatalog({ pool, records, authorizeOwner, clock });
+  const effectiveAdapters = Object.freeze({ ...adapters, store: storeCatalog, restaurant: restaurantCatalog });
   const engineDefinitions = definitions.map(engine => {
     const adapterReadiness = inspectProductEngineDependencies({
       productKey: engine?.productKey,
@@ -130,6 +132,7 @@ function createProductEngineService({
     records,
     storeCatalog,
     storeDashboard,
+    restaurantCatalog,
     productKeys: Object.freeze(Object.keys(handlers)),
     engineReadiness: Object.freeze(engineDefinitions.map(engine => engine.adapterReadiness))
   });
