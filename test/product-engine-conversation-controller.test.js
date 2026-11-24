@@ -108,6 +108,44 @@ test('asks one validated question at a time and atomically queues the completed 
   });
 });
 
+test('Store checkout quote loads cart items from the trusted server resolver and never from customer input', async () => {
+  const { createConversationServerValueResolver } = require('../customer-bot-worker');
+  const lookups = [];
+  const cartItems = [{ productId: 'sku-blue', quantity: 2 }];
+  const resolveServerValues = createConversationServerValueResolver({
+    pool: {
+      async query(sql, params) {
+        lookups.push({ sql, params });
+        return { rowCount: 1, rows: [{ items: cartItems }] };
+      }
+    }
+  });
+  const repository = createRepository();
+  const controller = createProductEngineConversationController({
+    repository,
+    resolveServerValues,
+    clock: () => 1_800_000_000_000,
+    createDedupeKey: () => 'store_cart_quote_dedupe_123'
+  });
+  const started = await controller.start({
+    scope,
+    productKey: 'store',
+    action: 'request_checkout_quote',
+    updateId: '199',
+    updatePayload: { update_id: 199, message: { text: '/engine store request_checkout_quote' } }
+  });
+  assert.equal(started.prompt.type, 'submitted');
+  assert.equal(lookups.length, 1);
+  assert.deepEqual(lookups[0].params, ['8', '9', '10', '7']);
+  const event = repository.transitions.at(-1).outboxEvent;
+  assert.deepEqual(event.payload, {
+    productKey: 'store',
+    action: 'request_checkout_quote',
+    payload: { items: cartItems, idempotencyKey: event.payload.payload.idempotencyKey }
+  });
+  assert.match(lookups[0].sql, /cart\.bot_id = \$4/);
+});
+
 test('Store payment conversation revalidates its server order reference at confirmation and queues the confirmed action', async () => {
   const { createConversationServerValueResolver } = require('../customer-bot-worker');
   const lookups = [];
