@@ -69,18 +69,15 @@ function createProductEngineConversationRepository({ pool, clock = () => new Dat
   async function resolveBotScope({ botId, telegramUserId }) {
     const trustedTelegramUserId = requiredId(telegramUserId, 'telegramUserId');
     const result = await pool.query(
-      `SELECT b.id AS "botId", b.project_id AS "projectId", b.client_id AS "clientId",
-              c.telegram_user_id AS "telegramUserId"
+      `SELECT b.id AS "botId", b.project_id AS "projectId", b.client_id AS "clientId"
        FROM telegram_bots b
        JOIN clients c ON c.id = b.client_id
        WHERE b.id = $1 AND b.active = TRUE
-         AND b.project_id IS NOT NULL AND b.client_id IS NOT NULL
-         AND c.telegram_user_id = $2`,
-      [requiredId(botId, 'botId'), trustedTelegramUserId]
+         AND b.project_id IS NOT NULL AND b.client_id IS NOT NULL`,
+      [requiredId(botId, 'botId')]
     );
-    if (result.rowCount !== 1 || !Array.isArray(result.rows) || result.rows.length !== 1 ||
-        String(result.rows[0].telegramUserId || '') !== trustedTelegramUserId) {
-      throw new Error('Telegram sender is not the verified owner of this customer bot');
+    if (result.rowCount !== 1 || !Array.isArray(result.rows) || result.rows.length !== 1) {
+      throw new Error('Customer bot is not active or its project ownership binding is invalid');
     }
     return validateScope({ ...result.rows[0], telegramUserId: trustedTelegramUserId });
   }
