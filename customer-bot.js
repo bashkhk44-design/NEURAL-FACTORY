@@ -111,13 +111,13 @@ function registerCustomerBotHandlers(clientBot, record, {
     await ctx.reply(formatPrompt(result.prompt));
   });
 
-  async function startStoreOrderAction(ctx, action, label) {
+  async function startStoreOrderAction(ctx, action) {
     if (!conversations || !service) {
       await ctx.reply('نظام الطلبات غير متصل حالياً.');
       return;
     }
     const orderId = String(ctx.match || '').trim();
-    if (!/^\\d{1,20}$/.test(orderId)) {
+    if (!/^\d{1,20}$/.test(orderId)) {
       await ctx.reply('أدخل رقم الطلب الصحيح بعد الأمر.');
       return;
     }
@@ -143,15 +143,15 @@ function registerCustomerBotHandlers(clientBot, record, {
   }
 
   clientBot.command('confirm', async ctx => {
-    await startStoreOrderAction(ctx, 'confirm_checkout', 'تأكيد الطلب');
+    await startStoreOrderAction(ctx, 'confirm_checkout');
   });
 
   clientBot.command('track', async ctx => {
-    await startStoreOrderAction(ctx, 'track_order', 'متابعة الطلب');
+    await startStoreOrderAction(ctx, 'track_order');
   });
 
   clientBot.command('cancel-order', async ctx => {
-    await startStoreOrderAction(ctx, 'cancel_order', 'إلغاء الطلب');
+    await startStoreOrderAction(ctx, 'cancel_order');
   });
 
   clientBot.command('pay', async ctx => {
