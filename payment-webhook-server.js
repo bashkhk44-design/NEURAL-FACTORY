@@ -17,7 +17,7 @@ async function readRawBody(request, maxBodyBytes) {
   const declaredLength = request.headers['content-length'];
   if (declaredLength !== undefined) {
     const value = String(declaredLength);
-    if (!/^\\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
       return { error: 'invalid_content_length', status: 400 };
     }
     if (Number(value) > maxBodyBytes) {
