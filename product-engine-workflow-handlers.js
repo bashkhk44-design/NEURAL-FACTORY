@@ -16,6 +16,7 @@ const PRODUCT_KEYS = Object.freeze([
 ]);
 
 function createProductEngineWorkflowHandlers({
+  pool,
   records,
   adapters = {},
   authorizeOwner = null,
@@ -45,7 +46,7 @@ function createProductEngineWorkflowHandlers({
     services: createServicesWorkflow({ records, services: adapters.services || null, clock }),
     support: createSupportWorkflow({ records, authorizeStaff }),
     payments: paymentsWorkflow,
-    custom: createCustomWorkflow({ records, authorizeOwner })
+    custom: createCustomWorkflow({ pool, records, authorizeOwner, clock })
   };
 
   const handlers = {};
