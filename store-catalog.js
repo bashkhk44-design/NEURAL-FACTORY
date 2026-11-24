@@ -200,10 +200,9 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
     const tenant = tenantOf(context);
     const cleanQuery = typeof query === 'string' ? query.trim().slice(0, 80) : '';
     const result = await pool.query(`
-      SELECT product_code AS "productId", title, description,
-        price_minor AS "priceMinor", currency,
-        (available_quantity > 0) AS "inStock"
-      FROM store_products
+      SELECT p.product_code AS "productId", p.title, p.description,
+        p.price_minor AS "priceMinor", p.currency,
+        (p.available_quantity > 0) AS "inStock"
       FROM store_products p
       JOIN clients c ON c.id = p.client_id
       WHERE p.project_id = $1 AND p.client_id = $2 AND c.telegram_user_id = $4
@@ -214,7 +213,6 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
     `, [tenant.projectId, tenant.clientId, cleanQuery, tenant.telegramUserId]);
     return result.rows.map(row => ({ ...row, priceMinor: Number(row.priceMinor) }));
   }
-
   async function quoteCart({ context, items, idempotencyKey } = {}) {
     const tenant = tenantOf(context);
     const cleanItems = validateItems(items);
@@ -224,11 +222,13 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
     try {
       await client.query('BEGIN');
       const existing = await client.query(`
-        SELECT request_hash, quote
-        FROM store_checkout_quotes
-        WHERE project_id = $1 AND client_id = $2 AND idempotency_key = $3
-        FOR UPDATE
-      `, [tenant.projectId, tenant.clientId, key]);
+        SELECT q.request_hash, q.quote
+        FROM store_checkout_quotes q
+        JOIN clients c ON c.id = q.client_id
+        WHERE q.project_id = $1 AND q.client_id = $2 AND q.idempotency_key = $3
+          AND c.telegram_user_id = $4
+        FOR UPDATE OF q
+      `, [tenant.projectId, tenant.clientId, key, tenant.telegramUserId]);
       if (existing.rowCount) {
         if (existing.rows[0].request_hash !== hash) throw new Error('Store quote idempotency key was reused with different cart contents.');
         await client.query('COMMIT');
@@ -236,8 +236,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       }
       const codes = cleanItems.map(item => item.productId);
       const products = await client.query(`
-        SELECT product_code, title, price_minor, currency, is_active
-        FROM store_products
+        SELECT p.product_code, p.title, p.price_minor, p.currency, p.is_active
         FROM store_products p
         JOIN clients c ON c.id = p.client_id
         WHERE p.project_id = $1 AND p.client_id = $2 AND c.telegram_user_id = $4
@@ -259,11 +258,13 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
         return inserted.rows[0].quote;
       }
       const raced = await client.query(`
-        SELECT request_hash, quote
-        FROM store_checkout_quotes
-        WHERE project_id = $1 AND client_id = $2 AND idempotency_key = $3
-        FOR UPDATE
-      `, [tenant.projectId, tenant.clientId, key]);
+        SELECT q.request_hash, q.quote
+        FROM store_checkout_quotes q
+        JOIN clients c ON c.id = q.client_id
+        WHERE q.project_id = $1 AND q.client_id = $2 AND q.idempotency_key = $3
+          AND c.telegram_user_id = $4
+        FOR UPDATE OF q
+      `, [tenant.projectId, tenant.clientId, key, tenant.telegramUserId]);
       if (!raced.rowCount || raced.rows[0].request_hash !== hash) {
         throw new Error('Store quote idempotency key was reused with different cart contents.');
       }
