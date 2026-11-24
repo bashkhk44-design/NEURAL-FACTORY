@@ -22,7 +22,7 @@ test('every customer action declared by the nine engines has one Telegram conver
   }
 });
 
-test('conversation schemas do not silently expose actions outside the canonical engine action list', () => {
+test('the complete nine-engine customer action inventory remains explicit and schema-backed', () => {
   const engines = new Map(listProductEngines().map(engine => [engine.productKey, engine]));
   const expected = [
     'media:search_catalog', 'media:request_access',
@@ -42,6 +42,17 @@ test('conversation schemas do not silently expose actions outside the canonical 
     'payments:create_payment', 'payments:reconcile_payment',
     'custom:submit_requirements', 'custom:update_requirements', 'custom:submit_specification'
   ];
+
+  const expectedByEngine = new Map();
+  for (const key of expected) {
+    const [productKey, action] = key.split(':');
+    if (!expectedByEngine.has(productKey)) expectedByEngine.set(productKey, []);
+    expectedByEngine.get(productKey).push(action);
+  }
+  assert.deepEqual([...expectedByEngine.keys()], PRODUCT_KEYS);
+  for (const [productKey, actions] of expectedByEngine) {
+    assert.deepEqual(engines.get(productKey).customerActions, actions, productKey + ' customer action inventory changed');
+  }
 
   for (const key of expected) {
     const [productKey, action] = key.split(':');
