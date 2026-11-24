@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS store_products (
   product_code TEXT NOT NULL CHECK (product_code ~ '^[A-Za-z0-9_-]{1,80}$'),
   title TEXT NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 120),
   description TEXT NOT NULL DEFAULT '' CHECK (length(description) <= 500),
-  price_minor BIGINT NOT NULL CHECK (price_minor >= 0),
+  price_minor BIGINT NOT NULL CHECK (price_minor BETWEEN 0 AND 9007199254740991),
   currency TEXT NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
   available_quantity INTEGER NOT NULL DEFAULT 0
     CHECK (available_quantity BETWEEN 0 AND 100000000),
