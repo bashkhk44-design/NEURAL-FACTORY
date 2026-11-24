@@ -35,6 +35,9 @@ test('product engine service composes records, nine handlers and guarded dispatc
   assert.equal(service.engineReadiness.find(item => item.productKey === 'booking').adapterReadiness.ready, true);
   assert.equal(typeof service.bookingCatalog.createService, 'function');
   assert.equal(typeof service.bookingCatalog.reserveSlot, 'function');
+  assert.equal(service.engineReadiness.find(item => item.productKey === 'services').adapterReadiness.ready, true);
+  assert.equal(typeof service.serviceCatalog.createService, 'function');
+  assert.equal(typeof service.serviceCatalog.transitionWorkItem, 'function');
   assert.equal(typeof service.restaurantCatalog.createMenuItem, 'function');
   assert.equal(typeof service.restaurantCatalog.updateOrderStatus, 'function');
 
