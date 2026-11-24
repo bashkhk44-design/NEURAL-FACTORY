@@ -139,9 +139,10 @@ function createProductEngineManualOperationsTelegram({ pool, service, isAdmin, l
     if (await isAdmin(ctx) !== true) return ctx.reply('⛔ غير مصرح لك.');
     const parsed = parseOperationArgs(ctx.match);
     if (!parsed) {
-      const command = kind === 'topup' ? 'topup' : 'payment';
-      const label = status === 'succeeded' || status === 'fulfilled' ? 'مرجع التنفيذ الحقيقي' : 'سبب الفشل';
-      return ctx.reply('الصيغة: /' + command + '-' + (status === 'succeeded' || status === 'fulfilled' ? 'complete' : 'fail') +
+      const command = kind === 'topup' ? 'topup' : kind === 'topup_refund' ? 'topup-refund' : 'payment';
+      const isCompletion = ['succeeded', 'fulfilled', 'refunded'].includes(status);
+      const label = isCompletion ? 'مرجع التنفيذ الحقيقي' : 'سبب الفشل';
+      return ctx.reply('الصيغة: /' + command + '-' + (isCompletion ? 'complete' : 'fail') +
         ' <projectId> <recordId> <' + label + '>');
     }
     if (!service) return ctx.reply('خدمة العمليات اليدوية غير متصلة حالياً.');
@@ -176,10 +177,9 @@ function createProductEngineManualOperationsTelegram({ pool, service, isAdmin, l
             : { failureReason: parsed.evidence })
         });
       }
-      return ctx.reply(
-        (kind === 'topup' ? '📲 تم تحديث طلب الشحن #' : '💳 تم تحديث الدفعة #') +
-        parsed.recordId + ' إلى الحالة ' + status + '.'
-      );
+      const operationLabel = kind === 'topup' ? '📲 تم تحديث طلب الشحن #' :
+        kind === 'topup_refund' ? '💸 تم تحديث استرداد الشحن #' : '💳 تم تحديث الدفعة #';
+      return ctx.reply(operationLabel + parsed.recordId + ' إلى الحالة ' + status + '.');
     } catch (error) {
       logger.error('MANUAL OPERATION TRANSITION FAILED:', kind, error.message);
       return ctx.reply('تعذر تحديث العملية. لم يتم تجاوز التحقق أو تسجيل نجاح بلا دليل.');
