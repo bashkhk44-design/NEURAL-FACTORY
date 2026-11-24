@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createProductEngineTelegramRuntime } = require('../product-engine-telegram-runtime');
+const { createProductEngineTelegramRuntime, createConversationOutboxDispatch } = require('../product-engine-telegram-runtime');
 
 function createPool() {
   const calls = [];
@@ -37,6 +37,36 @@ test('composes customer and privileged Telegram dispatchers without database acc
   assert.equal(Object.isFrozen(runtime), true);
   assert.equal(Object.isFrozen(runtime.productKeys), true);
   assert.equal(pool.calls.length, 0);
+});
+
+test('conversation outbox dispatch keeps the bot owner separate from the Telegram shopper', async () => {
+  const calls = [];
+  const dispatch = createConversationOutboxDispatch({
+    async dispatch(input) { calls.push(input); return 'accepted'; }
+  });
+  const result = await dispatch({
+    clientTelegramUserId: '80001',
+    actorTelegramUserId: '90001',
+    projectId: '41',
+    botId: '77',
+    productKey: 'store',
+    action: 'view_cart',
+    payload: {}
+  });
+  assert.equal(result, 'accepted');
+  assert.deepEqual(calls[0], {
+    clientTelegramUserId: '80001',
+    actorTelegramUserId: '90001',
+    projectId: '41',
+    botId: '77',
+    productKey: 'store',
+    action: 'view_cart',
+    payload: {}
+  });
+  await assert.rejects(dispatch({
+    clientTelegramUserId: '80001', projectId: '41', botId: '77',
+    productKey: 'store', action: 'view_cart', payload: {}
+  }), /actorTelegramUserId is invalid/);
 });
 
 test('fails closed when the PostgreSQL pool or configured owner identity is invalid', () => {
