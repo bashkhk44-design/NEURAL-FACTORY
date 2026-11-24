@@ -36,7 +36,7 @@ test('composes customer and privileged Telegram dispatchers without database acc
   assert.equal(typeof runtime.privileged.dispatch, 'function');
   assert.equal(Object.isFrozen(runtime), true);
   assert.equal(Object.isFrozen(runtime.productKeys), true);
-  assert.equal(pool.calls.length, 1);
+  assert.equal(pool.calls.length, 0);
 });
 
 test('conversation outbox dispatch keeps the bot owner separate from the Telegram shopper', async () => {
@@ -105,5 +105,5 @@ test('keeps staff authorization denied until a project grant exists', async () =
     }),
     /Privileged Telegram authorization failed/
   );
-  assert.equal(pool.calls.length, 0);
+  assert.equal(pool.calls.length, 1);
 });
