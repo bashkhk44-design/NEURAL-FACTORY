@@ -206,7 +206,7 @@ function createTopupsCatalog({
   async function refund({ context, providerReference = null, idempotencyKey }) {
     const tenant = tenantOf(context);
     const key = String(idempotencyKey || '');
-    const refundKey = /^refund_([1-9]\\d{0,18})$/.exec(key);
+    const refundKey = /^refund_([1-9]\d{0,18})$/.exec(key);
     if (!refundKey) throw new TypeError('Top-up refund idempotency key is invalid.');
     const result = await pool.query(`
       UPDATE topup_work_items
@@ -230,7 +230,7 @@ function createTopupsCatalog({
   async function getRefundStatus({ context, providerReference = null, idempotencyKey }) {
     const tenant = tenantOf(context);
     const key = String(idempotencyKey || '');
-    const refundKey = /^refund_([1-9]\\d{0,18})$/.exec(key);
+    const refundKey = /^refund_([1-9]\d{0,18})$/.exec(key);
     if (!refundKey) throw new TypeError('Top-up refund idempotency key is invalid.');
     const result = await pool.query(`
       SELECT refund_status FROM topup_work_items
