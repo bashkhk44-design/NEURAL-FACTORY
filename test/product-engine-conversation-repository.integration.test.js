@@ -10,7 +10,8 @@ test('durable conversation sessions enforce scope, CAS, replay safety and atomic
   const { createProductEngineConversationRepository } = require('../product-engine-conversation-repository');
   const repository = createProductEngineConversationRepository({ pool });
   const suffix = String(Date.now()) + String(Math.floor(Math.random() * 100000));
-  const telegramUserId = String(700000000000 + Math.floor(Math.random() * 90000000000));
+  const ownerTelegramUserId = String(700000000000 + Math.floor(Math.random() * 90000000000));
+  const telegramUserId = String(800000000000 + Math.floor(Math.random() * 90000000000));
   let clientId;
   let projectId;
   let botId;
@@ -44,7 +45,7 @@ test('durable conversation sessions enforce scope, CAS, replay safety and atomic
     pool.options.ssl = false;
     const client = await pool.query(
       'INSERT INTO clients (telegram_user_id, first_name) VALUES ($1, $2) RETURNING id',
-      [telegramUserId, 'Conversation session integration']
+      [ownerTelegramUserId, 'Conversation session integration']
     );
     clientId = client.rows[0].id;
 
@@ -104,6 +105,8 @@ test('durable conversation sessions enforce scope, CAS, replay safety and atomic
     });
     assert.equal(firstClaim.length, 1);
     assert.equal(String(firstClaim[0].id), String(first.outboxId));
+    assert.equal(String(firstClaim[0].client_telegram_user_id), ownerTelegramUserId);
+    assert.equal(String(firstClaim[0].telegram_user_id), telegramUserId);
     const firstGeneration = String(firstClaim[0].lease_generation);
     assert.equal(firstClaim[0].locked_by, 'worker-a');
 
