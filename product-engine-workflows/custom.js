@@ -84,7 +84,10 @@ function requirementsFromPayload(payload) {
   return normalizeRequirements(requirements);
 }
 
-function createCustomWorkflow({ records, authorizeOwner = null }) {
+function createCustomWorkflow({ records, pool, authorizeOwner = null, clock = () => Date.now() }) {
+  if (!pool || typeof pool.connect !== 'function' || typeof pool.query !== 'function') {
+    throw new TypeError('A PostgreSQL pool is required for atomic custom specification approval.');
+  }
   if (!records || ['create', 'findByIdempotencyKey', 'get', 'transition'].some(k => typeof records[k] !== 'function')) {
     throw new TypeError('The shared product-engine records repository is required.');
   }
@@ -153,22 +156,162 @@ function createCustomWorkflow({ records, authorizeOwner = null }) {
     if (action === 'approve_specification') {
       if (typeof authorizeOwner !== 'function') throw new Error('Owner authorization is not configured; specification approval is disabled.');
       const actorId = String(context.actor?.telegramUserId || '');
-      if (!/^\d+$/.test(actorId)) throw new Error('A verified owner identity is required for specification approval.');
+      if (!/^\\d+$/.test(actorId)) throw new Error('A verified owner identity is required for specification approval.');
       const record = await getRequest(context, payload.requestId);
-      if (record.status !== 'spec_submitted' || !record.result?.specification ||
-          !/^[a-f0-9]{64}$/.test(record.result.specificationSha256 || '')) {
+      if (!record.result?.specification || !/^[a-f0-9]{64}$/.test(record.result.specificationSha256 || '')) {
         throw new Error('A submitted, integrity-checked specification is required for approval.');
       }
+      const specification = record.result.specification;
+      if (specification.schemaVersion !== 1 ||
+          specification.productKey !== PRODUCT_KEY ||
+          String(specification.projectId) !== String(context.project.id) ||
+          !Number.isSafeInteger(specification.version) || specification.version < 1) {
+        throw new Error('Custom specification identity or schema is invalid.');
+      }
+      const digest = crypto.createHash('sha256').update(canonical(specification)).digest('hex');
+      if (digest !== record.result.specificationSha256) throw new Error('Specification integrity verification failed.');
       const allowed = await authorizeOwner({ context, actorTelegramUserId: actorId, projectId: String(context.project.id) });
       if (allowed !== true) throw new Error('Owner authorization failed.');
-      const digest = crypto.createHash('sha256').update(canonical(record.result.specification)).digest('hex');
-      if (digest !== record.result.specificationSha256) throw new Error('Specification integrity verification failed.');
-      return records.transition({
-        context, productKey: PRODUCT_KEY, recordId: String(record.id),
-        fromStatuses: ['spec_submitted'], toStatus: 'spec_approved',
-        result: { ...record.result, approved: true, approvedBy: actorId, approvedAt: new Date().toISOString() },
-        expectedUpdatedAt: record.updated_at
-      });
+
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const projectResult = await client.query(`
+          SELECT p.id, p.client_id, p.name, p.business_type, p.status, c.telegram_user_id
+          FROM client_projects p
+          JOIN clients c ON c.id = p.client_id
+          WHERE p.id = $1 AND p.client_id = $2 AND c.telegram_user_id = $3
+          FOR UPDATE OF p
+        `, [String(context.project.id), String(context.tenant.clientId), String(context.tenant.telegramUserId)]);
+        if (projectResult.rowCount !== 1) throw new Error('Project ownership could not be verified during approval.');
+        const project = projectResult.rows[0];
+
+        const lockedRecord = await client.query(`
+          SELECT id, project_id, client_id, product_key, record_type, status,
+                 payload, result, updated_at
+          FROM product_engine_records
+          WHERE id = $1 AND project_id = $2 AND client_id = $3
+            AND product_key = $4 AND record_type = $5
+            AND EXISTS (
+              SELECT 1 FROM clients c
+              WHERE c.id = product_engine_records.client_id
+                AND c.telegram_user_id = $6
+            )
+          FOR UPDATE
+        `, [String(record.id), String(context.project.id), String(context.tenant.clientId),
+          PRODUCT_KEY, RECORD_TYPE, String(context.tenant.telegramUserId)]);
+        if (lockedRecord.rowCount !== 1) throw new Error('Custom request no longer belongs to this project and tenant.');
+        const current = lockedRecord.rows[0];
+        const currentResult = current.result || {};
+        if (!currentResult.specification ||
+            currentResult.specificationSha256 !== record.result.specificationSha256 ||
+            crypto.createHash('sha256').update(canonical(currentResult.specification)).digest('hex') !== currentResult.specificationSha256) {
+          throw new Error('The submitted specification changed before approval.');
+        }
+
+        if (current.status === 'spec_approved') {
+          const existingSpec = await client.query(`
+            SELECT version, spec FROM project_specs
+            WHERE project_id = $1 AND status = 'approved'
+              AND spec->'customApproval'->>'requestId' = $2
+              AND spec->'customApproval'->>'digest' = $3
+            ORDER BY version DESC LIMIT 1
+          `, [String(context.project.id), String(record.id), digest]);
+          if (!existingSpec.rowCount) throw new Error('Approved custom request is missing its canonical project specification.');
+          const existingJob = await client.query(`
+            SELECT id, status FROM project_ai_jobs
+            WHERE project_id = $1 AND spec_version = $2 AND job_type = 'analysis'
+          `, [String(context.project.id), Number(existingSpec.rows[0].version)]);
+          if (!existingJob.rowCount) throw new Error('Approved custom request is missing its ANALYST job.');
+          await client.query('COMMIT');
+          return { ...current, result: { ...currentResult, platformSpecVersion: Number(existingSpec.rows[0].version), analystJobId: String(existingJob.rows[0].id) }, replayed: true };
+        }
+        if (current.status !== 'spec_submitted') throw new Error('Only a submitted specification can be approved.');
+        if (project.status !== 'collecting_requirements') {
+          throw new Error('Project is not in the collecting_requirements state; approval cannot advance it.');
+        }
+
+        const requirements = normalizeRequirements(specification.requirements);
+        const versionResult = await client.query(`
+          SELECT COALESCE(MAX(version), 0) + 1 AS next_version
+          FROM project_specs WHERE project_id = $1
+        `, [String(context.project.id)]);
+        const platformSpecVersion = Number(versionResult.rows[0]?.next_version);
+        if (!Number.isSafeInteger(platformSpecVersion) || platformSpecVersion < 1) {
+          throw new Error('Could not allocate a valid project specification version.');
+        }
+        const canonicalSpec = {
+          projectName: requirements.title,
+          businessType: project.business_type,
+          description: requirements.audience,
+          features: requirements.features.join('\\n'),
+          buttons: '',
+          payments: '',
+          languagesDesign: '',
+          extra: requirements.constraints,
+          references: requirements.references,
+          productKey: PRODUCT_KEY,
+          customApproval: {
+            requestId: String(record.id),
+            digest,
+            sourceVersion: specification.version,
+            platformSpecVersion,
+            approvedBy: actorId
+          },
+          customRequirements: requirements
+        };
+        await client.query(`
+          INSERT INTO project_specs (project_id, version, spec, status, approved_at)
+          VALUES ($1, $2, $3::jsonb, 'approved', NOW())
+        `, [String(context.project.id), platformSpecVersion, JSON.stringify(canonicalSpec)]);
+        const advanced = await client.query(`
+          UPDATE client_projects
+          SET status = 'spec_approved', updated_at = NOW()
+          WHERE id = $1 AND client_id = $2 AND status = 'collecting_requirements'
+          RETURNING id
+        `, [String(context.project.id), String(context.tenant.clientId)]);
+        if (advanced.rowCount !== 1) throw new Error('Project state changed before specification approval.');
+
+        const jobResult = await client.query(`
+          INSERT INTO project_ai_jobs
+            (project_id, spec_version, job_type, status, requested_by_admin)
+          VALUES ($1, $2, 'analysis', 'queued', $3)
+          ON CONFLICT (project_id, spec_version, job_type) DO NOTHING
+          RETURNING id, status
+        `, [String(context.project.id), platformSpecVersion, actorId]);
+        let analystJob = jobResult.rows[0];
+        if (!analystJob) {
+          const existingJob = await client.query(`
+            SELECT id, status FROM project_ai_jobs
+            WHERE project_id = $1 AND spec_version = $2 AND job_type = 'analysis'
+            FOR UPDATE
+          `, [String(context.project.id), platformSpecVersion]);
+          analystJob = existingJob.rows[0];
+        }
+        if (!analystJob) throw new Error('ANALYST job could not be created or recovered.');
+
+        const approved = await records.transition({
+          context, productKey: PRODUCT_KEY, recordId: String(record.id),
+          fromStatuses: ['spec_submitted'], toStatus: 'spec_approved',
+          result: {
+            ...currentResult,
+            approved: true,
+            approvedBy: actorId,
+            approvedAt: new Date(clock()).toISOString(),
+            platformSpecVersion,
+            analystJobId: String(analystJob.id)
+          },
+          expectedUpdatedAt: current.updated_at,
+          transactionClient: client
+        });
+        await client.query('COMMIT');
+        return approved;
+      } catch (error) {
+        try { await client.query('ROLLBACK'); } catch (_) {}
+        throw error;
+      } finally {
+        client.release();
+      }
     }
 
     throw new Error('Unsupported custom project action.');
