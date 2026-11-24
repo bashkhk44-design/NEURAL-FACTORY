@@ -95,6 +95,7 @@ function createProductEngineService({
     };
   });
   const handlers = createProductEngineWorkflowHandlers({
+    pool,
     records,
     adapters: effectiveAdapters,
     authorizeOwner,
