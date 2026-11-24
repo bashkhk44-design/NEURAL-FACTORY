@@ -1,0 +1,120 @@
+'use strict';
+
+const { createProductEngineRecords } = require('./product-engine-records');
+const { createProductEngineWorkflowHandlers } = require('./product-engine-workflow-handlers');
+const { createProductEngineRuntime, assertSafePayload } = require('./product-engine-runtime');
+const { listProductEngines } = require('./product-engine-registry');
+const { inspectProductEngineDependencies } = require('./product-engine-adapter-contracts');
+
+const PRIVILEGED_ACTIONS = Object.freeze({
+  approve_specification: 'custom',
+  staff_reply: 'support'
+});
+
+function createProductEngineService({
+  pool,
+  adapters = {},
+  authorizeOwner = null,
+  authorizeStaff = null,
+  clock = () => Date.now(),
+  engines
+} = {}) {
+  if (!pool || typeof pool.query !== 'function' ||
+      typeof pool.connect !== 'function') {
+    throw new TypeError('A PostgreSQL pool with query/connect is required.');
+  }
+
+  const definitions = engines || listProductEngines();
+  if (!Array.isArray(definitions)) {
+    throw new TypeError('Product engine definitions must be an array.');
+  }
+
+  const records = createProductEngineRecords({ pool });
+  const engineDefinitions = definitions.map(engine => ({
+    ...engine,
+    adapterReadiness: inspectProductEngineDependencies({
+      productKey: engine?.productKey,
+      adapters,
+      records,
+      authorizeOwner,
+      authorizeStaff
+    })
+  }));
+  const handlers = createProductEngineWorkflowHandlers({
+    records,
+    adapters,
+    authorizeOwner,
+    authorizeStaff,
+    clock
+  });
+  const runtime = createProductEngineRuntime({
+    pool,
+    handlers,
+    engines: engineDefinitions
+  });
+
+  async function dispatchPrivileged({ context, productKey, action, payload = {} } = {}) {
+    const expectedProduct = PRIVILEGED_ACTIONS[action];
+    if (!expectedProduct || productKey !== expectedProduct) {
+      throw new Error('Privileged product-engine action is not allowed.');
+    }
+    const projectId = String(context?.project?.id || '');
+    const clientId = String(context?.tenant?.clientId || '');
+    const tenantTelegramUserId = String(context?.tenant?.telegramUserId || '');
+    const actorTelegramUserId = String(context?.actor?.telegramUserId || '');
+    if (!/^\d+$/.test(projectId) || !/^\d+$/.test(clientId) ||
+        !/^\d+$/.test(tenantTelegramUserId) || !/^\d+$/.test(actorTelegramUserId)) {
+      throw new TypeError('Verified privileged project, tenant, and actor context is required.');
+    }
+
+    // Re-check the tenant/project tuple at the service boundary. The Telegram
+    // adapter resolves it first, but this prevents callers from forging context.
+    const ownership = await pool.query(`
+      SELECT p.id AS project_id, p.client_id, c.telegram_user_id
+      FROM client_projects p
+      JOIN clients c ON c.id = p.client_id
+      WHERE p.id = $1 AND p.client_id = $2 AND c.telegram_user_id = $3
+      LIMIT 1
+    `, [projectId, clientId, tenantTelegramUserId]);
+    if (ownership.rowCount !== 1 || !Array.isArray(ownership.rows) ||
+        ownership.rows.length !== 1 ||
+        String(ownership.rows[0].project_id || '') !== projectId ||
+        String(ownership.rows[0].client_id || '') !== clientId ||
+        String(ownership.rows[0].telegram_user_id || '') !== tenantTelegramUserId) {
+      throw new Error('Privileged project tenant context could not be verified.');
+    }
+
+    const engine = engineDefinitions.find(item => item?.productKey === productKey);
+    if (!engine || !Array.isArray(engine.privilegedActions) ||
+        !engine.privilegedActions.includes(action)) {
+      throw new Error('Privileged action is not declared by this product engine.');
+    }
+    if (!engine.adapterReadiness?.ready) {
+      throw new Error('Privileged product engine dependencies are not ready.');
+    }
+
+    const handler = handlers[productKey];
+    if (typeof handler !== 'function') throw new Error('Privileged workflow handler is unavailable.');
+    const cleanContext = Object.freeze({
+      tenant: Object.freeze({ clientId, telegramUserId: tenantTelegramUserId }),
+      actor: Object.freeze({ telegramUserId: actorTelegramUserId }),
+      project: Object.freeze({ id: projectId }),
+      botId: context.botId == null ? null : String(context.botId)
+    });
+    return handler(Object.freeze({
+      action,
+      payload: assertSafePayload(payload),
+      context: cleanContext
+    }));
+  }
+
+  return Object.freeze({
+    dispatch: runtime.dispatch,
+    dispatchPrivileged,
+    records,
+    productKeys: Object.freeze(Object.keys(handlers)),
+    engineReadiness: Object.freeze(engineDefinitions.map(engine => engine.adapterReadiness))
+  });
+}
+
+module.exports = { PRIVILEGED_ACTIONS, createProductEngineService };
