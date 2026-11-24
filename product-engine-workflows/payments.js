@@ -132,8 +132,14 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
             ...(storeOrderId ? { storeOrderId } : {}) });
         return { created: true, payment: result };
       } catch (error) {
-        try { await transition(context, created.record, ['creating','provider_request_pending'], 'creation_reconciliation_required',
-          { creationReconciliationRequired: true }); } catch (_) {}
+        const latest = await getPayment(context, created.record.id).catch(() => null);
+        if (latest && ['succeeded', 'failed'].includes(latest.status)) {
+          return { created: true, payment: latest };
+        }
+        try {
+          await transition(context, created.record, ['creating','provider_request_pending'],
+            'creation_reconciliation_required', { creationReconciliationRequired: true });
+        } catch (_) {}
         throw error;
       }
     }
