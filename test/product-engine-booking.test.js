@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const {createBookingWorkflow}=require('../product-engine-workflows/booking');
 const context={tenant:{clientId:'9',telegramUserId:'7001'},project:{id:'41'}};
 const slot={slotId:'slot-2027-01',startsAt:'2027-01-01T10:00:00Z',endsAt:'2027-01-01T10:30:00Z',currency:'TRY',amountMinor:25000};
-function fixture(booking={}) {
+function fixture(booking={},clock=()=>Date.now()) {
  const rows=new Map();let id=1;
  const records={
   async findByIdempotencyKey(x){const r=[...rows.values()].find(v=>v.idempotency_key===x.idempotencyKey);if(r&&JSON.stringify(r.payload)!==JSON.stringify(x.payload))throw Error('Idempotency key was already used for a different request.');return r||null;},
@@ -12,7 +12,7 @@ function fixture(booking={}) {
   async get({recordId}){return rows.get(String(recordId))||null;},
   async transition(x){const r=rows.get(String(x.recordId));if(!r||!x.fromStatuses.includes(r.status))throw Error('Invalid state transition.');r.status=x.toStatus;r.result=x.result;return r;}
  };
- return{workflow:createBookingWorkflow({records,booking}),rows};
+ return{workflow:createBookingWorkflow({records,booking,clock}),rows};
 }
 async function request(workflow,key='booking-order-01'){return workflow.handle({action:'request_reservation',context,payload:{serviceId:'consultation',slotId:slot.slotId,customerNote:'',idempotencyKey:key}});}
 test('booking fails closed without approved provider',async()=>{const{workflow}=fixture();await assert.rejects(workflow.handle({action:'search_availability',context,payload:{serviceId:'x',from:'2027-01-01T00:00:00Z',to:'2027-01-02T00:00:00Z'}}),/approved booking/);});
@@ -31,7 +31,7 @@ test('booking hold expiry uses the injected workflow clock', async () => {
     expiresAt: new Date(now + 60_000).toISOString()
   };
   const { workflow } = fixture({
-    searchAvailability: async () => [slot()],
+    searchAvailability: async () => [slot],
     reserveSlot: async () => hold,
     confirmHold: async () => ({ status: 'confirmed', bookingReference: 'booking-fixed' }),
     getReservationStatus: async () => ({ status: 'held' }),
