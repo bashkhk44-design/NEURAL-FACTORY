@@ -23,7 +23,7 @@ const runtimeDependencies = options.dependencies || (() => {
 
 const {
   Bot, Keyboard, InlineKeyboard, isPrivateAdmin,
-  pool, verifyDatabaseSchema, insertTelegramBot, acquireTelegramRuntimeLock,
+  pool, verifyDatabaseSchema, insertTelegramBot, assignTelegramBotToProject, acquireTelegramRuntimeLock,
   isTelegramRuntimeLockHeld, releaseTelegramRuntimeLock, setRuntimeLockFailureHandler,
   startBotRuntime, stopBotRuntime, startBotById, stopBotById,
   getRunningBotCount, getBotRuntimeStatus,
@@ -171,7 +171,7 @@ function menu() {
 
 async function getBots() {
   const result = await pool.query(
-    'SELECT id, name, username, active FROM telegram_bots ORDER BY id DESC'
+    'SELECT id, name, username, active, client_id, project_id, update_transport FROM telegram_bots ORDER BY id DESC'
   );
   return result.rows;
 }
@@ -255,9 +255,12 @@ async function showBots(ctx, requestedPage = 0) {
       (b.username ? ' (@' + b.username + ')' : '') +
       '\n' + (statusLabels[runtimeStatus] || runtimeStatus) +
       (CUSTOMER_BOT_WORKER_MODE && external?.worker_id ? ' | العامل: ' + external.worker_id.slice(0, 8) : '') +
-      ' | ' + (b.active ? 'مفعّل' : 'معطّل')
+      ' | ' + (b.active ? 'مفعّل' : 'معطّل') +
+      ' | المشروع: ' + (b.project_id ? '#' + b.project_id : 'غير مربوط')
     );
-    if (b.active) {
+    if (!b.project_id || !b.client_id) {
+      keyboard.text('🔗 ربط بمشروع', 'bot:assign:' + b.id).row();
+    } else if (b.active) {
       keyboard.text('⏹ #' + b.id, 'bot:stop:' + b.id)
         .text('🔄', 'bot:restart:' + b.id).row();
     } else {
@@ -1144,11 +1147,61 @@ bot.on('message:text', async (ctx) => {
           });
           const me = await candidate.api.getMe();
 
-          const saved = await insertTelegramBot({
+          const eligibleProjects = await pool.query(`
+            SELECT p.id, p.name, p.business_type
+            FROM client_projects p
+            WHERE p.status = 'spec_approved'
+              AND EXISTS (
+                SELECT 1 FROM project_specs s
+                WHERE s.project_id = p.id AND s.status = 'approved'
+              )
+              AND EXISTS (
+                SELECT 1
+                FROM project_specs s
+                JOIN project_release_candidates r
+                  ON r.project_id = s.project_id
+                 AND r.spec_version = s.version
+                 AND r.status = 'approved'
+                JOIN project_deployment_authorizations a
+                  ON a.release_id = r.id AND a.status = 'authorized'
+                WHERE s.project_id = p.id
+                  AND s.status = 'approved'
+                  AND s.version = (
+                    SELECT MAX(latest.version)
+                    FROM project_specs latest
+                    WHERE latest.project_id = p.id AND latest.status = 'approved'
+                  )
+              )
+            ORDER BY p.updated_at DESC, p.id DESC
+            LIMIT 50
+          `);
+
+          if (!eligibleProjects.rowCount) {
+            pendingAdds.delete(userId);
+            return ctx.reply(
+              'تم التحقق من Token، لكن لا يوجد مشروع مستوفٍ لشروط التسجيل والتشغيل حالياً. يجب اعتماد المواصفات والإصدار وإصدار تصريح التشغيل أولاً.',
+              { reply_markup: menu() }
+            );
+          }
+
+          pendingAdds.set(userId, {
+            step: 'project',
             name: pending.name,
             username: me.username || null,
             token: newToken
           });
+
+          const projectKeyboard = new InlineKeyboard();
+          for (const project of eligibleProjects.rows) {
+            projectKeyboard
+              .text((project.name || 'مشروع') + ' #' + project.id, 'bot:add-project:' + project.id)
+              .row();
+          }
+
+          return ctx.reply(
+            'تم التحقق من Token بنجاح. اختر المشروع المعتمد الذي سيتبع له هذا البوت. لن يتم حفظ البوت أو تشغيله قبل ربطه بالمشروع.',
+            { reply_markup: projectKeyboard }
+          );
 
           let runtimeMessage = '⚠️ تم تسجيله، لكن لم يبدأ التشغيل؛ راجع السعة أو سجل الأخطاء.';
           try {
@@ -1227,6 +1280,104 @@ bot.on('message:text', async (ctx) => {
   return ctx.reply('اختر أحد أزرار القائمة.', {
     reply_markup: menu()
   });
+});
+
+bot.callbackQuery(/^bot:add-project:(\\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const userId = ctx.from.id;
+  const pending = pendingAdds.get(userId);
+  if (!pending || pending.step !== 'project' || !pending.token) {
+    await ctx.answerCallbackQuery({ text: 'انتهت جلسة الإضافة. ابدأ من جديد.' });
+    return ctx.reply('انتهت جلسة إضافة البوت. أعد العملية من قائمة الإدارة.', { reply_markup: menu() });
+  }
+  const projectId = Number(ctx.match[1]);
+  await ctx.answerCallbackQuery({ text: 'جارٍ ربط البوت بالمشروع...' });
+  try {
+    const saved = await insertTelegramBot({
+      name: pending.name, username: pending.username, token: pending.token, projectId
+    });
+    pendingAdds.delete(userId);
+    let runtimeMessage = 'تم التسجيل والربط، لكن التشغيل تعذر؛ راجع حالة الإصدار والسعة.';
+    try {
+      const state = await startBotById(saved.id);
+      runtimeMessage = state.status === 'running' ? 'يعمل الآن' : 'حالة التشغيل: ' + state.status;
+    } catch (runtimeError) {
+      console.error('NEW CUSTOMER BOT START ERROR:', saved.id, runtimeError.message);
+    }
+    return ctx.reply(
+      'تم تسجيل البوت وربطه بالمشروع المعتمد.\\n' +
+      'الاسم: ' + saved.name + '\\n' +
+      'الحساب: @' + (saved.username || pending.username || 'غير معروف') + '\\n' +
+      'المشروع: #' + saved.project_id + '\\n' +
+      'رقم البوت: ' + saved.id + '\\n' +
+      'حالة التشغيل: ' + runtimeMessage + '\\n' +
+      'تم حفظ Token بصورة مشفرة.',
+      { reply_markup: menu() }
+    );
+  } catch (error) {
+    pendingAdds.delete(userId);
+    console.error('BOT PROJECT ASSIGNMENT ERROR:', error.code || '', error.message);
+    if (error.code === '23505') return ctx.reply('هذا البوت مسجل مسبقاً.', { reply_markup: menu() });
+    return ctx.reply('تعذر تسجيل البوت. قد يكون المشروع فقد اعتماده أو تصريح تشغيله. لم يتم تجاوز شروط الملكية والاعتماد.', { reply_markup: menu() });
+  }
+});
+
+bot.callbackQuery(/^bot:assign:(\\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const botId = Number(ctx.match[1]);
+  await ctx.answerCallbackQuery({ text: 'جارٍ تحميل المشاريع المعتمدة...' });
+  const projects = await pool.query(`
+    SELECT p.id, p.name
+    FROM client_projects p
+    WHERE p.status = 'spec_approved'
+      AND EXISTS (
+        SELECT 1 FROM project_specs s
+        WHERE s.project_id = p.id AND s.status = 'approved'
+          AND s.version = (
+            SELECT MAX(latest.version) FROM project_specs latest
+            WHERE latest.project_id = p.id AND latest.status = 'approved'
+          )
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM project_specs s
+        JOIN project_release_candidates r
+          ON r.project_id = p.id AND r.spec_version = s.version AND r.status = 'approved'
+        JOIN project_deployment_authorizations a
+          ON a.release_id = r.id AND a.status = 'authorized'
+        WHERE s.project_id = p.id AND s.status = 'approved'
+          AND s.version = (
+            SELECT MAX(latest.version) FROM project_specs latest
+            WHERE latest.project_id = p.id AND latest.status = 'approved'
+          )
+      )
+    ORDER BY p.updated_at DESC, p.id DESC
+    LIMIT 50
+  `);
+  if (!projects.rowCount) return ctx.reply('لا توجد مشاريع مستوفية لشروط ربط البوت حالياً.');
+  const keyboard = new InlineKeyboard();
+  for (const project of projects.rows) {
+    keyboard.text((project.name || 'مشروع') + ' #' + project.id,
+      'bot:assign-project:' + botId + ':' + project.id).row();
+  }
+  return ctx.reply('اختر المشروع المعتمد لربط البوت #' + botId + '. لا يمكن نقل بوت مرتبط مسبقاً إلى مشروع آخر.',
+    { reply_markup: keyboard });
+});
+
+bot.callbackQuery(/^bot:assign-project:(\\d+):(\\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  await ctx.answerCallbackQuery({ text: 'جارٍ التحقق من الملكية والاعتماد...' });
+  try {
+    const assigned = await assignTelegramBotToProject({
+      botId: Number(ctx.match[1]), projectId: Number(ctx.match[2])
+    });
+    return ctx.reply('تم ربط البوت #' + assigned.id + ' بالمشروع #' + assigned.project_id +
+      '. التشغيل لن يبدأ إلا بعد امتلاك العامل للـ lease والتحقق من التفويض.', { reply_markup: menu() });
+  } catch (error) {
+    console.error('BOT PROJECT ASSIGNMENT ERROR:', error.message);
+    return ctx.reply('تعذر ربط البوت: ' + String(error.message || error).slice(0, 400),
+      { reply_markup: menu() });
+  }
 });
 
 bot.catch((err) => {
