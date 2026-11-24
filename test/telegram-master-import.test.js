@@ -23,10 +23,11 @@ test('injected master webhook runtime handles updates without starting polling o
   let startCalls = 0;
   let initCalls = 0;
   let registeredHandlers = 0;
+  const registeredCommands = [];
 
   const fakeBot = {
     async init() { initCalls += 1; },
-    command() { registeredHandlers += 1; return this; },
+    command(name) { registeredCommands.push(name); registeredHandlers += 1; return this; },
     callbackQuery() { registeredHandlers += 1; return this; },
     on() { registeredHandlers += 1; return this; },
     catch() { return this; },
@@ -76,7 +77,13 @@ test('injected master webhook runtime handles updates without starting polling o
     formatDeploymentReadinessReview: noop,
     enqueueDeploymentPreflight: noop,
     getLatestDeploymentPreflightJob: noop,
-    formatDeploymentPreflightJob: noop
+    formatDeploymentPreflightJob: noop,
+    createProductEngineService: () => ({ topupsCatalog: {}, manualPaymentCatalog: {} }),
+    createProductEngineTelegramAuthorizers: () => ({
+      authorizeOwner: async () => true,
+      authorizeStaff: async () => false
+    }),
+    createProductEngineManualOperationsTelegram: require('../product-engine-manual-operations-telegram').createProductEngineManualOperationsTelegram
   };
 
   const runtime = createMasterRuntime({
@@ -94,6 +101,9 @@ test('injected master webhook runtime handles updates without starting polling o
   assert.equal(initCalls, 1, 'master bot must initialize before webhook updates');
 
   assert.ok(registeredHandlers > 0, 'master handlers should be registered');
+  for (const name of ['manual-operations', 'topup-complete', 'topup-fail', 'topup-refund-complete', 'payment-complete', 'payment-fail']) {
+    assert.ok(registeredCommands.includes(name), 'master bot should register /' + name);
+  }
   assert.equal(startCalls, 0, 'creating a webhook runtime must not start polling');
   assert.equal(await webhook.handleUpdate({ update_id: 456, message: { text: '/start' } }), 'master-handled');
   assert.equal(handled.length, 1);
