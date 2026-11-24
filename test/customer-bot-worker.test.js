@@ -260,10 +260,10 @@ test('Store contextual payment resolver returns only a tenant-owned payable orde
     serverContext: { orderId: '77' }
   });
   assert.deepEqual(values, { orderId: '77' });
-  assert.deepEqual(calls[0].params, ['77', '8', '9', '10', '17']);
+  assert.deepEqual(calls[0].params, ['77', '8', '9', '10', '17', ['awaiting_payment']]);
   assert.match(calls[0].sql, /r\.record_type = 'store_order'/);
   assert.match(calls[0].sql, /r\.status = 'awaiting_payment'/);
-  assert.match(calls[0].sql, /c\.telegram_user_id = \$4/);
+  assert.match(calls[0].sql, /r\.payload->>'customerTelegramUserId' = \$4/);
   assert.match(calls[0].sql, /b\.active = TRUE/);
 });
 
@@ -303,7 +303,47 @@ test('Store contextual payment resolver fails closed for cross-tenant, inactive,
     scope: { botId: '17', projectId: '8', clientId: '9', telegramUserId: '10' },
     schema: { productKey: 'store', action: 'create_payment', fields: [{ name: 'orderId', source: 'server' }] },
     serverContext: { orderId: '77' }
-  }), /not payable or does not belong/);
+  }), /unavailable, not in the required state, or belongs to another Telegram customer/);
+});
+
+test('Store contextual checkout resolver accepts only the shopper-owned quoted order', async () => {
+  const { createConversationServerValueResolver } = require('../customer-bot-worker');
+  const calls = [];
+  const resolver = createConversationServerValueResolver({
+    pool: { async query(sql, params) {
+      calls.push({ sql, params });
+      return { rowCount: 1, rows: [{ id: '77' }] };
+    } }
+  });
+  const values = await resolver({
+    scope: { botId: '17', projectId: '8', clientId: '9', telegramUserId: '10' },
+    schema: {
+      productKey: 'store', action: 'confirm_checkout',
+      fields: [{ name: 'orderId', source: 'server', type: 'reference', required: true }]
+    },
+    serverContext: { orderId: '77' }
+  });
+  assert.deepEqual(values, { orderId: '77' });
+  assert.deepEqual(calls[0].params, ['77', '8', '9', '10', '17', ['quoted']]);
+  assert.match(calls[0].sql, /r\.payload->>'customerTelegramUserId' = \$4/);
+  assert.match(calls[0].sql, /b\.active = TRUE/);
+});
+
+test('Store contextual order resolver rejects a different shopper even inside the same store', async () => {
+  const { createConversationServerValueResolver } = require('../customer-bot-worker');
+  let params;
+  const resolver = createConversationServerValueResolver({
+    pool: { async query(sql, values) { params = values; return { rowCount: 0, rows: [] }; } }
+  });
+  await assert.rejects(resolver({
+    scope: { botId: '17', projectId: '8', clientId: '9', telegramUserId: '999' },
+    schema: {
+      productKey: 'store', action: 'create_payment',
+      fields: [{ name: 'orderId', source: 'server', required: true }]
+    },
+    serverContext: { orderId: '77' }
+  }), /belongs to another Telegram customer/);
+  assert.equal(params[3], '999');
 });
 
 test('Store contextual payment resolver rejects malformed IDs and unsupported required references', async () => {
