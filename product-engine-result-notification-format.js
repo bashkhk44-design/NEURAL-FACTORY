@@ -93,7 +93,7 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
 
   if (event?.productKey === 'store' && event.action === 'request_checkout_quote' &&
       result?.order?.status === 'quoted' &&
-      /^\\d{1,20}$/.test(String(result.order.id || ''))) {
+      /^\d{1,20}$/.test(String(result.order.id || ''))) {
     outcome = 'needs_customer_action';
     message = 'تم إعداد عرض السعر. رقم الطلب: ' + String(result.order.id) +
       '. لمتابعة الشراء أرسل /confirm ' + String(result.order.id) + '.';
