@@ -19,7 +19,7 @@ function fixture({provider={},resolver,failTransitionMany=false}={}) {
    return selected.map(({record})=>record);
   }
  };
- return{workflow:createPaymentsWorkflow({records,provider,resolveWebhookContext:resolver}),rows,batchCalls};
+ return{workflow:createPaymentsWorkflow({records,provider,resolveWebhookContext:resolver}),rows,batchCalls,records};
 }
 const createPayload={amountMinor:12500,currency:'TRY',description:'Order #42',idempotencyKey:'payment-create-0001'};
 test('payment creation fails closed without provider',async()=>{const{workflow}=fixture();await assert.rejects(workflow.handle({action:'create_payment',context,payload:createPayload}),/approved payment provider/);});
@@ -31,3 +31,109 @@ test('verified webhook atomically settles payment and applies event before dedup
 test('rejects mismatched settlement amount and currency',async()=>{const event={verified:true,eventId:'evt_00000043',type:'payment.succeeded',providerReference:'provider-42',amountMinor:999,currency:'TRY'};const{workflow}=fixture({provider:{createPayment:async()=>({status:'pending',providerReference:'provider-42'}),getPaymentStatus:async()=>({status:'pending'}),verifyWebhook:async()=>event},resolver:async()=>({context,paymentId:'1'})});await workflow.handle({action:'create_payment',context,payload:createPayload});await assert.rejects(workflow.handle({action:'process_webhook',payload:{rawBody:'signed',headers:{}}}),/does not match/);});
 
 test('payment webhook leaves payment pending when atomic settlement fails',async()=>{const event={verified:true,eventId:'evt_00000044',type:'payment.succeeded',providerReference:'provider-42',amountMinor:12500,currency:'TRY'};const{workflow,rows,batchCalls}=fixture({failTransitionMany:true,provider:{createPayment:async()=>({status:'pending',providerReference:'provider-42'}),getPaymentStatus:async()=>({status:'pending'}),verifyWebhook:async()=>event},resolver:async()=>({context,paymentId:'1'})});await workflow.handle({action:'create_payment',context,payload:createPayload});await assert.rejects(workflow.handle({action:'process_webhook',payload:{rawBody:'signed',headers:{}}}),/atomic settlement transaction failed/);assert.equal(rows.get('1').status,'pending');assert.equal([...rows.values()].find(r=>r.record_type==='payment_event').status,'received');assert.equal(batchCalls.length,1);});
+
+async function createAwaitingStoreOrder(records, overrides = {}) {
+ const result = await records.create({
+  context, productKey: 'store', recordType: 'store_order', status: 'awaiting_payment',
+  idempotencyKey: 'store-order-0001',
+  payload: { items: [{ productId: 'sku-1', quantity: 1 }] },
+  result: { quote: { amountMinor: 12500, currency: 'TRY' }, reservationReference: 'stock-res-1' },
+  ...overrides
+ });
+ return result.record;
+}
+
+test('linked payment derives authority from exact tenant-owned store quote and locks one payment attempt',async()=>{
+ let providerCalls=0;
+ const{workflow,records,rows,batchCalls}=fixture({provider:{
+  createPayment:async()=>{providerCalls++;return{status:'pending',providerReference:'store-provider-1'};},
+  getPaymentStatus:async()=>({status:'pending'})
+ }});
+ const order=await createAwaitingStoreOrder(records);
+ const payload={...createPayload,storeOrderId:String(order.id)};
+ const first=await workflow.handle({action:'create_payment',context,payload});
+ const replay=await workflow.handle({action:'create_payment',context,payload});
+ assert.equal(first.payment.status,'pending');
+ assert.equal(first.payment.payload.storeOrderId,String(order.id));
+ assert.equal(replay.created,false);
+ assert.equal(providerCalls,1);
+ assert.equal(rows.get(String(order.id)).status,'payment_pending');
+ assert.equal(rows.get(String(order.id)).result.paymentId,String(first.payment.id));
+ assert.equal(batchCalls.length,1);
+});
+
+test('linked payment rejects mismatched amount or currency before contacting provider',async()=>{
+ let providerCalls=0;
+ const{workflow,records,rows}=fixture({provider:{
+  createPayment:async()=>{providerCalls++;return{status:'pending',providerReference:'should-not-run'};},
+  getPaymentStatus:async()=>({status:'pending'})
+ }});
+ const order=await createAwaitingStoreOrder(records);
+ await assert.rejects(workflow.handle({action:'create_payment',context,payload:{
+  ...createPayload,amountMinor:12000,storeOrderId:String(order.id)
+ }}),/does not match the payment request/);
+ assert.equal(providerCalls,0);
+ assert.equal(rows.get(String(order.id)).status,'awaiting_payment');
+ assert.equal(rows.size,1);
+});
+
+test('verified store payment webhook atomically marks payment, order and event settled',async()=>{
+ const event={verified:true,eventId:'evt_store_paid_01',type:'payment.succeeded',providerReference:'store-provider-1',amountMinor:12500,currency:'TRY'};
+ const{workflow,records,rows,batchCalls}=fixture({provider:{
+  createPayment:async()=>({status:'pending',providerReference:'store-provider-1'}),
+  getPaymentStatus:async()=>({status:'pending'}),
+  verifyWebhook:async()=>event
+ },resolver:async()=>({context,paymentId:'2'})});
+ const order=await createAwaitingStoreOrder(records);
+ const made=await workflow.handle({action:'create_payment',context,payload:{...createPayload,storeOrderId:String(order.id)}});
+ const result=await workflow.handle({action:'process_webhook',payload:{rawBody:'signed',headers:{}}});
+ assert.equal(result.payment.status,'succeeded');
+ assert.equal(rows.get(String(order.id)).status,'paid');
+ assert.equal(rows.get(String(order.id)).result.paymentId,String(made.payment.id));
+ assert.equal([...rows.values()].find(r=>r.record_type==='payment_event').status,'applied');
+ assert.equal(batchCalls.length,2);
+ assert.deepEqual(batchCalls[1].transitions.map(t=>[t.productKey,t.toStatus]).sort(),[
+  ['payments','applied'],['payments','succeeded'],['store','paid']
+ ]);
+});
+
+test('verified failed payment leaves order unpaid and cancellable',async()=>{
+ const event={verified:true,eventId:'evt_store_failed_01',type:'payment.failed',providerReference:'store-provider-1',amountMinor:12500,currency:'TRY'};
+ const{workflow,records,rows}=fixture({provider:{
+  createPayment:async()=>({status:'pending',providerReference:'store-provider-1'}),
+  getPaymentStatus:async()=>({status:'pending'}),
+  verifyWebhook:async()=>event
+ },resolver:async()=>({context,paymentId:'2'})});
+ const order=await createAwaitingStoreOrder(records);
+ await workflow.handle({action:'create_payment',context,payload:{...createPayload,storeOrderId:String(order.id)}});
+ const result=await workflow.handle({action:'process_webhook',payload:{rawBody:'signed',headers:{}}});
+ assert.equal(result.payment.status,'failed');
+ assert.equal(rows.get(String(order.id)).status,'payment_failed');
+});
+
+test('payment reconciliation settles the linked store order in the same transaction',async()=>{
+ const{workflow,records,rows,batchCalls}=fixture({provider:{
+  createPayment:async()=>({status:'pending',providerReference:'store-provider-1'}),
+  getPaymentStatus:async()=>({status:'succeeded',providerReference:'store-provider-1'})
+ }});
+ const order=await createAwaitingStoreOrder(records);
+ const made=await workflow.handle({action:'create_payment',context,payload:{...createPayload,storeOrderId:String(order.id)}});
+ const reconciled=await workflow.handle({action:'reconcile_payment',context,payload:{paymentId:made.payment.id}});
+ assert.equal(reconciled.status,'succeeded');
+ assert.equal(rows.get(String(order.id)).status,'paid');
+ assert.equal(batchCalls.length,2);
+ assert.deepEqual(batchCalls[1].transitions.map(t=>[t.productKey,t.toStatus]).sort(),[
+  ['payments','succeeded'],['store','paid']
+ ]);
+});
+
+test('linked payment cannot use a store order from another project or tenant',async()=>{
+ const{workflow}=fixture({provider:{
+  createPayment:async()=>({status:'pending',providerReference:'never'}),
+  getPaymentStatus:async()=>({status:'pending'})
+ }});
+ const foreignContext={tenant:{clientId:'10',telegramUserId:'8001'},project:{id:'42'}};
+ await assert.rejects(workflow.handle({action:'create_payment',context:foreignContext,payload:{
+  ...createPayload,storeOrderId:'999'
+ }}),/Linked store order was not found/);
+});
