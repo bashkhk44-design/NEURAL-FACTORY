@@ -12,6 +12,8 @@ test('native booking catalog enforces tenant ownership, idempotency, single-slot
   const telegramUserId = String(720000000000 + Math.floor(Math.random() * 70000000000));
   let clientId;
   let projectId;
+  let otherClientId;
+  let otherProjectId;
   let now = Date.now();
   try {
     pool.options.ssl = false;
@@ -31,10 +33,22 @@ test('native booking catalog enforces tenant ownership, idempotency, single-slot
       actor: { telegramUserId },
       project: { id: String(projectId) }
     };
+    const otherTelegramUserId = String(Number(telegramUserId) + 1);
+    const otherClient = await pool.query(
+      'INSERT INTO clients (telegram_user_id, first_name) VALUES ($1, $2) RETURNING id',
+      [otherTelegramUserId, 'Other booking tenant']
+    );
+    otherClientId = otherClient.rows[0].id;
+    const otherProject = await pool.query(
+      `INSERT INTO client_projects (client_id, name, business_type, status)
+       VALUES ($1, $2, 'booking', 'spec_approved') RETURNING id`,
+      [otherClientId, 'Other booking project ' + suffix]
+    );
+    otherProjectId = otherProject.rows[0].id;
     const otherContext = {
-      tenant: { clientId: String(clientId), telegramUserId: String(Number(telegramUserId) + 1) },
-      actor: { telegramUserId: String(Number(telegramUserId) + 1) },
-      project: { id: String(projectId) }
+      tenant: { clientId: String(otherClientId), telegramUserId: otherTelegramUserId },
+      actor: { telegramUserId: otherTelegramUserId },
+      project: { id: String(otherProjectId) }
     };
     const catalog = createBookingCatalog({
       pool,
@@ -131,6 +145,8 @@ test('native booking catalog enforces tenant ownership, idempotency, single-slot
     }), /reused for a different slot/);
   } finally {
     if (projectId) await pool.query('DELETE FROM client_projects WHERE id = $1', [projectId]);
+    if (otherProjectId) await pool.query('DELETE FROM client_projects WHERE id = $1', [otherProjectId]);
     if (clientId) await pool.query('DELETE FROM clients WHERE id = $1', [clientId]);
+    if (otherClientId) await pool.query('DELETE FROM clients WHERE id = $1', [otherClientId]);
   }
 });
