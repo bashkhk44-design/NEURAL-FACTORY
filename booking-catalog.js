@@ -107,6 +107,11 @@ function createBookingCatalog({ pool, authorizeOwner = null, clock = () => Date.
         FOR UPDATE
       `, [tenant.projectId, tenant.clientId, slotCode]);
       if (existingSlot.rowCount === 1) {
+        await client.query(`
+          UPDATE booking_reservations SET status = 'expired', updated_at = NOW()
+          WHERE slot_id = $1 AND project_id = $2 AND client_id = $3
+            AND status = 'held' AND hold_expires_at <= $4
+        `, [existingSlot.rows[0].id, tenant.projectId, tenant.clientId, new Date(clock()).toISOString()]);
         const activeReservation = await client.query(`
           SELECT id FROM booking_reservations
           WHERE slot_id = $1 AND project_id = $2 AND client_id = $3
@@ -359,7 +364,7 @@ function createBookingCatalog({ pool, authorizeOwner = null, clock = () => Date.
       }
       const row = result.rows[0];
       if (row.status === 'held' && Date.parse(row.hold_expires_at) <= clock()) {
-        await client.query(`UPDATE booking_reservations SET status = 'expired', updated_at = NOW() WHERE id = $1`, [row.id]);
+        await client.query(`UPDATE booking_reservations SET status = 'expired', updated_at = NOW() WHERE id = $1 AND project_id = $2 AND client_id = $3`, [row.id, tenant.projectId, tenant.clientId]);
         await client.query('COMMIT');
         return { status: 'rejected' };
       }
