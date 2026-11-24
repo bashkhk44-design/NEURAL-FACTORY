@@ -173,6 +173,7 @@ function createTopupsCatalog({
       if (record.rowCount !== 1 || record.rows[0].status !== 'submitting') {
         throw new Error('Top-up order is not in the required submission state.');
       }
+      // Bind submission to the complete immutable quote request, not only its price.
       const requestPayload = {
         offerId: String(record.rows[0].payload?.offerId || ''),
         accountId: String(record.rows[0].payload?.accountId || ''),
