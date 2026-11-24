@@ -171,7 +171,7 @@ function createProjectStaffRepository({ pool, authorizeOwner, clock = () => Date
   async function authorizeActor({ projectId, telegramUserId, permission = 'support.reply' } = {}) {
     const project = String(projectId || '');
     const actorId = String(telegramUserId || '');
-    if (!/^\\d+$/.test(project) || !/^\\d{1,20}$/.test(actorId) ||
+    if (!/^\d+$/.test(project) || !/^\d{1,20}$/.test(actorId) ||
         BigInt(actorId) <= 0n || !STAFF_PERMISSIONS.includes(permission)) return false;
     const result = await pool.query(`
       SELECT 1 FROM project_staff
