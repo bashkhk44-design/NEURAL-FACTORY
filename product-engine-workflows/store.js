@@ -92,6 +92,14 @@ function validateReference(value, label) {
   return value;
 }
 
+function customerTelegramUserId(context) {
+  const value = String(context?.actor?.telegramUserId || '');
+  if (!/^\\d{1,20}$/.test(value)) {
+    throw new TypeError('A verified Telegram customer identity is required for Store orders.');
+  }
+  return value;
+}
+
 function createStoreWorkflow({ records, catalog = null, payments = null, clock = () => Date.now() }) {
   if (typeof clock !== 'function') throw new TypeError('A store workflow clock is required.');
   if (!records || typeof records.create !== 'function' ||
@@ -106,6 +114,9 @@ function createStoreWorkflow({ records, catalog = null, payments = null, clock =
     });
     if (!record || record.record_type !== RECORD_TYPE) {
       throw new Error('Store order was not found in this project.');
+    }
+    if (String(record.payload?.customerTelegramUserId || '') !== customerTelegramUserId(context)) {
+      throw new Error('Store order does not belong to this Telegram customer.');
     }
     return record;
   }
@@ -186,7 +197,10 @@ function createStoreWorkflow({ records, catalog = null, payments = null, clock =
       const items = validateItems(payload.items);
       const idempotencyKey = requireText(String(payload.idempotencyKey || ''), 'Idempotency key', 120);
       if (!IDEMPOTENCY_KEY.test(idempotencyKey)) throw new TypeError('Idempotency key is invalid.');
-      const requestPayload = { items };
+      const requestPayload = {
+        items,
+        customerTelegramUserId: customerTelegramUserId(context)
+      };
       const existing = await records.findByIdempotencyKey({
         context, productKey: PRODUCT_KEY, recordType: RECORD_TYPE,
         idempotencyKey, payload: requestPayload
