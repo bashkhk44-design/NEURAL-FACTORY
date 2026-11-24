@@ -220,7 +220,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
         AND ($3::text = '' OR p.title ILIKE '%' || $3 || '%' OR p.product_code ILIKE '%' || $3 || '%')
       ORDER BY p.title, p.product_code
       LIMIT 50
-    `, [tenant.projectId, tenant.clientId, cleanQuery, tenant.shopperTelegramUserId]);
+    `, [tenant.projectId, tenant.clientId, cleanQuery, tenant.telegramUserId]);
     return result.rows.map(row => ({ ...row, priceMinor: Number(row.priceMinor) }));
   }
   function normalizeCartItems(value) {
@@ -303,7 +303,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
         SET items = $4::jsonb, revision = revision + 1, updated_at = NOW()
         WHERE project_id = $1 AND client_id = $2 AND telegram_user_id = $3
         RETURNING items, revision, updated_at
-      `, [tenant.projectId, tenant.clientId, tenant.telegramUserId, JSON.stringify(items)]);
+      `, [tenant.projectId, tenant.clientId, tenant.shopperTelegramUserId, JSON.stringify(items)]);
       await client.query('COMMIT');
       return {
         items: normalizeCartItems(updated.rows[0].items),
@@ -375,7 +375,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
         WHERE q.project_id = $1 AND q.client_id = $2 AND q.idempotency_key = $3
           AND c.telegram_user_id = $4
         FOR UPDATE OF q
-      `, [tenant.projectId, tenant.clientId, key, tenant.shopperTelegramUserId]);
+      `, [tenant.projectId, tenant.clientId, key, tenant.telegramUserId]);
       if (existing.rowCount) {
         if (existing.rows[0].request_hash !== hash) throw new Error('Store quote idempotency key was reused with different cart contents.');
         await client.query('COMMIT');
@@ -390,7 +390,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
           AND p.product_code = ANY($3::text[])
         ORDER BY p.product_code
         FOR SHARE OF p
-      `, [tenant.projectId, tenant.clientId, codes, tenant.shopperTelegramUserId]);
+      `, [tenant.projectId, tenant.clientId, codes, tenant.telegramUserId]);
       if (products.rowCount !== cleanItems.length) throw new Error('A requested store product is unavailable.');
       const quote = quoteFromRows(cleanItems, products.rows, clock() + QUOTE_TTL_MS);
       const inserted = await client.query(`
@@ -411,7 +411,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
         WHERE q.project_id = $1 AND q.client_id = $2 AND q.idempotency_key = $3
           AND c.telegram_user_id = $4
         FOR UPDATE OF q
-      `, [tenant.projectId, tenant.clientId, key, tenant.shopperTelegramUserId]);
+      `, [tenant.projectId, tenant.clientId, key, tenant.telegramUserId]);
       if (!raced.rowCount || raced.rows[0].request_hash !== hash) {
         throw new Error('Store quote idempotency key was reused with different cart contents.');
       }
@@ -434,7 +434,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       JOIN clients c ON c.id = q.client_id
       WHERE q.project_id = $1 AND q.client_id = $2
         AND c.telegram_user_id = $4 AND q.idempotency_key = $3
-    `, [tenant.projectId, tenant.clientId, key, tenant.shopperTelegramUserId]);
+    `, [tenant.projectId, tenant.clientId, key, tenant.telegramUserId]);
     if (!result.rowCount) return { status: 'not_found' };
     const quote = result.rows[0].quote;
     if (Date.parse(result.rows[0].expires_at) <= clock()) return { status: 'failed' };
@@ -457,7 +457,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
           AND c.telegram_user_id = $4
           AND r.product_key = 'store' AND r.record_type = 'store_order'
         FOR UPDATE OF r
-      `, [order, tenant.projectId, tenant.clientId, tenant.shopperTelegramUserId]);
+      `, [order, tenant.projectId, tenant.clientId, tenant.telegramUserId]);
       if (!orderResult.rowCount || orderResult.rows[0].idempotency_key !== key ||
           requestHash(validateItems(orderResult.rows[0].payload.items)) !== requestHash(cleanItems)) {
         throw new Error('Store order ownership or reservation contents could not be verified.');
@@ -535,7 +535,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
         WHERE s.project_id = $1 AND s.client_id = $2 AND s.order_record_id = $3
           AND c.telegram_user_id = $4
         FOR UPDATE OF s
-      `, [tenant.projectId, tenant.clientId, order, tenant.shopperTelegramUserId]);
+      `, [tenant.projectId, tenant.clientId, order, tenant.telegramUserId]);
       if (!found.rowCount) throw new Error('Store stock reservation was not found in this project.');
       const reservation = found.rows[0];
       if (reservation.status === 'released') {
@@ -581,7 +581,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       JOIN clients c ON c.id = s.client_id
       WHERE s.project_id = $1 AND s.client_id = $2 AND s.order_record_id = $3
         AND s.idempotency_key = $4 AND c.telegram_user_id = $5
-    `, [tenant.projectId, tenant.clientId, String(orderId || ''), key, tenant.shopperTelegramUserId]);
+    `, [tenant.projectId, tenant.clientId, String(orderId || ''), key, tenant.telegramUserId]);
     if (!result.rowCount) return { status: 'not_found' };
     return result.rows[0].status === 'reserved'
       ? { status: 'reserved', reservationReference: result.rows[0].reservation_reference }
@@ -600,7 +600,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       JOIN clients c ON c.id = s.client_id
       WHERE s.project_id = $1 AND s.client_id = $2 AND s.order_record_id = $3
         AND c.telegram_user_id = $4
-    `, [tenant.projectId, tenant.clientId, order, tenant.shopperTelegramUserId]);
+    `, [tenant.projectId, tenant.clientId, order, tenant.telegramUserId]);
     if (!result.rowCount) return { status: 'not_found' };
     if (result.rows[0].status === 'reserved') {
       return { status: 'reserved', reservationReference: result.rows[0].reservation_reference };
