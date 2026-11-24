@@ -93,7 +93,7 @@ test('native media catalog requires owner-attested rights and enforces tenant an
     assert.equal(rows.length, 1);
     assert.equal(rows[0].source.status, 'approved');
     assert.equal(rows[0].source.rightsReference, 'contract-' + suffix);
-    // Exercise the production customer-bot server-reference resolver against
+    // Exercise the production customer-bot server-reference resolver with verified tenant identity against
     // real PostgreSQL rows, including the active bot/project/tenant binding.
     const { createConversationServerValueResolver } = require('../customer-bot-worker');
     const resolveServerValues = createConversationServerValueResolver({ pool });
@@ -131,6 +131,16 @@ test('native media catalog requires owner-attested rights and enforces tenant an
 
     assert.deepEqual(await catalog.searchCatalog({ context, query: 'Authorized', territory: 'SY' }), []);
     assert.deepEqual(await catalog.searchCatalog({ context: otherContext, query: 'Authorized', territory: 'TR' }), []);
+    const mismatchedIdentityContext = {
+      ...context,
+      tenant: { ...context.tenant, telegramUserId: otherTelegramUserId }
+    };
+    assert.deepEqual(await catalog.searchCatalog({
+      context: mismatchedIdentityContext, query: 'Authorized', territory: 'TR'
+    }), []);
+    await assert.rejects(catalog.resolveAuthorizedAsset({
+      context: mismatchedIdentityContext, itemId, sourceId, territory: 'TR'
+    }), /not available under current approved territorial rights/);
 
     const resolved = await catalog.resolveAuthorizedAsset({
       context, itemId, sourceId, territory: 'TR'
@@ -175,6 +185,16 @@ test('native media catalog requires owner-attested rights and enforces tenant an
     assert.equal(replayedAccess.created, false);
     assert.equal(String(replayedAccess.access.id), String(accessResult.access.id));
     assert.equal(replayedAccess.access.status, 'authorized');
+
+    // A replay must not return a previously issued URL after the owner
+    // replaces the currently authorized asset URL.
+    await pool.query(
+      'UPDATE media_assets SET access_url = $1 WHERE project_id = $2 AND item_code = $3',
+      ['https://cdn.example.invalid/media/replaced-' + itemId, projectId, itemId]
+    );
+    await assert.rejects(workflow.handle({
+      action: 'request_access', payload: accessPayload, context
+    }), /no longer matches the current authorized asset/);
 
     await assert.rejects(catalog.createSource({
       context: { ...context, actor: { telegramUserId: '9999' } },

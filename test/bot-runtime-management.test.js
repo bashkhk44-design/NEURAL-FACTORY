@@ -551,3 +551,52 @@ test('stops the bot when heartbeat persistence fails with a database error', asy
   assert.equal(runtime.getBotRuntimeStatus(96), 'stopped');
   await runtime.stopBotRuntime();
 });
+
+
+test('injects the product-engine Telegram runtime into customer bots and supervises both outbox workers', async () => {
+  const records = [{
+    id: 501, project_id: 42, client_id: 9, name: 'Engine bot',
+    username: 'engine_bot', active: true, token_ciphertext: 'x'
+  }];
+  const pool = fixturePool(records);
+  const calls = { conversation: 0, notifications: 0 };
+  const passedOptions = [];
+  const productEngineTelegramRuntime = {
+    createConversationOutboxWorker() {
+      return { async processBatch() { calls.conversation += 1; return { claimed: 0 }; } };
+    },
+    createResultNotificationWorker() {
+      return { async processBatch() { calls.notifications += 1; return { claimed: 0 }; } };
+    }
+  };
+  const runtime = createBotRuntime({
+    pool,
+    decryptToken: () => 'token',
+    productEngineTelegramRuntime,
+    productEngineWorkerPollIntervalMs: 10,
+    productEngineWorkerErrorRetryMs: 10,
+    createCustomerBot(_record, _token, options) {
+      passedOptions.push(options);
+      let finish;
+      return {
+        async start({ onStart }) {
+          onStart({ username: 'engine_bot' });
+          await new Promise(resolve => { finish = resolve; });
+        },
+        async stop() { if (finish) finish(); }
+      };
+    },
+    logger: { log() {}, error() {} },
+    heartbeatIntervalMs: 100000
+  });
+
+  await runtime.startBotById(501);
+  await new Promise(resolve => setTimeout(resolve, 35));
+  assert.equal(passedOptions[0].productEngineTelegramRuntime, productEngineTelegramRuntime);
+  assert.ok(calls.conversation >= 1);
+  assert.ok(calls.notifications >= 1);
+  await runtime.stopBotRuntime();
+  const atStop = { ...calls };
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual(calls, atStop);
+});

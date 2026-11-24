@@ -328,13 +328,17 @@ function createRestaurantCatalog({ pool, records, authorizeOwner = null, clock =
     return { status: 'pending' };
   }
 
-  async function cancelOrder({ context, orderId, idempotencyKey } = {}) {
+  async function cancelOrder({ context, orderId, restaurantReference, idempotencyKey } = {}) {
     const record = await getOrderRecord({ context, orderId });
+    const expectedReference = 'internal-restaurant-' + String(record.id);
+    if (restaurantReference !== expectedReference) {
+      throw new Error('Restaurant cancellation reference does not match the owned order.');
+    }
     if (idempotencyKey !== 'cancel_' + String(record.id) ||
         !['cancelling', 'cancellation_reconciliation_required'].includes(record.status)) {
       throw new Error('Restaurant order is not eligible for internal cancellation.');
     }
-    return { status: 'cancelled', restaurantReference: 'internal-restaurant-' + String(record.id) };
+    return { status: 'cancelled', restaurantReference: expectedReference };
   }
 
   async function updateOrderStatus({ context, orderId, status, reason = '' } = {}) {

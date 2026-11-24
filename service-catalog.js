@@ -163,10 +163,12 @@ function createServiceCatalog({
           SET request_record_id = EXCLUDED.request_record_id
           WHERE service_work_items.project_id = EXCLUDED.project_id
             AND service_work_items.client_id = EXCLUDED.client_id
+            AND service_work_items.service_id = EXCLUDED.service_id
+            AND service_work_items.idempotency_key = EXCLUDED.idempotency_key
         RETURNING provider_reference, status
       `, [tenant.projectId, tenant.clientId, definition.rows[0].id,
         recordId, String(idempotencyKey || 'service_' + recordId), providerReference]);
-      if (result.rowCount !== 1) throw new Error('Service work item idempotency conflicts with another tenant.');
+      if (result.rowCount !== 1) throw new Error('Service work item idempotency key or service definition conflicts with the existing request.');
       await client.query('COMMIT');
       return { status: 'accepted', providerReference: result.rows[0].provider_reference };
     } catch (error) {

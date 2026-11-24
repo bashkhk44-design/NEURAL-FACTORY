@@ -140,6 +140,11 @@ test('native restaurant menu enforces tenant ownership, durable quotes, internal
       payload: { orderId: String(cancelQuote.order.id), confirmed: true }
     });
     assert.equal(cancelAccepted.status, 'accepted');
+    await assert.rejects(catalog.cancelOrder({
+      context, orderId: String(cancelQuote.order.id),
+      restaurantReference: 'forged-restaurant-reference',
+      idempotencyKey: 'cancel_' + String(cancelQuote.order.id)
+    }), /cancellation reference does not match the owned order/);
     const cancelled = await workflow.handle({
       action: 'cancel_order', context,
       payload: { orderId: String(cancelQuote.order.id), confirmed: true }

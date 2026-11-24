@@ -1,6 +1,7 @@
 'use strict';
 
 const { claimNextBot } = require('./customer-bot-worker');
+const { createProductEngineWorkerSupervisor } = require('./product-engine-worker-supervisor');
 
 const DEFAULT_MAX_BOTS = 100;
 
@@ -9,6 +10,8 @@ function createBotRuntime({
   decryptToken,
   createCustomerBot,
   productEngineTelegramRuntime = null,
+  productEngineWorkerPollIntervalMs = 1000,
+  productEngineWorkerErrorRetryMs = 5000,
   logger = console,
   maxBots = DEFAULT_MAX_BOTS,
   heartbeatIntervalMs = 30000,
@@ -24,8 +27,22 @@ function createBotRuntime({
     throw new RangeError('authorizationCheckIntervalMs must be at least 1000ms');
   }
 
+  if (productEngineTelegramRuntime !== null &&
+      (typeof productEngineTelegramRuntime.createConversationOutboxWorker !== 'function' ||
+       typeof productEngineTelegramRuntime.createResultNotificationWorker !== 'function')) {
+    throw new TypeError('A complete product-engine Telegram runtime is required');
+  }
   const runningBots = new Map();
   const botOperationTails = new Map();
+  const productEngineWorkerSupervisor = productEngineTelegramRuntime
+    ? createProductEngineWorkerSupervisor({
+        runtime: productEngineTelegramRuntime,
+        workerId: String(workerId),
+        pollIntervalMs: productEngineWorkerPollIntervalMs,
+        errorRetryMs: productEngineWorkerErrorRetryMs,
+        logger
+      })
+    : null;
 
   async function withBotOperationLock(botId, operation) {
     const id = String(botId);
@@ -371,6 +388,7 @@ function createBotRuntime({
     const existing = runningBots.get(id);
     if (existing?.task) return existing;
     if (activeTaskCount() >= maxBots) throw new Error('Maximum active customer bots reached (' + maxBots + ')');
+    if (productEngineWorkerSupervisor) await productEngineWorkerSupervisor.start();
     const claim = await claimNextBot(pool, workerId, leaseSeconds, id);
     if (!claim) {
       const error = new Error('Bot is already owned by a live worker, inactive, or not approved for polling');
@@ -440,6 +458,7 @@ function createBotRuntime({
   }
 
   async function startClaimedBot(botId, leaseGeneration, leaseSeconds = 90) {
+    if (productEngineWorkerSupervisor) await productEngineWorkerSupervisor.start();
     const id = String(botId);
     return withBotOperationLock(id, () => startClaimedBotUnlocked(id, leaseGeneration, leaseSeconds));
   }
@@ -507,6 +526,7 @@ function createBotRuntime({
       ORDER BY id ASC
     `);
     const records = result.rows;
+    if (productEngineWorkerSupervisor) await productEngineWorkerSupervisor.start();
     logger.log('Customer bots found: ' + records.length);
     let started = 0;
     for (const record of records.slice(0, maxBots)) {
@@ -527,6 +547,7 @@ function createBotRuntime({
 
   async function stopBotRuntime() {
     runtimeStopping = true;
+    if (productEngineWorkerSupervisor) await productEngineWorkerSupervisor.stop();
     const states = Array.from(runningBots.values());
     await Promise.allSettled(states.map(state => stopBotById(state.id)));
     runningBots.clear();
@@ -571,7 +592,15 @@ function getDefaultRuntime() {
   if (!defaultRuntime) {
     const { pool, decryptToken } = require('./db');
     const { createCustomerBot } = require('./customer-bot');
-    defaultRuntime = createBotRuntime({ pool, decryptToken, createCustomerBot });
+    const { createProductEngineTelegramRuntime } = require('./product-engine-telegram-runtime');
+    const productEngineTelegramRuntime = createProductEngineTelegramRuntime({
+      pool,
+      adminId: process.env.TELEGRAM_ADMIN_ID,
+      decryptBotToken: decryptToken
+    });
+    defaultRuntime = createBotRuntime({
+      pool, decryptToken, createCustomerBot, productEngineTelegramRuntime
+    });
   }
   return defaultRuntime;
 }

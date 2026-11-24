@@ -6,6 +6,7 @@ function createTelegramUpdateHandler({
   pool,
   decryptToken,
   botFactory,
+  productEngineTelegramRuntime = null,
   leaseSeconds = 120
 }) {
   if (!pool || typeof pool.query !== 'function') throw new TypeError('PostgreSQL pool is required');
@@ -23,7 +24,7 @@ function createTelegramUpdateHandler({
       return cached.bot;
     }
 
-    const bot = makeBot(record, token);
+    const bot = makeBot(record, token, { productEngineTelegramRuntime });
     if (!bot || typeof bot.init !== 'function' || typeof bot.handleUpdate !== 'function') {
       throw new TypeError('Customer bot must provide grammY init() and handleUpdate() methods');
     }

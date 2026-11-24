@@ -297,10 +297,13 @@ function createBookingCatalog({ pool, authorizeOwner = null, clock = () => Date.
     try {
       await client.query('BEGIN');
       const result = await client.query(`
-        SELECT id, status, hold_expires_at, booking_reference
-        FROM booking_reservations
-        WHERE project_id = $1 AND client_id = $2 AND hold_reference = $3
-        FOR UPDATE
+        SELECT r.id, r.status, r.hold_expires_at, r.booking_reference,
+          s.starts_at
+        FROM booking_reservations r
+        JOIN booking_slots s
+          ON s.id = r.slot_id AND s.project_id = r.project_id AND s.client_id = r.client_id
+        WHERE r.project_id = $1 AND r.client_id = $2 AND r.hold_reference = $3
+        FOR UPDATE OF r, s
       `, [tenant.projectId, tenant.clientId, String(holdReference || '')]);
       if (result.rowCount !== 1) {
         await client.query('COMMIT');
@@ -311,9 +314,10 @@ function createBookingCatalog({ pool, authorizeOwner = null, clock = () => Date.
         await client.query('COMMIT');
         return { status: 'confirmed', bookingReference: row.booking_reference };
       }
-      if (row.status !== 'held' || Date.parse(row.hold_expires_at) <= clock()) {
+      if (row.status !== 'held' || Date.parse(row.hold_expires_at) <= clock() ||
+          Date.parse(row.starts_at) <= clock()) {
         if (row.status === 'held') {
-          await client.query(`UPDATE booking_reservations SET status = 'expired', updated_at = NOW() WHERE id = $1 AND project_id = $2 AND client_id = $3`, [row.id, tenant.projectId, tenant.clientId]);
+          await client.query(`UPDATE booking_reservations SET status = 'expired', updated_at = NOW() WHERE id = $1 AND project_id = $2 AND client_id = $3 AND status = 'held'`, [row.id, tenant.projectId, tenant.clientId]);
         }
         await client.query('COMMIT');
         return { status: 'rejected' };

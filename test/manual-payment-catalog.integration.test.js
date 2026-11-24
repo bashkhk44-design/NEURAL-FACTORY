@@ -75,6 +75,33 @@ test('manual Payments adapter never fabricates success and atomically settles pa
     });
     assert.equal(standalone.payment.status, 'pending');
     assert.equal(standalone.payment.result.checkoutUrl, null);
+    const retryIntent = await records.create({
+      context, productKey: 'payments', recordType: 'payment',
+      status: 'creating', idempotencyKey: 'manual-retry-record-' + suffix,
+      payload: { amountMinor: 1200, currency: 'TRY', description: 'Idempotency regression' },
+      result: {}
+    });
+    const retryInput = {
+      context, paymentId: String(retryIntent.record.id),
+      amountMinor: 1200, currency: 'TRY',
+      idempotencyKey: 'manual-intent-key-' + suffix,
+      metadata: { paymentId: String(retryIntent.record.id) }
+    };
+    const firstIntent = await catalog.createPayment(retryInput);
+    const sameRetry = await catalog.createPayment(retryInput);
+    assert.equal(sameRetry.providerReference, firstIntent.providerReference);
+    await assert.rejects(catalog.createPayment({
+      ...retryInput, idempotencyKey: 'different-intent-key-' + suffix
+    }), /idempotency key or immutable amount conflicts/);
+    assert.equal((await catalog.getPaymentStatus({
+      context, paymentId: String(retryIntent.record.id),
+      idempotencyKey: 'manual-intent-key-' + suffix
+    })).providerReference, firstIntent.providerReference);
+    assert.equal((await catalog.getPaymentStatus({
+      context, paymentId: String(retryIntent.record.id),
+      idempotencyKey: 'different-intent-key-' + suffix
+    })).status, 'not_found');
+
     const adminTelegramUserId = '790000000001';
     const adminCatalog = createManualPaymentCatalog({
       pool, records,
