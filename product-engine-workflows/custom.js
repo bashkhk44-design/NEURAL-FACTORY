@@ -189,7 +189,7 @@ function createCustomWorkflow({ records, pool = null, authorizeOwner = null, clo
 
         const lockedRecord = await client.query(`
           SELECT id, project_id, client_id, product_key, record_type, status,
-                 payload, result, updated_at
+                 payload, result, updated_at::text AS updated_at
           FROM product_engine_records
           WHERE id = $1 AND project_id = $2 AND client_id = $3
             AND product_key = $4 AND record_type = $5
