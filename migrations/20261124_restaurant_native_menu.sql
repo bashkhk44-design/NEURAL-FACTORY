@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS restaurant_order_quotes (
   id BIGSERIAL PRIMARY KEY,
   project_id BIGINT NOT NULL,
   client_id BIGINT NOT NULL,
+  order_record_id BIGINT NOT NULL,
   idempotency_key TEXT NOT NULL
     CHECK (idempotency_key ~ '^[A-Za-z0-9_-]{8,120}$'),
   request_hash TEXT NOT NULL CHECK (request_hash ~ '^[a-f0-9]{64}$'),
@@ -36,9 +37,13 @@ CREATE TABLE IF NOT EXISTS restaurant_order_quotes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT restaurant_order_quotes_idempotency_uq
     UNIQUE (project_id, idempotency_key),
+  CONSTRAINT restaurant_order_quotes_order_uq UNIQUE (order_record_id),
   CONSTRAINT restaurant_order_quotes_project_client_fk
     FOREIGN KEY (project_id, client_id)
-    REFERENCES client_projects(id, client_id) ON DELETE CASCADE
+    REFERENCES client_projects(id, client_id) ON DELETE CASCADE,
+  CONSTRAINT restaurant_order_quotes_order_owner_fk
+    FOREIGN KEY (order_record_id, project_id, client_id)
+    REFERENCES product_engine_records(id, project_id, client_id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS restaurant_order_quotes_expiry_idx
