@@ -5,6 +5,7 @@ const { createProductEngineWorkflowHandlers } = require('./product-engine-workfl
 const { createProductEngineRuntime, assertSafePayload } = require('./product-engine-runtime');
 const { listProductEngines } = require('./product-engine-registry');
 const { inspectProductEngineDependencies } = require('./product-engine-adapter-contracts');
+const { createStoreCatalog } = require('./store-catalog');
 
 const PRIVILEGED_ACTIONS = Object.freeze({
   approve_specification: 'custom',
@@ -30,11 +31,13 @@ function createProductEngineService({
   }
 
   const records = createProductEngineRecords({ pool });
+  const storeCatalog = adapters.store || createStoreCatalog({ pool, authorizeOwner, clock });
+  const effectiveAdapters = Object.freeze({ ...adapters, store: storeCatalog });
   const engineDefinitions = definitions.map(engine => ({
     ...engine,
     adapterReadiness: inspectProductEngineDependencies({
       productKey: engine?.productKey,
-      adapters,
+      adapters: effectiveAdapters,
       records,
       authorizeOwner,
       authorizeStaff
@@ -42,7 +45,7 @@ function createProductEngineService({
   }));
   const handlers = createProductEngineWorkflowHandlers({
     records,
-    adapters,
+    adapters: effectiveAdapters,
     authorizeOwner,
     authorizeStaff,
     clock
@@ -112,6 +115,7 @@ function createProductEngineService({
     dispatch: runtime.dispatch,
     dispatchPrivileged,
     records,
+    storeCatalog,
     productKeys: Object.freeze(Object.keys(handlers)),
     engineReadiness: Object.freeze(engineDefinitions.map(engine => engine.adapterReadiness))
   });
