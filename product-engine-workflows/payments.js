@@ -1,0 +1,152 @@
+'use strict';
+
+const { createHash } = require('node:crypto');
+
+const PRODUCT_KEY = 'payments';
+const PAYMENT_TYPE = 'payment';
+const EVENT_TYPE = 'payment_event';
+const KEY = /^[A-Za-z0-9_-]{8,120}$/;
+const CURRENCIES = /^[A-Z]{3}$/;
+
+function bounded(value, label, max) {
+  if (typeof value !== 'string' || !value.trim() || value.trim().length > max) {
+    throw new TypeError(label + ' is invalid.');
+  }
+  return value.trim();
+}
+function requireAdapter(adapter, methods) {
+  if (!adapter || methods.some(method => typeof adapter[method] !== 'function')) {
+    throw new Error('An approved payment provider adapter is not configured.');
+  }
+  return adapter;
+}
+function validateMoney(amountMinor, currency) {
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0 || !CURRENCIES.test(String(currency || ''))) {
+    throw new TypeError('Payment amount or currency is invalid.');
+  }
+}
+function createPaymentsWorkflow({ records, provider = null, resolveWebhookContext = null }) {
+  if (!records || ['create','findByIdempotencyKey','get','transition'].some(k => typeof records[k] !== 'function')) {
+    throw new TypeError('The shared product-engine records repository is required.');
+  }
+  async function getPayment(context, id) {
+    if (!/^\d+$/.test(String(id || ''))) throw new TypeError('A valid payment ID is required.');
+    const record = await records.get({ context, productKey: PRODUCT_KEY, recordId: String(id) });
+    if (!record || record.record_type !== PAYMENT_TYPE) throw new Error('Payment was not found in this project.');
+    return record;
+  }
+  async function transition(context, record, from, to, result) {
+    return records.transition({ context, productKey: PRODUCT_KEY, recordId: String(record.id),
+      fromStatuses: from, toStatus: to, result });
+  }
+  async function handle({ action, payload = {}, context }) {
+    if (action === 'create_payment') {
+      if (!context?.tenant || !context?.project) throw new TypeError('Verified project and tenant context is required.');
+      const amountMinor = payload.amountMinor;
+      const currency = bounded(String(payload.currency || ''), 'Currency', 3);
+      validateMoney(amountMinor, currency);
+      const description = bounded(String(payload.description || ''), 'Payment description', 500);
+      const reference = payload.reference == null ? null : bounded(String(payload.reference), 'Payment reference', 120);
+      const idempotencyKey = bounded(String(payload.idempotencyKey || ''), 'Idempotency key', 120);
+      if (!KEY.test(idempotencyKey)) throw new TypeError('Idempotency key is invalid.');
+      const paymentPayload = { amountMinor, currency, description, reference };
+      const existing = await records.findByIdempotencyKey({ context, productKey: PRODUCT_KEY,
+        recordType: PAYMENT_TYPE, idempotencyKey, payload: paymentPayload });
+      if (existing) return { created: false, payment: existing };
+      const adapter = requireAdapter(provider, ['createPayment','getPaymentStatus']);
+      const created = await records.create({ context, productKey: PRODUCT_KEY, recordType: PAYMENT_TYPE,
+        status: 'creating', idempotencyKey, payload: paymentPayload, result: {} });
+      if (!created.created) return { created: false, payment: created.record };
+      try {
+        const response = await adapter.createPayment({ context, paymentId: String(created.record.id),
+          amountMinor, currency, description, reference, idempotencyKey: 'payment_' + created.record.id });
+        if (!response || !['pending','requires_action'].includes(response.status)) {
+          throw new Error('Payment provider returned an invalid creation status.');
+        }
+        const providerReference = bounded(String(response.providerReference || ''), 'Provider payment reference', 180);
+        const checkoutUrl = response.checkoutUrl == null ? null : bounded(String(response.checkoutUrl), 'Checkout URL', 2000);
+        if (checkoutUrl && !/^https:\/\//i.test(checkoutUrl)) throw new Error('Provider checkout URL must use HTTPS.');
+        const result = await transition(context, created.record, ['creating'], 'pending',
+          { providerReference, checkoutUrl, providerStatus: response.status });
+        return { created: true, payment: result };
+      } catch (error) {
+        try { await transition(context, created.record, ['creating'], 'creation_reconciliation_required',
+          { creationReconciliationRequired: true }); } catch (_) {}
+        throw error;
+      }
+    }
+    if (action === 'reconcile_payment') {
+      if (!context?.tenant || !context?.project) throw new TypeError('Verified project and tenant context is required.');
+      const record = await getPayment(context, payload.paymentId);
+      if (!['creating','creation_reconciliation_required','pending','reconciliation_required'].includes(record.status)) return record;
+      const adapter = requireAdapter(provider, ['createPayment','getPaymentStatus']);
+      const status = await adapter.getPaymentStatus({ context, paymentId: String(record.id),
+        providerReference: record.result?.providerReference || null, idempotencyKey: 'payment_' + record.id });
+      if (!status || !['pending','succeeded','failed','not_found'].includes(status.status)) {
+        throw new Error('Payment provider returned an invalid reconciliation status.');
+      }
+      if (status.status === 'not_found') return record;
+      const providerReference = record.result?.providerReference || (status.providerReference
+        ? bounded(String(status.providerReference), 'Provider payment reference', 180) : null);
+      if (status.status === 'pending') {
+        if (record.status === 'pending' && (!providerReference || providerReference === record.result?.providerReference)) return record;
+        return transition(context, record, [record.status], 'pending',
+          { ...record.result, ...(providerReference ? { providerReference } : {}), providerStatus: 'pending' });
+      }
+      return transition(context, record, [record.status], status.status,
+        { ...record.result, ...(providerReference ? { providerReference } : {}), providerStatus: status.status });
+    }
+    if (action === 'process_webhook') {
+      const adapter = requireAdapter(provider, ['verifyWebhook']);
+      if (typeof resolveWebhookContext !== 'function') throw new Error('Trusted webhook tenant resolver is not configured.');
+      if (typeof payload.rawBody !== 'string' || Buffer.byteLength(payload.rawBody, 'utf8') > 65536 ||
+          !payload.headers || typeof payload.headers !== 'object' || Array.isArray(payload.headers)) {
+        throw new TypeError('Raw webhook body or headers are invalid.');
+      }
+      const event = await adapter.verifyWebhook({ rawBody: payload.rawBody, headers: payload.headers });
+      if (!event || event.verified !== true || !['payment.succeeded','payment.failed'].includes(event.type)) {
+        throw new Error('Payment webhook signature or event type is invalid.');
+      }
+      const eventId = bounded(String(event.eventId || ''), 'Provider event ID', 180);
+      const providerReference = bounded(String(event.providerReference || ''), 'Provider payment reference', 180);
+      validateMoney(event.amountMinor, event.currency);
+      const resolved = await resolveWebhookContext({ providerReference, event });
+      const webhookContext = resolved?.context;
+      if (!webhookContext?.tenant || !webhookContext?.project || !/^\d+$/.test(String(resolved?.paymentId || ''))) {
+        throw new Error('Webhook tenant and payment context could not be verified.');
+      }
+      const payment = await getPayment(webhookContext, resolved.paymentId);
+      if (payment.result?.providerReference !== providerReference) {
+        throw new Error('Payment provider reference was not found for the resolved tenant.');
+      }
+      if (payment.payload.amountMinor !== event.amountMinor || payment.payload.currency !== event.currency) {
+        throw new Error('Verified payment amount or currency does not match the payment intent.');
+      }
+      const eventPayload = { eventId, providerReference, type: event.type,
+        amountMinor: event.amountMinor, currency: event.currency };
+      const eventKey = 'evt_' + createHash('sha256').update(eventId).digest('hex');
+      const prior = await records.findByIdempotencyKey({ context: webhookContext, productKey: PRODUCT_KEY,
+        recordType: EVENT_TYPE, idempotencyKey: eventKey, payload: eventPayload });
+      if (prior?.status === 'applied') return { duplicate: true, payment };
+      const eventRecord = prior || (await records.create({ context: webhookContext, productKey: PRODUCT_KEY,
+        recordType: EVENT_TYPE, status: 'received', idempotencyKey: eventKey,
+        payload: eventPayload, result: {} })).record;
+      if (eventRecord.status === 'applied') return { duplicate: true, payment };
+      const target = event.type === 'payment.succeeded' ? 'succeeded' : 'failed';
+      if (payment.status === target) {
+        await transition(webhookContext, eventRecord, ['received'], 'applied', { paymentId: String(payment.id) });
+        return { duplicate: true, payment };
+      }
+      if (payment.status !== 'pending' && payment.status !== 'reconciliation_required') {
+        throw new Error('Payment is not in a state that accepts provider settlement.');
+      }
+      const updated = await transition(webhookContext, payment, ['pending','reconciliation_required'], target,
+        { ...payment.result, providerEventId: eventId, providerStatus: target });
+      await transition(webhookContext, eventRecord, ['received'], 'applied', { paymentId: String(payment.id) });
+      return { duplicate: false, payment: updated };
+    }
+    throw new Error('Unsupported payments action.');
+  }
+  return Object.freeze({ handle });
+}
+module.exports = { createPaymentsWorkflow, validatePaymentMoney: validateMoney };
