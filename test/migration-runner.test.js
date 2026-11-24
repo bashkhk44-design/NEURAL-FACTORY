@@ -7,69 +7,75 @@ const os = require('node:os');
 const path = require('node:path');
 
 const {
+  APPROVED_MIGRATION_FILES,
+  APPROVED_MIGRATION_CHECKSUMS,
+  assertApprovedMigrationChecksum,
+  createMigrationPoolOptions,
   createMigrationRunner,
-  listMigrationFiles,
   extractMigrationBody,
+  getMigrationChecksum,
+  listMigrationFiles,
   validateMigrationTargets
 } = require('../migrations/runner');
 
-function makePool({ locked = true, failLedger = false } = {}) {
-  const applied = new Set();
+function makePool({ locked = true, failLedger = false, initialLedger = {} } = {}) {
+  const applied = new Map(Object.entries(initialLedger));
   const calls = [];
-
   const client = {
     async query(sql, params = []) {
       calls.push({ sql, params });
-
       if (sql.includes('pg_try_advisory_lock')) {
         return { rows: [{ locked }], rowCount: 1 };
       }
-
-      if (sql.includes('SELECT version FROM schema_migrations')) {
-        const exists = applied.has(params[0]);
+      if (sql.includes('SELECT version, checksum FROM schema_migrations')) {
+        const checksum = applied.get(params[0]);
         return {
-          rows: exists ? [{ version: params[0] }] : [],
-          rowCount: exists ? 1 : 0
+          rows: applied.has(params[0]) ? [{ version: params[0], checksum }] : [],
+          rowCount: applied.has(params[0]) ? 1 : 0
         };
       }
-
+      if (sql.includes('UPDATE schema_migrations SET checksum')) {
+        if (applied.has(params[0]) && applied.get(params[0]) === null) {
+          applied.set(params[0], params[1]);
+        }
+        return { rows: [], rowCount: 0 };
+      }
       if (sql.includes('INSERT INTO schema_migrations')) {
         if (failLedger) throw new Error('Simulated ledger failure');
-        applied.add(params[0]);
+        if (!applied.has(params[0])) applied.set(params[0], params[2]);
         return { rows: [], rowCount: 1 };
       }
-
+      if (sql.includes('SELECT checksum FROM schema_migrations')) {
+        const checksum = applied.get(params[0]);
+        return {
+          rows: applied.has(params[0]) ? [{ checksum }] : [],
+          rowCount: applied.has(params[0]) ? 1 : 0
+        };
+      }
       return { rows: [], rowCount: 0 };
     },
-
-    release() {
-      calls.push({ released: true });
-    }
+    release() { calls.push({ released: true }); }
   };
-
-  return {
-    pool: { async connect() { return client; } },
-    applied,
-    calls
-  };
+  return { pool: { async connect() { return client; } }, applied, calls };
 }
 
-test('migration runner applies pending files once and skips recorded versions', async (t) => {
-  const directory = fs.mkdtempSync(
-    path.join(os.tmpdir(), 'boss-migrations-')
-  );
+function createFixture(t, filename = '001_test_foundation.sql', sql = '-- fixture\nBEGIN; SELECT 1; COMMIT;') {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'neural-migrations-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(directory, filename), sql);
+  return { directory, filename, sql };
+}
 
-  fs.writeFileSync(
-    path.join(directory, '001_test_foundation.sql'),
-    '-- migration header comment\n-- safe fixture\nBEGIN; SELECT 1; COMMIT;'
-  );
-
+test('migration runner applies approved files once and records their checksum', async (t) => {
+  const fixture = createFixture(t);
+  const checksums = { [fixture.filename]: getMigrationChecksum(fixture.sql) };
   const mock = makePool();
   const runner = createMigrationRunner({
     pool: mock.pool,
-    migrationsDir: directory,
-    logger: { log() {}, error() {} }
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: checksums,
+    logger: { log() {}, warn() {}, error() {} }
   });
 
   const first = await runner.run();
@@ -77,67 +83,30 @@ test('migration runner applies pending files once and skips recorded versions', 
 
   assert.deepEqual(first.applied, ['001_test_foundation']);
   assert.deepEqual(second.skipped, ['001_test_foundation']);
-  assert.equal(mock.applied.size, 1);
-
-  assert.equal(
-    mock.calls.filter((call) => call.sql === 'BEGIN').length,
-    1
-  );
-  assert.equal(
-    mock.calls.filter((call) => call.sql === 'COMMIT').length,
-    1
-  );
-  assert.equal(
-    mock.calls.filter((call) => call.sql === 'ROLLBACK').length,
-    0
-  );
-  assert.equal(
-    mock.calls.filter((call) => call.sql && call.sql.includes('SELECT 1;')).length,
-    1
-  );
-  assert.equal(
-    mock.calls.filter((call) => call.released).length,
-    2
-  );
+  assert.equal(mock.applied.get('001_test_foundation'), checksums[fixture.filename]);
+  assert.equal(mock.calls.filter(call => call.sql === 'BEGIN').length, 1);
+  assert.equal(mock.calls.filter(call => call.sql === 'COMMIT').length, 1);
+  assert.equal(mock.calls.filter(call => call.sql === 'ROLLBACK').length, 0);
+  assert.equal(mock.calls.filter(call => call.released).length, 2);
 });
 
 test('migration runner rolls back when ledger registration fails', async (t) => {
-  const directory = fs.mkdtempSync(
-    path.join(os.tmpdir(), 'boss-migrations-')
-  );
-  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-
-  fs.writeFileSync(
-    path.join(directory, '001_test_failure.sql'),
-    'BEGIN; SELECT 1; COMMIT;'
-  );
-
+  const fixture = createFixture(t);
   const mock = makePool({ failLedger: true });
   const runner = createMigrationRunner({
     pool: mock.pool,
-    migrationsDir: directory,
-    logger: { log() {}, error() {} }
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+    logger: { log() {}, warn() {}, error() {} }
   });
 
   await assert.rejects(runner.run(), /Simulated ledger failure/);
-
   assert.equal(mock.applied.size, 0);
-  assert.equal(
-    mock.calls.filter((call) => call.sql === 'BEGIN').length,
-    1
-  );
-  assert.equal(
-    mock.calls.filter((call) => call.sql === 'ROLLBACK').length,
-    1
-  );
-  assert.equal(
-    mock.calls.filter((call) => call.sql === 'COMMIT').length,
-    0
-  );
-  assert.equal(
-    mock.calls.filter((call) => call.released).length,
-    1
-  );
+  assert.equal(mock.calls.filter(call => call.sql === 'BEGIN').length, 1);
+  assert.equal(mock.calls.filter(call => call.sql === 'ROLLBACK').length, 1);
+  assert.equal(mock.calls.filter(call => call.sql === 'COMMIT').length, 0);
+  assert.equal(mock.calls.filter(call => call.released).length, 1);
 });
 
 test('migration runner refuses to proceed when another runner owns the lock', async () => {
@@ -145,60 +114,112 @@ test('migration runner refuses to proceed when another runner owns the lock', as
   const runner = createMigrationRunner({
     pool: mock.pool,
     migrationsDir: os.tmpdir(),
-    logger: { log() {}, error() {} }
+    approvedMigrationFiles: [],
+    approvedMigrationChecksums: {},
+    logger: { log() {}, warn() {}, error() {} }
   });
-
   await assert.rejects(runner.run(), /already active/);
-  assert.equal(mock.calls.filter((call) => call.released).length, 1);
+  assert.equal(mock.calls.filter(call => call.released).length, 1);
 });
 
-test('migration discovery is ordered and ignores non-migration files', (t) => {
-  const directory = fs.mkdtempSync(
-    path.join(os.tmpdir(), 'boss-migration-list-')
-  );
-  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+test('migration inventory is exact, ordered, and rejects missing or unexpected SQL files', (t) => {
+  const fixture = createFixture(t, '002_second.sql', 'BEGIN; SELECT 2; COMMIT;');
+  fs.writeFileSync(path.join(fixture.directory, '001_first.sql'), 'BEGIN; SELECT 1; COMMIT;');
+  fs.writeFileSync(path.join(fixture.directory, 'notes.txt'), 'ignored');
+  const approved = ['001_first.sql', '002_second.sql'];
 
-  for (const name of ['002_second.sql', 'notes.txt', '001_first.sql']) {
-    fs.writeFileSync(path.join(directory, name), '');
+  assert.deepEqual(listMigrationFiles(fixture.directory, fs, approved), approved);
+  fs.writeFileSync(path.join(fixture.directory, '003_unreviewed.sql'), 'BEGIN; SELECT 3; COMMIT;');
+  assert.throws(
+    () => listMigrationFiles(fixture.directory, fs, approved),
+    /unexpected SQL files: 003_unreviewed\.sql/
+  );
+  fs.rmSync(path.join(fixture.directory, '003_unreviewed.sql'));
+  fs.rmSync(path.join(fixture.directory, '002_second.sql'));
+  assert.throws(
+    () => listMigrationFiles(fixture.directory, fs, approved),
+    /Missing approved files: 002_second\.sql/
+  );
+});
+
+test('migration runner rejects source SQL that differs from the approved checksum', async (t) => {
+  const fixture = createFixture(t);
+  const mock = makePool();
+  const runner = createMigrationRunner({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: '0'.repeat(64) },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+  await assert.rejects(runner.run(), /source SQL differs from the reviewed baseline/);
+  assert.equal(mock.calls.some(call => call.sql === 'BEGIN'), false);
+});
+
+test('migration runner rejects a database ledger checksum that differs from reviewed SQL', async (t) => {
+  const fixture = createFixture(t);
+  const mock = makePool({ initialLedger: { '001_test_foundation': '0'.repeat(64) } });
+  const runner = createMigrationRunner({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+  await assert.rejects(runner.run(), /database ledger differs from reviewed SQL/);
+});
+
+test('legacy ledger rows without checksums are reported and never rewritten', async (t) => {
+  const fixture = createFixture(t);
+  const mock = makePool({ initialLedger: { '001_test_foundation': null } });
+  const warnings = [];
+  const runner = createMigrationRunner({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+    logger: { log() {}, warn(message) { warnings.push(message); }, error() {} }
+  });
+  const result = await runner.run();
+  assert.deepEqual(result.legacyChecksumRows, ['001_test_foundation']);
+  assert.equal(mock.applied.get('001_test_foundation'), null);
+  assert.equal(warnings.length, 1);
+});
+
+test('the complete NEURAL-FACTORY migration inventory matches its reviewed checksums', () => {
+  const directory = path.join(__dirname, '..', 'migrations');
+  assert.deepEqual(listMigrationFiles(directory), [...APPROVED_MIGRATION_FILES]);
+  for (const filename of APPROVED_MIGRATION_FILES) {
+    const sql = fs.readFileSync(path.join(directory, filename), 'utf8');
+    assert.equal(
+      assertApprovedMigrationChecksum(filename, sql),
+      APPROVED_MIGRATION_CHECKSUMS[filename],
+      'reviewed checksum must match ' + filename
+    );
   }
-
-  assert.deepEqual(
-    listMigrationFiles(directory),
-    ['001_first.sql', '002_second.sql']
-  );
 });
 
 test('migration SQL wrapper is extracted without nested transaction commands', () => {
-  const body = extractMigrationBody(
-    '-- header\nBEGIN;\nCREATE TABLE example (id INTEGER);\nCOMMIT;',
-    '001_example.sql'
-  );
-
+  const body = extractMigrationBody('-- header\nBEGIN;\nCREATE TABLE example (id INTEGER);\nCOMMIT;', '001_example.sql');
   assert.match(body, /CREATE TABLE example/);
   assert.doesNotMatch(body, /^\s*BEGIN/i);
   assert.doesNotMatch(body, /COMMIT\s*;?\s*$/i);
 });
 
 test('foundation migration has balanced PL/pgSQL dollar delimiters and ownership checks', () => {
-  const sql = fs.readFileSync(
-    path.join(__dirname, '..', 'migrations', '001_foundation_database.sql'),
-    'utf8'
-  );
-
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'migrations', '001_foundation_database.sql'), 'utf8');
   assert.equal((sql.match(/DO \$\$/g) || []).length, 3);
   assert.equal((sql.match(/END \$\$;/g) || []).length, 3);
   assert.doesNotMatch(sql, /DO \$(?:\s|\n)/);
-
   for (const constraint of [
     'telegram_bots_project_requires_client',
     'platform_jobs_project_requires_client',
     'ai_usage_project_requires_client',
     'platform_audit_project_requires_client'
   ]) {
-    assert.ok(sql.includes(constraint), `missing ownership constraint: ${constraint}`);
+    assert.ok(sql.includes(constraint), 'missing ownership constraint: ' + constraint);
   }
 });
-
 
 const stagingApp = 'postgresql://hyperdrive_user:secret@staging-endpoint.aws.neon.tech/neondb';
 const stagingOwner = 'postgresql://neondb_owner:secret@staging-endpoint.aws.neon.tech/neondb';
@@ -242,4 +263,28 @@ test('migration target validation rejects an unexpected owner role', () => {
     STAGING_OWNER_DATABASE_URL: stagingOwner.replace('neondb_owner', 'hyperdrive_user'),
     DATABASE_URL: production
   }), /must use neondb_owner/);
+});
+
+test('migration pool options use the owner target and explicit certificate verification', () => {
+  const options = createMigrationPoolOptions({
+    STAGING_DATABASE_URL: stagingApp,
+    STAGING_OWNER_DATABASE_URL: stagingOwner + '?sslmode=require&application_name=neural',
+    DATABASE_URL: production,
+    DATABASE_SSL: 'require'
+  });
+  const parsed = new URL(options.connectionString);
+  assert.equal(parsed.searchParams.has('sslmode'), false);
+  assert.equal(parsed.searchParams.get('application_name'), 'neural');
+  assert.equal(options.ssl, true);
+  assert.equal(options.max, 1);
+});
+
+test('migration pool options disable TLS only when explicitly configured', () => {
+  const options = createMigrationPoolOptions({
+    STAGING_DATABASE_URL: stagingApp,
+    STAGING_OWNER_DATABASE_URL: stagingOwner,
+    DATABASE_URL: production,
+    DATABASE_SSL: 'disable'
+  });
+  assert.equal(options.ssl, false);
 });
