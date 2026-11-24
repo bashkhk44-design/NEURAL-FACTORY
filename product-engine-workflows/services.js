@@ -16,12 +16,12 @@ function bounded(value, label, max) {
   }
   return value.trim();
 }
-function validateQuote(quote) {
+function validateQuote(quote, now = Date.now()) {
   if (!quote || typeof quote !== 'object' || Array.isArray(quote) ||
       !Number.isSafeInteger(quote.amountMinor) || quote.amountMinor < 0 ||
       !/^[A-Z]{3}$/.test(String(quote.currency || '')) ||
       typeof quote.expiresAt !== 'string' || !Number.isFinite(Date.parse(quote.expiresAt)) ||
-      Date.parse(quote.expiresAt) <= clock() ||
+      Date.parse(quote.expiresAt) <= now ||
       typeof quote.summary !== 'string' || !quote.summary.trim() || quote.summary.length > 1000) {
     throw new Error('Service provider returned an invalid or expired quote.');
   }
@@ -66,7 +66,7 @@ function createServicesWorkflow({ records, services = null, clock = () => Date.n
       if (record.status !== 'requested') throw new Error('Only a newly submitted service request can be quoted.');
       await move(context, record, ['requested'], 'quoting', record.result || {});
       try {
-        const quote = validateQuote(await adapter.quoteService({ context, requestId: String(record.id), ...record.payload }));
+        const quote = validateQuote(await adapter.quoteService({ context, requestId: String(record.id), ...record.payload }), clock());
         return move(context, record, ['quoting'], 'quoted', { quote });
       } catch (error) {
         try { await move(context, record, ['quoting'], 'quote_reconciliation_required', { quoteReconciliationRequired: true }); } catch (_) {}
@@ -77,7 +77,7 @@ function createServicesWorkflow({ records, services = null, clock = () => Date.n
       if (payload.confirmed !== true) throw new Error('Explicit customer confirmation is required before service execution.');
       const record = await getRequest(context, payload.requestId);
       if (record.status !== 'quoted' || !record.result?.quote ||
-          Date.parse(record.result.quote.expiresAt) <= Date.now()) throw new Error('Service quote is missing, expired, or no longer confirmable.');
+          Date.parse(record.result.quote.expiresAt) <= clock()) throw new Error('Service quote is missing, expired, or no longer confirmable.');
       const adapter = requireAdapter(services, ['submitService']);
       await move(context, record, ['quoted'], 'submitting', record.result);
       try {
