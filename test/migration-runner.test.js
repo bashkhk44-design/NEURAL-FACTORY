@@ -199,6 +199,15 @@ test('the complete NEURAL-FACTORY migration inventory matches its reviewed check
   }
 });
 
+test('product engine migrations preserve dependency order and immutable registry finalization', () => {
+  const index = name => APPROVED_MIGRATION_FILES.indexOf(name);
+  assert.ok(index('20261123_product_engine_records.sql') < index('20261123_product_engine_conversation_sessions.sql'));
+  assert.ok(index('20261123_product_engine_conversation_sessions.sql') < index('20261123_product_engine_conversation_outbox_fencing.sql'));
+  assert.ok(index('20261123_product_engine_conversation_outbox_fencing.sql') < index('20261123_product_engine_result_notifications.sql'));
+  assert.ok(index('20261124_product_capability_registry.sql') < index('20261125_deprecate_games_product.sql'));
+  assert.ok(index('20261125_deprecate_games_product.sql') < index('20261126_immutable_registry_definitions.sql'));
+});
+
 test('migration SQL wrapper is extracted without nested transaction commands', () => {
   const body = extractMigrationBody('-- header\nBEGIN;\nCREATE TABLE example (id INTEGER);\nCOMMIT;', '001_example.sql');
   assert.match(body, /CREATE TABLE example/);
