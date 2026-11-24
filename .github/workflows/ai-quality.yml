@@ -184,6 +184,8 @@ jobs:
         run: node --test test/product-engine-topups-telegram-acceptance.integration.test.js
       - name: Exercise real Telegram store catalog intake through engine service and PostgreSQL outbox
         run: node --test test/product-engine-store-telegram-acceptance.integration.test.js
+      - name: Exercise real Telegram restaurant menu intake through engine service and PostgreSQL outbox
+        run: node --test test/product-engine-restaurant-telegram-acceptance.integration.test.js
       - name: Exercise manual payment settlement and linked Store order atomicity on disposable PostgreSQL
         run: node --test test/manual-payment-catalog.integration.test.js
       - name: Exercise product engine Telegram tenant authorization on disposable PostgreSQL
