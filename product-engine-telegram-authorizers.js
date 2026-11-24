@@ -8,10 +8,24 @@ function createProductEngineTelegramAuthorizers({ adminId, staffRepository = nul
     throw new TypeError('A numeric configured Telegram administrator ID is required.');
   }
 
-  function authorizeActor(ctx, { role, projectId } = {}) {
-    if (role !== 'owner' || !/^\d+$/.test(String(projectId || ''))) return false;
-    return isPrivateAdmin(ctx, configuredAdminId) &&
-      String(ctx.chat.id) === String(ctx.from.id);
+  function authorizeActor(ctx, { role, projectId, actorTelegramUserId } = {}) {
+    const actorId = String(actorTelegramUserId ?? ctx?.from?.id ?? '');
+    if (!/^\\d+$/.test(String(projectId || '')) || !/^\\d{1,19}$/.test(actorId)) return false;
+    if (role === 'owner') {
+      return isPrivateAdmin(ctx, configuredAdminId) &&
+        String(ctx?.chat?.id) === actorId &&
+        String(ctx?.from?.id) === actorId;
+    }
+    if (role === 'staff' && ctx?.chat?.type === 'private' &&
+        String(ctx?.chat?.id) === actorId && String(ctx?.from?.id) === actorId &&
+        staffRepository && typeof staffRepository.authorizeActor === 'function') {
+      return staffRepository.authorizeActor({
+        projectId: String(projectId),
+        telegramUserId: actorId,
+        permission: 'support.reply'
+      });
+    }
+    return false;
   }
 
   function authorizeOwner({ context, actorTelegramUserId, projectId } = {}) {
