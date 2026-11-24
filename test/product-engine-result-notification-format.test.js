@@ -101,6 +101,47 @@ test('includes only validated HTTPS checkout links for pending payments', () => 
 });
 
 
+test('formats Store cart viewing with safe product labels and quantities', () => {
+  const formatted = formatProductEngineResultNotification({
+    result: { revision: 2, items: [
+      { productId: 'sku-1', title: 'Blue shirt', quantity: 2 },
+      { productId: 'sku-2', title: 'Cap', quantity: 1, unavailable: true }
+    ] },
+    event: { productKey: 'store', action: 'view_cart' },
+    record
+  });
+  assert.equal(formatted.payload.status, 'succeeded');
+  assert.match(formatted.payload.message, /Blue shirt × 2/);
+  assert.match(formatted.payload.message, /Cap × 1 — لم يعد متاحاً/);
+  assert.doesNotMatch(formatted.payload.message, /priceMinor|internalCost|token/);
+});
+
+test('formats Store cart mutation outcomes without claiming payment or order completion', () => {
+  const added = formatProductEngineResultNotification({
+    result: { items: [{ productId: 'sku-1', quantity: 2 }] },
+    event: { productKey: 'store', action: 'add_to_cart' },
+    record
+  });
+  const removed = formatProductEngineResultNotification({
+    result: { items: [] },
+    event: { productKey: 'store', action: 'remove_from_cart' },
+    record
+  });
+  assert.equal(added.payload.status, 'succeeded');
+  assert.equal(removed.payload.status, 'succeeded');
+  assert.match(added.payload.message, /تم تحديث سلتك/);
+  assert.match(removed.payload.message, /تم حذف المنتج/);
+});
+
+test('formats an empty Store cart explicitly', () => {
+  const formatted = formatProductEngineResultNotification({
+    result: { items: [] },
+    event: { productKey: 'store', action: 'view_cart' },
+    record
+  });
+  assert.match(formatted.payload.message, /سلتك فارغة/);
+});
+
 test('awaiting-payment Store order notification includes the scoped customer payment command', () => {
   const formatted = formatProductEngineResultNotification({
     result: {
