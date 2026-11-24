@@ -33,7 +33,7 @@ test('Telegram custom requirements intake persists a validated request through t
   });
 
   function update(updateId, text) {
-    const command = text.split(/\\s+/, 1)[0];
+    const command = text.split(/\s+/, 1)[0];
     return { update_id: updateId, message: {
       message_id: updateId, date: 1,
       from: { id: Number(ownerTelegramUserId), is_bot: false, first_name: 'Acceptance' },
@@ -106,11 +106,11 @@ test('Telegram custom requirements intake persists a validated request through t
     assert.equal(replies.at(-1), 'أرسل قيمة الحقل: audience');
     await bot.handleUpdate(update(937000004, 'Small businesses and their customers'));
     assert.equal(replies.at(-1), 'أرسل قيمة الحقل: features');
-    await bot.handleUpdate(update(937000005, 'Collect customer requests\\nSend status notifications'));
+    await bot.handleUpdate(update(937000005, 'Collect customer requests\nSend status notifications'));
     assert.equal(replies.at(-1), 'أرسل قيمة الحقل: constraints');
     await bot.handleUpdate(update(937000006, 'No paid providers or customer secrets'));
     assert.equal(replies.at(-1), 'أرسل قيمة الحقل: references');
-    await bot.handleUpdate(update(937000007, 'https://example.com/brief\\nhttps://example.org/spec'));
+    await bot.handleUpdate(update(937000007, 'https://example.com/brief\nhttps://example.org/spec'));
     assert.equal(replies.at(-1), 'تم تسجيل طلبك في طابور التنفيذ.');
 
     const scope = { botId: String(botId), projectId: String(projectId),
