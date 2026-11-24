@@ -131,6 +131,16 @@ test('native media catalog requires owner-attested rights and enforces tenant an
 
     assert.deepEqual(await catalog.searchCatalog({ context, query: 'Authorized', territory: 'SY' }), []);
     assert.deepEqual(await catalog.searchCatalog({ context: otherContext, query: 'Authorized', territory: 'TR' }), []);
+    const mismatchedIdentityContext = {
+      ...context,
+      tenant: { ...context.tenant, telegramUserId: otherTelegramUserId }
+    };
+    assert.deepEqual(await catalog.searchCatalog({
+      context: mismatchedIdentityContext, query: 'Authorized', territory: 'TR'
+    }), []);
+    await assert.rejects(catalog.resolveAuthorizedAsset({
+      context: mismatchedIdentityContext, itemId, sourceId, territory: 'TR'
+    }), /not available under current approved territorial rights/);
 
     const resolved = await catalog.resolveAuthorizedAsset({
       context, itemId, sourceId, territory: 'TR'
