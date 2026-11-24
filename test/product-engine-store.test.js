@@ -17,7 +17,7 @@ function quote(items = [{ productId: 'shirt-blue', title: 'Blue shirt', quantity
   };
 }
 
-function fixture({ catalog = {}, initial = [], clock = () => Date.now() } = {}) {
+function fixture({ catalog = {}, payments = null, initial = [], clock = () => Date.now() } = {}) {
   const rows = new Map(initial.map(row => [String(row.id), { ...row }]));
   const calls = [];
   let nextId = 100;
@@ -75,7 +75,7 @@ function fixture({ catalog = {}, initial = [], clock = () => Date.now() } = {}) 
       return row;
     }
   };
-  return { workflow: createStoreWorkflow({ records, catalog, clock }), rows, calls };
+  return { workflow: createStoreWorkflow({ records, catalog, payments, clock }), rows, calls };
 }
 
 async function createQuote(workflow, idempotencyKey = 'store-cart-0001') {
@@ -396,4 +396,46 @@ test('store cancellation blocks payment-pending orders and releases stock after 
   });
   assert.equal(cancelled.status, 'cancelled');
   assert.equal(releaseCalls, 1);
+});
+
+test('Store checkout delegates payment creation using the saved quote and order identity', async () => {
+  const paymentCalls = [];
+  const { workflow } = fixture({
+    catalog: {
+      quoteCart: async () => quote(),
+      reserveStock: async () => ({ status: 'reserved', reservationReference: 'stock-payment-delegate' })
+    },
+    payments: {
+      handle: async input => {
+        paymentCalls.push(input);
+        return { created: true, payment: { id: '501', status: 'pending' } };
+      }
+    }
+  });
+  const { order } = await createQuote(workflow, 'store-payment-delegate-01');
+  await workflow.handle({
+    action: 'confirm_checkout', context,
+    payload: { orderId: order.id, confirmed: true }
+  });
+  const result = await workflow.handle({
+    action: 'create_payment', context, payload: { orderId: order.id }
+  });
+  assert.equal(result.payment.status, 'pending');
+  assert.equal(paymentCalls.length, 1);
+  assert.equal(paymentCalls[0].action, 'create_payment');
+  assert.equal(paymentCalls[0].payload.storeOrderId, String(order.id));
+  assert.equal(paymentCalls[0].payload.amountMinor, 1000);
+  assert.equal(paymentCalls[0].payload.currency, 'TRY');
+  assert.equal(paymentCalls[0].payload.idempotencyKey, 'store-payment-' + String(order.id));
+});
+
+test('Store checkout does not initiate payment while order is not awaiting payment', async () => {
+  const paymentCalls = [];
+  const { workflow } = fixture({
+    payments: { handle: async input => { paymentCalls.push(input); return {}; } }
+  });
+  await assert.rejects(workflow.handle({
+    action: 'create_payment', context, payload: { orderId: '999' }
+  }), /Store order was not found/);
+  assert.equal(paymentCalls.length, 0);
 });
