@@ -9,6 +9,7 @@ async function initProjectAiJobsDatabase() {
       project_id BIGINT NOT NULL REFERENCES client_projects(id) ON DELETE CASCADE,
       spec_version INTEGER NOT NULL,
       job_type TEXT NOT NULL DEFAULT 'analysis',
+      retry_cycle INTEGER NOT NULL DEFAULT 1,
       status TEXT NOT NULL DEFAULT 'queued',
       requested_by_admin TEXT NOT NULL,
       analysis JSONB,
@@ -26,6 +27,7 @@ async function initProjectAiJobsDatabase() {
       id BIGSERIAL PRIMARY KEY,
       job_id BIGINT NOT NULL REFERENCES project_ai_jobs(id) ON DELETE CASCADE,
       attempt_no INTEGER NOT NULL,
+      retry_cycle INTEGER NOT NULL DEFAULT 1,
       status TEXT NOT NULL DEFAULT 'running',
       result JSONB,
       error TEXT,
@@ -64,6 +66,7 @@ async function createProjectAiJob({
     ON CONFLICT (project_id, spec_version, job_type)
     DO UPDATE SET
       status = 'queued',
+      retry_cycle = project_ai_jobs.retry_cycle + 1,
       error = NULL,
       started_at = NULL,
       completed_at = NULL,
@@ -177,10 +180,10 @@ async function startProjectAiJobAttempt(jobId, { allowCompleted = false } = {}) 
 
     const inserted = await client.query(`
       INSERT INTO project_ai_job_attempts
-        (job_id, attempt_no, status)
-      VALUES ($1, $2, 'running')
+        (job_id, attempt_no, retry_cycle, status)
+      VALUES ($1, $2, $3, 'running')
       RETURNING *
-    `, [jobId, attemptNo]);
+    `, [jobId, attemptNo, Number(job.retry_cycle || 1)]);
 
     await client.query(`
       UPDATE project_ai_jobs
@@ -208,6 +211,34 @@ async function completeProjectAiJobAttempt(attemptId, jobId, result) {
   try {
     await client.query('BEGIN');
 
+    // The job row is the serialization point shared with lease recovery.
+    // Never mutate an attempt before proving it is still the latest owner.
+    const ownedJob = await client.query(`
+      SELECT id
+      FROM project_ai_jobs
+      WHERE id = $1 AND status = 'running'
+      FOR UPDATE
+    `, [jobId]);
+
+    if (!ownedJob.rowCount) {
+      throw new Error('لم تعد المهمة قيد التنفيذ؛ رُفضت نتيجة المحاولة القديمة.');
+    }
+
+    const latestAttempt = await client.query(`
+      SELECT id, status
+      FROM project_ai_job_attempts
+      WHERE job_id = $1
+      ORDER BY id DESC
+      LIMIT 1
+      FOR UPDATE
+    `, [jobId]);
+
+    if (!latestAttempt.rows[0] ||
+        String(latestAttempt.rows[0].id) !== String(attemptId) ||
+        latestAttempt.rows[0].status !== 'running') {
+      throw new Error('لم تعد المحاولة تملك المرحلة؛ رُفضت النتيجة القديمة.');
+    }
+
     const savedAttempt = await client.query(`
       UPDATE project_ai_job_attempts
       SET status = 'completed',
@@ -218,7 +249,7 @@ async function completeProjectAiJobAttempt(attemptId, jobId, result) {
       RETURNING id
     `, [attemptId, JSON.stringify(result), jobId]);
 
-    if (!savedAttempt.rows[0]) {
+    if (!savedAttempt.rowCount) {
       throw new Error('تعذر حفظ نتيجة محاولة التنفيذ.');
     }
 
@@ -233,7 +264,7 @@ async function completeProjectAiJobAttempt(attemptId, jobId, result) {
       RETURNING *
     `, [jobId, JSON.stringify(result)]);
 
-    if (!savedJob.rows[0]) {
+    if (!savedJob.rowCount) {
       throw new Error('تعذر تحديث حالة المرحلة.');
     }
 
@@ -254,6 +285,33 @@ async function failProjectAiJobAttempt(attemptId, jobId, error) {
   try {
     await client.query('BEGIN');
 
+    // Match the job -> attempt lock order used by recovery and completion.
+    const ownedJob = await client.query(`
+      SELECT id
+      FROM project_ai_jobs
+      WHERE id = $1 AND status = 'running'
+      FOR UPDATE
+    `, [jobId]);
+
+    if (!ownedJob.rowCount) {
+      throw new Error('لم تعد المهمة قيد التنفيذ؛ رُفض تحديث المحاولة القديمة.');
+    }
+
+    const latestAttempt = await client.query(`
+      SELECT id, status
+      FROM project_ai_job_attempts
+      WHERE job_id = $1
+      ORDER BY id DESC
+      LIMIT 1
+      FOR UPDATE
+    `, [jobId]);
+
+    if (!latestAttempt.rows[0] ||
+        String(latestAttempt.rows[0].id) !== String(attemptId) ||
+        latestAttempt.rows[0].status !== 'running') {
+      throw new Error('لم تعد المحاولة تملك المرحلة؛ رُفض تحديث الفشل القديم.');
+    }
+
     const failedAttempt = await client.query(`
       UPDATE project_ai_job_attempts
       SET status = 'failed',
@@ -263,7 +321,7 @@ async function failProjectAiJobAttempt(attemptId, jobId, error) {
       RETURNING id
     `, [attemptId, message, jobId]);
 
-    if (!failedAttempt.rows[0]) {
+    if (!failedAttempt.rowCount) {
       throw new Error('تعذر تحديث سجل محاولة الفشل.');
     }
 
@@ -276,12 +334,12 @@ async function failProjectAiJobAttempt(attemptId, jobId, error) {
       RETURNING id
     `, [jobId, message]);
 
-    if (!failed.rows[0]) {
+    if (!failed.rowCount) {
       throw new Error('تعذر تحديث حالة المهمة إلى failed.');
     }
 
     await client.query('COMMIT');
-    return failed.rows[0] || null;
+    return failed.rows[0];
   } catch (failure) {
     await client.query('ROLLBACK');
     throw failure;
@@ -334,41 +392,11 @@ async function failProjectAiJob(jobId, error) {
   return result.rows[0] || null;
 }
 
+// Deprecated compatibility hook. Durable AI workers own their leases and
+// recover only after the configured lease timeout; the Telegram master must
+// never bulk-fail a running design job during its own restart.
 async function recoverInterruptedProjectAiJobs() {
-  const client = await pool.connect();
-
-  try {
-    await client.query('BEGIN');
-
-    const interrupted = await client.query(`
-      UPDATE project_ai_job_attempts a
-      SET status = 'failed',
-          error = 'توقفت المحاولة بسبب إعادة تشغيل الخدمة.',
-          completed_at = NOW()
-      FROM project_ai_jobs j
-      WHERE a.job_id = j.id
-        AND j.status = 'running'
-        AND a.status = 'running'
-      RETURNING a.id
-    `);
-
-    const jobs = await client.query(`
-      UPDATE project_ai_jobs
-      SET status = 'failed',
-          error = 'توقف التنفيذ بسبب إعادة تشغيل الخدمة. يمكنك إعادة المحاولة.',
-          updated_at = NOW()
-      WHERE status = 'running'
-      RETURNING id
-    `);
-
-    await client.query('COMMIT');
-    return jobs.rowCount || 0;
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
+  return 0;
 }
 
 async function acquireProjectPipelineLock(projectId) {
