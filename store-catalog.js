@@ -349,7 +349,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
   async function releaseStock({ context, orderId, reservationReference, idempotencyKey } = {}) {
     const tenant = tenantOf(context);
     const order = String(orderId || '');
-    if (!/^\\d+$/.test(order) || String(idempotencyKey || '') !== 'release_' + order) {
+    if (!/^\d+$/.test(order) || String(idempotencyKey || '') !== 'release_' + order) {
       throw new TypeError('Store stock release identity is invalid.');
     }
     const client = await pool.connect();
@@ -408,13 +408,13 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
     if (!result.rowCount) return { status: 'pending' };
     return result.rows[0].status === 'reserved'
       ? { status: 'reserved', reservationReference: result.rows[0].reservation_reference }
-      : { status: rows[0].status };
+      : { status: result.rows[0].status };
   }
 
   async function getReleaseStatus({ context, orderId, idempotencyKey } = {}) {
     const tenant = tenantOf(context);
     const order = String(orderId || '');
-    if (!/^\\d+$/.test(order) || String(idempotencyKey || '') !== 'release_' + order) {
+    if (!/^\d+$/.test(order) || String(idempotencyKey || '') !== 'release_' + order) {
       throw new TypeError('Store stock release identity is invalid.');
     }
     const result = await pool.query(`
