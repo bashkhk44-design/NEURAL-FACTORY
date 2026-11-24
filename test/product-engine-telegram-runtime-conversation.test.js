@@ -14,6 +14,7 @@ test('conversation outbox dispatch binds verified tenant identity and routes thr
   });
   const result = await dispatch({
     clientTelegramUserId: '7001',
+    actorTelegramUserId: '9001',
     projectId: '81',
     botId: '92',
     productKey: 'store',
@@ -23,7 +24,7 @@ test('conversation outbox dispatch binds verified tenant identity and routes thr
   assert.deepEqual(result, { accepted: true });
   assert.deepEqual(calls, [{
     clientTelegramUserId: '7001',
-    actorTelegramUserId: '7001',
+    actorTelegramUserId: '9001',
     projectId: '81',
     botId: '92',
     productKey: 'store',
@@ -40,6 +41,7 @@ test('conversation outbox dispatch rejects incomplete trusted tenant scope befor
   await assert.rejects(
     dispatch({
       clientTelegramUserId: '7001',
+      actorTelegramUserId: '9001',
       projectId: '',
       botId: '92',
       productKey: 'store',
