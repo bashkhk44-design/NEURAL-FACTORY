@@ -109,6 +109,61 @@ test('browse products exposes only validated public catalog fields', async () =>
   }]);
 });
 
+test('customer can add, view, and remove durable cart items through Store workflow actions', async () => {
+  const calls = [];
+  const { workflow } = fixture({
+    catalog: {
+      async setCartItem(input) {
+        calls.push({ method: 'setCartItem', input });
+        return { items: [{ productId: input.productId, quantity: input.quantity }], revision: 1 };
+      },
+      async getCart(input) {
+        calls.push({ method: 'getCart', input });
+        return { items: [{ productId: 'shirt-blue', quantity: 2 }], revision: 1 };
+      },
+      async listProducts(input) {
+        calls.push({ method: 'listProducts', input });
+        return [{ productId: 'shirt-blue', title: 'Blue shirt', priceMinor: 500, currency: 'TRY', inStock: true }];
+      },
+      async removeCartItem(input) {
+        calls.push({ method: 'removeCartItem', input });
+        return { items: [], revision: 2 };
+      }
+    }
+  });
+
+  const added = await workflow.handle({
+    action: 'add_to_cart', context,
+    payload: { productId: 'shirt-blue', quantity: 2 }
+  });
+  assert.deepEqual(added.items, [{ productId: 'shirt-blue', quantity: 2 }]);
+  const viewed = await workflow.handle({ action: 'view_cart', context });
+  assert.deepEqual(viewed.items, [{
+    productId: 'shirt-blue', title: 'Blue shirt', quantity: 2,
+    unitAmountMinor: 500, currency: 'TRY', inStock: true
+  }]);
+  const removed = await workflow.handle({
+    action: 'remove_from_cart', context, payload: { productId: 'shirt-blue' }
+  });
+  assert.deepEqual(removed.items, []);
+  assert.deepEqual(calls.map(call => call.method), [
+    'setCartItem', 'getCart', 'listProducts', 'removeCartItem'
+  ]);
+  assert.ok(calls.every(call => call.input.context === context));
+});
+
+test('customer cart workflow rejects malformed product identifiers and quantities', async () => {
+  const { workflow } = fixture({ catalog: { setCartItem: async () => { throw new Error('must not run'); } } });
+  await assert.rejects(workflow.handle({
+    action: 'add_to_cart', context,
+    payload: { productId: '../escape', quantity: 1 }
+  }), /cart product or quantity is invalid/);
+  await assert.rejects(workflow.handle({
+    action: 'add_to_cart', context,
+    payload: { productId: 'shirt-blue', quantity: 100 }
+  }), /cart product or quantity is invalid/);
+});
+
 test('checkout quote reserves idempotency before catalog call and validates exact totals', async () => {
   let quoteCalls = 0;
   const { workflow, rows, calls } = fixture({
