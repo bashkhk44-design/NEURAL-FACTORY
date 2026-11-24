@@ -155,7 +155,7 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
         return '• ' + title + (productId ? ' — الرمز: ' + productId : '') + price +
           (item?.inStock === true ? ' — متوفر' : ' — غير متوفر حالياً');
       });
-      message = 'المنتجات المتاحة في متجرك:' + '\\n' + lines.join('\\n');
+      message = 'المنتجات المتاحة في متجرك:' + '\n' + lines.join('\n');
       if (result.length > items.length) message += '\\nتم عرض أول ' + items.length + ' منتجات فقط.';
     }
   }
