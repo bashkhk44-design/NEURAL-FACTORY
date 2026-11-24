@@ -483,16 +483,21 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
         throw new Error('Store order ownership or reservation contents could not be verified.');
       }
       const existing = await client.query(`
-        SELECT status, reservation_reference
+        SELECT order_record_id, status, reservation_reference, items
         FROM store_stock_reservations
         WHERE project_id = $1 AND client_id = $2 AND idempotency_key = $3
         FOR UPDATE
       `, [tenant.projectId, tenant.clientId, key]);
       if (existing.rowCount) {
+        const prior = existing.rows[0];
+        if (String(prior.order_record_id) !== order ||
+            requestHash(validateItems(prior.items)) !== requestHash(cleanItems)) {
+          throw new Error('Store reservation idempotency key conflicts with a different order or item set.');
+        }
         await client.query('COMMIT');
-        return existing.rows[0].status === 'reserved'
-          ? { status: 'reserved', reservationReference: existing.rows[0].reservation_reference }
-          : { status: existing.rows[0].status };
+        return prior.status === 'reserved'
+          ? { status: 'reserved', reservationReference: prior.reservation_reference }
+          : { status: prior.status };
       }
       const products = await client.query(`
         SELECT product_code, available_quantity
