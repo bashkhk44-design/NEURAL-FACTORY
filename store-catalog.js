@@ -204,12 +204,15 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
         price_minor AS "priceMinor", currency,
         (available_quantity > 0) AS "inStock"
       FROM store_products
-      WHERE project_id = $1 AND client_id = $2 AND is_active = TRUE
-        AND ($3::text = '' OR title ILIKE '%' || $3 || '%' OR product_code ILIKE '%' || $3 || '%')
-      ORDER BY title, product_code
+      FROM store_products p
+      JOIN clients c ON c.id = p.client_id
+      WHERE p.project_id = $1 AND p.client_id = $2 AND c.telegram_user_id = $4
+        AND p.is_active = TRUE
+        AND ($3::text = '' OR p.title ILIKE '%' || $3 || '%' OR p.product_code ILIKE '%' || $3 || '%')
+      ORDER BY p.title, p.product_code
       LIMIT 50
-    `, [tenant.projectId, tenant.clientId, cleanQuery]);
-    return result.rows;
+    `, [tenant.projectId, tenant.clientId, cleanQuery, tenant.telegramUserId]);
+    return result.rows.map(row => ({ ...row, priceMinor: Number(row.priceMinor) }));
   }
 
   async function quoteCart({ context, items, idempotencyKey } = {}) {
@@ -235,10 +238,13 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       const products = await client.query(`
         SELECT product_code, title, price_minor, currency, is_active
         FROM store_products
-        WHERE project_id = $1 AND client_id = $2 AND product_code = ANY($3::text[])
-        ORDER BY product_code
-        FOR SHARE
-      `, [tenant.projectId, tenant.clientId, codes]);
+        FROM store_products p
+        JOIN clients c ON c.id = p.client_id
+        WHERE p.project_id = $1 AND p.client_id = $2 AND c.telegram_user_id = $4
+          AND p.product_code = ANY($3::text[])
+        ORDER BY p.product_code
+        FOR SHARE OF p
+      `, [tenant.projectId, tenant.clientId, codes, tenant.telegramUserId]);
       if (products.rowCount !== cleanItems.length) throw new Error('A requested store product is unavailable.');
       const quote = quoteFromRows(cleanItems, products.rows, clock() + QUOTE_TTL_MS);
       const inserted = await client.query(`
@@ -275,10 +281,12 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
     const tenant = tenantOf(context);
     const key = validateIdempotencyKey(idempotencyKey);
     const result = await pool.query(`
-      SELECT quote, expires_at
-      FROM store_checkout_quotes
-      WHERE project_id = $1 AND client_id = $2 AND idempotency_key = $3
-    `, [tenant.projectId, tenant.clientId, key]);
+      SELECT q.quote, q.expires_at
+      FROM store_checkout_quotes q
+      JOIN clients c ON c.id = q.client_id
+      WHERE q.project_id = $1 AND q.client_id = $2
+        AND c.telegram_user_id = $4 AND q.idempotency_key = $3
+    `, [tenant.projectId, tenant.clientId, key, tenant.telegramUserId]);
     if (!result.rowCount) return { status: 'not_found' };
     const quote = result.rows[0].quote;
     if (Date.parse(result.rows[0].expires_at) <= clock()) return { status: 'failed' };
@@ -294,12 +302,14 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
     try {
       await client.query('BEGIN');
       const orderResult = await client.query(`
-        SELECT id, idempotency_key, payload
-        FROM product_engine_records
-        WHERE id = $1 AND project_id = $2 AND client_id = $3
-          AND product_key = 'store' AND record_type = 'store_order'
-        FOR UPDATE
-      `, [order, tenant.projectId, tenant.clientId]);
+        SELECT r.id, r.idempotency_key, r.payload
+        FROM product_engine_records r
+        JOIN clients c ON c.id = r.client_id
+        WHERE r.id = $1 AND r.project_id = $2 AND r.client_id = $3
+          AND c.telegram_user_id = $4
+          AND r.product_key = 'store' AND r.record_type = 'store_order'
+        FOR UPDATE OF r
+      `, [order, tenant.projectId, tenant.clientId, tenant.telegramUserId]);
       if (!orderResult.rowCount || orderResult.rows[0].idempotency_key !== key ||
           requestHash(validateItems(orderResult.rows[0].payload.items)) !== requestHash(cleanItems)) {
         throw new Error('Store order ownership or reservation contents could not be verified.');
