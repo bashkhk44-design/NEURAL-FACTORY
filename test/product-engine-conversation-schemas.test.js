@@ -71,7 +71,7 @@ test('user-entered values are normalized and strictly validated', () => {
     ['https://example.com/docs']
   );
   assert.deepEqual(
-    validateConversationAnswer(custom, 'references', 'https://example.com/brief\\nhttps://example.org/spec'),
+    validateConversationAnswer(custom, 'references', 'https://example.com/brief\nhttps://example.org/spec'),
     ['https://example.com/brief', 'https://example.org/spec']
   );
   assert.throws(
