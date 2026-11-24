@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-test('support tickets persist and only project-granted staff can reply, with revocation enforced', {
+test('support tickets enforce staff permissions and reject mismatched initial-message retries', {
   skip: !process.env.DATABASE_URL
 }, async () => {
   const { pool } = require('../db');
