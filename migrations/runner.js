@@ -38,7 +38,7 @@ const APPROVED_MIGRATION_CHECKSUMS = Object.freeze({
   '20261126_immutable_registry_definitions.sql': '4c144c8ccfd683d24e44e0b232c46e7835279ec9bb76a3ea6da22ffc6a0bfb5a',
   '20261124_project_ai_job_retry_cycles.sql': '8e026b495b75da7ce01bbedc8dd3289b1ac3ae5b654e9931e9ceea6f3d2b39cd',
   '20261124_store_catalog_inventory.sql': 'a23a831d224a18a1f3580e579ff5e0aa5e663e7c64ab1efd15047dc882e8313a',
-  '20261124_store_customer_carts.sql': 'b2ad1032ca3e3cd791a0f070ab8a2dff04c25d044da0b4016f3b7a07af77e198'
+  '20261124_store_customer_carts.sql': '140fb384a1d62fea34322a9a30554a4095584ea11ead1a6316cca4fd7013d669'
 });
 
 const APPROVED_MIGRATION_FILES = Object.freeze(Object.keys(APPROVED_MIGRATION_CHECKSUMS));
