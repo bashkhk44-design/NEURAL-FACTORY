@@ -17,7 +17,10 @@ const runtimeDependencies = options.dependencies || (() => {
     ...require('./ai-router'),
     ...require('./project-release'),
     ...require('./deployment-readiness-telegram'),
-    ...require('./deployment-preflight-queue')
+    ...require('./deployment-preflight-queue'),
+    ...require('./capability-registry'),
+    ...require('./project-capabilities'),
+    ...require('./product-engine-admin-view')
   };
 })();
 
@@ -33,7 +36,10 @@ const {
   startIntakeBot, stopIntakeBot, sendProjectClarificationToClient,
   runProjectPipeline, getGeminiModel, getReleaseCandidate, decideRelease,
   authorizeDeployment, reviewDeploymentReadiness, formatDeploymentReadinessReview,
-  enqueueDeploymentPreflight, getLatestDeploymentPreflightJob, formatDeploymentPreflightJob
+  enqueueDeploymentPreflight, getLatestDeploymentPreflightJob, formatDeploymentPreflightJob,
+  getProduct, getProductCapabilities, getApprovedCapabilityProfile,
+  createCapabilityProfile, addCapability, approveCapabilityProfile, rejectCapabilityProfile,
+  formatProductEngineAdminStatus
 } = runtimeDependencies;
 
 const botFactory = options.createBot || ((botToken) => new Bot(botToken, { client: { timeoutSeconds: 45 } }));
@@ -49,6 +55,7 @@ if (!token || !adminId) {
 
 const bot = botFactory(token);
 const pendingAdds = new Map();
+const pendingCapabilityActions = new Map();
 
 function isAdmin(ctx) {
   return isPrivateAdmin(ctx, adminId);
@@ -149,7 +156,8 @@ async function showProjects(ctx) {
 
     if (p.status === 'spec_approved') {
       const keyboard = new InlineKeyboard()
-        .text('🧠 AI ANALYST', `project:ai:${p.id}`);
+        .text('🧠 AI ANALYST', `project:ai:${p.id}`)
+        .text('🧩 ملف القدرات', `project:capabilities:${p.id}`);
       await ctx.reply(message, { reply_markup: keyboard });
     } else {
       await ctx.reply(message);
@@ -158,11 +166,18 @@ async function showProjects(ctx) {
 }
 
 
+async function showProductEngines(ctx) {
+  const message = formatProductEngineAdminStatus();
+  if (ctx.callbackQuery) return ctx.editMessageText(message, { reply_markup: menu() });
+  return ctx.reply(message, { reply_markup: menu() });
+}
+
 function menu() {
   return new Keyboard()
     .text('🤖 البوتات').text('📁 المشاريع').row()
     .text('➕ إضافة بوت').text('📊 الإحصائيات').row()
-    .text('⚙️ الإعدادات').text('🏠 الرئيسية')
+    .text('⚙️ الإعدادات').text('🧠 المحركات').row()
+    .text('🏠 الرئيسية')
     .resized();
 }
 
@@ -395,6 +410,178 @@ async function getApprovedProjectForAnalysis(projectId) {
 
   return result.rows[0] || null;
 }
+
+async function showCapabilityDraft(ctx, profileId) {
+  const result = await pool.query(
+    \`SELECT p.id, p.project_id, p.spec_version, p.profile_version, p.product_key, p.product_version, p.status,
+            i.capability_key, i.capability_version, i.enabled, cd.display_name
+     FROM project_capability_profiles p
+     LEFT JOIN project_capability_items i ON i.profile_id = p.id
+     LEFT JOIN capability_definitions cd ON cd.capability_key = i.capability_key AND cd.version = i.capability_version
+     WHERE p.id = $1 ORDER BY i.capability_key\`,
+    [profileId]
+  );
+  if (!result.rowCount) return ctx.reply('ملف القدرات غير موجود.');
+  const profile = result.rows[0];
+  if (profile.status !== 'draft') return ctx.reply('ملف القدرات ليس مسودة قابلة للتعديل.');
+  const capabilities = (await getProductCapabilities(profile.product_key, profile.product_version)).filter(item => item.status === 'active');
+  const selected = new Set(result.rows.filter(row => row.capability_key).map(row => row.capability_key + '@' + row.capability_version));
+  const keyboard = new InlineKeyboard();
+  for (let index = 0; index < capabilities.length; index += 1) {
+    const item = capabilities[index];
+    if (selected.has(item.capability_key + '@' + item.capability_version)) continue;
+    if (item.required) {
+      keyboard.text('🔒 تفعيل ' + item.display_name, 'project:cap:add:' + profile.id + ':' + index + ':1').row();
+    } else {
+      keyboard.text('✅ تفعيل ' + item.display_name, 'project:cap:add:' + profile.id + ':' + index + ':1')
+        .text('◻️ معطلة', 'project:cap:add:' + profile.id + ':' + index + ':0').row();
+    }
+  }
+  if (selected.size) keyboard.text('✅ اعتماد ملف القدرات', 'project:capabilities:approve:' + profile.id).row();
+  keyboard.text('❌ رفض المسودة', 'project:capabilities:reject:' + profile.id);
+  const lines = ['🧩 إعداد ملف القدرات — مسودة', 'المشروع: #' + profile.project_id,
+    'المواصفات: v' + profile.spec_version, 'الملف: v' + profile.profile_version,
+    'المنتج: ' + profile.product_key + ' v' + profile.product_version, '', 'القدرات المختارة:'];
+  if (!selected.size) lines.push('لم تتم إضافة قدرات بعد.');
+  for (const item of result.rows) if (item.capability_key) {
+    lines.push('• ' + item.display_name + ' (' + item.capability_key + ' v' + item.capability_version + ') — ' + (item.enabled ? 'مفعّلة' : 'متوقفة'));
+  }
+  lines.push('', 'اختر قدرة لإضافتها ثم أرسل إعداداتها بصيغة JSON. لا ترسل كلمات مرور أو Tokens أو مفاتيح سرية.');
+  return ctx.reply(lines.join('\n'), { reply_markup: keyboard });
+}
+
+bot.callbackQuery(/^project:capabilities:(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const projectId = Number(ctx.match[1]);
+  await ctx.answerCallbackQuery();
+  try {
+    const result = await pool.query(
+      \`SELECT p.id, p.name, p.business_type, p.status,
+              s.version AS spec_version
+       FROM client_projects p
+       JOIN LATERAL (
+         SELECT version FROM project_specs
+         WHERE project_id = p.id AND status = 'approved'
+         ORDER BY version DESC LIMIT 1
+       ) s ON TRUE
+       WHERE p.id = $1 LIMIT 1\`,
+      [projectId]
+    );
+    if (!result.rowCount) return ctx.reply('المشروع غير موجود أو لا يملك مواصفات معتمدة.');
+    const project = result.rows[0];
+    if (project.status !== 'spec_approved') return ctx.reply('لا يمكن مراجعة قدرات هذا المشروع قبل اعتماد مواصفاته.');
+    const productKey = project.business_type === 'other' ? 'custom' : project.business_type;
+    const product = await getProduct(productKey, 1);
+    if (!product || product.status !== 'active') {
+      return ctx.reply('🧩 سجل القدرات\n\nنوع المنتج (' + productKey +
+        ') غير مسجل بإصدار نشط في كتالوج المصنع. لن نخمن القدرات أو ننشئ ملفاً افتراضياً.');
+    }
+    const capabilities = await getProductCapabilities(productKey, 1);
+    const approved = await getApprovedCapabilityProfile(projectId, project.spec_version);
+    const lines = [
+      '🧩 سجل قدرات المشروع #' + projectId,
+      'المنتج: ' + product.display_name + ' v' + product.version,
+      'نسخة المواصفات: ' + project.spec_version,
+      'حالة ملف القدرات: ' + (approved ? 'معتمد' : 'لا يوجد ملف قدرات معتمد'),
+      ''
+    ];
+    if (!capabilities.length) {
+      lines.push('لا توجد قدرات معرفة لهذا المنتج حتى الآن.');
+      lines.push('وجود المنتج في الكتالوج لا يعني أن محركاته منفذة أو مختبرة.');
+    } else {
+      for (const item of capabilities) {
+        lines.push((item.required ? '🔒 إلزامية' : '◻️ اختيارية') +
+          ' | ' + item.capability_key + ' v' + item.capability_version +
+          ' | افتراضي: ' + (item.default_enabled ? 'مفعّلة' : 'متوقفة') +
+          ' | الحالة: ' + item.status);
+      }
+    }
+    const keyboard = new InlineKeyboard();
+    if (!approved && capabilities.length) keyboard.text('➕ إنشاء / متابعة مسودة القدرات', 'project:capabilities:create:' + projectId);
+    lines.push('', approved ? 'ملف القدرات معتمد وثابت.' :
+      capabilities.length ? 'يمكنك إنشاء مسودة وإضافة القدرات المعرفة ثم اعتمادها بعد التحقق.' :
+      'لا يمكن إنشاء ملف قبل تسجيل قدرات فعلية لهذا المنتج.');
+    return ctx.reply(lines.join('\n'), { reply_markup: keyboard });
+  } catch (error) {
+    console.error('PROJECT CAPABILITY REVIEW ERROR:', error.message);
+    return ctx.reply('تعذر قراءة سجل القدرات لهذا المشروع. لم يتم إجراء أي تعديل.');
+  }
+});
+
+bot.callbackQuery(/^project:capabilities:create:(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const projectId = Number(ctx.match[1]);
+  await ctx.answerCallbackQuery();
+  try {
+    const result = await pool.query(
+      \`SELECT p.business_type, s.version AS spec_version FROM client_projects p
+       JOIN LATERAL (SELECT version FROM project_specs WHERE project_id = p.id AND status = 'approved' ORDER BY version DESC LIMIT 1) s ON TRUE
+       WHERE p.id = $1 AND p.status = 'spec_approved'\`,
+      [projectId]
+    );
+    if (!result.rowCount) return ctx.reply('المشروع غير موجود أو مواصفاته ليست معتمدة.');
+    const productKey = result.rows[0].business_type === 'other' ? 'custom' : result.rows[0].business_type;
+    const product = await getProduct(productKey, 1);
+    if (!product || product.status !== 'active') return ctx.reply('إصدار المنتج غير نشط أو غير مسجل.');
+    const capabilities = (await getProductCapabilities(productKey, 1)).filter(item => item.status === 'active');
+    if (!capabilities.length) return ctx.reply('لا توجد قدرات مسجلة لهذا المنتج بعد. لن ننشئ ملفاً فارغاً أو نفترض محركات غير موجودة.');
+    const draft = await pool.query(
+      \`SELECT id FROM project_capability_profiles WHERE project_id = $1 AND spec_version = $2 AND status = 'draft' ORDER BY profile_version DESC LIMIT 1\`,
+      [projectId, result.rows[0].spec_version]
+    );
+    const profile = draft.rowCount ? draft.rows[0] : await createCapabilityProfile({
+      projectId, specVersion: result.rows[0].spec_version, productKey, productVersion: 1
+    });
+    return showCapabilityDraft(ctx, profile.id);
+  } catch (error) {
+    return ctx.reply('تعذر إنشاء مسودة القدرات: ' + String(error.message || error).slice(0, 200));
+  }
+});
+
+bot.callbackQuery(/^project:cap:add:(\d+):(\d+):([01])$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const profileId = Number(ctx.match[1]), capabilityIndex = Number(ctx.match[2]), enabled = ctx.match[3] === '1';
+  await ctx.answerCallbackQuery();
+  try {
+    const result = await pool.query('SELECT status, product_key, product_version FROM project_capability_profiles WHERE id = $1', [profileId]);
+    if (!result.rowCount || result.rows[0].status !== 'draft') return ctx.reply('المسودة غير موجودة أو غير قابلة للتعديل.');
+    const capabilities = (await getProductCapabilities(result.rows[0].product_key, result.rows[0].product_version)).filter(item => item.status === 'active');
+    const allowed = capabilities[capabilityIndex];
+    if (!allowed || (allowed.required && !enabled)) return ctx.reply('هذه القدرة غير متاحة أو لا يمكن تعطيلها لأنها إلزامية.');
+    pendingCapabilityActions.set(ctx.from.id, {
+      step: 'configuration', profileId, capabilityKey: allowed.capability_key,
+      capabilityVersion: Number(allowed.capability_version), enabled
+    });
+    return ctx.reply('أرسل إعدادات ' + allowed.capability_key +
+      ' ككائن JSON.\nلا ترسل أي أسرار. مثال: {"mode":"basic"}\nللإلغاء أرسل: إلغاء');
+  } catch (error) {
+    return ctx.reply('تعذر بدء إعداد القدرة: ' + String(error.message || error).slice(0, 180));
+  }
+});
+
+bot.callbackQuery(/^project:capabilities:approve:(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const profileId = Number(ctx.match[1]);
+  await ctx.answerCallbackQuery({ text: 'جارٍ التحقق والاعتماد...' });
+  try {
+    const approved = await approveCapabilityProfile(profileId, String(ctx.from.id));
+    return ctx.reply('✅ تم اعتماد ملف القدرات للمشروع #' + approved.project_id +
+      '\nالبصمة SHA-256: ' + approved.snapshot_sha256 +
+      '\nالملف ثابت الآن. لم يتم تفعيل النشر أو التشغيل.');
+  } catch (error) {
+    return ctx.reply('لم يتم اعتماد ملف القدرات: ' + String(error.message || error).slice(0, 240));
+  }
+});
+
+bot.callbackQuery(/^project:capabilities:reject:(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const profileId = Number(ctx.match[1]);
+  const result = await pool.query('SELECT status FROM project_capability_profiles WHERE id = $1', [profileId]);
+  if (!result.rowCount || result.rows[0].status !== 'draft') return ctx.answerCallbackQuery({ text: 'المسودة غير قابلة للرفض.' });
+  await ctx.answerCallbackQuery();
+  pendingCapabilityActions.set(ctx.from.id, { step: 'rejection_reason', profileId });
+  return ctx.reply('أرسل سبب رفض ملف القدرات. للإلغاء أرسل: إلغاء');
+});
 
 bot.callbackQuery(/^project:ai:(\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) {
@@ -1076,13 +1263,52 @@ bot.on('message:text', async (ctx) => {
     '🏠 الرئيسية', '/menu',
     '🤖 البوتات', '📁 المشاريع',
     '➕ إضافة بوت', '📊 الإحصائيات',
-    '⚙️ الإعدادات'
+    '⚙️ الإعدادات', '🧠 المحركات'
   ];
 
   // أزرار القائمة لها الأولوية دائماً على حالة الإضافة المعلقة.
   if (menuCommands.includes(text)) {
     pendingAdds.delete(userId);
+    pendingCapabilityActions.delete(userId);
   } else {
+    const capabilityPending = pendingCapabilityActions.get(userId);
+    if (capabilityPending) {
+      if (text === 'إلغاء' || text === 'الغاء') {
+        pendingCapabilityActions.delete(userId);
+        return ctx.reply('تم إلغاء الإدخال. بقي ملف القدرات مسودة دون اعتماد.');
+      }
+      if (capabilityPending.step === 'configuration') {
+        let configuration;
+        try {
+          configuration = JSON.parse(text);
+          if (!configuration || typeof configuration !== 'object' || Array.isArray(configuration)) throw new Error('invalid object');
+        } catch (_) {
+          return ctx.reply('صيغة JSON غير صحيحة. أرسل كائناً مثل {"mode":"basic"} أو أرسل إلغاء.');
+        }
+        pendingCapabilityActions.delete(userId);
+        try {
+          await addCapability({
+            profileId: capabilityPending.profileId,
+            capabilityKey: capabilityPending.capabilityKey,
+            capabilityVersion: capabilityPending.capabilityVersion,
+            configuration,
+            enabled: capabilityPending.enabled
+          });
+          return showCapabilityDraft(ctx, capabilityPending.profileId);
+        } catch (error) {
+          return ctx.reply('تعذر حفظ إعداد القدرة: ' + String(error.message || error).slice(0, 220));
+        }
+      }
+      if (capabilityPending.step === 'rejection_reason') {
+        pendingCapabilityActions.delete(userId);
+        try {
+          await rejectCapabilityProfile(capabilityPending.profileId, text.trim());
+          return ctx.reply('تم رفض ملف القدرات وتسجيل سبب الرفض في سجل أحداث المشروع.');
+        } catch (error) {
+          return ctx.reply('تعذر رفض ملف القدرات: ' + String(error.message || error).slice(0, 180));
+        }
+      }
+    }
     const pending = pendingAdds.get(userId);
 
     if (pending) {
@@ -1233,6 +1459,8 @@ bot.on('message:text', async (ctx) => {
   }
 
   // معالجة أزرار القائمة الرئيسية بعد إنهاء حالة الانتظار.
+  if (text === '🧠 المحركات') return showProductEngines(ctx);
+
   if (text === '🏠 الرئيسية' || text === '/menu') {
     return ctx.reply('👑 القائمة الرئيسية', {
       reply_markup: menu()
