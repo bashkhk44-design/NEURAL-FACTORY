@@ -9,6 +9,9 @@ const { normalizeJobTypes } = require('./platform-queue');
 const { createQueueWorker } = require('./queue-worker');
 const { createTelegramUpdateHandler } = require('./telegram-update-handler');
 const { createPlatformBotWorker, validatePlatformBotWorkerEnvironment } = require('./platform-bot-worker');
+const { createProjectAnalysisWorker } = require('./project-ai-worker');
+const { analyzeProject } = require('./gemini-analyst');
+const { designProject } = require('./ai-designer');
 
 function getWorkerSslConfig(env = process.env) {
   return env.DATABASE_SSL === 'disable' ? false : true;
@@ -29,7 +32,9 @@ function validateWorkerEnvironment(env = process.env) {
   const integerSettings = [
     ['WORKER_DB_POOL_MAX', 1, 20],
     ['QUEUE_POLL_INTERVAL_MS', 100, 60000],
-    ['QUEUE_LEASE_SECONDS', 10, 86400]
+    ['QUEUE_LEASE_SECONDS', 10, 86400],
+    ['PROJECT_AI_POLL_INTERVAL_MS', 100, 60000],
+    ['PROJECT_AI_MAX_ATTEMPTS', 1, 10]
   ];
   for (const [name, minimum, maximum] of integerSettings) {
     const raw = env[name];
@@ -159,6 +164,13 @@ async function main() {
     pollIntervalMs: Number(process.env.QUEUE_POLL_INTERVAL_MS || 1000),
     leaseSeconds: Number(process.env.QUEUE_LEASE_SECONDS || 120)
   });
+  const projectAnalysisWorker = createProjectAnalysisWorker({
+    pool,
+    analyze: analyzeProject,
+    design: designProject,
+    pollIntervalMs: Number(process.env.PROJECT_AI_POLL_INTERVAL_MS || 1500),
+    maxAttempts: Number(process.env.PROJECT_AI_MAX_ATTEMPTS || 3)
+  });
 
   let shuttingDown = false;
   const shutdown = async signal => {
@@ -166,7 +178,7 @@ async function main() {
     shuttingDown = true;
     console.log('Queue worker stopping: ' + signal);
     try {
-      await worker.stop();
+      await Promise.all([worker.stop(), projectAnalysisWorker.stop()]);
     } finally {
       try {
         await platformBotWorker.close();
@@ -186,7 +198,7 @@ async function main() {
   }));
 
   console.log('Queue worker started: ' + worker.workerId);
-  await worker.start();
+  await Promise.all([worker.start(), projectAnalysisWorker.start()]);
 }
 
 if (require.main === module) {
