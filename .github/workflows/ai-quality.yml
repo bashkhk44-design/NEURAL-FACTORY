@@ -144,6 +144,16 @@ jobs:
         run: node --test test/project-ai-worker.postgres.integration.test.js
       - name: Exercise customer analyst clarification on disposable PostgreSQL
         run: node --test test/project-spec-clarifications.postgres.integration.test.js
+      - name: Exercise capability registry on disposable PostgreSQL
+        run: node --test test/capability-registry.integration.test.js
+      - name: Exercise product engine conversation repository on disposable PostgreSQL
+        run: node --test test/product-engine-conversation-repository.integration.test.js
+      - name: Exercise product engine store records on disposable PostgreSQL
+        run: node --test test/product-engine-store.integration.test.js
+      - name: Exercise product engine Telegram tenant authorization on disposable PostgreSQL
+        run: node --test test/product-engine-telegram-authorizers.integration.test.js
+      - name: Exercise product engine topups records on disposable PostgreSQL
+        run: node --test test/product-engine-topups.integration.test.js
       - name: Verify schema, constraints, and preserved rows
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
@@ -200,6 +210,25 @@ jobs:
                 'ai_usage_project_requires_client',
                 'platform_audit_project_requires_client'
               );
+            IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_records')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_conversation_sessions')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_conversation_outbox')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_result_notifications')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_catalog')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'capability_definitions')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'project_capability_profiles')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_games') THEN
+              RAISE EXCEPTION 'Product engine schema migrations were not fully applied';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1 FROM product_catalog WHERE product_key = 'games' AND status = 'deprecated'
+            ) THEN
+              RAISE EXCEPTION 'Legacy games product must remain deprecated';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'product_catalog_version_immutable' AND NOT tgisinternal)
+               OR NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'capability_definitions_version_immutable' AND NOT tgisinternal) THEN
+              RAISE EXCEPTION 'Immutable product/capability definition guards were not installed';
+            END IF;
             IF migration_count <> 1 OR bot_count <> 1 OR table_count <> 5
                OR ownership_constraint_count <> 4 OR command_table_count <> 1
                OR command_migration_count <> 1 THEN
