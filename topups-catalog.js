@@ -177,14 +177,13 @@ function createTopupsCatalog({
 
   async function getQuoteStatus({ context, offerId, quantity = 1, idempotencyKey }) {
     const tenant = tenantOf(context);
-    const quote = await this.quote({ context, offerId, quantity, idempotencyKey });
-    if (!quote) return { status: 'not_found' };
     const offer = await pool.query(`
       SELECT 1 FROM topup_offers
       WHERE project_id = $1 AND client_id = $2 AND offer_code = $3 AND is_active = TRUE
       LIMIT 1
     `, [tenant.projectId, tenant.clientId, String(offerId)]);
-    return offer.rowCount === 1 ? { status: 'quoted', quote } : { status: 'not_found' };
+    if (offer.rowCount !== 1) return { status: 'not_found' };
+    return { status: 'quoted', quote: await quote({ context, offerId, quantity, idempotencyKey }) };
   }
 
   async function getStatus({ context, providerReference = null, idempotencyKey }) {
@@ -207,20 +206,21 @@ function createTopupsCatalog({
   async function refund({ context, providerReference = null, idempotencyKey }) {
     const tenant = tenantOf(context);
     const key = String(idempotencyKey || '');
-    if (!IDEMPOTENCY_KEY.test(key)) throw new TypeError('Top-up refund idempotency key is invalid.');
+    const refundKey = /^refund_([1-9]\\d{0,18})$/.exec(key);
+    if (!refundKey) throw new TypeError('Top-up refund idempotency key is invalid.');
     const result = await pool.query(`
       UPDATE topup_work_items
       SET refund_status = 'pending', updated_at = NOW()
-      WHERE project_id = $1 AND client_id = $2 AND idempotency_key = $3
+      WHERE project_id = $1 AND client_id = $2 AND request_record_id = $3
         AND status = 'fulfilled' AND refund_status IS NULL
       RETURNING provider_reference
-    `, [tenant.projectId, tenant.clientId, key]);
+    `, [tenant.projectId, tenant.clientId, refundKey[1]]);
     if (result.rowCount === 1) return { status: 'pending', providerReference: null };
     const existing = await pool.query(`
       SELECT refund_status FROM topup_work_items
-      WHERE project_id = $1 AND client_id = $2 AND idempotency_key = $3
+      WHERE project_id = $1 AND client_id = $2 AND request_record_id = $3
       LIMIT 1
-    `, [tenant.projectId, tenant.clientId, key]);
+    `, [tenant.projectId, tenant.clientId, refundKey[1]]);
     if (existing.rowCount !== 1) throw new Error('Top-up work item was not found for refund.');
     if (existing.rows[0].refund_status === 'pending') return { status: 'pending', providerReference: null };
     if (existing.rows[0].refund_status === 'refunded') return { status: 'refunded', providerReference: null };
@@ -230,11 +230,13 @@ function createTopupsCatalog({
   async function getRefundStatus({ context, providerReference = null, idempotencyKey }) {
     const tenant = tenantOf(context);
     const key = String(idempotencyKey || '');
+    const refundKey = /^refund_([1-9]\\d{0,18})$/.exec(key);
+    if (!refundKey) throw new TypeError('Top-up refund idempotency key is invalid.');
     const result = await pool.query(`
       SELECT refund_status FROM topup_work_items
-      WHERE project_id = $1 AND client_id = $2 AND idempotency_key = $3
+      WHERE project_id = $1 AND client_id = $2 AND request_record_id = $3
       LIMIT 1
-    `, [tenant.projectId, tenant.clientId, key]);
+    `, [tenant.projectId, tenant.clientId, refundKey[1]]);
     if (result.rowCount !== 1 || !result.rows[0].refund_status) return { status: 'pending', providerReference: null };
     return { status: result.rows[0].refund_status, providerReference: null };
   }
