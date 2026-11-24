@@ -139,6 +139,30 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
     }
   }
 
+  if (event?.productKey === 'booking' && event.action === 'search_availability') {
+    const slots = Array.isArray(result) ? result.slice(0, 10) : [];
+    outcome = 'succeeded';
+    if (!slots.length) {
+      message = 'لا توجد مواعيد متاحة ضمن الفترة المحددة حالياً.';
+    } else {
+      const lines = slots.map(slot => {
+        const slotId = String(slot?.slotId || '').slice(0, 100);
+        const startsAt = typeof slot?.startsAt === 'string' && Number.isFinite(Date.parse(slot.startsAt))
+          ? new Date(slot.startsAt).toISOString() : '';
+        const endsAt = typeof slot?.endsAt === 'string' && Number.isFinite(Date.parse(slot.endsAt))
+          ? new Date(slot.endsAt).toISOString() : '';
+        const amount = Number(slot?.amountMinor);
+        const currency = String(slot?.currency || '').slice(0, 3);
+        const price = Number.isSafeInteger(amount) && amount >= 0 && /^[A-Z]{3}$/.test(currency)
+          ? ' — السعر: ' + amount + ' ' + currency : '';
+        return '• الموعد: ' + startsAt + (endsAt ? ' إلى ' + endsAt : '') +
+          (slotId ? ' — الرمز: ' + slotId : '') + price;
+      });
+      message = 'المواعيد المتاحة:' + '\n' + lines.join('\n');
+      if (result.length > slots.length) message += '\nتم عرض أول ' + slots.length + ' مواعيد فقط.';
+    }
+  }
+
   if (event?.productKey === 'restaurant' && event.action === 'browse_menu') {
     const items = Array.isArray(result) ? result.slice(0, 20) : [];
     outcome = 'succeeded';
