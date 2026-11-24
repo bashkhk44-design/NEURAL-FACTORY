@@ -167,7 +167,67 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
       records.get({ context, productKey: 'payments', recordId: String(atomicPayment.record.id) })
     ]);
     assert.equal(afterRollbackOrder.status, 'paid');
+
     assert.equal(afterRollbackPayment.status, 'succeeded');
+
+    const paymentOrder = await records.create({
+      context, productKey: 'store', recordType: 'store_order',
+      status: 'awaiting_payment', idempotencyKey: 'ci-store-payment-' + suffix,
+      payload: { items: [{ productId: 'ci-product-' + suffix, quantity: 2 }] },
+      result: {
+        quote: { amountMinor: 600, currency: 'TRY' },
+        reservationReference: 'ci-stock-payment-' + suffix
+      }
+    });
+    let linkedPaymentId = null;
+    const providerReference = 'ci-provider-' + suffix;
+    const { createPaymentsWorkflow } = require('../product-engine-workflows/payments');
+    const payments = createPaymentsWorkflow({
+      records,
+      provider: {
+        async createPayment() {
+          return {
+            status: 'pending',
+            providerReference,
+            checkoutUrl: 'https://payments.example/checkout/' + suffix
+          };
+        },
+        async getPaymentStatus() { return { status: 'pending', providerReference }; },
+        async verifyWebhook() {
+          return {
+            verified: true, eventId: 'ci-payment-event-' + suffix,
+            type: 'payment.succeeded', providerReference,
+            amountMinor: 600, currency: 'TRY'
+          };
+        }
+      },
+      resolveWebhookContext: async () => ({ context, paymentId: linkedPaymentId })
+    });
+    const linked = await payments.handle({
+      action: 'create_payment', context,
+      payload: {
+        amountMinor: 600, currency: 'TRY', description: 'CI store checkout',
+        idempotencyKey: 'ci-payment-' + suffix,
+        storeOrderId: String(paymentOrder.record.id)
+      }
+    });
+    linkedPaymentId = String(linked.payment.id);
+    assert.equal(linked.payment.status, 'pending');
+    const orderDuringPayment = await records.get({
+      context, productKey: 'store', recordId: String(paymentOrder.record.id)
+    });
+    assert.equal(orderDuringPayment.status, 'payment_pending');
+    assert.equal(orderDuringPayment.result.paymentId, linkedPaymentId);
+    const webhookResult = await payments.handle({
+      action: 'process_webhook', payload: { rawBody: 'signed-ci-body', headers: { 'x-ci-signature': 'verified-by-fixture' } }
+    });
+    assert.equal(webhookResult.payment.status, 'succeeded');
+    const [paidOrder, paidPayment] = await Promise.all([
+      records.get({ context, productKey: 'store', recordId: String(paymentOrder.record.id) }),
+      records.get({ context, productKey: 'payments', recordId: linkedPaymentId })
+    ]);
+    assert.equal(paidOrder.status, 'paid');
+    assert.equal(paidPayment.status, 'succeeded');
   } finally {
     if (clientId) await pool.query('DELETE FROM clients WHERE id = $1', [clientId]);
     await pool.end();
