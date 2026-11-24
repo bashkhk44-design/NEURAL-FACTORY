@@ -9,6 +9,7 @@ on:
       - feat/runtime-health-monitor
       - 'factory-*'
       - 'store-*'
+      - 'restaurant-*'
       - feat/safe-auto-remediation
       - audit-hardening
       - cloudflare-ci-staging-branch
