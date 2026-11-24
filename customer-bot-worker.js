@@ -14,16 +14,52 @@ function createConversationServerValueResolver({ pool } = {}) {
       .filter(field => field.source === 'server' && field.required !== false);
     if (!required.length) return {};
 
+    const projectId = String(scope?.projectId || '');
+    const clientId = String(scope?.clientId || '');
+    const telegramUserId = String(scope?.telegramUserId || '');
+    const botId = String(scope?.botId || '');
+
+    if (schema.productKey === 'store' && schema.action === 'request_checkout_quote' &&
+        required.length === 1 && required[0].name === 'items') {
+      if (!/^\\d{1,20}$/.test(projectId) || !/^\\d{1,20}$/.test(clientId) ||
+          !/^\\d{1,20}$/.test(telegramUserId) || !/^\\d{1,20}$/.test(botId)) {
+        throw new TypeError('Verified Store customer scope is required to load the cart');
+      }
+      const cart = await pool.query(`
+        SELECT cart.items
+        FROM store_customer_carts cart
+        JOIN clients c ON c.id = cart.client_id
+        JOIN telegram_bots b
+          ON b.id = $4 AND b.project_id = cart.project_id
+         AND b.client_id = cart.client_id AND b.active = TRUE
+        WHERE cart.project_id = $1 AND cart.client_id = $2
+          AND cart.telegram_user_id = $3 AND c.telegram_user_id = $3
+        LIMIT 1
+      `, [projectId, clientId, telegramUserId, botId]);
+      const items = cart.rowCount ? cart.rows[0].items : [];
+      if (!Array.isArray(items) || items.length < 1 || items.length > 20) {
+        throw new Error('Store cart is empty or invalid');
+      }
+      const seen = new Set();
+      const normalized = items.map(item => {
+        const productId = String(item?.productId || '');
+        const quantity = Number(item?.quantity);
+        if (!/^[A-Za-z0-9_-]{1,80}$/.test(productId) || seen.has(productId) ||
+            !Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+          throw new Error('Store cart contains an invalid item');
+        }
+        seen.add(productId);
+        return { productId, quantity };
+      });
+      return { items: normalized };
+    }
+
     if (schema.productKey !== 'store' || schema.action !== 'create_payment' ||
         required.length !== 1 || required[0].name !== 'orderId') {
       throw new Error('No trusted resolver is configured for required references: ' +
         required.map(field => field.name).join(', '));
     }
 
-    const projectId = String(scope?.projectId || '');
-    const clientId = String(scope?.clientId || '');
-    const telegramUserId = String(scope?.telegramUserId || '');
-    const botId = String(scope?.botId || '');
     const requestedOrderId = String(serverContext.orderId || serverContext.previousServerValues?.orderId || '');
     if (!/^\d{1,20}$/.test(projectId) || !/^\d{1,20}$/.test(clientId) ||
         !/^\d{1,20}$/.test(telegramUserId) || !/^\d{1,20}$/.test(botId) ||
