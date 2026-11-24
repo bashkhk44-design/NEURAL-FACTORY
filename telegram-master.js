@@ -452,14 +452,13 @@ bot.callbackQuery(/^project:ai:(\d+)$/, async (ctx) => {
       return ctx.reply('⏳ المهمة قيد المعالجة أو تغيرت حالتها. تحقق من قائمة المهام.');
     }
 
-    await ctx.reply(
-      `🤖 بدأ AI ANALYST تحليل المشروع رقم ${projectId}.\n` +
-      'سأرسل التقرير عند انتهاء التحليل.'
-    );
-
     let analysis;
 
     try {
+      await ctx.reply(
+        `🤖 بدأ AI ANALYST تحليل المشروع رقم ${projectId}.\n` +
+        'سأرسل التقرير عند انتهاء التحليل.'
+      );
       analysis = await analyzeProject({ project });
 
       const saved = await completeProjectAiJobAttempt(attempt.id, job.id, analysis);
@@ -564,10 +563,9 @@ bot.callbackQuery(/^project:design:(\d+)$/, async (ctx) => {
       return ctx.reply('المهمة قيد المعالجة أو تغيرت حالتها. حاول التحقق لاحقاً.');
     }
 
-    await ctx.reply('🎨 بدأ AI DESIGNER إعداد تجربة المشروع. سأرسل وثيقة التصميم عند اكتمالها.');
-
     let design;
     try {
+      await ctx.reply('🎨 بدأ AI DESIGNER إعداد تجربة المشروع. سأرسل وثيقة التصميم عند اكتمالها.');
       design = await designProject({
         project,
         analysis: analysisJob.analysis
