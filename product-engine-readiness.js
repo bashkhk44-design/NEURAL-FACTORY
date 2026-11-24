@@ -1,9 +1,10 @@
 'use strict';
 
 /**
- * Shared fail-closed readiness contract for customer menus, admin reporting,
- * and runtime dispatch. Adapter readiness is computed from the canonical
- * dependency manifest by product-engine-service, never from declared labels.
+ * Required integrations describe the engine's capability surface. Actual
+ * unresolved dependencies are derived from the canonical adapter manifest.
+ * This prevents descriptive requirements from making a configured engine
+ * permanently unready while preserving fail-closed dependency checks.
  */
 function isProductEngineRuntimeReady(engine) {
   return Boolean(
@@ -16,7 +17,11 @@ function isProductEngineRuntimeReady(engine) {
     Array.isArray(engine.customerActions) &&
     engine.customerActions.length > 0 &&
     Array.isArray(engine.requiredIntegrations) &&
-    engine.requiredIntegrations.length === 0 &&
+    engine.requiredIntegrations.length > 0 &&
+    Array.isArray(engine.acceptanceEvidence) &&
+    engine.acceptanceEvidence.length > 0 &&
+    Array.isArray(engine.unresolvedIntegrations) &&
+    engine.unresolvedIntegrations.length === 0 &&
     engine.adapterReadiness &&
     engine.adapterReadiness.ready === true &&
     Array.isArray(engine.adapterReadiness.missing) &&
