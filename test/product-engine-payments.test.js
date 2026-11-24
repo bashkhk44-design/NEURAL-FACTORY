@@ -137,3 +137,24 @@ test('linked payment cannot use a store order from another project or tenant',as
   ...createPayload,storeOrderId:'999'
  }}),/Linked store order was not found/);
 });
+
+test('accepts a verified webhook that arrives before provider createPayment returns',async()=>{
+ const event={verified:true,eventId:'evt_early_store_paid_01',type:'payment.succeeded',providerReference:'store-provider-early',amountMinor:12500,currency:'TRY'};
+ let workflow;
+ const fixtureResult=fixture({provider:{
+  createPayment:async()=> {
+   await workflow.handle({action:'process_webhook',payload:{rawBody:'signed-early',headers:{}}});
+   return {status:'pending',providerReference:'store-provider-early'};
+  },
+  getPaymentStatus:async()=>({status:'pending',providerReference:'store-provider-early'}),
+  verifyWebhook:async()=>event
+ },resolver:async()=>({context,paymentId:'2'})});
+ workflow=fixtureResult.workflow;
+ const order=await createAwaitingStoreOrder(fixtureResult.records);
+ const created=await workflow.handle({action:'create_payment',context,payload:{
+  ...createPayload,storeOrderId:String(order.id)
+ }});
+ assert.equal(created.payment.status,'succeeded');
+ assert.equal(fixtureResult.rows.get(String(order.id)).status,'paid');
+ assert.equal([...fixtureResult.rows.values()].find(r=>r.record_type==='payment_event').status,'applied');
+});
