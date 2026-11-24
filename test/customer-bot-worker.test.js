@@ -267,6 +267,33 @@ test('Store contextual payment resolver returns only a tenant-owned payable orde
   assert.match(calls[0].sql, /b\.active = TRUE/);
 });
 
+test('Store contextual payment resolver revalidates the prior server-issued order reference before dispatch', async () => {
+  const { createConversationServerValueResolver } = require('../customer-bot-worker');
+  const calls = [];
+  const resolver = createConversationServerValueResolver({
+    pool: {
+      async query(sql, params) {
+        calls.push(params);
+        return { rowCount: 1, rows: [{ id: '77' }] };
+      }
+    }
+  });
+  const schema = {
+    productKey: 'store', action: 'create_payment',
+    fields: [{ name: 'orderId', source: 'server', type: 'reference', required: true }]
+  };
+  const scope = { botId: '17', projectId: '8', clientId: '9', telegramUserId: '10' };
+  assert.deepEqual(await resolver({
+    scope, schema, serverContext: { orderId: '77' }
+  }), { orderId: '77' });
+  assert.deepEqual(await resolver({
+    scope, schema,
+    serverContext: { phase: 'before_dispatch', previousServerValues: { orderId: '77' } }
+  }), { orderId: '77' });
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0], calls[1]);
+});
+
 test('Store contextual payment resolver fails closed for cross-tenant, inactive, wrong-state or missing orders', async () => {
   const { createConversationServerValueResolver } = require('../customer-bot-worker');
   const resolver = createConversationServerValueResolver({
