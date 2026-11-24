@@ -24,8 +24,10 @@ test('product engine service composes records, nine handlers and guarded dispatc
   assert.equal(typeof service.dispatch, 'function');
   assert.equal(typeof service.records.create, 'function');
   assert.equal(service.engineReadiness.length, 9);
-  assert.ok(service.engineReadiness.every(item => item.ready === false));
-  assert.ok(service.engineReadiness.find(item => item.productKey === 'store').missing.includes('adapters.store.quoteCart'));
+  assert.ok(service.engineReadiness.filter(item => item.productKey !== 'store').every(item => item.ready === false));
+  assert.equal(service.engineReadiness.find(item => item.productKey === 'store').ready, true);
+  assert.equal(typeof service.storeCatalog.createProduct, 'function');
+  assert.equal(typeof service.storeCatalog.adjustStock, 'function');
 
   await assert.rejects(
     service.dispatch({
