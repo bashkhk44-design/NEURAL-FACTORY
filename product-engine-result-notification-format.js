@@ -135,6 +135,7 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
       message = 'نتائج البحث المتاحة وفق حقوق الاستخدام:';
       if (lines.length) message += '\n' + lines.join('\n');
       if (result.length > items.length) message += '\nتم عرض أول ' + items.length + ' نتائج فقط.';
+      message += '\nلطلب الوصول إلى عنصر، أرسل /media-access متبوعاً برمزه.';
     }
   }
 
