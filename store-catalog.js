@@ -241,13 +241,28 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       `, [tenant.projectId, tenant.clientId, codes]);
       if (products.rowCount !== cleanItems.length) throw new Error('A requested store product is unavailable.');
       const quote = quoteFromRows(cleanItems, products.rows, clock() + QUOTE_TTL_MS);
-      await client.query(`
+      const inserted = await client.query(`
         INSERT INTO store_checkout_quotes
           (project_id, client_id, idempotency_key, request_hash, quote, expires_at)
         VALUES ($1, $2, $3, $4, $5::jsonb, $6::timestamptz)
+        ON CONFLICT (project_id, idempotency_key) DO NOTHING
+        RETURNING quote
       `, [tenant.projectId, tenant.clientId, key, hash, JSON.stringify(quote), quote.expiresAt]);
+      if (inserted.rowCount) {
+        await client.query('COMMIT');
+        return inserted.rows[0].quote;
+      }
+      const raced = await client.query(`
+        SELECT request_hash, quote
+        FROM store_checkout_quotes
+        WHERE project_id = $1 AND client_id = $2 AND idempotency_key = $3
+        FOR UPDATE
+      `, [tenant.projectId, tenant.clientId, key]);
+      if (!raced.rowCount || raced.rows[0].request_hash !== hash) {
+        throw new Error('Store quote idempotency key was reused with different cart contents.');
+      }
       await client.query('COMMIT');
-      return quote;
+      return raced.rows[0].quote;
     } catch (error) {
       try { await client.query('ROLLBACK'); } catch (_) {}
       throw error;
