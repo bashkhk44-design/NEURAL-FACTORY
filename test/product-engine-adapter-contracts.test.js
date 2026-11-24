@@ -101,7 +101,12 @@ test('adapter manifest stays in parity with every workflow adapter call site', (
       assert.match(source, /resolveWebhookContext/);
     }
     if (contract.authorizers?.includes('authorizeStaff')) assert.match(source, /authorizeStaff/);
-    if (contract.authorizers?.includes('authorizeOwner')) assert.match(source, /authorizeOwner/);
+    if (contract.authorizers?.includes('authorizeOwner')) {
+      const authorizationSource = productKey === 'restaurant'
+        ? fs.readFileSync(path.join(__dirname, '..', 'restaurant-catalog.js'), 'utf8')
+        : source;
+      assert.match(authorizationSource, /authorizeOwner/);
+    }
   }
 });
 
