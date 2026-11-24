@@ -382,11 +382,13 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
     try {
       await client.query('BEGIN');
       const found = await client.query(`
-        SELECT id, status, reservation_reference, items
-        FROM store_stock_reservations
-        WHERE project_id = $1 AND client_id = $2 AND order_record_id = $3
-        FOR UPDATE
-      `, [tenant.projectId, tenant.clientId, order]);
+        SELECT s.id, s.status, s.reservation_reference, s.items
+        FROM store_stock_reservations s
+        JOIN clients c ON c.id = s.client_id
+        WHERE s.project_id = $1 AND s.client_id = $2 AND s.order_record_id = $3
+          AND c.telegram_user_id = $4
+        FOR UPDATE OF s
+      `, [tenant.projectId, tenant.clientId, order, tenant.telegramUserId]);
       if (!found.rowCount) throw new Error('Store stock reservation was not found in this project.');
       const reservation = found.rows[0];
       if (reservation.status === 'released') {
@@ -427,10 +429,12 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
     const tenant = tenantOf(context);
     const key = validateIdempotencyKey(idempotencyKey);
     const result = await pool.query(`
-      SELECT status, reservation_reference
-      FROM store_stock_reservations
-      WHERE project_id = $1 AND client_id = $2 AND order_record_id = $3 AND idempotency_key = $4
-    `, [tenant.projectId, tenant.clientId, String(orderId || ''), key]);
+      SELECT s.status, s.reservation_reference
+      FROM store_stock_reservations s
+      JOIN clients c ON c.id = s.client_id
+      WHERE s.project_id = $1 AND s.client_id = $2 AND s.order_record_id = $3
+        AND s.idempotency_key = $4 AND c.telegram_user_id = $5
+    `, [tenant.projectId, tenant.clientId, String(orderId || ''), key, tenant.telegramUserId]);
     if (!result.rowCount) return { status: 'pending' };
     return result.rows[0].status === 'reserved'
       ? { status: 'reserved', reservationReference: result.rows[0].reservation_reference }
@@ -444,10 +448,12 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       throw new TypeError('Store stock release identity is invalid.');
     }
     const result = await pool.query(`
-      SELECT id, status
-      FROM store_stock_reservations
-      WHERE project_id = $1 AND client_id = $2 AND order_record_id = $3
-    `, [tenant.projectId, tenant.clientId, order]);
+      SELECT s.id, s.status
+      FROM store_stock_reservations s
+      JOIN clients c ON c.id = s.client_id
+      WHERE s.project_id = $1 AND s.client_id = $2 AND s.order_record_id = $3
+        AND c.telegram_user_id = $4
+    `, [tenant.projectId, tenant.clientId, order, tenant.telegramUserId]);
     if (!result.rowCount || result.rows[0].status === 'reserved') return { status: 'pending' };
     if (result.rows[0].status === 'released') {
       return { status: 'released', reference: 'store-release-' + result.rows[0].id };
