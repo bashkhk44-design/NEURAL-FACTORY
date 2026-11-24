@@ -1,0 +1,427 @@
+'use strict';
+
+const crypto = require('node:crypto');
+
+const CODE = /^[A-Za-z0-9_-]{1,80}$/;
+const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{8,120}$/;
+const MAX_ITEMS = 20;
+const QUOTE_TTL_MS = 5 * 60 * 1000;
+
+function tenantOf(context) {
+  const projectId = String(context?.project?.id || '');
+  const clientId = String(context?.tenant?.clientId || '');
+  const telegramUserId = String(context?.tenant?.telegramUserId || '');
+  if (!/^\d+$/.test(projectId) || !/^\d+$/.test(clientId) || !/^\d+$/.test(telegramUserId)) {
+    throw new TypeError('Verified project and tenant context is required.');
+  }
+  return { projectId, clientId, telegramUserId };
+}
+
+function requireOwner(context, authorizeOwner) {
+  const tenant = tenantOf(context);
+  const actorTelegramUserId = String(context?.actor?.telegramUserId || '');
+  if (!/^\d+$/.test(actorTelegramUserId) || typeof authorizeOwner !== 'function' ||
+      authorizeOwner({ context, actorTelegramUserId, projectId: tenant.projectId }) !== true) {
+    throw new Error('Store catalog administration requires verified owner authorization.');
+  }
+  return { ...tenant, actorTelegramUserId };
+}
+
+function validateItems(items) {
+  if (!Array.isArray(items) || items.length < 1 || items.length > MAX_ITEMS) {
+    throw new TypeError('Store cart must contain between 1 and 20 products.');
+  }
+  const seen = new Set();
+  return items.map(item => {
+    const productId = String(item?.productId || '');
+    const quantity = Number(item?.quantity);
+    if (!CODE.test(productId) || seen.has(productId) ||
+        !Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+      throw new TypeError('Store cart contains an invalid or duplicate product.');
+    }
+    seen.add(productId);
+    return { productId, quantity };
+  });
+}
+
+function validateIdempotencyKey(value) {
+  const key = String(value || '');
+  if (!IDEMPOTENCY_KEY.test(key)) throw new TypeError('A valid store idempotency key is required.');
+  return key;
+}
+
+function requestHash(value) {
+  return crypto.createHash('sha256').update(JSON.stringify(value), 'utf8').digest('hex');
+}
+
+function quoteFromRows(items, rows, expiresAt) {
+  const byCode = new Map(rows.map(row => [row.product_code, row]));
+  let currency = null;
+  let amountMinor = 0;
+  const quotedItems = items.map(item => {
+    const product = byCode.get(item.productId);
+    if (!product || product.is_active !== true) {
+      throw new Error('A requested store product is unavailable.');
+    }
+    const unitAmountMinor = Number(product.price_minor);
+    if (!Number.isSafeInteger(unitAmountMinor) || unitAmountMinor <= 0 ||
+        !/^[A-Z]{3}$/.test(String(product.currency || ''))) {
+      throw new Error('Store product pricing is invalid.');
+    }
+    if (currency !== null && currency !== product.currency) {
+      throw new Error('A single store checkout cannot mix currencies.');
+    }
+    currency = product.currency;
+    const lineAmountMinor = unitAmountMinor * item.quantity;
+    if (!Number.isSafeInteger(lineAmountMinor) ||
+        !Number.isSafeInteger(amountMinor + lineAmountMinor)) {
+      throw new RangeError('Store checkout total exceeds the supported amount range.');
+    }
+    amountMinor += lineAmountMinor;
+    return {
+      productId: product.product_code,
+      title: product.title,
+      quantity: item.quantity,
+      unitAmountMinor,
+      lineAmountMinor
+    };
+  });
+  if (byCode.size !== items.length) throw new Error('Store catalog returned an unexpected product set.');
+  return {
+    items: quotedItems,
+    amountMinor,
+    currency,
+    expiresAt: new Date(expiresAt).toISOString()
+  };
+}
+
+function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.now() } = {}) {
+  if (!pool || typeof pool.query !== 'function' || typeof pool.connect !== 'function') {
+    throw new TypeError('A PostgreSQL pool with query/connect is required for the store catalog.');
+  }
+  if (typeof clock !== 'function') throw new TypeError('A store catalog clock is required.');
+
+  async function assertProjectOwner(context) {
+    const owner = requireOwner(context, authorizeOwner);
+    const result = await pool.query(`
+      SELECT p.id
+      FROM client_projects p
+      JOIN clients c ON c.id = p.client_id
+      WHERE p.id = $1 AND p.client_id = $2 AND c.telegram_user_id = $3
+      LIMIT 1
+    `, [owner.projectId, owner.clientId, owner.telegramUserId]);
+    if (result.rowCount !== 1) throw new Error('Store catalog project ownership could not be verified.');
+    return owner;
+  }
+
+  async function createProduct({ context, productId, title, description = '', priceMinor, currency, stockQuantity = 0 } = {}) {
+    const owner = await assertProjectOwner(context);
+    const code = String(productId || '');
+    const cleanTitle = String(title || '').trim();
+    const cleanDescription = String(description || '').trim();
+    const amount = Number(priceMinor);
+    const stock = Number(stockQuantity);
+    const money = String(currency || '');
+    if (!CODE.test(code) || !cleanTitle || cleanTitle.length > 120 ||
+        cleanDescription.length > 500 || !Number.isSafeInteger(amount) || amount < 0 ||
+        !/^[A-Z]{3}$/.test(money) || !Number.isInteger(stock) || stock < 0 || stock > 100000000) {
+      throw new TypeError('Store product fields are invalid.');
+    }
+    const inserted = await pool.query(`
+      INSERT INTO store_products
+        (project_id, client_id, product_code, title, description, price_minor, currency, available_quantity)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      RETURNING product_code AS "productId", title, description,
+        price_minor AS "priceMinor", currency, available_quantity AS "availableQuantity",
+        is_active AS "isActive"
+    `, [owner.projectId, owner.clientId, code, cleanTitle, cleanDescription, amount, money, stock]);
+    return inserted.rows[0];
+  }
+
+  async function updateProduct({ context, productId, title, description, priceMinor, currency, isActive } = {}) {
+    const owner = await assertProjectOwner(context);
+    const code = String(productId || '');
+    if (!CODE.test(code)) throw new TypeError('Store product ID is invalid.');
+    if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.trim().length > 120)) {
+      throw new TypeError('Store product title is invalid.');
+    }
+    if (description !== undefined && (typeof description !== 'string' || description.length > 500)) {
+      throw new TypeError('Store product description is invalid.');
+    }
+    if (priceMinor !== undefined && (!Number.isSafeInteger(priceMinor) || priceMinor < 0)) {
+      throw new TypeError('Store product price is invalid.');
+    }
+    if (currency !== undefined && !/^[A-Z]{3}$/.test(String(currency))) {
+      throw new TypeError('Store product currency is invalid.');
+    }
+    if (isActive !== undefined && typeof isActive !== 'boolean') {
+      throw new TypeError('Store product active state is invalid.');
+    }
+    const changed = await pool.query(`
+      UPDATE store_products
+      SET title = COALESCE($4, title),
+          description = COALESCE($5, description),
+          price_minor = COALESCE($6, price_minor),
+          currency = COALESCE($7, currency),
+          is_active = COALESCE($8, is_active),
+          updated_at = NOW()
+      WHERE project_id = $1 AND client_id = $2 AND product_code = $3
+      RETURNING product_code AS "productId", title, description,
+        price_minor AS "priceMinor", currency, available_quantity AS "availableQuantity",
+        is_active AS "isActive"
+    `, [owner.projectId, owner.clientId, code,
+      title === undefined ? null : title.trim(),
+      description === undefined ? null : description,
+      priceMinor === undefined ? null : priceMinor,
+      currency === undefined ? null : currency,
+      isActive === undefined ? null : isActive]);
+    if (!changed.rowCount) throw new Error('Store product was not found in this project.');
+    return changed.rows[0];
+  }
+
+  async function adjustStock({ context, productId, delta } = {}) {
+    const owner = await assertProjectOwner(context);
+    const code = String(productId || '');
+    if (!CODE.test(code) || !Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 100000000) {
+      throw new TypeError('Store stock adjustment is invalid.');
+    }
+    const changed = await pool.query(`
+      UPDATE store_products
+      SET available_quantity = available_quantity + $4, updated_at = NOW()
+      WHERE project_id = $1 AND client_id = $2 AND product_code = $3
+        AND available_quantity + $4 >= 0
+      RETURNING product_code AS "productId", available_quantity AS "availableQuantity"
+    `, [owner.projectId, owner.clientId, code, delta]);
+    if (!changed.rowCount) throw new Error('Store product was not found or stock cannot become negative.');
+    return changed.rows[0];
+  }
+
+  async function listProducts({ context, query = '' } = {}) {
+    const tenant = tenantOf(context);
+    const cleanQuery = typeof query === 'string' ? query.trim().slice(0, 80) : '';
+    const result = await pool.query(`
+      SELECT product_code AS "productId", title, description,
+        price_minor AS "priceMinor", currency,
+        (available_quantity > 0) AS "inStock"
+      FROM store_products
+      WHERE project_id = $1 AND client_id = $2 AND is_active = TRUE
+        AND ($3::text = '' OR title ILIKE '%' || $3 || '%' OR product_code ILIKE '%' || $3 || '%')
+      ORDER BY title, product_code
+      LIMIT 50
+    `, [tenant.projectId, tenant.clientId, cleanQuery]);
+    return result.rows;
+  }
+
+  async function quoteCart({ context, items, idempotencyKey } = {}) {
+    const tenant = tenantOf(context);
+    const cleanItems = validateItems(items);
+    const key = validateIdempotencyKey(idempotencyKey);
+    const hash = requestHash(cleanItems);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const existing = await client.query(`
+        SELECT request_hash, quote
+        FROM store_checkout_quotes
+        WHERE project_id = $1 AND client_id = $2 AND idempotency_key = $3
+        FOR UPDATE
+      `, [tenant.projectId, tenant.clientId, key]);
+      if (existing.rowCount) {
+        if (existing.rows[0].request_hash !== hash) throw new Error('Store quote idempotency key was reused with different cart contents.');
+        await client.query('COMMIT');
+        return existing.rows[0].quote;
+      }
+      const codes = cleanItems.map(item => item.productId);
+      const products = await client.query(`
+        SELECT product_code, title, price_minor, currency, is_active
+        FROM store_products
+        WHERE project_id = $1 AND client_id = $2 AND product_code = ANY($3::text[])
+        ORDER BY product_code
+        FOR SHARE
+      `, [tenant.projectId, tenant.clientId, codes]);
+      if (products.rowCount !== cleanItems.length) throw new Error('A requested store product is unavailable.');
+      const quote = quoteFromRows(cleanItems, products.rows, clock() + QUOTE_TTL_MS);
+      await client.query(`
+        INSERT INTO store_checkout_quotes
+          (project_id, client_id, idempotency_key, request_hash, quote, expires_at)
+        VALUES ($1, $2, $3, $4, $5::jsonb, $6::timestamptz)
+      `, [tenant.projectId, tenant.clientId, key, hash, JSON.stringify(quote), quote.expiresAt]);
+      await client.query('COMMIT');
+      return quote;
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function getQuoteStatus({ context, idempotencyKey } = {}) {
+    const tenant = tenantOf(context);
+    const key = validateIdempotencyKey(idempotencyKey);
+    const result = await pool.query(`
+      SELECT quote, expires_at
+      FROM store_checkout_quotes
+      WHERE project_id = $1 AND client_id = $2 AND idempotency_key = $3
+    `, [tenant.projectId, tenant.clientId, key]);
+    if (!result.rowCount) return { status: 'not_found' };
+    const quote = result.rows[0].quote;
+    if (Date.parse(result.rows[0].expires_at) <= clock()) return { status: 'failed' };
+    return { status: 'quoted', quote };
+  }
+
+  async function reserveStock({ context, orderId, items, idempotencyKey } = {}) {
+    const tenant = tenantOf(context);
+    const order = String(orderId || '');
+    const key = validateIdempotencyKey(idempotencyKey);
+    const cleanItems = validateItems(items);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const orderResult = await client.query(`
+        SELECT id, idempotency_key, payload
+        FROM product_engine_records
+        WHERE id = $1 AND project_id = $2 AND client_id = $3
+          AND product_key = 'store' AND record_type = 'store_order'
+        FOR UPDATE
+      `, [order, tenant.projectId, tenant.clientId]);
+      if (!orderResult.rowCount || orderResult.rows[0].idempotency_key !== key ||
+          requestHash(validateItems(orderResult.rows[0].payload.items)) !== requestHash(cleanItems)) {
+        throw new Error('Store order ownership or reservation contents could not be verified.');
+      }
+      const existing = await client.query(`
+        SELECT status, reservation_reference
+        FROM store_stock_reservations
+        WHERE project_id = $1 AND client_id = $2 AND idempotency_key = $3
+        FOR UPDATE
+      `, [tenant.projectId, tenant.clientId, key]);
+      if (existing.rowCount) {
+        await client.query('COMMIT');
+        return existing.rows[0].status === 'reserved'
+          ? { status: 'reserved', reservationReference: existing.rows[0].reservation_reference }
+          : { status: existing.rows[0].status };
+      }
+      const products = await client.query(`
+        SELECT product_code, available_quantity
+        FROM store_products
+        WHERE project_id = $1 AND client_id = $2 AND product_code = ANY($3::text[]) AND is_active = TRUE
+        ORDER BY product_code
+        FOR UPDATE
+      `, [tenant.projectId, tenant.clientId, cleanItems.map(item => item.productId)]);
+      const byCode = new Map(products.rows.map(row => [row.product_code, Number(row.available_quantity)]));
+      const unavailable = products.rowCount !== cleanItems.length ||
+        cleanItems.some(item => !byCode.has(item.productId) || byCode.get(item.productId) < item.quantity);
+      if (unavailable) {
+        await client.query(`
+          INSERT INTO store_stock_reservations
+            (project_id, client_id, order_record_id, idempotency_key, status, items)
+          VALUES ($1, $2, $3, $4, 'out_of_stock', $5::jsonb)
+        `, [tenant.projectId, tenant.clientId, order, key, JSON.stringify(cleanItems)]);
+        await client.query('COMMIT');
+        return { status: 'out_of_stock' };
+      }
+      for (const item of cleanItems) {
+        const changed = await client.query(`
+          UPDATE store_products
+          SET available_quantity = available_quantity - $4, updated_at = NOW()
+          WHERE project_id = $1 AND client_id = $2 AND product_code = $3
+            AND available_quantity >= $4 AND is_active = TRUE
+        `, [tenant.projectId, tenant.clientId, item.productId, item.quantity]);
+        if (changed.rowCount !== 1) throw new Error('Store stock changed while reservation was being committed.');
+      }
+      const inserted = await client.query(`
+        INSERT INTO store_stock_reservations
+          (project_id, client_id, order_record_id, idempotency_key, status, reservation_reference, items)
+        VALUES ($1, $2, $3, $4, 'reserved', $5, $6::jsonb)
+        RETURNING reservation_reference
+      `, [tenant.projectId, tenant.clientId, order, key,
+        'store-res-' + crypto.randomUUID(), JSON.stringify(cleanItems)]);
+      await client.query('COMMIT');
+      return { status: 'reserved', reservationReference: inserted.rows[0].reservation_reference };
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function releaseStock({ context, orderId, reservationReference, idempotencyKey } = {}) {
+    const tenant = tenantOf(context);
+    const order = String(orderId || '');
+    const key = validateIdempotencyKey(idempotencyKey);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const found = await client.query(`
+        SELECT id, status, reservation_reference, items
+        FROM store_stock_reservations
+        WHERE project_id = $1 AND client_id = $2 AND order_record_id = $3 AND idempotency_key = $4
+        FOR UPDATE
+      `, [tenant.projectId, tenant.clientId, order, key]);
+      if (!found.rowCount) throw new Error('Store stock reservation was not found in this project.');
+      const reservation = found.rows[0];
+      if (reservation.status === 'released') {
+        await client.query('COMMIT');
+        return { status: 'released', reference: 'store-release-' + reservation.id };
+      }
+      if (reservation.status !== 'reserved' ||
+          reservation.reservation_reference !== reservationReference) {
+        throw new Error('Store stock reservation cannot be released with the supplied reference.');
+      }
+      const items = validateItems(reservation.items);
+      for (const item of items) {
+        const changed = await client.query(`
+          UPDATE store_products
+          SET available_quantity = available_quantity + $4, updated_at = NOW()
+          WHERE project_id = $1 AND client_id = $2 AND product_code = $3
+        `, [tenant.projectId, tenant.clientId, item.productId, item.quantity]);
+        if (changed.rowCount !== 1) throw new Error('Reserved store product no longer exists.');
+      }
+      const updated = await client.query(`
+        UPDATE store_stock_reservations
+        SET status = 'released', updated_at = NOW()
+        WHERE id = $1 AND project_id = $2 AND client_id = $3 AND status = 'reserved'
+        RETURNING id
+      `, [reservation.id, tenant.projectId, tenant.clientId]);
+      if (updated.rowCount !== 1) throw new Error('Store stock release lost reservation ownership.');
+      await client.query('COMMIT');
+      return { status: 'released', reference: 'store-release-' + reservation.id };
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function getReservationStatus({ context, orderId, idempotencyKey } = {}) {
+    const tenant = tenantOf(context);
+    const key = validateIdempotencyKey(idempotencyKey);
+    const result = await pool.query(`
+      SELECT status, reservation_reference
+      FROM store_stock_reservations
+      WHERE project_id = $1 AND client_id = $2 AND order_record_id = $3 AND idempotency_key = $4
+    `, [tenant.projectId, tenant.clientId, String(orderId || ''), key]);
+    if (!result.rowCount) return { status: 'pending' };
+    return result.rows[0].status === 'reserved'
+      ? { status: 'reserved', reservationReference: result.rows[0].reservation_reference }
+      : { status: rows[0].status };
+  }
+
+  async function getReleaseStatus({ context, orderId, idempotencyKey } = {}) {
+    const result = await getReservationStatus({ context, orderId, idempotencyKey: String(idempotencyKey || '').replace(/^release_/, '') });
+    if (result.status === 'pending') return { status: 'pending' };
+    if (result.status === 'out_of_stock') return { status: 'pending' };
+    return result.status === 'reserved'
+      ? { status: 'pending' }
+      : { status: 'released', reference: 'store-release-' + String(orderId) };
+  }
+
+  return Object.freeze({
+    createProduct, updateProduct, adjustStock, listProducts, quoteCart,
+    getQuoteStatus, reserveStock, releaseStock, getReservationStatus, getReleaseStatus
+  });
+}
+
+module.exports = { createStoreCatalog, validateItems, validateIdempotencyKey };
