@@ -16,9 +16,9 @@ function createConversationOutboxDispatch(service) {
   if (!service || typeof service.dispatch !== 'function') {
     throw new TypeError('A product-engine service with dispatch() is required');
   }
-  return async ({ clientTelegramUserId, projectId, botId, productKey, action, payload }) => {
+  return async ({ clientTelegramUserId, actorTelegramUserId, projectId, botId, productKey, action, payload }) => {
     for (const [name, value] of Object.entries({
-      clientTelegramUserId, projectId, botId
+      clientTelegramUserId, actorTelegramUserId, projectId, botId
     })) {
       if (!/^\d{1,20}$/.test(String(value ?? ''))) {
         throw new TypeError('Trusted conversation dispatch ' + name + ' is invalid');
@@ -26,7 +26,7 @@ function createConversationOutboxDispatch(service) {
     }
     return service.dispatch({
       clientTelegramUserId: String(clientTelegramUserId),
-      actorTelegramUserId: String(clientTelegramUserId),
+      actorTelegramUserId: String(actorTelegramUserId),
       projectId: String(projectId),
       botId: String(botId),
       productKey,
