@@ -155,11 +155,11 @@ test('Telegram support intake dispatches through the real PostgreSQL engine serv
     });
 
     await bot.handleUpdate(update(930000001, '/engine support open_ticket'));
-    assert.equal(replies.at(-1), 'أدخل قيمة الحقل: subject');
+    assert.equal(replies.at(-1), 'أرسل قيمة الحقل: subject');
     await bot.handleUpdate(update(930000002, 'Acceptance ticket ' + suffix));
-    assert.equal(replies.at(-1), 'أدخل قيمة الحقل: message');
+    assert.equal(replies.at(-1), 'أرسل قيمة الحقل: message');
     await bot.handleUpdate(update(930000003, 'Customer reports a reproducible issue'));
-    assert.equal(replies.at(-1), 'أدخل قيمة الحقل: category');
+    assert.equal(replies.at(-1), 'أرسل قيمة الحقل: category');
     await bot.handleUpdate(update(930000004, 'technical'));
     assert.equal(replies.at(-1), 'تم تسجيل طلبك في طابور التنفيذ.');
 
