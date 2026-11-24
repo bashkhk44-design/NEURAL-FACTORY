@@ -16,6 +16,8 @@ test('native media catalog requires owner-attested rights and enforces tenant an
   let projectId;
   let otherClientId;
   let otherProjectId;
+  let botId;
+  let otherBotId;
   try {
     pool.options.ssl = false;
     const owner = await pool.query(
@@ -41,6 +43,16 @@ test('native media catalog requires owner-attested rights and enforces tenant an
       [otherClientId, 'Other media project ' + suffix]
     );
     otherProjectId = otherProject.rows[0].id;
+    const bot = await pool.query(
+      'INSERT INTO telegram_bots (name, username, client_id, project_id) VALUES ($1, $2, $3, $4) RETURNING id',
+      ['Media customer bot ' + suffix, 'ci_media_' + suffix, clientId, projectId]
+    );
+    botId = bot.rows[0].id;
+    const otherBot = await pool.query(
+      'INSERT INTO telegram_bots (name, username, client_id, project_id) VALUES ($1, $2, $3, $4) RETURNING id',
+      ['Other media customer bot ' + suffix, 'ci_other_media_' + suffix, otherClientId, otherProjectId]
+    );
+    otherBotId = otherBot.rows[0].id;
 
     const context = {
       tenant: { clientId: String(clientId), telegramUserId: ownerTelegramUserId },
@@ -81,6 +93,42 @@ test('native media catalog requires owner-attested rights and enforces tenant an
     assert.equal(rows.length, 1);
     assert.equal(rows[0].source.status, 'approved');
     assert.equal(rows[0].source.rightsReference, 'contract-' + suffix);
+    // Exercise the production customer-bot server-reference resolver against
+    // real PostgreSQL rows, including the active bot/project/tenant binding.
+    const { createConversationServerValueResolver } = require('../customer-bot-worker');
+    const resolveServerValues = createConversationServerValueResolver({ pool });
+    const customerScope = {
+      botId: String(botId), projectId: String(projectId),
+      clientId: String(clientId), telegramUserId: ownerTelegramUserId
+    };
+    const mediaAccessSchema = {
+      productKey: 'media', action: 'request_access',
+      fields: [
+        { name: 'itemId', source: 'server', required: true },
+        { name: 'sourceId', source: 'server', required: true }
+      ]
+    };
+    const serverReferences = await resolveServerValues({
+      scope: customerScope, schema: mediaAccessSchema,
+      serverContext: { itemId }
+    });
+    assert.deepEqual(serverReferences, { itemId, sourceId });
+    const revalidatedReferences = await resolveServerValues({
+      scope: customerScope, schema: mediaAccessSchema,
+      answers: { territory: 'TR' },
+      serverContext: { phase: 'before_dispatch', previousServerValues: serverReferences }
+    });
+    assert.deepEqual(revalidatedReferences, serverReferences);
+    await assert.rejects(resolveServerValues({
+      scope: { ...customerScope, botId: String(otherBotId) },
+      schema: mediaAccessSchema, serverContext: { itemId }
+    }), /unavailable, outside approved rights, or belongs to another project/);
+    await assert.rejects(resolveServerValues({
+      scope: customerScope, schema: mediaAccessSchema,
+      answers: { territory: 'SY' },
+      serverContext: { phase: 'before_dispatch', previousServerValues: serverReferences }
+    }), /unavailable, outside approved rights, or belongs to another project/);
+
     assert.deepEqual(await catalog.searchCatalog({ context, query: 'Authorized', territory: 'SY' }), []);
     assert.deepEqual(await catalog.searchCatalog({ context: otherContext, query: 'Authorized', territory: 'TR' }), []);
 
@@ -141,6 +189,8 @@ test('native media catalog requires owner-attested rights and enforces tenant an
       validUntil: new Date(now - 1).toISOString()
     }), /invalid or expired/);
   } finally {
+    if (botId) await pool.query('DELETE FROM telegram_bots WHERE id = $1', [botId]);
+    if (otherBotId) await pool.query('DELETE FROM telegram_bots WHERE id = $1', [otherBotId]);
     if (projectId) await pool.query('DELETE FROM client_projects WHERE id = $1', [projectId]);
     if (otherProjectId) await pool.query('DELETE FROM client_projects WHERE id = $1', [otherProjectId]);
     if (clientId) await pool.query('DELETE FROM clients WHERE id = $1', [clientId]);
