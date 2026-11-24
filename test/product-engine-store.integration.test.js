@@ -112,7 +112,62 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
       'quoted', 'reserving_stock', 'awaiting_payment',
       'cancellation_requested', 'cancelled'
     ]);
+
     assert.equal(events.rows[0].details.actorTelegramUserId, telegramUserId);
+
+    const atomicOrder = await records.create({
+      context, productKey: 'store', recordType: 'store_order',
+      status: 'awaiting_payment', idempotencyKey: 'ci-atomic-store-' + suffix,
+      payload: { items: [{ productId: 'ci-product-' + suffix, quantity: 2 }] },
+      result: { quote: { amountMinor: 600, currency: 'TRY' } }
+    });
+    const atomicPayment = await records.create({
+      context, productKey: 'payments', recordType: 'payment',
+      status: 'pending', idempotencyKey: 'ci-atomic-payment-' + suffix,
+      payload: { amountMinor: 600, currency: 'TRY', storeOrderId: String(atomicOrder.record.id) },
+      result: { providerReference: 'ci-payment-' + suffix }
+    });
+    const atomicEvent = await records.create({
+      context, productKey: 'payments', recordType: 'payment_event',
+      status: 'received', idempotencyKey: 'ci-atomic-event-' + suffix,
+      payload: { eventId: 'ci-event-' + suffix }, result: {}
+    });
+    const settled = await records.transitionMany({
+      context,
+      transitions: [
+        { productKey: 'payments', recordId: String(atomicPayment.record.id),
+          fromStatuses: ['pending'], toStatus: 'succeeded', result: { storeOrderId: String(atomicOrder.record.id) } },
+        { productKey: 'store', recordId: String(atomicOrder.record.id),
+          fromStatuses: ['awaiting_payment'], toStatus: 'paid', result: { paymentId: String(atomicPayment.record.id) } },
+        { productKey: 'payments', recordId: String(atomicEvent.record.id),
+          fromStatuses: ['received'], toStatus: 'applied', result: { paymentId: String(atomicPayment.record.id) } }
+      ]
+    });
+    assert.equal(settled.length, 3);
+    const [settledOrder, settledPayment, settledEvent] = await Promise.all([
+      records.get({ context, productKey: 'store', recordId: String(atomicOrder.record.id) }),
+      records.get({ context, productKey: 'payments', recordId: String(atomicPayment.record.id) }),
+      records.get({ context, productKey: 'payments', recordId: String(atomicEvent.record.id) })
+    ]);
+    assert.equal(settledOrder.status, 'paid');
+    assert.equal(settledPayment.status, 'succeeded');
+    assert.equal(settledEvent.status, 'applied');
+
+    await assert.rejects(records.transitionMany({
+      context,
+      transitions: [
+        { productKey: 'store', recordId: String(atomicOrder.record.id),
+          fromStatuses: ['paid'], toStatus: 'fulfilled', result: {} },
+        { productKey: 'payments', recordId: String(atomicPayment.record.id),
+          fromStatuses: ['pending'], toStatus: 'failed', result: {} }
+      ]
+    }), /Atomic record transition rejected/);
+    const [afterRollbackOrder, afterRollbackPayment] = await Promise.all([
+      records.get({ context, productKey: 'store', recordId: String(atomicOrder.record.id) }),
+      records.get({ context, productKey: 'payments', recordId: String(atomicPayment.record.id) })
+    ]);
+    assert.equal(afterRollbackOrder.status, 'paid');
+    assert.equal(afterRollbackPayment.status, 'succeeded');
   } finally {
     if (clientId) await pool.query('DELETE FROM clients WHERE id = $1', [clientId]);
     await pool.end();
