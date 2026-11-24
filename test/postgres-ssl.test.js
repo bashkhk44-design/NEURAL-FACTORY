@@ -2,7 +2,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { getPostgresSslConfig } = require('../postgres-ssl');
+const {
+  getPostgresSslConfig,
+  stripPostgresSslConnectionStringOptions
+} = require('../postgres-ssl');
 
 test('PostgreSQL TLS certificate verification is enabled by default', () => {
   assert.equal(getPostgresSslConfig({}), true);
@@ -23,4 +26,21 @@ test('unsupported PostgreSQL SSL modes are rejected', () => {
       /DATABASE_SSL must be either require or disable/
     );
   }
+});
+
+test('TLS URL options are removed so they cannot override the explicit SSL policy', () => {
+  const url = stripPostgresSslConnectionStringOptions(
+    'postgresql://user:secret@db.example/neondb?sslmode=require&sslrootcert=%2Ftmp%2Froot.crt&application_name=neural'
+  );
+  const parsed = new URL(url);
+  assert.equal(parsed.searchParams.has('sslmode'), false);
+  assert.equal(parsed.searchParams.has('sslrootcert'), false);
+  assert.equal(parsed.searchParams.get('application_name'), 'neural');
+});
+
+test('TLS URL option removal rejects non-PostgreSQL connection strings', () => {
+  assert.throws(
+    () => stripPostgresSslConnectionStringOptions('https://db.example/neondb'),
+    /must use the postgres or postgresql protocol/
+  );
 });
