@@ -370,3 +370,30 @@ test('a still-reserved stock hold is released idempotently during cancellation r
   assert.equal(recovered.result.cancellationReconciliationRequired, false);
   assert.equal(releaseCalls, 1);
 });
+
+test('store cancellation blocks payment-pending orders and releases stock after payment failure', async () => {
+  let releaseCalls = 0;
+  const { workflow, rows } = fixture({
+    catalog: {
+      quoteCart: async () => quote(),
+      reserveStock: async () => ({ status: 'reserved', reservationReference: 'stock-payment-1' }),
+      releaseStock: async () => { releaseCalls++; return { status: 'released', reference: 'release-payment-1' }; }
+    }
+  });
+  const { order } = await createQuote(workflow, 'store-payment-state-01');
+  await workflow.handle({
+    action: 'confirm_checkout', context,
+    payload: { orderId: order.id, confirmed: true }
+  });
+  rows.get(String(order.id)).status = 'payment_pending';
+  await assert.rejects(workflow.handle({
+    action: 'cancel_order', context, payload: { orderId: order.id, confirmed: true }
+  }), /unpaid or payment-failed order/);
+  assert.equal(releaseCalls, 0);
+  rows.get(String(order.id)).status = 'payment_failed';
+  const cancelled = await workflow.handle({
+    action: 'cancel_order', context, payload: { orderId: order.id, confirmed: true }
+  });
+  assert.equal(cancelled.status, 'cancelled');
+  assert.equal(releaseCalls, 1);
+});
