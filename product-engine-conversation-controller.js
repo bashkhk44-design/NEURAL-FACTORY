@@ -47,6 +47,11 @@ function nextField(schema, answers, confirmed = false) {
   }) || null;
 }
 
+function persistedStepKey(fieldName) {
+  if (typeof fieldName !== 'string' || !fieldName) throw new TypeError('Conversation field name is invalid');
+  return fieldName.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase());
+}
+
 function promptFor(schema, field) {
   if (!field) return Object.freeze({ type: 'ready_to_dispatch' });
   if (field.source === 'confirmation') {
@@ -159,7 +164,7 @@ function createProductEngineConversationController({
     const created = await repository.createSessionFromUpdate({
       scope,
       flowKey: 'product_engine',
-      stepKey: completedAtStart ? 'completed' : field.name,
+      stepKey: completedAtStart ? 'completed' : persistedStepKey(field.name),
       state: initialState,
       status: completedAtStart ? 'completed' : 'active',
       expiresAt: new Date(clock() + sessionTtlMs).toISOString(),
@@ -331,7 +336,7 @@ function createProductEngineConversationController({
       updateId,
       updatePayload,
       flowKey: 'product_engine',
-      stepKey: next.name,
+      stepKey: persistedStepKey(next.name),
       state: nextState,
       status: 'active',
       expiresAt: new Date(clock() + sessionTtlMs).toISOString()
