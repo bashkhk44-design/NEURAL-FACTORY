@@ -54,8 +54,9 @@ function createProductEngineManualOperationsTelegram({ pool, service, isAdmin, l
             w.request_record_id AS request_id,
             r.payload->>'offerId' AS offer_id,
             r.payload->>'accountId' AS account_id,
-            r.payload->>'amountMinor' AS amount_minor,
-            r.payload->>'currency' AS currency
+            r.result->'quote'->>'amountMinor' AS amount_minor,
+            r.result->'quote'->>'currency' AS currency,
+            r.payload->>'quantity' AS quantity
           FROM topup_work_items w
           JOIN product_engine_records r
             ON r.id = w.request_record_id AND r.project_id = w.project_id AND r.client_id = w.client_id
@@ -85,8 +86,8 @@ function createProductEngineManualOperationsTelegram({ pool, service, isAdmin, l
         lines.push(
           'المشروع #' + safeCell(row.project_id, 20) + ' — ' + safeCell(row.project_name),
           'طلب #' + safeCell(row.request_id, 20) + ' | العرض: ' + safeCell(row.offer_id, 80),
-          'الحساب: ' + safeCell(row.account_id, 100) + ' | الكمية/القيمة: ' +
-            safeCell(row.amount_minor, 30) + ' ' + safeCell(row.currency, 3),
+          'الحساب: ' + safeCell(row.account_id, 100) + ' | الكمية: ' + safeCell(row.quantity, 8) +
+            ' | القيمة: ' + safeCell(row.amount_minor, 30) + ' ' + safeCell(row.currency, 3),
           '/topup-complete ' + safeCell(row.project_id, 20) + ' ' + safeCell(row.request_id, 20) + ' <مرجع التنفيذ>',
           '/topup-fail ' + safeCell(row.project_id, 20) + ' ' + safeCell(row.request_id, 20) + ' <سبب الفشل>'
         );
