@@ -53,23 +53,31 @@ function createConversationServerValueResolver({ pool } = {}) {
       return { items: normalized };
     }
 
-    if (schema.productKey !== 'store' || schema.action !== 'create_payment' ||
+    const orderActions = new Set([
+      'confirm_checkout', 'create_payment', 'cancel_order', 'track_order'
+    ]);
+    if (schema.productKey !== 'store' || !orderActions.has(schema.action) ||
         required.length !== 1 || required[0].name !== 'orderId') {
       throw new Error('No trusted resolver is configured for required references: ' +
         required.map(field => field.name).join(', '));
     }
 
     const requestedOrderId = String(serverContext.orderId || serverContext.previousServerValues?.orderId || '');
-    if (!/^\d{1,20}$/.test(projectId) || !/^\d{1,20}$/.test(clientId) ||
-        !/^\d{1,20}$/.test(telegramUserId) || !/^\d{1,20}$/.test(botId) ||
-        !/^\d{1,20}$/.test(requestedOrderId)) {
-      throw new TypeError('A valid Store order reference and verified tenant scope are required');
+    if (!/^\\d{1,20}$/.test(projectId) || !/^\\d{1,20}$/.test(clientId) ||
+        !/^\\d{1,20}$/.test(telegramUserId) || !/^\\d{1,20}$/.test(botId) ||
+        !/^\\d{1,20}$/.test(requestedOrderId)) {
+      throw new TypeError('A valid Store order reference and verified customer scope are required');
     }
 
+    const allowedStatuses = {
+      confirm_checkout: ['quoted'],
+      create_payment: ['awaiting_payment'],
+      cancel_order: ['awaiting_payment', 'payment_failed'],
+      track_order: null
+    }[schema.action];
     const found = await pool.query(`
       SELECT r.id
       FROM product_engine_records r
-      JOIN clients c ON c.id = r.client_id
       JOIN telegram_bots b
         ON b.id = $5
        AND b.project_id = r.project_id
@@ -80,12 +88,12 @@ function createConversationServerValueResolver({ pool } = {}) {
         AND r.client_id = $3
         AND r.product_key = 'store'
         AND r.record_type = 'store_order'
-        AND r.status = 'awaiting_payment'
-        AND c.telegram_user_id = $4
+        AND r.payload->>'customerTelegramUserId' = $4
+        AND ($6::text[] IS NULL OR r.status = ANY($6::text[]))
       LIMIT 1
-    `, [requestedOrderId, projectId, clientId, telegramUserId, botId]);
+    `, [requestedOrderId, projectId, clientId, telegramUserId, botId, allowedStatuses]);
     if (!found.rowCount) {
-      throw new Error('Store order is not payable or does not belong to this customer bot and tenant');
+      throw new Error('Store order is unavailable, not in the required state, or belongs to another Telegram customer');
     }
     return { orderId: String(found.rows[0].id) };
   };
