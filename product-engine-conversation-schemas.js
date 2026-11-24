@@ -66,6 +66,14 @@ const schemas = [
   defineAction('store', 'browse_products', [
     field('query', 'text', { required: false, max: 80 })
   ]),
+  defineAction('store', 'view_cart', []),
+  defineAction('store', 'add_to_cart', [
+    field('productId', 'text', { min: 1, max: 80 }),
+    field('quantity', 'integer', { min: 1, max: 99 })
+  ]),
+  defineAction('store', 'remove_from_cart', [
+    field('productId', 'text', { min: 1, max: 80 })
+  ]),
   defineAction('store', 'request_checkout_quote', [
     field('items', 'items', { source: 'server', itemIdKey: 'productId', minItems: 1, maxItems: 20, minQuantity: 1, maxQuantity: 99 }),
     idempotency()
