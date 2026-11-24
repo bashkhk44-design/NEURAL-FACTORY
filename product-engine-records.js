@@ -230,7 +230,91 @@ function createProductEngineRecords({ pool }) {
     }
   }
 
-  return Object.freeze({ create, findByIdempotencyKey, get, list, transition });
+
+  async function transitionMany({ context, transitions } = {}) {
+    const tenant = requireContext(context);
+    if (!Array.isArray(transitions) || transitions.length < 2 || transitions.length > 10) {
+      throw new TypeError('Atomic record transitions must contain between 2 and 10 records.');
+    }
+    const normalized = transitions.map(item => {
+      if (!item || typeof item !== 'object' ||
+          !ACTIVE_PRODUCT_KEYS.includes(item.productKey) ||
+          !/^\\d+$/.test(String(item.recordId || '')) ||
+          !Array.isArray(item.fromStatuses) || !item.fromStatuses.length ||
+          item.fromStatuses.some(status => !KEY.test(status || '')) ||
+          !KEY.test(item.toStatus || '')) {
+        throw new TypeError('Invalid atomic record transition.');
+      }
+      if (item.expectedUpdatedAt !== undefined && item.expectedUpdatedAt !== null &&
+          !((typeof item.expectedUpdatedAt === 'string' && item.expectedUpdatedAt.trim() &&
+              Number.isFinite(Date.parse(item.expectedUpdatedAt))) ||
+            (item.expectedUpdatedAt instanceof Date && Number.isFinite(item.expectedUpdatedAt.getTime())))) {
+        throw new TypeError('Invalid expected record update timestamp.');
+      }
+      return {
+        productKey: item.productKey,
+        recordId: String(item.recordId),
+        fromStatuses: [...new Set(item.fromStatuses)],
+        toStatus: item.toStatus,
+        result: cleanObject(item.result === undefined ? {} : item.result, 'Record result'),
+        expectedUpdatedAt: item.expectedUpdatedAt ?? null
+      };
+    });
+    const identities = normalized.map(item => item.recordId);
+    if (new Set(identities).size !== identities.length) {
+      throw new TypeError('Atomic record transitions cannot target the same record more than once.');
+    }
+    // Lock rows in ascending primary-key order to reduce deadlock risk across concurrent batches.
+    normalized.sort((a, b) => {
+      const left = BigInt(a.recordId);
+      const right = BigInt(b.recordId);
+      return left < right ? -1 : left > right ? 1 : 0;
+    });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const updated = [];
+      for (const item of normalized) {
+        const changed = await client.query(`
+          UPDATE product_engine_records
+          SET status = $7, result = $8::jsonb,
+              actor_telegram_user_id = COALESCE($9, actor_telegram_user_id),
+              updated_at = NOW()
+          WHERE id = $1 AND project_id = $2 AND client_id = $3 AND product_key = $4
+            AND status = ANY($5::text[])
+            AND EXISTS (SELECT 1 FROM clients c WHERE c.id = product_engine_records.client_id AND c.telegram_user_id = $6)
+            AND ($10::timestamptz IS NULL OR updated_at = $10::timestamptz)
+          RETURNING id, project_id, client_id, product_key, record_type,
+            status, idempotency_key, payload, result, created_at, updated_at
+        `, [item.recordId, tenant.projectId, tenant.clientId, item.productKey,
+          item.fromStatuses, tenant.tenantTelegramUserId, item.toStatus,
+          JSON.stringify(item.result), tenant.actorId, item.expectedUpdatedAt]);
+        if (!changed.rowCount) {
+          throw new Error('Atomic record transition rejected: record missing, tenant mismatch, or state changed.');
+        }
+        await client.query(`
+          INSERT INTO project_events(project_id, event_type, details)
+          VALUES ($1, 'product_engine.record_transitioned',
+            jsonb_build_object(
+              'recordId', $2::text,
+              'productKey', $3::text,
+              'toStatus', $4::text,
+              'actorTelegramUserId', $5::text
+            ))
+        `, [tenant.projectId, item.recordId, item.productKey, item.toStatus, tenant.actorId]);
+        updated.push(changed.rows[0]);
+      }
+      await client.query('COMMIT');
+      return updated;
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  return Object.freeze({ create, findByIdempotencyKey, get, list, transition, transitionMany });
 }
 
 module.exports = { ACTIVE_PRODUCT_KEYS, createProductEngineRecords };
