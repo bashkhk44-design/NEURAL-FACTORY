@@ -10,7 +10,7 @@ const context = {
   actor: { telegramUserId: '777' }
 };
 
-function fixture({ provider = {}, initial = [] } = {}) {
+function fixture({ provider = {}, initial = [], clock = () => Date.now() } = {}) {
   const rows = new Map(initial.map(record => [String(record.id), { ...record }]));
   const calls = [];
   let nextId = 100;
@@ -420,7 +420,7 @@ test('top-up quote expiry uses the injected workflow clock', async () => {
     }),
     submit: async () => ({ status: 'pending' })
   };
-  const { workflow } = fixture(provider, () => now);
+  const { workflow } = fixture({ provider, clock: () => now });
   const requested = await workflow.handle({
     action: 'request_quote', context,
     payload: {
