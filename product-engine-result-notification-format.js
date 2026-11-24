@@ -16,9 +16,9 @@ const SUCCESS = new Set([
   'answered', 'cancelled', 'canceled', 'refunded', 'delivered', 'authorized'
 ]);
 const REJECTED = new Set(['rejected', 'declined', 'refund_rejected', 'cancellation_rejected']);
-const FAILED = new Set(['failed', 'error', 'expired', 'out_of_stock', 'authorization_failed']);
+const FAILED = new Set(['failed', 'error', 'expired', 'out_of_stock', 'authorization_failed', 'payment_failed']);
 const NEEDS_ACTION = new Set([
-  'awaiting_payment', 'awaiting_customer', 'customer_action_required',
+  'awaiting_payment', 'payment_pending', 'awaiting_customer', 'customer_action_required',
   'pending', 'processing', 'quoting', 'quoted', 'submitted', 'created',
   'open', 'awaiting_confirmation', 'spec_submitted', 'collecting_requirements'
 ]);
@@ -49,6 +49,8 @@ const LABELS = Object.freeze({
   expired: 'انتهت الصلاحية',
   out_of_stock: 'المنتج غير متوفر',
   awaiting_payment: 'بانتظار الدفع',
+  payment_pending: 'عملية الدفع قيد التحقق',
+  payment_failed: 'فشلت عملية الدفع',
   awaiting_customer: 'بانتظار ردك',
   customer_action_required: 'يتطلب إجراءً منك',
   pending: 'قيد المعالجة',
