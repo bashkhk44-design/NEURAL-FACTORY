@@ -139,6 +139,27 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
     }
   }
 
+  if (event?.productKey === 'restaurant' && event.action === 'browse_menu') {
+    const items = Array.isArray(result) ? result.slice(0, 20) : [];
+    outcome = 'succeeded';
+    if (!items.length) {
+      message = 'لا توجد أصناف متاحة مطابقة لبحثك حالياً.';
+    } else {
+      const lines = items.map(item => {
+        const title = String(item?.title || item?.itemId || 'صنف').slice(0, 120);
+        const itemId = String(item?.itemId || '').slice(0, 80);
+        const amount = Number(item?.priceMinor);
+        const currency = String(item?.currency || '').slice(0, 3);
+        const price = Number.isSafeInteger(amount) && amount >= 0 && /^[A-Z]{3}$/.test(currency)
+          ? ' — السعر: ' + amount + ' ' + currency : '';
+        return '• ' + title + (itemId ? ' — الرمز: ' + itemId : '') + price +
+          (item?.available === true ? ' — متاح' : ' — غير متاح حالياً');
+      });
+      message = 'قائمة الطعام المتاحة:' + '\\n' + lines.join('\\n');
+      if (result.length > items.length) message += '\\nتم عرض أول ' + items.length + ' أصناف فقط.';
+    }
+  }
+
   if (event?.productKey === 'store' && event.action === 'browse_products') {
     const items = Array.isArray(result) ? result.slice(0, 20) : [];
     outcome = 'succeeded';
