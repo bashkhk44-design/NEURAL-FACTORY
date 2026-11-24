@@ -73,7 +73,7 @@ function createProductEngineService({
   const serviceCatalog = createServiceCatalog({ pool, authorizeOwner, authorizeStaff, clock });
   const mediaCatalog = createMediaCatalog({ pool, authorizeOwner, clock });
   const topupsCatalog = createTopupsCatalog({ pool, authorizeOwner, authorizeStaff, clock });
-  const manualPaymentCatalog = createManualPaymentCatalog({ pool, authorizeOwner, authorizeStaff });
+  const manualPaymentCatalog = createManualPaymentCatalog({ pool, records, authorizeOwner, authorizeStaff });
   const paymentAdapter = adapters.payments || manualPaymentCatalog;
   const paymentWebhookResolver = adapters.resolvePaymentWebhookContext ||
     (paymentAdapter === manualPaymentCatalog ? manualPaymentCatalog.resolveWebhookContext : null);
