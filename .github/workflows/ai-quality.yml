@@ -10,6 +10,7 @@ on:
       - 'factory-*'
       - 'store-*'
       - 'payment-*'
+      - 'nine-engine-*'
       - feat/safe-auto-remediation
       - audit-hardening
       - cloudflare-ci-staging-branch
