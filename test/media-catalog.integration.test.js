@@ -8,6 +8,8 @@ test('native media catalog requires owner-attested rights and enforces tenant an
 }, async () => {
   const { pool } = require('../db');
   const { createMediaCatalog } = require('../media-catalog');
+  const { createProductEngineRecords } = require('../product-engine-records');
+  const { createMediaWorkflow } = require('../product-engine-workflows/media');
   const suffix = String(Date.now()) + String(Math.floor(Math.random() * 100000));
   const ownerTelegramUserId = String(750000000000 + Math.floor(Math.random() * 40000000000));
   let clientId;
@@ -93,6 +95,38 @@ test('native media catalog requires owner-attested rights and enforces tenant an
     await assert.rejects(catalog.resolveAuthorizedAsset({
       context: otherContext, itemId, sourceId, territory: 'TR'
     }), /not available under current approved territorial rights/);
+
+    // Exercise the real media workflow and durable product-engine records
+    // against the same PostgreSQL-backed, rights-enforcing native catalog.
+    const records = createProductEngineRecords({ pool });
+    const workflow = createMediaWorkflow({ records, media: catalog });
+    const searchResult = await workflow.handle({
+      action: 'search_catalog',
+      payload: { query: 'Authorized', territory: 'TR' },
+      context
+    });
+    assert.equal(searchResult.length, 1);
+    assert.equal(searchResult[0].itemId, itemId);
+    assert.equal(searchResult[0].sourceId, sourceId);
+
+    const accessPayload = {
+      itemId, sourceId, territory: 'TR',
+      confirmed: true, idempotencyKey: 'media_access_' + suffix
+    };
+    const accessResult = await workflow.handle({
+      action: 'request_access', payload: accessPayload, context
+    });
+    assert.equal(accessResult.created, true);
+    assert.equal(accessResult.access.status, 'authorized');
+    assert.equal(accessResult.access.result.sourceRightsReference, 'contract-' + suffix);
+    assert.equal(accessResult.access.result.accessUrl, resolved.accessUrl);
+
+    const replayedAccess = await workflow.handle({
+      action: 'request_access', payload: accessPayload, context
+    });
+    assert.equal(replayedAccess.created, false);
+    assert.equal(String(replayedAccess.access.id), String(accessResult.access.id));
+    assert.equal(replayedAccess.access.status, 'authorized');
 
     await assert.rejects(catalog.createSource({
       context: { ...context, actor: { telegramUserId: '9999' } },
