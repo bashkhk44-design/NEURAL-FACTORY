@@ -216,7 +216,7 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
       const eventId = bounded(String(event.eventId || ''), 'Provider event ID', 180);
       const providerReference = bounded(String(event.providerReference || ''), 'Provider payment reference', 180);
       const internalPaymentId = event.paymentId ?? event.metadata?.paymentId ?? null;
-      if (internalPaymentId !== null && !/^[1-9]\\d{0,18}$/.test(String(internalPaymentId))) {
+      if (internalPaymentId !== null && !/^[1-9]\d{0,18}$/.test(String(internalPaymentId))) {
         throw new Error('Verified webhook internal payment ID is invalid.');
       }
       validateMoney(event.amountMinor, event.currency);
@@ -226,7 +226,7 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
         event
       });
       const webhookContext = resolved?.context;
-      if (!webhookContext?.tenant || !webhookContext?.project || !/^[1-9]\\d{0,18}$/.test(String(resolved?.paymentId || ''))) {
+      if (!webhookContext?.tenant || !webhookContext?.project || !/^[1-9]\d{0,18}$/.test(String(resolved?.paymentId || ''))) {
         throw new Error('Webhook tenant and payment context could not be verified.');
       }
       if (internalPaymentId !== null && String(resolved.paymentId) !== String(internalPaymentId)) {
