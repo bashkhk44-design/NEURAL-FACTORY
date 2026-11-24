@@ -558,12 +558,15 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
       `, [tenant.projectId, tenant.clientId, order, tenant.telegramUserId]);
       if (!found.rowCount) throw new Error('Store stock reservation was not found in this project.');
       const reservation = found.rows[0];
+      if (!reservation.reservation_reference ||
+          reservation.reservation_reference !== reservationReference) {
+        throw new Error('Store stock reservation cannot be released with the supplied reference.');
+      }
       if (reservation.status === 'released') {
         await client.query('COMMIT');
         return { status: 'released', reference: 'store-release-' + reservation.id };
       }
-      if (reservation.status !== 'reserved' ||
-          reservation.reservation_reference !== reservationReference) {
+      if (reservation.status !== 'reserved') {
         throw new Error('Store stock reservation cannot be released with the supplied reference.');
       }
       const items = validateItems(reservation.items);
