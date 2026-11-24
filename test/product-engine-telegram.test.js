@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createTelegramProductEngineDispatcher } = require('../product-engine-telegram');
 
-const trustedBot = { projectId: '42', botId: '17' };
+const trustedBot = { projectId: '42', botId: '17', clientTelegramUserId: '80001' };
 const privateContext = { from: { id: 123456 }, chat: { id: 123456, type: 'private' } };
 
 test('Telegram dispatcher binds project and bot identity from trusted construction context', async () => {
@@ -22,7 +22,7 @@ test('Telegram dispatcher binds project and bot identity from trusted constructi
 
   assert.equal(result, 'ok');
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].clientTelegramUserId, '123456');
+  assert.equal(calls[0].clientTelegramUserId, '80001');
   assert.equal(calls[0].actorTelegramUserId, '123456');
   assert.equal(calls[0].projectId, '42');
   assert.equal(calls[0].botId, '17');
@@ -34,7 +34,8 @@ test('Telegram dispatcher requires trusted project and bot identity at construct
   assert.throws(() => createTelegramProductEngineDispatcher({ service }), /trusted database project ID/);
   assert.throws(() => createTelegramProductEngineDispatcher({ service, projectId: '42' }), /trusted database bot ID/);
   assert.throws(() => createTelegramProductEngineDispatcher({ service, projectId: '../42', botId: '17' }), /trusted database project ID/);
-  assert.throws(() => createTelegramProductEngineDispatcher({ service, projectId: '42', botId: '17; DROP TABLE' }), /trusted database bot ID/);
+  assert.throws(() => createTelegramProductEngineDispatcher({ service, projectId: '42', botId: '17; DROP TABLE', clientTelegramUserId: '80001' }), /trusted database bot ID/);
+  assert.throws(() => createTelegramProductEngineDispatcher({ service, projectId: '42', botId: '17' }), /trusted database client Telegram ID/);
 });
 
 test('Telegram dispatcher rejects missing or invalid Telegram sender before service dispatch', async () => {
