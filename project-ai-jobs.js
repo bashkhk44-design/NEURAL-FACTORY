@@ -393,8 +393,8 @@ async function failProjectAiJob(jobId, error) {
 }
 
 // Deprecated compatibility hook. Durable AI workers own their leases and
-// recover only after the configured lease timeout; a service restart must not
-// bulk-fail work that may still be owned by a live worker.
+// recover only after the configured lease timeout; the Telegram master must
+// never bulk-fail a running design job during its own restart.
 async function recoverInterruptedProjectAiJobs() {
   return 0;
 }
