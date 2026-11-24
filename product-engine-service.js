@@ -117,6 +117,7 @@ function createProductEngineService({
 
   return Object.freeze({
     dispatch: runtime.dispatch,
+    dispatchInternal: runtime.dispatchInternal,
     dispatchPrivileged,
     records,
     storeCatalog,
