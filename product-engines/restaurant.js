@@ -10,6 +10,6 @@ module.exports = defineProductEngine({
   customerActions: ["browse_menu","request_order_quote","confirm_order","track_order","cancel_order"],
   privilegedActions: [],
   internalActions: [],
-  requiredIntegrations: ["menu_catalog","order_lifecycle","operator_handoff"],
+  requiredIntegrations: ["owner_menu_management_ui","staff_order_operations","fulfillment_lifecycle"],
   safetyRules: ["لا يُقبل الطلب قبل تأكيد تفاصيله وطريقة الاستلام أو التوصيل."]
 });
