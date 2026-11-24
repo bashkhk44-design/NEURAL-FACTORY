@@ -29,6 +29,8 @@ test('product engine service composes records, nine handlers and guarded dispatc
   assert.equal(service.engineReadiness.find(item => item.productKey === 'store').ready, true);
   assert.equal(typeof service.storeCatalog.createProduct, 'function');
   assert.equal(typeof service.storeCatalog.adjustStock, 'function');
+  assert.equal(typeof service.storeDashboard.getOverview, 'function');
+  assert.equal(typeof service.storeDashboard.listOrders, 'function');
 
   await assert.rejects(
     service.dispatch({
