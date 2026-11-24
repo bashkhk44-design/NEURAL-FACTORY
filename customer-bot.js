@@ -74,7 +74,7 @@ function registerCustomerBotHandlers(clientBot, record, {
     await ctx.reply('أهلاً بك في ' + record.name + '\n\nاستخدم /products لعرض الخدمات و/help للمساعدة.');
   });
   clientBot.command('help', async ctx => {
-    await ctx.reply('مساعدة ' + record.name + '\n/products — الخدمات المتاحة\n/engine <product> <action> — بدء طلب\n/pay <orderId> — متابعة دفع طلب متجر مؤهل\n/cancel — إلغاء الطلب الحالي');
+    await ctx.reply('مساعدة ' + record.name + '\n/products — الخدمات المتاحة\n/engine <product> <action> — بدء طلب\n/confirm <orderId> — تأكيد طلب متجر\n/pay <orderId> — متابعة دفع طلب متجر\n/track <orderId> — متابعة حالة الطلب\n/cancel-order <orderId> — طلب إلغاء طلب متجر\n/cancel — إلغاء المحادثة الحالية');
   });
   clientBot.command('products', async ctx => {
     await ctx.reply(formatCustomerProductMenu(
