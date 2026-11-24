@@ -11,6 +11,7 @@ on:
       - 'store-*'
       - 'payment-*'
       - 'nine-engine-*'
+      - 'restaurant-*'
       - feat/safe-auto-remediation
       - audit-hardening
       - cloudflare-ci-staging-branch
@@ -155,6 +156,8 @@ jobs:
         run: node --test test/product-engine-store.integration.test.js
       - name: Exercise native store catalog and inventory on disposable PostgreSQL
         run: node --test test/store-catalog.integration.test.js
+      - name: Exercise native restaurant menu and order lifecycle on disposable PostgreSQL
+        run: node --test test/restaurant-catalog.integration.test.js
       - name: Exercise product engine Telegram tenant authorization on disposable PostgreSQL
         run: node --test test/product-engine-telegram-authorizers.integration.test.js
       - name: Exercise product engine topups records on disposable PostgreSQL
@@ -219,6 +222,8 @@ jobs:
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'store_products')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'store_checkout_quotes')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'store_stock_reservations')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'restaurant_menu_items')
+               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'restaurant_order_quotes')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_conversation_sessions')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_conversation_outbox')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_engine_result_notifications')
