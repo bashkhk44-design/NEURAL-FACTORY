@@ -92,7 +92,7 @@ function validateReference(value, label) {
   return value;
 }
 
-function createStoreWorkflow({ records, catalog = null, clock = () => Date.now() }) {
+function createStoreWorkflow({ records, catalog = null, payments = null, clock = () => Date.now() }) {
   if (typeof clock !== 'function') throw new TypeError('A store workflow clock is required.');
   if (!records || typeof records.create !== 'function' ||
       typeof records.findByIdempotencyKey !== 'function' ||
@@ -220,6 +220,34 @@ function createStoreWorkflow({ records, catalog = null, clock = () => Date.now()
         } catch (_) {}
         throw error;
       }
+    }
+
+    if (action === 'create_payment') {
+      if (!payments || typeof payments.handle !== 'function') {
+        throw new Error('The shared Payments workflow is not configured for Store checkout.');
+      }
+      const record = await getOrder(context, payload.orderId);
+      if (record.status !== 'awaiting_payment') {
+        throw new Error('Only an order with reserved stock and no active payment can start payment.');
+      }
+      const quote = record.result?.quote;
+      if (!quote || !Number.isSafeInteger(quote.amountMinor) || quote.amountMinor <= 0 ||
+          !/^[A-Z]{3}$/.test(String(quote.currency || '')) ||
+          typeof record.result?.reservationReference !== 'string' ||
+          !record.result.reservationReference.trim()) {
+        throw new Error('Store order does not contain a valid reserved checkout quote.');
+      }
+      return payments.handle({
+        action: 'create_payment',
+        context,
+        payload: {
+          amountMinor: quote.amountMinor,
+          currency: quote.currency,
+          description: 'Store order ' + String(record.id),
+          idempotencyKey: 'store-payment-' + String(record.id),
+          storeOrderId: String(record.id)
+        }
+      });
     }
 
     if (action === 'cancel_order') {
