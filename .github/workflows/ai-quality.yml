@@ -7,10 +7,12 @@ on:
       - feature/ai-suite-hardening
       - foundation/durable-queue-workers-v1
       - feat/runtime-health-monitor
+      - 'factory-*'
       - feat/safe-auto-remediation
       - audit-hardening
       - cloudflare-ci-staging-branch
       - 'cloudflare-*'
+      - 'factory-*'
   pull_request:
     branches:
       - main
