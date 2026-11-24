@@ -252,13 +252,13 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
           throw new Error('Store order settlement conflicts with the payment record state.');
         }
         if (payment.status !== target) {
-          if (payment.status !== 'pending' && payment.status !== 'reconciliation_required') {
+          if (payment.status !== 'pending' && payment.status !== 'provider_request_pending' && payment.status !== 'reconciliation_required') {
             throw new Error('Payment is not in a state that accepts provider settlement.');
           }
           transitions.push({
             productKey: PRODUCT_KEY,
             recordId: String(payment.id),
-            fromStatuses: ['pending','reconciliation_required'],
+            fromStatuses: ['pending','provider_request_pending','reconciliation_required'],
             toStatus: target,
             result: { ...payment.result, providerEventId: eventId, providerStatus: target,
               storeOrderId: String(storeOrder.id) }
