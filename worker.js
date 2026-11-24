@@ -10,6 +10,8 @@ const { createQueueWorker } = require('./queue-worker');
 const { createTelegramUpdateHandler } = require('./telegram-update-handler');
 const { createPlatformBotWorker, validatePlatformBotWorkerEnvironment } = require('./platform-bot-worker');
 const { createProjectAnalysisWorker } = require('./project-ai-worker');
+const { createProductEngineTelegramRuntime } = require('./product-engine-telegram-runtime');
+const { createProductEngineWorkerSupervisor } = require('./product-engine-worker-supervisor');
 const { analyzeProject } = require('./gemini-analyst');
 const { designProject } = require('./ai-designer');
 
@@ -130,12 +132,20 @@ async function main() {
     connectionTimeoutMillis: 10000
   });
 
-  let handlers = {
-    'telegram.update': createTelegramUpdateHandler({ pool, decryptToken })
-  };
-
+  let handlers;
+  let productEngineTelegramRuntime;
   let platformBotWorker;
   try {
+    productEngineTelegramRuntime = createProductEngineTelegramRuntime({
+      pool,
+      adminId: process.env.TELEGRAM_ADMIN_ID,
+      decryptBotToken: decryptToken
+    });
+    handlers = {
+      'telegram.update': createTelegramUpdateHandler({
+        pool, decryptToken, productEngineTelegramRuntime
+      })
+    };
     platformBotWorker = await createPlatformBotWorker({
       pool,
       env: process.env,
@@ -164,6 +174,12 @@ async function main() {
     pollIntervalMs: Number(process.env.QUEUE_POLL_INTERVAL_MS || 1000),
     leaseSeconds: Number(process.env.QUEUE_LEASE_SECONDS || 120)
   });
+  const productEngineWorkerSupervisor = createProductEngineWorkerSupervisor({
+    runtime: productEngineTelegramRuntime,
+    workerId: 'queue-engine-' + process.pid,
+    pollIntervalMs: Number(process.env.QUEUE_POLL_INTERVAL_MS || 1000),
+    errorRetryMs: Math.max(1000, Number(process.env.QUEUE_POLL_INTERVAL_MS || 1000) * 5)
+  });
   const projectAnalysisWorker = createProjectAnalysisWorker({
     pool,
     analyze: analyzeProject,
@@ -178,7 +194,9 @@ async function main() {
     shuttingDown = true;
     console.log('Queue worker stopping: ' + signal);
     try {
-      await Promise.all([worker.stop(), projectAnalysisWorker.stop()]);
+      await Promise.all([
+        worker.stop(), projectAnalysisWorker.stop(), productEngineWorkerSupervisor.stop()
+      ]);
     } finally {
       try {
         await platformBotWorker.close();
@@ -198,7 +216,9 @@ async function main() {
   }));
 
   console.log('Queue worker started: ' + worker.workerId);
-  await Promise.all([worker.start(), projectAnalysisWorker.start()]);
+  await Promise.all([
+    worker.start(), projectAnalysisWorker.start(), productEngineWorkerSupervisor.start()
+  ]);
 }
 
 if (require.main === module) {

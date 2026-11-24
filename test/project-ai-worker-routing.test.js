@@ -62,8 +62,8 @@ test('clarification callback is admin-only and tied to the current spec and save
 test('worker process runs the project AI worker and stops it with the platform worker', () => {
   const source = read('worker.js');
   assert.match(source, /createProjectAnalysisWorker/);
-  assert.match(source, /Promise\.all\(\[worker\.start\(\), projectAnalysisWorker\.start\(\)\]\)/);
-  assert.match(source, /Promise\.all\(\[worker\.stop\(\), projectAnalysisWorker\.stop\(\)\]\)/);
+  assert.match(source, /Promise\.all\(\[\s*worker\.start\(\),\s*projectAnalysisWorker\.start\(\),\s*productEngineWorkerSupervisor\.start\(\)\s*\]\)/);
+  assert.match(source, /Promise\.all\(\[\s*worker\.stop\(\),\s*projectAnalysisWorker\.stop\(\),\s*productEngineWorkerSupervisor\.stop\(\)\s*\]\)/);
 });
 
 test('project AI worker fences heartbeat, completion, and failure to the latest attempt', () => {
