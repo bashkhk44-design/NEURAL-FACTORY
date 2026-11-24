@@ -26,6 +26,24 @@ async function initProjectDatabase() {
     )
   `);
 
+  // Upgrade pre-existing minimal application tables in place. CREATE TABLE IF NOT EXISTS
+  // does not add columns when an older table already exists.
+  await pool.query(`
+    ALTER TABLE clients
+      ADD COLUMN IF NOT EXISTS telegram_username TEXT,
+      ADD COLUMN IF NOT EXISTS first_name TEXT,
+      ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  `);
+
+  await pool.query(`
+    ALTER TABLE client_projects
+      ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT '',
+      ADD COLUMN IF NOT EXISTS business_type TEXT,
+      ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'collecting_requirements',
+      ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  `);
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS client_conversations (
       id BIGSERIAL PRIMARY KEY,
