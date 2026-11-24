@@ -214,6 +214,35 @@ test('checkout quote rejects inconsistent totals and does not create a payable q
   assert.equal([...rows.values()][0].status, 'quote_reconciliation_required');
 });
 
+test('Store orders are bound to the Telegram shopper and cannot be read or changed by another shopper', async () => {
+  const { workflow } = fixture({ catalog: { quoteCart: async () => quote() } });
+  const { order } = await createQuote(workflow, 'store-owner-scope-0001');
+  const otherCustomer = {
+    ...context,
+    actor: { telegramUserId: '778' }
+  };
+  await assert.rejects(workflow.handle({
+    action: 'track_order', context: otherCustomer, payload: { orderId: order.id }
+  }), /does not belong to this Telegram customer/);
+  await assert.rejects(workflow.handle({
+    action: 'confirm_checkout', context: otherCustomer,
+    payload: { orderId: order.id, confirmed: true }
+  }), /does not belong to this Telegram customer/);
+});
+
+test('Store order creation requires a verified Telegram shopper identity', async () => {
+  const { workflow, rows } = fixture({ catalog: { quoteCart: async () => quote() } });
+  await assert.rejects(workflow.handle({
+    action: 'request_checkout_quote',
+    context: { tenant: context.tenant, project: context.project },
+    payload: {
+      items: [{ productId: 'shirt-blue', quantity: 2 }],
+      idempotencyKey: 'store-no-actor-0001'
+    }
+  }), /verified Telegram customer identity/);
+  assert.equal(rows.size, 0);
+});
+
 test('checkout requires explicit confirmation and reserves inventory only once', async () => {
   let reserveCalls = 0;
   const { workflow, rows } = fixture({
@@ -319,7 +348,7 @@ test('customer cancellation releases reserved stock and supports reconciliation'
       id: '55', project_id: '41', client_id: '9', product_key: 'store',
       record_type: 'store_order', status: 'awaiting_payment',
       idempotency_key: 'store-cancel-0055',
-      payload: { items: [{ productId: 'shirt-blue', quantity: 2 }] },
+      payload: { items: [{ productId: 'shirt-blue', quantity: 2 }], customerTelegramUserId: '777' },
       result: { reservationReference: 'stock-res-55' }
     }],
     catalog: {
@@ -374,7 +403,7 @@ test('definitively missing stock reservation is retried with the same order idem
       id: '56', project_id: '41', client_id: '9', product_key: 'store',
       record_type: 'store_order', status: 'stock_reconciliation_required',
       idempotency_key: 'store-retry-0056',
-      payload: { items: [{ productId: 'shirt-blue', quantity: 2 }] },
+      payload: { items: [{ productId: 'shirt-blue', quantity: 2 }], customerTelegramUserId: '777' },
       result: { stockReconciliationRequired: true }
     }],
     catalog: {
@@ -402,7 +431,7 @@ test('a still-reserved stock hold is released idempotently during cancellation r
       id: '57', project_id: '41', client_id: '9', product_key: 'store',
       record_type: 'store_order', status: 'cancellation_reconciliation_required',
       idempotency_key: 'store-cancel-retry-57',
-      payload: { items: [{ productId: 'shirt-blue', quantity: 2 }] },
+      payload: { items: [{ productId: 'shirt-blue', quantity: 2 }], customerTelegramUserId: '777' },
       result: { reservationReference: 'stock-res-57' }
     }],
     catalog: {
