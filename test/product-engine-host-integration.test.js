@@ -25,7 +25,7 @@ test('customer intake categories match the nine active engines and exclude retir
   for (const key of ['restaurant', 'store', 'media', 'topups', 'booking', 'services', 'support', 'payments', 'other']) {
     assert.match(intake, new RegExp("\\['" + key + "'"));
   }
-  assert.doesNotMatch(intake, /\\['games'/);
+  assert.doesNotMatch(intake, /\['games'/);
 });
 
 test('customer bot worker supervises conversation dispatch and result notification outboxes', () => {
