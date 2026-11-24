@@ -139,7 +139,7 @@ test('linked payment cannot use a store order from another project or tenant',as
 });
 
 test('accepts a verified webhook that arrives before provider createPayment returns',async()=>{
- const event={verified:true,eventId:'evt_early_store_paid_01',type:'payment.succeeded',providerReference:'store-provider-early',amountMinor:12500,currency:'TRY'};
+ const event={verified:true,eventId:'evt_early_store_paid_01',type:'payment.succeeded',paymentId:'2',providerReference:'store-provider-early',amountMinor:12500,currency:'TRY'};
  let workflow;
  const fixtureResult=fixture({provider:{
   createPayment:async()=> {
