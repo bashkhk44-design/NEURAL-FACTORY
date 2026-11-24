@@ -22,6 +22,7 @@ test('product engine service composes records, nine handlers and guarded dispatc
     'services', 'support', 'payments', 'custom'
   ]);
   assert.equal(typeof service.dispatch, 'function');
+  assert.equal(typeof service.dispatchInternal, 'function');
   assert.equal(typeof service.records.create, 'function');
   assert.equal(service.engineReadiness.length, 9);
   assert.ok(service.engineReadiness.filter(item => item.productKey !== 'store').every(item => item.ready === false));
@@ -113,4 +114,14 @@ test('privileged service rejects forged tenant context before workflow dispatch'
     payload: { requestId: '12' }
   }), /could not be verified/);
   assert.equal(pool.queries, 1);
+});
+
+
+test('service exposes internal dispatch but keeps payments webhook closed while Payments is contract-only', async () => {
+  const service = createProductEngineService({ pool: createPool() });
+  await assert.rejects(service.dispatchInternal({
+    productKey: 'payments',
+    action: 'process_webhook',
+    payload: { rawBody: '{}', headers: {} }
+  }), /not enabled for internal runtime execution/);
 });
