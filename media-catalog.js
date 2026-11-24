@@ -162,7 +162,7 @@ function createMediaCatalog({ pool, authorizeOwner = null, clock = () => Date.no
     if (!/^[A-Z]{2}$/.test(country)) throw new TypeError('A valid ISO alpha-2 territory is required.');
     const needle = String(query || '').trim().slice(0, 120);
     const boundedLimit = Number.isInteger(limit) ? Math.max(1, Math.min(50, limit)) : 50;
-    const result = await pool.query(\`
+    const result = await pool.query(`
       SELECT a.item_code AS "itemId", a.title, a.kind, a.summary,
         a.source_code AS "sourceId", a.access_type AS "accessType",
         s.name AS "sourceName", s.status AS "sourceStatus",
@@ -183,7 +183,7 @@ function createMediaCatalog({ pool, authorizeOwner = null, clock = () => Date.no
         AND ($7::text = '' OR a.title ILIKE $8 OR a.summary ILIKE $8)
       ORDER BY a.title ASC, a.item_code ASC
       LIMIT $9
-    \`, [tenant.projectId, tenant.clientId, tenant.telegramUserId,
+    `, [tenant.projectId, tenant.clientId, tenant.telegramUserId,
       new Date(clock()).toISOString(), RIGHTS_BASES, country, needle,
       '%' + needle.replace(/[\\%_]/g, '\\$&') + '%', boundedLimit]);
     return result.rows.map(row => ({
