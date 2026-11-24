@@ -1,0 +1,114 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createProductEngineService } = require('../product-engine-service');
+
+function createPool() {
+  let queries = 0;
+  return {
+    query: async () => { queries += 1; return { rowCount: 0, rows: [] }; },
+    connect: async () => { throw new Error('Unexpected database connection'); },
+    get queries() { return queries; }
+  };
+}
+
+test('product engine service composes records, nine handlers and guarded dispatch', async () => {
+  const pool = createPool();
+  const service = createProductEngineService({ pool });
+
+  assert.deepEqual(service.productKeys, [
+    'media', 'topups', 'store', 'restaurant', 'booking',
+    'services', 'support', 'payments', 'custom'
+  ]);
+  assert.equal(typeof service.dispatch, 'function');
+  assert.equal(typeof service.records.create, 'function');
+  assert.equal(service.engineReadiness.length, 9);
+  assert.ok(service.engineReadiness.every(item => item.ready === false));
+  assert.ok(service.engineReadiness.find(item => item.productKey === 'store').missing.includes('adapters.store.quoteCart'));
+
+  await assert.rejects(
+    service.dispatch({
+      clientTelegramUserId: '123456',
+      projectId: '7',
+      productKey: 'custom',
+      action: 'submit_requirements',
+      payload: { idempotencyKey: 'custom-req-0001', requirements: { title: 'Demo' } }
+    }),
+    /not enabled for runtime execution/
+  );
+  assert.equal(pool.queries, 0);
+});
+
+test('product engine service rejects incomplete database pools', () => {
+  assert.throws(
+    () => createProductEngineService({ pool: { query: async () => ({ rows: [] }) } }),
+    /PostgreSQL pool with query\/connect/
+  );
+});
+
+test('product engine service rejects malformed adapter containers before use', () => {
+  const pool = createPool();
+  assert.throws(
+    () => createProductEngineService({ pool, adapters: [] }),
+    /adapters must be an object/
+  );
+});
+
+
+test('privileged service path permits only owner/staff actions and re-verifies tenant before workflow', async () => {
+  let queries = 0;
+  const pool = {
+    async query(sql) {
+      queries++;
+      if (queries === 1) {
+        return {
+          rowCount: 1,
+          rows: [{ project_id: '7', client_id: '9', telegram_user_id: '7001' }]
+        };
+      }
+      return { rowCount: 0, rows: [] };
+    },
+    async connect() {
+      throw new Error('Unexpected transaction for missing record');
+    }
+  };
+  const service = createProductEngineService({
+    pool,
+    authorizeOwner: async ({ actorTelegramUserId, projectId }) =>
+      actorTelegramUserId === '9001' && projectId === '7'
+  });
+  const context = {
+    tenant: { clientId: '9', telegramUserId: '7001' },
+    actor: { telegramUserId: '9001' },
+    project: { id: '7' },
+    botId: null
+  };
+
+  await assert.rejects(service.dispatchPrivileged({
+    context, productKey: 'support', action: 'approve_specification', payload: {}
+  }), /not allowed/);
+  assert.equal(queries, 0);
+
+  await assert.rejects(service.dispatchPrivileged({
+    context, productKey: 'custom', action: 'approve_specification',
+    payload: { requestId: '12' }
+  }), /was not found in this project/);
+  assert.equal(queries, 2);
+});
+
+test('privileged service rejects forged tenant context before workflow dispatch', async () => {
+  const pool = createPool();
+  const service = createProductEngineService({ pool });
+  await assert.rejects(service.dispatchPrivileged({
+    context: {
+      tenant: { clientId: '9', telegramUserId: '7001' },
+      actor: { telegramUserId: '9001' },
+      project: { id: '7' }
+    },
+    productKey: 'custom',
+    action: 'approve_specification',
+    payload: { requestId: '12' }
+  }), /could not be verified/);
+  assert.equal(pool.queries, 1);
+});
