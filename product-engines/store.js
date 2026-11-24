@@ -7,7 +7,7 @@ module.exports = defineProductEngine({
   displayName: 'المتجر',
   implementationStatus: 'contract_only',
   customerFlows: ["browse_products","search_products","view_cart","add_to_cart","checkout","track_order"],
-  customerActions: ["browse_products","request_checkout_quote","confirm_checkout","create_payment","cancel_order","track_order"],
+  customerActions: ["browse_products","view_cart","add_to_cart","remove_from_cart","request_checkout_quote","confirm_checkout","create_payment","cancel_order","track_order"],
   privilegedActions: [],
   internalActions: [],
   requiredIntegrations: ["owner_catalog_management_ui","fulfillment_lifecycle"],
