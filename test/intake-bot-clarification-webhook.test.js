@@ -74,7 +74,8 @@ function makeRuntime(overrides = {}) {
     processIntakeTurn: async () => ({}),
     advanceFallbackIntake: async () => ({}),
     createClientClarificationRequest: async () => ({
-      requestId: 71, projectId: 31, specVersion: 5, telegramUserId: '9001'
+      requestId: 71, projectId: 31, specVersion: 5, telegramUserId: '9001',
+      question: 'هل يوجد توصيل؟'
     }),
     markClientClarificationDeliveryFailed: async args => { calls.deliveryFailures.push(args); },
     getPendingClientClarification: async () => ({
