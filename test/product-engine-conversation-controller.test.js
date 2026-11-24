@@ -108,6 +108,54 @@ test('asks one validated question at a time and atomically queues the completed 
   });
 });
 
+test('Store payment conversation revalidates its server order reference at confirmation and queues the confirmed action', async () => {
+  const { createConversationServerValueResolver } = require('../customer-bot-worker');
+  const lookups = [];
+  const resolveServerValues = createConversationServerValueResolver({
+    pool: {
+      async query(sql, params) {
+        lookups.push({ sql, params });
+        return { rowCount: 1, rows: [{ id: '77' }] };
+      }
+    }
+  });
+  const repository = createRepository();
+  const controller = createProductEngineConversationController({
+    repository,
+    resolveServerValues,
+    clock: () => 1_800_000_000_000,
+    createDedupeKey: () => 'store_payment_dedupe_123'
+  });
+  const started = await controller.start({
+    scope,
+    productKey: 'store',
+    action: 'create_payment',
+    allowContextual: true,
+    serverContext: { orderId: '77' },
+    updateId: '200',
+    updatePayload: { update_id: 200, message: { text: '/pay 77' } }
+  });
+  assert.equal(started.prompt.type, 'confirmation');
+  assert.equal(lookups.length, 1);
+
+  const submitted = await controller.confirm({
+    scope,
+    updateId: '201',
+    updatePayload: { update_id: 201, message: { text: 'تأكيد' } }
+  });
+  assert.equal(submitted.prompt.type, 'submitted');
+  assert.equal(lookups.length, 2);
+  assert.deepEqual(lookups[0].params, lookups[1].params);
+  const final = repository.transitions.at(-1);
+  assert.equal(final.status, 'completed');
+  assert.equal(final.outboxEvent.type, 'product_engine.dispatch');
+  assert.deepEqual(final.outboxEvent.payload, {
+    productKey: 'store',
+    action: 'create_payment',
+    payload: { confirmed: true, orderId: '77' }
+  });
+});
+
 test('rejects unknown actions and contextual actions from the customer menu', async () => {
   const controller = createProductEngineConversationController({ repository: createRepository() });
   await assert.rejects(() => controller.start({
