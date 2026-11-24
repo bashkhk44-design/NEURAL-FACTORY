@@ -42,7 +42,7 @@ function createProductEngineWorkflowHandlers({
     }),
     restaurant: createRestaurantWorkflow({ records, restaurant: adapters.restaurant || null, clock }),
     booking: createBookingWorkflow({ records, booking: adapters.booking || null, clock }),
-    services: createServicesWorkflow({ records, services: adapters.services || null }),
+    services: createServicesWorkflow({ records, services: adapters.services || null, clock }),
     support: createSupportWorkflow({ records, authorizeStaff }),
     payments: paymentsWorkflow,
     custom: createCustomWorkflow({ records, authorizeOwner })
