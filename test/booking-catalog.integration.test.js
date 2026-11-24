@@ -141,7 +141,7 @@ test('native booking catalog enforces tenant ownership, idempotency, single-slot
     })).status, 'rejected');
 
     await assert.rejects(catalog.reserveSlot({
-      context, serviceId, slotId: slotId, idempotencyKey: keys[results.indexOf(held)]
+      context, serviceId, slotId: secondSlotId, idempotencyKey: keys[results.indexOf(held)]
     }), /reused for a different slot/);
   } finally {
     if (projectId) await pool.query('DELETE FROM client_projects WHERE id = $1', [projectId]);
