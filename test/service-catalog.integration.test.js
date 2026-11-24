@@ -93,6 +93,21 @@ test('native service catalog quotes, queues, and tracks tenant-scoped owner-oper
     assert.equal(accepted.status, 'accepted');
     const reference = accepted.result.providerReference;
     assert.ok(reference);
+    await pool.query(
+      "UPDATE product_engine_records SET status = 'submitting' WHERE id = $1",
+      [String(submitted.request.id)]
+    );
+    await assert.rejects(catalog.submitService({
+      context,
+      requestId: String(submitted.request.id),
+      service: submitted.request.payload,
+      quote: accepted.result.quote,
+      idempotencyKey: 'different-service-key-' + suffix
+    }), /idempotency key or service definition conflicts/);
+    await pool.query(
+      "UPDATE product_engine_records SET status = 'accepted' WHERE id = $1",
+      [String(submitted.request.id)]
+    );
     assert.equal((await catalog.getServiceStatus({
       context, requestId: String(submitted.request.id), providerReference: reference
     })).status, 'accepted');
