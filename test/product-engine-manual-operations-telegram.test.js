@@ -48,7 +48,8 @@ function harness({ admin = true } = {}) {
   };
   const service = {
     topupsCatalog: {
-      async transitionTopupWorkItem(input) { transitions.push({ kind: 'topup', input }); return { status: input.status }; }
+      async transitionTopupWorkItem(input) { transitions.push({ kind: 'topup', input }); return { status: input.status }; },
+      async transitionRefund(input) { transitions.push({ kind: 'topup_refund', input }); return { status: input.status }; }
     },
     manualPaymentCatalog: {
       async transitionPayment(input) { transitions.push({ kind: 'payment', input }); return { status: input.status }; }
@@ -78,7 +79,7 @@ test('manual operation arguments require project, record and non-empty evidence'
 test('manual operations list shows pending native top-ups and manual payments without changing them', async () => {
   const h = harness();
   await h.commands.get('manual-operations')(h.ctx());
-  assert.equal(h.calls.length, 2);
+  assert.equal(h.calls.length, 3);
   assert.match(h.replies[0], /طلبات الشحن/);
   assert.match(h.replies[0], /game-7788/);
   assert.match(h.replies[0], /طلبات استرداد الشحن/);
