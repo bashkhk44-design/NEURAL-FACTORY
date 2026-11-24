@@ -63,9 +63,9 @@ function createConversationServerValueResolver({ pool } = {}) {
     }
 
     const requestedOrderId = String(serverContext.orderId || serverContext.previousServerValues?.orderId || '');
-    if (!/^\\d{1,20}$/.test(projectId) || !/^\\d{1,20}$/.test(clientId) ||
-        !/^\\d{1,20}$/.test(telegramUserId) || !/^\\d{1,20}$/.test(botId) ||
-        !/^\\d{1,20}$/.test(requestedOrderId)) {
+    if (!/^\d{1,20}$/.test(projectId) || !/^\d{1,20}$/.test(clientId) ||
+        !/^\d{1,20}$/.test(telegramUserId) || !/^\d{1,20}$/.test(botId) ||
+        !/^\d{1,20}$/.test(requestedOrderId)) {
       throw new TypeError('A valid Store order reference and verified customer scope are required');
     }
 
