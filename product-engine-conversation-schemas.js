@@ -255,7 +255,7 @@ function validateConversationAnswer(schema, fieldName, rawValue) {
     const values = Array.isArray(rawValue)
       ? rawValue
       : typeof rawValue === 'string'
-        ? rawValue.split(/\\r?\\n/).map(item => item.trim()).filter(Boolean)
+        ? rawValue.split(/\r?\n/).map(item => item.trim()).filter(Boolean)
         : null;
     if (!values || values.length > definition.maxItems) {
       throw new TypeError(fieldName + ' must be a bounded URL list');
