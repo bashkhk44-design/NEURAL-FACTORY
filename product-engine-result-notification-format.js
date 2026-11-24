@@ -155,7 +155,7 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
         return '• ' + title + (itemId ? ' — الرمز: ' + itemId : '') + price +
           (item?.available === true ? ' — متاح' : ' — غير متاح حالياً');
       });
-      message = 'قائمة الطعام المتاحة:' + '\\n' + lines.join('\\n');
+      message = 'قائمة الطعام المتاحة:' + '\n' + lines.join('\n');
       if (result.length > items.length) message += '\\nتم عرض أول ' + items.length + ' أصناف فقط.';
     }
   }
