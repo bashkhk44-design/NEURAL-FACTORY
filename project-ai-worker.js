@@ -429,11 +429,18 @@ function createProjectAnalysisWorker({
   async function waitForSchema() {
     let reportedWaiting = false;
     while (!stopped) {
-      const readiness = await pool.query(`
-        SELECT
-          to_regclass('project_ai_jobs') IS NOT NULL AS jobs_ready,
-          to_regclass('project_ai_job_attempts') IS NOT NULL AS attempts_ready
-      `);
+      let readiness;
+      try {
+        readiness = await pool.query(`
+          SELECT
+            to_regclass('project_ai_jobs') IS NOT NULL AS jobs_ready,
+            to_regclass('project_ai_job_attempts') IS NOT NULL AS attempts_ready
+        `);
+      } catch (error) {
+        logger.error('[project-ai-worker] database readiness check failed:', error.message);
+        await new Promise(resolve => setTimeout(resolve, Math.min(pollIntervalMs, 1000)));
+        continue;
+      }
       if (readiness.rows[0]?.jobs_ready && readiness.rows[0]?.attempts_ready) {
         // The Telegram project bootstrap owns table creation. The worker waits
         // for that bootstrap instead of failing the entire worker process when
@@ -538,9 +545,13 @@ async function defaultAdminNotifier(adminTelegramId, message, extra = null) {
 }
 
 async function main() {
-  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
+  const databaseUrl = require('./database-config').getDatabaseUrl(process.env);
+  if (process.env.DATABASE_SSL !== undefined &&
+      !['require', 'disable'].includes(process.env.DATABASE_SSL)) {
+    throw new Error('DATABASE_SSL must be either require or disable');
+  }
   const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: databaseUrl,
     ssl: process.env.DATABASE_SSL === 'disable' ? false : true,
     max: 2,
     connectionTimeoutMillis: 10000
