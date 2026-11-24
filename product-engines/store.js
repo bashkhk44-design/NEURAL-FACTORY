@@ -10,6 +10,6 @@ module.exports = defineProductEngine({
   customerActions: ["browse_products","request_checkout_quote","confirm_checkout","cancel_order","track_order"],
   privilegedActions: [],
   internalActions: [],
-  requiredIntegrations: ["owner_catalog_management_ui","payment_settlement_bridge","fulfillment_lifecycle"],
+  requiredIntegrations: ["owner_catalog_management_ui","fulfillment_lifecycle"],
   safetyRules: ["PostgreSQL هو المصدر المعتمد للمخزون والطلبات."]
 });
