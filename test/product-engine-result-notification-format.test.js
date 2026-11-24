@@ -239,3 +239,20 @@ test('reports an empty booking availability search without implying a reservatio
   assert.match(formatted.payload.message, /لا توجد مواعيد متاحة/);
   assert.doesNotMatch(formatted.payload.message, /تم الحجز/);
 });
+
+
+test('formats Store catalog truncation notice on a real new line', () => {
+  const formatted = formatProductEngineResultNotification({
+    result: Array.from({ length: 21 }, (_, index) => ({
+      productId: 'sku-' + index,
+      title: 'Product ' + index,
+      priceMinor: 100,
+      currency: 'TRY',
+      inStock: true
+    })),
+    event: { productKey: 'store', action: 'browse_products' },
+    record
+  });
+  assert.match(formatted.payload.message, /\nتم عرض أول 20 منتجات فقط\./);
+  assert.equal(formatted.payload.message.includes('\\nتم عرض أول'), false);
+});
