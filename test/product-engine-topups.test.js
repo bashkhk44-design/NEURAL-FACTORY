@@ -69,7 +69,7 @@ function fixture({ provider = {}, initial = [] } = {}) {
       return row;
     }
   };
-  return { workflow: createTopupsWorkflow({ records, provider }), rows, calls };
+  return { workflow: createTopupsWorkflow({ records, provider, clock }), rows, calls };
 }
 
 function quote() {
@@ -408,4 +408,30 @@ test('provider references are constrained and unsafe values force reconciliation
     action: 'confirm_order', context, payload: { orderId: order.id, confirmed: true }
   }), /invalid provider reference/);
   assert.equal(rows.get(order.id).status, 'reconciliation_required');
+});
+
+test('top-up quote expiry uses the injected workflow clock', async () => {
+  let now = Date.parse('2026-11-24T10:00:00.000Z');
+  const provider = {
+    listOffers: async () => [],
+    quote: async ({ offerId }) => ({
+      offerId, amountMinor: 500, currency: 'TRY',
+      expiresAt: new Date(now + 60_000).toISOString()
+    }),
+    submit: async () => ({ status: 'pending' })
+  };
+  const { workflow } = fixture(provider, () => now);
+  const requested = await workflow.handle({
+    action: 'request_quote', context,
+    payload: {
+      offerId: 'demo-credit', accountId: 'acct-1', quantity: 1,
+      idempotencyKey: 'topup-clock-0001'
+    }
+  });
+  assert.equal(requested.order.status, 'quoted');
+  now += 60_001;
+  await assert.rejects(workflow.handle({
+    action: 'confirm_order', context,
+    payload: { orderId: String(requested.order.id), confirmed: true }
+  }), /quote has expired/);
 });
