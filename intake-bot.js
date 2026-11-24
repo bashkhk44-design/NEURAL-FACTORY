@@ -832,7 +832,7 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
           : 'وصلتنا إجابتك وحُفظت ضمن مواصفات المشروع #' + saved.projectId +
             '\nالإصدار السابق: v' + saved.previousVersion +
             '\nالإصدار الجديد: v' + saved.version +
-            '\nمهمة إعادة التحليل: #' + saved.aiJobId + ' (' + saved.aiJobStatus + ')' +
+            '\nمهمة إعادة التحليل الدائمة: #' + saved.aiJobId + ' (' + saved.aiJobStatus + ')' +
             '\n\nلن يُستخدم التحليل القديم للتصميم.');
         if (!saved.duplicate && typeof notifyAdmin === 'function') {
           try {
