@@ -21,7 +21,7 @@ function createTelegramProductEngineDispatcher({ service, projectId, botId, clie
     throw new TypeError('A trusted database bot ID is required.');
   }
 
-  if (!/^\\d+$/.test(String(clientTelegramUserId || ''))) {
+  if (!/^\d+$/.test(String(clientTelegramUserId || ''))) {
     throw new TypeError('A trusted database client Telegram ID is required.');
   }
 
