@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS store_customer_carts (
   id BIGSERIAL PRIMARY KEY,
   project_id BIGINT NOT NULL,
   client_id BIGINT NOT NULL,
-  telegram_user_id TEXT NOT NULL CHECK (telegram_user_id ~ '^\\d{1,20}$'),
+  telegram_user_id TEXT NOT NULL CHECK (telegram_user_id ~ '^[0-9]{1,20}$'),
   items JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (
     jsonb_typeof(items) = 'array' AND jsonb_array_length(items) <= 20
   ),
