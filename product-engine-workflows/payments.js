@@ -105,7 +105,7 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
             context,
             transitions: [
               { productKey: PRODUCT_KEY, recordId: String(created.record.id),
-                fromStatuses: ['creating'], toStatus: 'creating', result: { storeOrderId } },
+                fromStatuses: ['creating'], toStatus: 'provider_request_pending', result: { storeOrderId } },
               { productKey: 'store', recordId: String(storeOrder.id),
                 fromStatuses: ['awaiting_payment'], toStatus: 'payment_pending',
                 result: { ...storeOrder.result, paymentId: String(created.record.id) } }
@@ -127,12 +127,12 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
         }
         const providerReference = bounded(String(response.providerReference || ''), 'Provider payment reference', 180);
         const checkoutUrl = response.checkoutUrl == null ? null : validateCheckoutUrl(response.checkoutUrl);
-        const result = await transition(context, created.record, ['creating'], 'pending',
+        const result = await transition(context, created.record, ['creating','provider_request_pending'], 'pending',
           { providerReference, checkoutUrl, providerStatus: response.status,
             ...(storeOrderId ? { storeOrderId } : {}) });
         return { created: true, payment: result };
       } catch (error) {
-        try { await transition(context, created.record, ['creating'], 'creation_reconciliation_required',
+        try { await transition(context, created.record, ['creating','provider_request_pending'], 'creation_reconciliation_required',
           { creationReconciliationRequired: true }); } catch (_) {}
         throw error;
       }
@@ -140,7 +140,7 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
     if (action === 'reconcile_payment') {
       if (!context?.tenant || !context?.project) throw new TypeError('Verified project and tenant context is required.');
       const record = await getPayment(context, payload.paymentId);
-      if (!['creating','creation_reconciliation_required','pending','reconciliation_required'].includes(record.status)) return record;
+      if (!['creating','provider_request_pending','creation_reconciliation_required','pending','reconciliation_required'].includes(record.status)) return record;
       const adapter = requireAdapter(provider, ['createPayment','getPaymentStatus']);
       const status = await adapter.getPaymentStatus({ context, paymentId: String(record.id),
         providerReference: record.result?.providerReference || null, idempotencyKey: 'payment_' + record.id });
