@@ -115,7 +115,7 @@ test('formats media catalog search results without exposing access URLs', () => 
   assert.match(formatted.payload.message, /Example Film/);
   assert.match(formatted.payload.message, /Licensed Library/);
   assert.match(formatted.payload.message, /movie-1/);
-  assert.doesNotMatch(formatted.payload.message, /private\\.example|accessUrl/);
+  assert.doesNotMatch(formatted.payload.message, /private\.example|accessUrl/);
 });
 
 test('reports an empty media search as a successful empty catalog result', () => {
