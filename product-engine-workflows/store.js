@@ -276,14 +276,23 @@ function createStoreWorkflow({ records, catalog = null, clock = () => Date.now()
         });
       }
       if (['reserving_stock', 'stock_reconciliation_required'].includes(record.status)) {
-        const adapter = requireAdapter(catalog, ['getReservationStatus']);
-        const response = await adapter.getReservationStatus({
+        const adapter = requireAdapter(catalog, ['getReservationStatus', 'reserveStock']);
+        let response = await adapter.getReservationStatus({
           context, orderId: String(record.id), idempotencyKey: record.idempotency_key
         });
-        if (!response || !['pending', 'reserved', 'out_of_stock'].includes(response.status)) {
+        if (!response || !['pending', 'not_found', 'reserved', 'out_of_stock'].includes(response.status)) {
           throw new Error('Store inventory returned an invalid reservation reconciliation status.');
         }
         if (response.status === 'pending') return record;
+        if (response.status === 'not_found') {
+          response = await adapter.reserveStock({
+            context, orderId: String(record.id), items: record.payload.items,
+            idempotencyKey: record.idempotency_key
+          });
+          if (!response || !['reserved', 'out_of_stock'].includes(response.status)) {
+            throw new Error('Store inventory returned an invalid retried reservation status.');
+          }
+        }
         if (response.status === 'out_of_stock') {
           return transition(context, record, [record.status], 'failed', {
             ...record.result, stockFailureReason: 'out_of_stock'
@@ -299,10 +308,21 @@ function createStoreWorkflow({ records, catalog = null, clock = () => Date.now()
         const response = await adapter.getReleaseStatus({
           context, orderId: String(record.id), idempotencyKey: 'release_' + String(record.id)
         });
-        if (!response || !['pending', 'released'].includes(response.status)) {
+        if (!response || !['pending', 'not_found', 'reserved', 'released'].includes(response.status)) {
           throw new Error('Store inventory returned an invalid stock-release reconciliation status.');
         }
-        if (response.status === 'pending') return record;
+        if (response.status === 'pending' || response.status === 'not_found') return record;
+        if (response.status === 'reserved') {
+          response = await adapter.releaseStock({
+            context, orderId: String(record.id),
+            reservationReference: response.reservationReference,
+            idempotencyKey: 'release_' + String(record.id)
+          });
+          if (!response || !['pending', 'released'].includes(response.status)) {
+            throw new Error('Store inventory returned an invalid retried stock-release status.');
+          }
+          if (response.status === 'pending') return record;
+        }
         return transition(context, record, [record.status], 'cancelled', {
           ...record.result,
           stockReleaseReference: response.reference == null ? null
