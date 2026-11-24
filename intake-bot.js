@@ -5,8 +5,9 @@ function createIntakeRuntime({ dependencies = null, createBot = null } = {}) {
     const { Bot, InlineKeyboard } = require('grammy');
     const { pool } = require('./db');
     const projectDb = require('./project-db');
+    const projectClarifications = require('./project-spec-clarifications');
     const aiIntake = require('./ai-intake');
-    return { Bot, InlineKeyboard, pool, ...projectDb, ...aiIntake };
+    return { Bot, InlineKeyboard, pool, ...projectDb, ...projectClarifications, ...aiIntake };
   })();
 
   const {
@@ -24,7 +25,13 @@ function createIntakeRuntime({ dependencies = null, createBot = null } = {}) {
     deleteIntakeSession,
     approveProjectSpec,
     processIntakeTurn,
-    advanceFallbackIntake
+    advanceFallbackIntake,
+    createClientClarificationRequest,
+    markClientClarificationDeliveryFailed,
+    getPendingClientClarification,
+    cancelClientClarification,
+    hasProcessedClientClarificationUpdate,
+    answerClientClarification
   } = runtimeDependencies;
 
   for (const name of [
@@ -36,6 +43,34 @@ function createIntakeRuntime({ dependencies = null, createBot = null } = {}) {
   ]) {
     if (!runtimeDependencies[name]) {
       throw new TypeError('Missing intake runtime dependency: ' + name);
+    }
+  }
+
+  async function sendProjectClarificationToClient({
+    projectId, specVersion, questionIndex, question, adminTelegramId
+  }) {
+    if (!intakeBot || !intakeBot.api || typeof intakeBot.api.sendMessage !== 'function') {
+      throw new Error('بوت استقبال العملاء غير متصل حالياً. لم يتم إرسال السؤال.');
+    }
+    if (typeof createClientClarificationRequest !== 'function' ||
+        typeof markClientClarificationDeliveryFailed !== 'function') {
+      throw new Error('مسار الاستيضاح غير متاح.');
+    }
+    const request = await createClientClarificationRequest({
+      pool, projectId, expectedSpecVersion: specVersion, questionIndex, question, adminTelegramId
+    });
+    try {
+      await intakeBot.api.sendMessage(Number(request.telegramUserId),
+        '📝 سؤال توضيحي من فريق المصنع لمشروعك #' + request.projectId +
+        ' (المواصفات v' + request.specVersion + ')\\n\\n' + request.question +
+        '\\n\\nأرسل إجابتك برسالة نصية واحدة. لا ترسل كلمات مرور أو رموز تحقق أو مفاتيح API.');
+      return request;
+    } catch (error) {
+      await markClientClarificationDeliveryFailed({
+        pool, requestId: request.requestId, reason: error.message
+      });
+      throw new Error('تعذر إرسال السؤال إلى العميل عبر Telegram: ' +
+        String(error.message || error).slice(0, 180));
     }
   }
 
@@ -718,6 +753,69 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
     if (!text || text.startsWith('/')) return;
 
     const userId = ctx.from.id;
+    if (text === 'إلغاء' || text === 'الغاء' || text === '/cancel') {
+      const result = typeof cancelClientClarification === 'function'
+        ? await cancelClientClarification({ pool, telegramUserId: userId })
+        : { cancelled: false };
+      await ctx.reply(result.cancelled
+        ? 'تم إلغاء السؤال التوضيحي. يمكنك متابعة طلبك أو بدء طلب جديد باستخدام /new.'
+        : 'لا يوجد سؤال توضيحي نشط لإلغائه.');
+      return;
+    }
+
+    const duplicateClarificationUpdate = typeof hasProcessedClientClarificationUpdate === 'function'
+      ? await hasProcessedClientClarificationUpdate({
+          pool, telegramUserId: userId, telegramUpdateId: ctx.update?.update_id
+        })
+      : false;
+    if (duplicateClarificationUpdate) {
+      await ctx.reply('تم استلام إجابتك وحفظها مسبقاً. لن نكرر إنشاء إصدار جديد.');
+      return;
+    }
+
+    const pendingClarification = typeof getPendingClientClarification === 'function'
+      ? await getPendingClientClarification({ pool, telegramUserId: userId })
+      : null;
+    if (pendingClarification) {
+      if (!pendingClarification.isCurrent) {
+        await ctx.reply('انتهت صلاحية هذا السؤال لأن مواصفات المشروع تغيرت. أبلغ الإدارة ليتم إرسال سؤال جديد.');
+        return;
+      }
+      try {
+        if (typeof answerClientClarification !== 'function') {
+          throw new Error('مسار حفظ الاستيضاح غير متاح.');
+        }
+        const saved = await answerClientClarification({
+          pool, telegramUserId: userId, answer: text, telegramUpdateId: ctx.update?.update_id
+        });
+        await ctx.reply(saved.duplicate
+          ? 'تم حفظ هذه الإجابة مسبقاً. لم ننشئ إصداراً مكرراً.'
+          : 'وصلتنا إجابتك وحُفظت ضمن مواصفات المشروع #' + saved.projectId +
+            '\\nالإصدار السابق: v' + saved.previousVersion +
+            '\\nالإصدار الجديد: v' + saved.version +
+            '\\nمهمة إعادة التحليل: #' + saved.aiJobId + ' (' + saved.aiJobStatus + ')' +
+            '\\n\\nلن يُستخدم التحليل القديم للتصميم.');
+        if (!saved.duplicate && typeof notifyAdmin === 'function') {
+          try {
+            await notifyAdmin({
+              text: 'وصل جواب العميل على سؤال توضيحي للمشروع #' + saved.projectId +
+                '\\nالإصدار السابق: v' + saved.previousVersion +
+                '\\nالإصدار الجديد: v' + saved.version +
+                '\\nمهمة AI ANALYST في الطابور: #' + saved.aiJobId,
+              extra: { reply_markup: new InlineKeyboard()
+                .text('إعادة تحليل الإصدار الجديد', 'project:ai:' + saved.projectId) }
+            });
+          } catch (notifyError) {
+            console.error('CLIENT CLARIFICATION ADMIN NOTIFICATION ERROR:', notifyError.message);
+          }
+        }
+      } catch (error) {
+        console.error('CLIENT CLARIFICATION ANSWER ERROR:', error.message);
+        await ctx.reply('لم نتمكن من حفظ الإجابة: ' + String(error.message || error).slice(0, 220));
+      }
+      return;
+    }
+
     let session = await getIntakeSession(userId);
 
     if (!session) {
@@ -1000,7 +1098,7 @@ async function createWebhookRuntime({ token, notifyAdmin = null } = {}) {
   return startIntakeBot(notifyAdmin, null, { mode: 'webhook', token });
 }
 
-  return { startIntakeBot, stopIntakeBot, createWebhookRuntime };
+  return { startIntakeBot, stopIntakeBot, createWebhookRuntime, sendProjectClarificationToClient };
 }
 
 let defaultRuntime = null;
@@ -1023,9 +1121,14 @@ async function stopIntakeBot(...args) {
   return defaultRuntime.stopIntakeBot(...args);
 }
 
+async function sendProjectClarificationToClient(...args) {
+  return getDefaultRuntime().sendProjectClarificationToClient(...args);
+}
+
 module.exports = {
   createIntakeRuntime,
   startIntakeBot,
   stopIntakeBot,
-  createIntakeWebhookRuntime
+  createIntakeWebhookRuntime,
+  sendProjectClarificationToClient
 };
