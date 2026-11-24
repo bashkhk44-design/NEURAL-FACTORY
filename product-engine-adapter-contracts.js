@@ -69,6 +69,9 @@ function inspectProductEngineDependencies({
   }
 
   const missing = [];
+  if (['store', 'payments'].includes(productKey) && (!records || typeof records.transitionMany !== 'function')) {
+    missing.push('records.transitionMany');
+  }
   if (!records || REQUIRED_RECORD_METHODS.some(name => typeof records[name] !== 'function')) {
     for (const name of REQUIRED_RECORD_METHODS) {
       if (!records || typeof records[name] !== 'function') missing.push('records.' + name);
