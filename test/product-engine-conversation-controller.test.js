@@ -145,6 +145,44 @@ test('Store checkout quote loads cart items from the trusted server resolver and
   assert.match(lookups[0].sql, /cart\.bot_id = \$4/);
 });
 
+test('Store checkout confirmation revalidates the shopper-owned quoted order before dispatch', async () => {
+  const { createConversationServerValueResolver } = require('../customer-bot-worker');
+  const lookups = [];
+  const resolveServerValues = createConversationServerValueResolver({
+    pool: {
+      async query(sql, params) {
+        lookups.push({ sql, params });
+        return { rowCount: 1, rows: [{ id: '77' }] };
+      }
+    }
+  });
+  const repository = createRepository();
+  const controller = createProductEngineConversationController({
+    repository, resolveServerValues,
+    clock: () => 1_800_000_000_000,
+    createDedupeKey: () => 'store_confirm_dedupe_123'
+  });
+  const started = await controller.start({
+    scope, productKey: 'store', action: 'confirm_checkout',
+    allowContextual: true, serverContext: { orderId: '77' },
+    updateId: '202', updatePayload: { update_id: 202, message: { text: '/confirm 77' } }
+  });
+  assert.equal(started.prompt.type, 'confirmation');
+  const submitted = await controller.confirm({
+    scope, updateId: '203',
+    updatePayload: { update_id: 203, message: { text: 'تأكيد' } }
+  });
+  assert.equal(submitted.prompt.type, 'submitted');
+  assert.equal(lookups.length, 2);
+  assert.deepEqual(lookups[0].params, lookups[1].params);
+  assert.match(lookups[0].sql, /r\.payload->>'customerTelegramUserId' = \$4/);
+  assert.deepEqual(repository.transitions.at(-1).outboxEvent.payload, {
+    productKey: 'store',
+    action: 'confirm_checkout',
+    payload: { confirmed: true, orderId: '77' }
+  });
+});
+
 test('Store payment conversation revalidates its server order reference at confirmation and queues the confirmed action', async () => {
   const { createConversationServerValueResolver } = require('../customer-bot-worker');
   const lookups = [];
