@@ -264,15 +264,17 @@ function createTopupsCatalog({
       UPDATE topup_work_items
       SET refund_status = 'pending', updated_at = NOW()
       WHERE project_id = $1 AND client_id = $2 AND request_record_id = $3
+        AND ($4::text IS NULL OR provider_reference = $4)
         AND status = 'fulfilled' AND refund_status IS NULL
       RETURNING provider_reference
-    `, [tenant.projectId, tenant.clientId, refundKey[1]]);
+    `, [tenant.projectId, tenant.clientId, refundKey[1], providerReference || null]);
     if (result.rowCount === 1) return { status: 'pending', providerReference: null };
     const existing = await pool.query(`
       SELECT refund_status FROM topup_work_items
       WHERE project_id = $1 AND client_id = $2 AND request_record_id = $3
+        AND ($4::text IS NULL OR provider_reference = $4)
       LIMIT 1
-    `, [tenant.projectId, tenant.clientId, refundKey[1]]);
+    `, [tenant.projectId, tenant.clientId, refundKey[1], providerReference || null]);
     if (existing.rowCount !== 1) throw new Error('Top-up work item was not found for refund.');
     if (existing.rows[0].refund_status === 'pending') return { status: 'pending', providerReference: null };
     if (existing.rows[0].refund_status === 'refunded') return { status: 'refunded', providerReference: null };
@@ -287,8 +289,9 @@ function createTopupsCatalog({
     const result = await pool.query(`
       SELECT refund_status FROM topup_work_items
       WHERE project_id = $1 AND client_id = $2 AND request_record_id = $3
+        AND ($4::text IS NULL OR provider_reference = $4)
       LIMIT 1
-    `, [tenant.projectId, tenant.clientId, refundKey[1]]);
+    `, [tenant.projectId, tenant.clientId, refundKey[1], providerReference || null]);
     if (result.rowCount !== 1 || !result.rows[0].refund_status) return { status: 'pending', providerReference: null };
     return { status: result.rows[0].refund_status, providerReference: null };
   }
