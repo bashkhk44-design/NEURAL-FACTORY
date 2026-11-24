@@ -275,51 +275,33 @@ test('submitted conversation prompt reports queue acceptance without promising a
 });
 
 
-test('customer pay command starts only the contextual Store payment action with a server-verified order locator', async () => {
+test('customer pay command fails closed while Store remains contract-only', async () => {
   const commands = new Map();
-  const calls = [];
+  let started = false;
   const bot = {
     command(name, handler) { commands.set(name, handler); return this; },
     on() { return this; },
     catch() { return this; }
   };
   const runtime = {
-    conversations: {
-      async start(input) {
-        calls.push(input);
-        return { prompt: { type: 'confirmation' } };
-      }
-    },
+    conversations: { async start() { started = true; } },
     service: {
-      engineReadiness: [{
-        productKey: 'store',
-        ready: true,
-        missing: []
-      }]
+      engineReadiness: [{ productKey: 'store', ready: true, missing: [] }]
     }
   };
   registerCustomerBotHandlers(bot, {
     id: 17, project_id: 8, client_id: 9, name: 'Store'
   }, { productEngineTelegramRuntime: runtime });
   const replies = [];
-  const update = { update_id: 910, message: { text: '/pay 77' } };
   await commands.get('pay')({
     match: '77',
-    update,
+    update: { update_id: 910, message: { text: '/pay 77' } },
     from: { id: 10 },
     chat: { id: 10, type: 'private' },
     reply: async value => replies.push(value)
   });
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].productKey, 'store');
-  assert.equal(calls[0].action, 'create_payment');
-  assert.equal(calls[0].allowContextual, true);
-  assert.deepEqual(calls[0].serverContext, { orderId: '77' });
-  assert.deepEqual(calls[0].scope, {
-    botId: '17', projectId: '8', clientId: '9', telegramUserId: '10'
-  });
-  assert.equal(calls[0].updateId, '910');
-  assert.equal(replies[0], 'هل تؤكد تنفيذ هذا الإجراء؟ أرسل «تأكيد» للموافقة أو /cancel للإلغاء.');
+  assert.equal(started, false);
+  assert.match(replies[0], /غير جاهزة للدفع/);
 });
 
 test('customer pay command rejects malformed order IDs before starting a conversation', async () => {
