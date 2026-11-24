@@ -122,6 +122,45 @@ function createStoreWorkflow({ records, catalog = null, payments = null, clock =
       throw new TypeError('Verified project and tenant context is required.');
     }
 
+    if (action === 'view_cart') {
+      const adapter = requireAdapter(catalog, ['getCart', 'listProducts']);
+      const cart = await adapter.getCart({ context });
+      const products = await adapter.listProducts({ context });
+      const byId = new Map(products.map(product => [product.productId, product]));
+      return {
+        revision: cart.revision,
+        items: cart.items.map(item => {
+          const product = byId.get(item.productId);
+          if (!product) return { ...item, unavailable: true };
+          return {
+            productId: item.productId, title: product.title,
+            quantity: item.quantity, unitAmountMinor: product.priceMinor,
+            currency: product.currency, inStock: product.inStock === true
+          };
+        })
+      };
+    }
+
+    if (action === 'add_to_cart') {
+      const adapter = requireAdapter(catalog, ['setCartItem']);
+      const productId = requireText(String(payload.productId || ''), 'Product ID', 80);
+      const quantity = Number(payload.quantity);
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(productId) ||
+          !Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+        throw new TypeError('Store cart product or quantity is invalid.');
+      }
+      return adapter.setCartItem({ context, productId, quantity });
+    }
+
+    if (action === 'remove_from_cart') {
+      const adapter = requireAdapter(catalog, ['removeCartItem']);
+      const productId = requireText(String(payload.productId || ''), 'Product ID', 80);
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(productId)) {
+        throw new TypeError('Store cart product ID is invalid.');
+      }
+      return adapter.removeCartItem({ context, productId });
+    }
+
     if (action === 'browse_products') {
       const adapter = requireAdapter(catalog, ['listProducts']);
       const query = typeof payload.query === 'string' ? payload.query.trim().slice(0, 80) : '';
