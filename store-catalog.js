@@ -223,6 +223,26 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
     `, [tenant.projectId, tenant.clientId, cleanQuery, tenant.telegramUserId]);
     return result.rows.map(row => ({ ...row, priceMinor: Number(row.priceMinor) }));
   }
+  async function listAdminProducts({ context, limit = 100 } = {}) {
+    const owner = await assertProjectOwner(context);
+    const boundedLimit = Number.isInteger(limit) ? Math.max(1, Math.min(200, limit)) : 100;
+    const result = await pool.query(`
+      SELECT product_code AS "productId", title, description,
+        price_minor AS "priceMinor", currency,
+        available_quantity AS "availableQuantity", is_active AS "isActive",
+        created_at AS "createdAt", updated_at AS "updatedAt"
+      FROM store_products
+      WHERE project_id = $1 AND client_id = $2
+      ORDER BY updated_at DESC, product_code ASC
+      LIMIT $3
+    `, [owner.projectId, owner.clientId, boundedLimit]);
+    return result.rows.map(row => ({
+      ...row,
+      priceMinor: Number(row.priceMinor),
+      availableQuantity: Number(row.availableQuantity)
+    }));
+  }
+
   function normalizeCartItems(value) {
     if (!Array.isArray(value) || value.length > MAX_ITEMS) {
       throw new TypeError('Stored store cart is invalid.');
@@ -612,7 +632,7 @@ function createStoreCatalog({ pool, authorizeOwner = null, clock = () => Date.no
   }
 
   return Object.freeze({
-    createProduct, updateProduct, adjustStock, listProducts, getCart, setCartItem, removeCartItem, quoteCart,
+    createProduct, updateProduct, adjustStock, listProducts, listAdminProducts, getCart, setCartItem, removeCartItem, quoteCart,
     getQuoteStatus, reserveStock, releaseStock, getReservationStatus, getReleaseStatus
   });
 }
