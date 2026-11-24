@@ -101,6 +101,23 @@ function createBookingCatalog({ pool, authorizeOwner = null, clock = () => Date.
       if (!Number.isSafeInteger(amount) || amount < 0 || amount > MAX_SAFE) {
         throw new TypeError('Booking slot amount is invalid.');
       }
+      const existingSlot = await client.query(`
+        SELECT id FROM booking_slots
+        WHERE project_id = $1 AND client_id = $2 AND slot_code = $3
+        FOR UPDATE
+      `, [tenant.projectId, tenant.clientId, slotCode]);
+      if (existingSlot.rowCount === 1) {
+        const activeReservation = await client.query(`
+          SELECT id FROM booking_reservations
+          WHERE slot_id = $1 AND project_id = $2 AND client_id = $3
+            AND status IN ('held','confirmed')
+          LIMIT 1
+          FOR UPDATE
+        `, [existingSlot.rows[0].id, tenant.projectId, tenant.clientId]);
+        if (activeReservation.rowCount > 0) {
+          throw new Error('A booking slot with an active reservation cannot be edited.');
+        }
+      }
       const result = await client.query(`
         INSERT INTO booking_slots (
           project_id, client_id, service_id, slot_code, starts_at, ends_at, amount_minor, currency
@@ -291,7 +308,7 @@ function createBookingCatalog({ pool, authorizeOwner = null, clock = () => Date.
       }
       if (row.status !== 'held' || Date.parse(row.hold_expires_at) <= clock()) {
         if (row.status === 'held') {
-          await client.query(`UPDATE booking_reservations SET status = 'expired', updated_at = NOW() WHERE id = $1`, [row.id]);
+          await client.query(`UPDATE booking_reservations SET status = 'expired', updated_at = NOW() WHERE id = $1 AND project_id = $2 AND client_id = $3`, [row.id, tenant.projectId, tenant.clientId]);
         }
         await client.query('COMMIT');
         return { status: 'rejected' };
