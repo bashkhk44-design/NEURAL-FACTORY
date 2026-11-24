@@ -239,7 +239,7 @@ function createProductEngineRecords({ pool }) {
     const normalized = transitions.map(item => {
       if (!item || typeof item !== 'object' ||
           !ACTIVE_PRODUCT_KEYS.includes(item.productKey) ||
-          !/^\d+$/.test(String(item.recordId || '')) ||
+          !/^[1-9]\d*$/.test(String(item.recordId || '')) ||
           !Array.isArray(item.fromStatuses) || !item.fromStatuses.length ||
           item.fromStatuses.some(status => !KEY.test(status || '')) ||
           !KEY.test(item.toStatus || '')) {
