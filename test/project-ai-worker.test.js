@@ -16,13 +16,19 @@ function createWorkerPool({ currentVersion = 4, queuedJob = true, expiredJobs = 
       if (q.startsWith('SELECT j.id, j.project_id, j.requested_by_admin')) return { rowCount: expiredJobs.length, rows: expiredJobs };
       if (q.startsWith('SELECT j.id, j.project_id')) {
         return queuedJob
-          ? { rowCount: 1, rows: [{ id: 12, project_id: 31, spec_version: 4, requested_by_admin: '7001', job_type: jobType }] }
+          ? { rowCount: 1, rows: [{ id: 12, project_id: 31, spec_version: 4, requested_by_admin: '7001', retry_cycle: 1, job_type: jobType }] }
           : { rowCount: 0, rows: [] };
       }
       if (q.startsWith('SELECT COALESCE(MAX(attempt_no)')) return { rowCount: 1, rows: [{ next_attempt: nextAttempt, attempts_in_cycle: cycleAttempts }] };
       if (q.startsWith('INSERT INTO project_ai_job_attempts')) return { rowCount: 1, rows: [{ id: 90, attempt_no: 1 }] };
       if (q.startsWith('SELECT id FROM project_ai_jobs')) {
         return { rowCount: 1, rows: [{ id: 12 }] };
+      }
+      if (q.startsWith('SELECT id, status, retry_cycle FROM project_ai_job_attempts')) {
+        return {
+          rowCount: 1,
+          rows: [{ id: lostAttempt ? 91 : 90, status: 'running', retry_cycle: 1 }]
+        };
       }
       if (q.startsWith('SELECT p.status, s.version AS current_version')) {
         return { rowCount: 1, rows: [{ status: 'spec_approved', current_version: currentVersion }] };
@@ -222,8 +228,8 @@ test('a recovered analyst attempt cannot supersede the newer attempt when the sp
     notifyAdmin: async (...args) => notices.push(args)
   });
   assert.equal(await worker.processOne(), true);
-  const supersedeJob = statements.find(q => q.startsWith("UPDATE project_ai_jobs SET status = 'superseded'"));
-  assert.match(supersedeJob, /EXISTS/);
+  assert.equal(statements.some(q => q.startsWith("UPDATE project_ai_jobs SET status = 'superseded'")), false,
+    'a stale worker must be rejected before attempting any terminal transition');
   assert.ok(statements.includes('ROLLBACK'));
   assert.equal(statements.some(q => q.startsWith("UPDATE project_ai_job_attempts SET status = 'superseded'")), false);
   assert.equal(notices.length, 0, 'a worker that lost its lease must not send a stale completion notice');
