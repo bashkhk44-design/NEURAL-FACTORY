@@ -91,28 +91,64 @@ function createTopupsCatalog({
     return result.rows.map(row => ({ ...row, amountMinor: Number(row.amountMinor) }));
   }
 
-  async function quote({ context, offerId, quantity = 1, idempotencyKey } = {}) {
+  async function quote({ context, offerId, accountId, region = null, quantity = 1, idempotencyKey } = {}) {
     const tenant = tenantOf(context);
     const code = text(String(offerId || ''), 'Top-up offer ID', 120);
+    const account = text(String(accountId || ''), 'Top-up account ID', 128);
+    const regionCode = region == null ? null : text(String(region), 'Top-up region', 32);
     const count = Number(quantity);
+    const key = String(idempotencyKey || '');
     if (!OFFER_CODE.test(code) || !Number.isInteger(count) || count < 1 || count > 20 ||
-        !IDEMPOTENCY_KEY.test(String(idempotencyKey || ''))) {
+        !IDEMPOTENCY_KEY.test(key)) {
       throw new TypeError('Top-up quote input is invalid.');
     }
-    const result = await pool.query(`
-      SELECT offer_code, title, amount_minor, currency
-      FROM topup_offers
-      WHERE project_id = $1 AND client_id = $2 AND offer_code = $3 AND is_active = TRUE
-      LIMIT 1
-    `, [tenant.projectId, tenant.clientId, code]);
-    if (result.rowCount !== 1) throw new Error('Top-up offer is not available in this project.');
-    const amountMinor = Number(result.rows[0].amount_minor) * count;
-    if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) throw new Error('Top-up quote amount is invalid.');
-    return {
-      offerId: code, title: result.rows[0].title,
-      amountMinor, currency: result.rows[0].currency,
-      expiresAt: new Date(clock() + QUOTE_TTL_MS).toISOString()
-    };
+    const requestHash = crypto.createHash('sha256')
+      .update(JSON.stringify({ offerId: code, accountId: account, region: regionCode, quantity: count }))
+      .digest('hex');
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const existing = await client.query(`
+        SELECT request_hash, quote
+        FROM topup_quotes
+        WHERE project_id = $1 AND client_id = $2 AND idempotency_key = $3
+        FOR UPDATE
+      `, [tenant.projectId, tenant.clientId, key]);
+      if (existing.rowCount === 1) {
+        if (existing.rows[0].request_hash !== requestHash) {
+          throw new Error('Top-up quote idempotency key was reused for different order details.');
+        }
+        await client.query('COMMIT');
+        return existing.rows[0].quote;
+      }
+      const offer = await client.query(`
+        SELECT id, title, amount_minor, currency
+        FROM topup_offers
+        WHERE project_id = $1 AND client_id = $2 AND offer_code = $3 AND is_active = TRUE
+        FOR UPDATE
+      `, [tenant.projectId, tenant.clientId, code]);
+      if (offer.rowCount !== 1) throw new Error('Top-up offer is not available in this project.');
+      const amountMinor = Number(offer.rows[0].amount_minor) * count;
+      if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) throw new Error('Top-up quote amount is invalid.');
+      const quoteSnapshot = {
+        offerId: code, title: offer.rows[0].title,
+        amountMinor, currency: offer.rows[0].currency,
+        expiresAt: new Date(clock() + QUOTE_TTL_MS).toISOString()
+      };
+      await client.query(`
+        INSERT INTO topup_quotes (
+          project_id, client_id, offer_id, idempotency_key, request_hash, quote, expires_at
+        ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
+      `, [tenant.projectId, tenant.clientId, offer.rows[0].id, key, requestHash,
+        JSON.stringify(quoteSnapshot), quoteSnapshot.expiresAt]);
+      await client.query('COMMIT');
+      return quoteSnapshot;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async function submit({ context, order, idempotencyKey } = {}) {
@@ -137,19 +173,23 @@ function createTopupsCatalog({
       if (record.rowCount !== 1 || record.rows[0].status !== 'submitting') {
         throw new Error('Top-up order is not in the required submission state.');
       }
-      const offer = await client.query(`
-        SELECT id, amount_minor, currency
-        FROM topup_offers
-        WHERE project_id = $1 AND client_id = $2 AND offer_code = $3 AND is_active = TRUE
-        FOR UPDATE
-      `, [tenant.projectId, tenant.clientId, String(order.offerId)]);
-      const expectedAmount = offer.rowCount === 1
-        ? Number(offer.rows[0].amount_minor) * Number(order.quantity) : NaN;
-      if (offer.rowCount !== 1 || expectedAmount !== order.amountMinor ||
-          offer.rows[0].currency !== order.currency ||
+      const quoteRow = await client.query(`
+        SELECT q.offer_id, q.quote, q.expires_at, o.is_active
+        FROM topup_quotes q
+        JOIN topup_offers o
+          ON o.id = q.offer_id AND o.project_id = q.project_id AND o.client_id = q.client_id
+        WHERE q.project_id = $1 AND q.client_id = $2 AND q.idempotency_key = $3
+        FOR UPDATE OF q, o
+      `, [tenant.projectId, tenant.clientId, String(idempotencyKey)]);
+      const snapshot = quoteRow.rows[0]?.quote;
+      if (quoteRow.rowCount !== 1 || quoteRow.rows[0].is_active !== true ||
+          Date.parse(quoteRow.rows[0].expires_at) <= clock() ||
+          snapshot?.offerId !== order.offerId ||
+          snapshot?.amountMinor !== order.amountMinor ||
+          snapshot?.currency !== order.currency ||
           record.rows[0].payload?.offerId !== order.offerId ||
           record.rows[0].payload?.accountId !== order.accountId) {
-        throw new Error('Top-up order no longer matches the quoted offer and account.');
+        throw new Error('Top-up order no longer matches its immutable quote snapshot.');
       }
       const providerReference = 'manual-topup-' + crypto.randomBytes(16).toString('hex');
       const result = await client.query(`
@@ -162,7 +202,7 @@ function createTopupsCatalog({
           WHERE topup_work_items.project_id = EXCLUDED.project_id
             AND topup_work_items.client_id = EXCLUDED.client_id
         RETURNING provider_reference, status
-      `, [tenant.projectId, tenant.clientId, offer.rows[0].id,
+      `, [tenant.projectId, tenant.clientId, quoteRow.rows[0].offer_id,
         String(order.id), String(idempotencyKey), providerReference]);
       if (result.rowCount !== 1) throw new Error('Top-up idempotency conflicts with another tenant.');
       await client.query('COMMIT');
@@ -175,15 +215,27 @@ function createTopupsCatalog({
     }
   }
 
-  async function getQuoteStatus({ context, offerId, quantity = 1, idempotencyKey }) {
+  async function getQuoteStatus({ context, offerId, accountId, region = null, quantity = 1, idempotencyKey }) {
     const tenant = tenantOf(context);
-    const offer = await pool.query(`
-      SELECT 1 FROM topup_offers
-      WHERE project_id = $1 AND client_id = $2 AND offer_code = $3 AND is_active = TRUE
+    const key = String(idempotencyKey || '');
+    if (!IDEMPOTENCY_KEY.test(key)) throw new TypeError('Top-up quote reconciliation key is invalid.');
+    const requestHash = crypto.createHash('sha256')
+      .update(JSON.stringify({
+        offerId: String(offerId || ''),
+        accountId: String(accountId || ''),
+        region: region == null ? null : String(region),
+        quantity: Number(quantity)
+      })).digest('hex');
+    const result = await pool.query(`
+      SELECT request_hash, quote, expires_at
+      FROM topup_quotes
+      WHERE project_id = $1 AND client_id = $2 AND idempotency_key = $3
       LIMIT 1
-    `, [tenant.projectId, tenant.clientId, String(offerId)]);
-    if (offer.rowCount !== 1) return { status: 'not_found' };
-    return { status: 'quoted', quote: await quote({ context, offerId, quantity, idempotencyKey }) };
+    `, [tenant.projectId, tenant.clientId, key]);
+    if (result.rowCount !== 1) return { status: 'not_found' };
+    if (result.rows[0].request_hash !== requestHash ||
+        Date.parse(result.rows[0].expires_at) <= clock()) return { status: 'failed' };
+    return { status: 'quoted', quote: result.rows[0].quote };
   }
 
   async function getStatus({ context, providerReference = null, idempotencyKey }) {
