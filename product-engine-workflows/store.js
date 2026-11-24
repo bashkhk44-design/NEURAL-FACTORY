@@ -228,10 +228,10 @@ function createStoreWorkflow({ records, catalog = null, clock = () => Date.now()
       }
       const adapter = requireAdapter(catalog, ['releaseStock']);
       const record = await getOrder(context, payload.orderId);
-      if (record.status !== 'awaiting_payment') {
-        throw new Error('Only an unpaid order with reserved stock can be cancelled.');
+      if (!['awaiting_payment', 'payment_failed'].includes(record.status)) {
+        throw new Error('Only an unpaid or payment-failed order with reserved stock can be cancelled.');
       }
-      await transition(context, record, ['awaiting_payment'], 'cancellation_requested', record.result);
+      await transition(context, record, [record.status], 'cancellation_requested', record.result);
       try {
         const response = await adapter.releaseStock({
           context, orderId: String(record.id),
