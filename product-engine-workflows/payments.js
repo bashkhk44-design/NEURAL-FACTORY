@@ -146,8 +146,45 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
         return transition(context, record, [record.status], 'pending',
           { ...record.result, ...(providerReference ? { providerReference } : {}), providerStatus: 'pending' });
       }
-      return transition(context, record, [record.status], status.status,
-        { ...record.result, ...(providerReference ? { providerReference } : {}), providerStatus: status.status });
+      const paymentResult = {
+        ...record.result,
+        ...(providerReference ? { providerReference } : {}),
+        providerStatus: status.status
+      };
+      if (record.payload.storeOrderId) {
+        if (typeof records.transitionMany !== 'function') {
+          throw new Error('Atomic record transition support is required for linked store payment reconciliation.');
+        }
+        const order = await getStoreOrder(context, record.payload.storeOrderId);
+        validateLinkedStoreOrder(order, record.payload.amountMinor, record.payload.currency, 'payment_pending');
+        if (String(order.result.paymentId || '') !== String(record.id)) {
+          throw new Error('Store order is not linked to this payment record.');
+        }
+        const orderStatus = status.status === 'succeeded' ? 'paid' : 'payment_failed';
+        const updatedRecords = await records.transitionMany({
+          context,
+          transitions: [
+            {
+              productKey: PRODUCT_KEY,
+              recordId: String(record.id),
+              fromStatuses: [record.status],
+              toStatus: status.status,
+              result: { ...paymentResult, storeOrderId: String(order.id) }
+            },
+            {
+              productKey: 'store',
+              recordId: String(order.id),
+              fromStatuses: ['payment_pending'],
+              toStatus: orderStatus,
+              result: { ...order.result, paymentId: String(record.id) }
+            }
+          ]
+        });
+        const updatedPayment = updatedRecords.find(item => String(item.id) === String(record.id));
+        if (!updatedPayment) throw new Error('Atomic payment reconciliation did not return the updated payment record.');
+        return updatedPayment;
+      }
+      return transition(context, record, [record.status], status.status, paymentResult);
     }
     if (action === 'process_webhook') {
       const adapter = requireAdapter(provider, ['verifyWebhook']);
