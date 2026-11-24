@@ -223,38 +223,76 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
         payload: eventPayload, result: {} })).record;
       if (eventRecord.status === 'applied') return { duplicate: true, payment };
       const target = event.type === 'payment.succeeded' ? 'succeeded' : 'failed';
-      if (payment.status === target) {
-        await transition(webhookContext, eventRecord, ['received'], 'applied', { paymentId: String(payment.id) });
-        return { duplicate: true, payment };
-      }
-      if (payment.status !== 'pending' && payment.status !== 'reconciliation_required') {
-        throw new Error('Payment is not in a state that accepts provider settlement.');
-      }
       if (typeof records.transitionMany !== 'function') {
         throw new Error('Atomic record transition support is required to apply a payment webhook safely.');
       }
-      const updatedRecords = await records.transitionMany({
-        context: webhookContext,
-        transitions: [
-          {
+      const transitions = [];
+      let storeOrder = null;
+      let storeOrderTarget = null;
+      if (payment.payload.storeOrderId) {
+        storeOrder = await getStoreOrder(webhookContext, payment.payload.storeOrderId);
+        storeOrderTarget = target === 'succeeded' ? 'paid' : 'payment_failed';
+        if (String(storeOrder.result.paymentId || '') !== String(payment.id)) {
+          throw new Error('Store order is not linked to this payment record.');
+        }
+        validateLinkedStoreOrder(
+          storeOrder, payment.payload.amountMinor, payment.payload.currency,
+          storeOrder.status === storeOrderTarget ? storeOrderTarget : 'payment_pending'
+        );
+        if (storeOrder.status === storeOrderTarget && payment.status !== target) {
+          throw new Error('Store order settlement conflicts with the payment record state.');
+        }
+        if (payment.status !== target) {
+          if (payment.status !== 'pending' && payment.status !== 'reconciliation_required') {
+            throw new Error('Payment is not in a state that accepts provider settlement.');
+          }
+          transitions.push({
             productKey: PRODUCT_KEY,
             recordId: String(payment.id),
             fromStatuses: ['pending','reconciliation_required'],
             toStatus: target,
-            result: { ...payment.result, providerEventId: eventId, providerStatus: target }
-          },
-          {
-            productKey: PRODUCT_KEY,
-            recordId: String(eventRecord.id),
-            fromStatuses: ['received'],
-            toStatus: 'applied',
-            result: { paymentId: String(payment.id) }
+            result: { ...payment.result, providerEventId: eventId, providerStatus: target,
+              storeOrderId: String(storeOrder.id) }
+          });
+        }
+        if (storeOrder.status !== storeOrderTarget) {
+          if (storeOrder.status !== 'payment_pending') {
+            throw new Error('Store order is not awaiting a verified payment settlement.');
           }
-        ]
+          transitions.push({
+            productKey: 'store',
+            recordId: String(storeOrder.id),
+            fromStatuses: ['payment_pending'],
+            toStatus: storeOrderTarget,
+            result: { ...storeOrder.result, paymentId: String(payment.id) }
+          });
+        }
+      } else if (payment.status !== target) {
+        if (payment.status !== 'pending' && payment.status !== 'reconciliation_required') {
+          throw new Error('Payment is not in a state that accepts provider settlement.');
+        }
+        transitions.push({
+          productKey: PRODUCT_KEY,
+          recordId: String(payment.id),
+          fromStatuses: ['pending','reconciliation_required'],
+          toStatus: target,
+          result: { ...payment.result, providerEventId: eventId, providerStatus: target }
+        });
+      }
+      if (transitions.length === 0) {
+        await transition(webhookContext, eventRecord, ['received'], 'applied', { paymentId: String(payment.id) });
+        return { duplicate: true, payment };
+      }
+      transitions.push({
+        productKey: PRODUCT_KEY,
+        recordId: String(eventRecord.id),
+        fromStatuses: ['received'],
+        toStatus: 'applied',
+        result: { paymentId: String(payment.id) }
       });
-      const updatedPayment = updatedRecords.find(record => String(record.id) === String(payment.id));
-      if (!updatedPayment) throw new Error('Atomic payment settlement did not return the updated payment record.');
-      return { duplicate: false, payment: updatedPayment };
+      const updatedRecords = await records.transitionMany({ context: webhookContext, transitions });
+      const updatedPayment = updatedRecords.find(record => String(record.id) === String(payment.id)) || payment;
+      return { duplicate: payment.status === target, payment: updatedPayment };
     }
     throw new Error('Unsupported payments action.');
   }
