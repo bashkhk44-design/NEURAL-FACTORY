@@ -212,7 +212,7 @@ test('owner specification approval remains available as a human control-plane ga
   assert.equal(approved.status, 'spec_approved');
   assert.equal(approved.result.approved, true);
   assert.equal(approved.result.approvedBy, '7001');
-  assert.equal(calls.filter(call => call.kind === 'pool').length, 2);
+  assert.equal(calls.filter(call => call.kind === 'pool').length, 3);
   assert.equal(approved.result.platformSpecVersion, 1);
   assert.equal(approved.result.analystJobId, '77');
   assert.equal(calls.some(call => call.kind === 'client' && /INSERT INTO project_specs/.test(call.sql)), true);
