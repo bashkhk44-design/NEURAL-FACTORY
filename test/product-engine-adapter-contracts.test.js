@@ -22,7 +22,7 @@ const adapters = {
     listProducts() {}, quoteCart() {}, reserveStock() {}, releaseStock() {},
     getQuoteStatus() {}, getReservationStatus() {}, getReleaseStatus() {}
   },
-  restaurant: { listMenu() {}, quoteOrder() {}, submitOrder() {}, getOrderStatus() {}, cancelOrder() {} },
+  restaurant: { listMenu() {}, quoteOrder() {}, getQuoteStatus() {}, submitOrder() {}, getOrderStatus() {}, cancelOrder() {} },
   booking: { searchAvailability() {}, reserveSlot() {}, confirmHold() {}, getReservationStatus() {}, cancelReservation() {} },
   services: { quoteService() {}, submitService() {}, getServiceStatus() {} },
   payments: { createPayment() {}, getPaymentStatus() {}, verifyWebhook() {} },
