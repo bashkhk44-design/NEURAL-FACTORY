@@ -74,6 +74,30 @@ test('manual Payments adapter never fabricates success and atomically settles pa
     });
     assert.equal(standalone.payment.status, 'pending');
     assert.equal(standalone.payment.result.checkoutUrl, null);
+    const adminTelegramUserId = '790000000001';
+    const adminCatalog = createManualPaymentCatalog({
+      pool, records,
+      authorizeOwner: async ({ actorTelegramUserId }) => String(actorTelegramUserId) === adminTelegramUserId,
+      authorizeStaff: async () => false
+    });
+    const registeredCommands = new Map();
+    const adminOperations = createProductEngineManualOperationsTelegram({
+      pool,
+      service: { topupsCatalog: {}, manualPaymentCatalog: adminCatalog },
+      isAdmin: async ctx => String(ctx?.from?.id) === adminTelegramUserId,
+      logger: { error() {} }
+    });
+    adminOperations.register({
+      command(name, handler) { registeredCommands.set(name, handler); return this; }
+    });
+    const adminReplies = [];
+    const adminContext = (match = '') => ({
+      from: { id: Number(adminTelegramUserId) }, match,
+      async reply(message) { adminReplies.push(message); return message; }
+    });
+    await registeredCommands.get('manual-operations')(adminContext());
+    assert.match(adminReplies[0], /Manual bank transfer/);
+    assert.match(adminReplies[0], new RegExp('/payment-complete ' + projectId + ' ' + standalone.payment.id));
     assert.equal((await catalog.getPaymentStatus({
       context, paymentId: String(standalone.payment.id),
       providerReference: standalone.payment.result.providerReference,
@@ -136,10 +160,10 @@ test('manual Payments adapter never fabricates success and atomically settles pa
     assert.equal(pendingOrder.status, 'payment_pending');
     assert.equal(pendingOrder.result.paymentId, paymentId);
 
-    await catalog.transitionPayment({
-      context, paymentId, status: 'succeeded',
-      evidenceReference: 'store-bank-receipt-' + suffix
-    });
+    await registeredCommands.get('payment-complete')(
+      adminContext(projectId + ' ' + paymentId + ' admin-store-bank-receipt-' + suffix)
+    );
+    assert.match(adminReplies.at(-1), /تم تحديث الدفعة/);
     const settledOrder = await records.get({
       context, productKey: 'store', recordId: String(orderCreated.record.id)
     });
