@@ -244,7 +244,7 @@ function createCustomWorkflow({ records, pool, authorizeOwner = null, clock = ()
           projectName: requirements.title,
           businessType: project.business_type,
           description: requirements.audience,
-          features: requirements.features.join('\\n'),
+          features: requirements.features.join('\n'),
           buttons: '',
           payments: '',
           languagesDesign: '',
