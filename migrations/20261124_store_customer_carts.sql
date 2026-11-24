@@ -4,6 +4,7 @@ BEGIN;
 
 CREATE TABLE IF NOT EXISTS store_customer_carts (
   id BIGSERIAL PRIMARY KEY,
+  bot_id BIGINT NOT NULL,
   project_id BIGINT NOT NULL,
   client_id BIGINT NOT NULL,
   telegram_user_id TEXT NOT NULL CHECK (telegram_user_id ~ '^[0-9]{1,20}$'),
@@ -14,13 +15,16 @@ CREATE TABLE IF NOT EXISTS store_customer_carts (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT store_customer_carts_customer_uq
-    UNIQUE (project_id, client_id, telegram_user_id),
+    UNIQUE (bot_id, telegram_user_id),
+  CONSTRAINT store_customer_carts_bot_owner_fk
+    FOREIGN KEY (bot_id, project_id, client_id)
+    REFERENCES telegram_bots(id, project_id, client_id) ON DELETE CASCADE,
   CONSTRAINT store_customer_carts_project_client_fk
     FOREIGN KEY (project_id, client_id)
     REFERENCES client_projects(id, client_id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS store_customer_carts_updated_idx
-  ON store_customer_carts(project_id, updated_at DESC);
+  ON store_customer_carts(bot_id, updated_at DESC);
 
 COMMIT;
