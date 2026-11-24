@@ -33,8 +33,9 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
       actor: { telegramUserId }
     };
     const otherContext = {
-      tenant: { clientId: String(clientId), telegramUserId: String(Number(telegramUserId) + 1) },
-      project: { id: String(projectId) }, actor: null
+      tenant: { clientId: String(clientId), telegramUserId },
+      project: { id: String(projectId) },
+      actor: { telegramUserId: String(Number(telegramUserId) + 1) }
     };
     let quoteCalls = 0;
     let reserveCalls = 0;
@@ -77,7 +78,7 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
     assert.equal(created.order.status, 'quoted');
     await assert.rejects(workflow.handle({
       action: 'track_order', context: otherContext, payload: { orderId }
-    }), /not found in this project/);
+    }), /does not belong to this Telegram customer/);
     const confirmed = await workflow.handle({
       action: 'confirm_checkout', context,
       payload: { orderId, confirmed: true }
@@ -118,7 +119,7 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
     const atomicOrder = await records.create({
       context, productKey: 'store', recordType: 'store_order',
       status: 'awaiting_payment', idempotencyKey: 'ci-atomic-store-' + suffix,
-      payload: { items: [{ productId: 'ci-product-' + suffix, quantity: 2 }] },
+      payload: { items: [{ productId: 'ci-product-' + suffix, quantity: 2 }], customerTelegramUserId: telegramUserId },
       result: { quote: { amountMinor: 600, currency: 'TRY' } }
     });
     const atomicPayment = await records.create({
@@ -173,7 +174,7 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
     const paymentOrder = await records.create({
       context, productKey: 'store', recordType: 'store_order',
       status: 'awaiting_payment', idempotencyKey: 'ci-store-payment-' + suffix,
-      payload: { items: [{ productId: 'ci-product-' + suffix, quantity: 2 }] },
+      payload: { items: [{ productId: 'ci-product-' + suffix, quantity: 2 }], customerTelegramUserId: telegramUserId },
       result: {
         quote: { amountMinor: 600, currency: 'TRY' },
         reservationReference: 'ci-stock-payment-' + suffix
