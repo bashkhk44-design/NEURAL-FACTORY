@@ -156,7 +156,7 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
           (item?.available === true ? ' — متاح' : ' — غير متاح حالياً');
       });
       message = 'قائمة الطعام المتاحة:' + '\n' + lines.join('\n');
-      if (result.length > items.length) message += '\\nتم عرض أول ' + items.length + ' أصناف فقط.';
+      if (result.length > items.length) message += '\nتم عرض أول ' + items.length + ' أصناف فقط.';
     }
   }
 
