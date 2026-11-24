@@ -93,7 +93,7 @@ test('native media catalog requires owner-attested rights and enforces tenant an
     assert.equal(rows.length, 1);
     assert.equal(rows[0].source.status, 'approved');
     assert.equal(rows[0].source.rightsReference, 'contract-' + suffix);
-    // Exercise the production customer-bot server-reference resolver against
+    // Exercise the production customer-bot server-reference resolver with verified tenant identity against
     // real PostgreSQL rows, including the active bot/project/tenant binding.
     const { createConversationServerValueResolver } = require('../customer-bot-worker');
     const resolveServerValues = createConversationServerValueResolver({ pool });
