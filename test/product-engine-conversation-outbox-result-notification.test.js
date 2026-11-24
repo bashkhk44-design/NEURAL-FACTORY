@@ -9,7 +9,7 @@ const {
 function record() {
   return {
     id: '41', session_id: '12', bot_id: '3', project_id: '2',
-    client_id: '1', telegram_user_id: '90001',
+    client_id: '1', client_telegram_user_id: '80001', telegram_user_id: '90001',
     event_type: 'product_engine.dispatch',
     payload: { productKey: 'store', action: 'request_checkout_quote', payload: {} },
     attempts: 1, lease_generation: '7'
