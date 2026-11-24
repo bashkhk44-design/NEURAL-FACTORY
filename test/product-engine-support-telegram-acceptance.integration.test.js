@@ -50,7 +50,7 @@ test('Telegram support intake dispatches through the real PostgreSQL engine serv
   });
 
   function update(updateId, text) {
-    const command = text.split(/\\s+/, 1)[0];
+    const command = text.split(/\s+/, 1)[0];
     return {
       update_id: updateId,
       message: {
