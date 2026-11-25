@@ -277,10 +277,11 @@ test('only nine product engines are active and legacy Games remains a deprecated
   const registry = fs.readFileSync(path.join(__dirname, '..', 'migrations', '20261124_product_capability_registry.sql'), 'utf8');
   const games = fs.readFileSync(path.join(__dirname, '..', 'migrations', '20261123_product_games_engine.sql'), 'utf8');
   const deprecation = fs.readFileSync(path.join(__dirname, '..', 'migrations', '20261125_deprecate_games_product.sql'), 'utf8');
-  assert.equal(registry.includes("('games',1,"), false);
-  assert.doesNotMatch(games, /CREATE TABLE IF NOT EXISTS product_games/i);
-  assert.doesNotMatch(games, /CREATE TABLE IF NOT EXISTS product_game_/i);
-  assert.match(games, /SELECT 1;/);
+  // Historical migrations remain byte-for-byte immutable. Games is retired
+  // only by the later additive deprecation migration.
+  assert.match(registry, /\('games',1,'Games','بوتات الألعاب والمسابقات'\)/);
+  assert.match(games, /CREATE TABLE IF NOT EXISTS product_games/i);
+  assert.match(games, /CREATE TABLE IF NOT EXISTS product_game_sessions/i);
   assert.match(deprecation, /VALUES\s*\([\s\S]*?'games'[\s\S]*?'deprecated'/i);
   assert.match(deprecation, /ON CONFLICT \(product_key, version\) DO UPDATE\s+SET status = 'deprecated'/i);
 });
