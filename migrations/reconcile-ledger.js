@@ -28,16 +28,16 @@ const PRESERVED_LEGACY_VERSIONS = Object.freeze([
   '008_customer_bot_transport_mode',
   '009_customer_inbox_lease_owner',
   '010_customer_webhook_processor',
-  '20261122_cloudflare_customer_queue_outbox'
+  '20261122_cloudflare_customer_queue_outbox',
+  '20261123_cancel_non_cloudflare_outbox'
 ]);
-const HELD_PARTIAL_VERSION = '20261123_cancel_non_cloudflare_outbox';
 // Share the migration runner's advisory lock so reconciliation and normal
 // migration execution cannot overlap.
 const LOCK_KEY_1 = 20261117;
 const LOCK_KEY_2 = 1;
 
 function validateArtifact(artifact = ARTIFACT) {
-  if (!artifact || artifact.schemaVersion !== 1 || artifact.operation !== 'adopt-reviewed-checksums') {
+  if (!artifact || artifact.schemaVersion !== 2 || artifact.operation !== 'adopt-reviewed-checksums') {
     throw new Error('Unsupported migration reconciliation artifact');
   }
   if (artifact.stagingTarget?.neonProject !== 'BOSS-BOT-PLATFORM-STAGING' ||
@@ -72,9 +72,6 @@ function validateArtifact(artifact = ARTIFACT) {
       new Set(preserved).size !== preserved.length ||
       PRESERVED_LEGACY_VERSIONS.some(version => !preserved.includes(version))) {
     throw new Error('Artifact must preserve the exact five recovered legacy versions');
-  }
-  if (artifact.heldPartialVersion !== HELD_PARTIAL_VERSION) {
-    throw new Error('Artifact must retain the known partially-applied migration as a blocker');
   }
   if (artifact.legacyDisposition !== 'preserve_without_replay') {
     throw new Error('Legacy migrations must be preserved without replay');
@@ -123,8 +120,7 @@ async function reconcileLedger({ pool, artifact = ARTIFACT, apply = false, appro
 
     const expected = new Set([
       ...EXPECTED_MANIFEST_VERSIONS,
-      ...PRESERVED_LEGACY_VERSIONS,
-      HELD_PARTIAL_VERSION
+      ...PRESERVED_LEGACY_VERSIONS
     ]);
     const seen = new Set();
     for (const row of ledger.rows) {
@@ -147,7 +143,7 @@ async function reconcileLedger({ pool, artifact = ARTIFACT, apply = false, appro
         throw new Error('Recorded checksum conflicts with reviewed source for ' + version);
       }
     }
-    for (const version of [...PRESERVED_LEGACY_VERSIONS, HELD_PARTIAL_VERSION]) {
+    for (const version of PRESERVED_LEGACY_VERSIONS) {
       if (rowByVersion.get(version).checksum != null) {
         throw new Error('Historical row has an unexpected checksum and requires separate review: ' + version);
       }
@@ -179,9 +175,8 @@ async function reconcileLedger({ pool, artifact = ARTIFACT, apply = false, appro
       checksumColumnPresent: hasChecksum || apply,
       checksumAdoptions: adopted,
       preservedLegacyVersions: [...PRESERVED_LEGACY_VERSIONS],
-      heldPartialVersion: HELD_PARTIAL_VERSION,
-      migrationRunnerBlocked: true,
-      blockerReason: 'The partially-applied historical migration remains held for owner review; no migration SQL was replayed.'
+      migrationRunnerBlocked: false,
+      blockerReason: null
     });
   } catch (error) {
     if (transactionOpen) {
@@ -233,7 +228,6 @@ if (require.main === module) {
 module.exports = {
   ARTIFACT,
   EXPECTED_MANIFEST_VERSIONS,
-  HELD_PARTIAL_VERSION,
   PRESERVED_LEGACY_VERSIONS,
   assertApplyApproval,
   reconcileLedger,

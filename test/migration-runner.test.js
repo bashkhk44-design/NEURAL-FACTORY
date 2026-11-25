@@ -377,31 +377,7 @@ test('migration pool options disable TLS only when explicitly configured', () =>
 });
 
 
-test('migration runner preserves the exact five recovered legacy rows without replay', async (t) => {
-  const fixture = createFixture(t);
-  const legacy = [
-    '000_staging_bootstrap',
-    '008_customer_bot_transport_mode',
-    '009_customer_inbox_lease_owner',
-    '010_customer_webhook_processor',
-    '20261122_cloudflare_customer_queue_outbox'
-  ];
-  const mock = makePool({ initialLedger: Object.fromEntries(legacy.map(version => [version, null])) });
-  const runner = createMigrationRunner({
-    pool: mock.pool,
-    migrationsDir: fixture.directory,
-    approvedMigrationFiles: [fixture.filename],
-    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
-    logger: { log() {}, warn() {}, error() {} }
-  });
-
-  const result = await runner.run();
-  assert.deepEqual(result.preservedLegacyRows.sort(), [...legacy].sort());
-  assert.deepEqual(result.applied, ['001_test_foundation']);
-  assert.equal(mock.calls.some(call => typeof call.sql === 'string' && legacy.some(version => call.sql.includes(version + '.sql'))), false);
-});
-
-test('partially-applied legacy migration remains a hard blocker after preserved rows are allowlisted', async (t) => {
+test('migration runner preserves the exact six recovered historical rows without replay', async (t) => {
   const fixture = createFixture(t);
   const legacy = [
     '000_staging_bootstrap',
@@ -420,6 +396,8 @@ test('partially-applied legacy migration remains a hard blocker after preserved 
     logger: { log() {}, warn() {}, error() {} }
   });
 
-  await assert.rejects(runner.run(), /Unreconciled migration ledger entries block all migrations: 20261123_cancel_non_cloudflare_outbox/);
-  assert.equal(mock.calls.some(call => call.sql === 'BEGIN'), false);
+  const result = await runner.run();
+  assert.deepEqual(result.preservedLegacyRows.sort(), [...legacy].sort());
+  assert.deepEqual(result.applied, ['001_test_foundation']);
+  assert.equal(mock.calls.some(call => typeof call.sql === 'string' && legacy.some(version => call.sql.includes(version + '.sql'))), false);
 });

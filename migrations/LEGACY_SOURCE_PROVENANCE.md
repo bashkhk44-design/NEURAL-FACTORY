@@ -177,9 +177,14 @@ tables currently have zero rows, so there are no pending/publishing rows
 requiring cancellation now. The schema effect is present; the historical
 UPDATE's affected-row count at migration time cannot be reconstructed.
 
-Disposition: `partially_applied` for reconciliation purposes: the final
-schema invariant is present, but the historical data effect is not
-independently evidenced.
+Disposition: `preserve_without_replay`. The source wraps the state-constraint
+change, cancellation UPDATE, and matching ledger-row insert in one explicit
+`BEGIN`/`COMMIT` transaction. Staging contains the matching ledger row and
+constraint definition, which is consistent with that transaction having
+committed. The exact number of rows changed at that historical time cannot
+be reconstructed; that uncertainty is a reason never to replay the UPDATE,
+not a reason to treat the committed historical row as an unapplied migration.
+The current outbox and bot tables are empty.
 
 ## Remaining checksum reconciliation
 

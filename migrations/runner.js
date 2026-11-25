@@ -57,12 +57,16 @@ const APPROVED_MIGRATION_FILES = Object.freeze(Object.keys(APPROVED_MIGRATION_CH
 
 // Recovered historical rows are preserved as ledger metadata only. Their SQL
 // is deliberately absent from the current migration inventory and is never replayed.
+// The former partial outbox migration is included because its ledger insert and
+// schema/data changes were committed in one transaction; its historical row
+// count is not recoverable, so it must be preserved rather than replayed.
 const PRESERVED_LEGACY_MIGRATION_VERSIONS = Object.freeze([
   '000_staging_bootstrap',
   '008_customer_bot_transport_mode',
   '009_customer_inbox_lease_owner',
   '010_customer_webhook_processor',
-  '20261122_cloudflare_customer_queue_outbox'
+  '20261122_cloudflare_customer_queue_outbox',
+  '20261123_cancel_non_cloudflare_outbox'
 ]);
 const PRESERVED_LEGACY_MIGRATION_SET = new Set(PRESERVED_LEGACY_MIGRATION_VERSIONS);
 

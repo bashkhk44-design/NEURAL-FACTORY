@@ -17,12 +17,14 @@ The operation has two modes:
   manifest rows from NULL to their reviewed SHA-256 values. It never inserts,
   deletes, or replays a migration row or SQL body.
 
-The five recovered legacy rows are preserved byte-for-byte as ledger rows and
-are never replayed. The partially-applied
-`20261123_cancel_non_cloudflare_outbox` row is retained as a hard blocker.
-The normal migration runner must not proceed while that row remains outside
-the reviewed manifest. Any unexpected/missing row, duplicate, malformed
-version, or checksum mismatch aborts the transaction.
+The six recovered historical rows are preserved byte-for-byte as ledger rows
+and are never replayed. This includes `20261123_cancel_non_cloudflare_outbox`:
+its original SQL applies the state constraint, performs the cancellation
+UPDATE, and writes its ledger row inside one transaction. The exact historical
+UPDATE row count cannot be reconstructed, so the row is preserved without
+replay; its presence is not treated as an unapplied migration. Any
+unexpected/missing row, duplicate, malformed version, or checksum mismatch
+aborts the reconciliation transaction.
 
 ## Approval and execution boundary
 
