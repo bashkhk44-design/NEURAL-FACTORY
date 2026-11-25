@@ -17,7 +17,8 @@ async function initProjectDatabase() {
     'project_build_approvals',
     'project_release_candidates',
     'project_release_approvals',
-    'project_deployment_authorizations'
+    'project_deployment_authorizations',
+    'project_staff'
   ];
   const result = await pool.query(
     `SELECT table_name,
