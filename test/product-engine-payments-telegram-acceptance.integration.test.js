@@ -104,7 +104,7 @@ test('Telegram payment request creates a tenant-scoped manual payment intent and
     await bot.handleUpdate(update(936000002, '1250'));
     assert.equal(replies.at(-1), 'أرسل قيمة الحقل: currency');
     await bot.handleUpdate(update(936000003, 'TRY'));
-    assert.equal(replies.at(-1), 'أرسل قيمة الحقل: description');
+    assert.equal(replies.at(-1), 'اشرح الخدمة المطلوبة.');
     await bot.handleUpdate(update(936000004, 'Acceptance manual payment'));
     assert.equal(replies.at(-1), 'أرسل قيمة الحقل: reference');
     await bot.handleUpdate(update(936000005, 'ci-reference-' + suffix));
