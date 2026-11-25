@@ -17,14 +17,18 @@ test('real Telegram custom approval callback atomically approves specification a
   pool.options.ssl = false;
   await initProjectDatabase();
 
-  const leaseColumn = await pool.query(`
+  const timestampColumns = await pool.query(`
     SELECT column_name
     FROM information_schema.columns
     WHERE table_schema = current_schema()
       AND table_name = 'project_ai_jobs'
-      AND column_name = 'started_at'
+      AND column_name IN ('created_at', 'started_at')
   `);
-  assert.equal(leaseColumn.rowCount, 1, 'project AI bootstrap must upgrade legacy job tables with the worker lease timestamp');
+  assert.deepEqual(
+    timestampColumns.rows.map(row => row.column_name).sort(),
+    ['created_at', 'started_at'],
+    'project AI bootstrap must upgrade legacy job tables with both creation and worker lease timestamps'
+  );
 
   const suffix = String(Date.now()) + String(Math.floor(Math.random() * 100000));
   const telegramUserId = String(720000000000 + Math.floor(Math.random() * 70000000000));
