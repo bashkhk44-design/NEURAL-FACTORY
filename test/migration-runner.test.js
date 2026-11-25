@@ -451,7 +451,15 @@ test('preflight reports unapplied migrations as pending and never applies them',
   assert.equal(plan.hasPendingMigrations, true);
   assert.equal(plan.isFullyMigrated, false);
   assert.deepEqual(plan.pending.map(item => item.version), ['001_test_foundation']);
-  assert.equal(mock.applied.size, 0);
+  assert.deepEqual([...mock.applied.keys()].sort(), [
+    '000_staging_bootstrap',
+    '008_customer_bot_transport_mode',
+    '009_customer_inbox_lease_owner',
+    '010_customer_webhook_processor',
+    '20261122_cloudflare_customer_queue_outbox',
+    '20261123_cancel_non_cloudflare_outbox'
+  ].sort());
+  assert.equal(mock.applied.has('001_test_foundation'), false);
   assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE TABLE|ALTER TABLE|^BEGIN$|^COMMIT$|^INSERT|^UPDATE|^DELETE/i.test(call.sql)), false);
 });
 
