@@ -55,6 +55,17 @@ const APPROVED_MIGRATION_CHECKSUMS = Object.freeze({
 
 const APPROVED_MIGRATION_FILES = Object.freeze(Object.keys(APPROVED_MIGRATION_CHECKSUMS));
 
+// Recovered historical rows are preserved as ledger metadata only. Their SQL
+// is deliberately absent from the current migration inventory and is never replayed.
+const PRESERVED_LEGACY_MIGRATION_VERSIONS = Object.freeze([
+  '000_staging_bootstrap',
+  '008_customer_bot_transport_mode',
+  '009_customer_inbox_lease_owner',
+  '010_customer_webhook_processor',
+  '20261122_cloudflare_customer_queue_outbox'
+]);
+const PRESERVED_LEGACY_MIGRATION_SET = new Set(PRESERVED_LEGACY_MIGRATION_VERSIONS);
+
 function getMigrationChecksum(sql) {
   if (typeof sql !== 'string') {
     throw new TypeError('Migration SQL must be a string');
@@ -166,8 +177,19 @@ function createMigrationRunner({
         const ledger = await client.query(
           'SELECT version, checksum FROM schema_migrations ORDER BY version'
         );
+        const preservedLegacyRows = ledger.rows
+          .filter(row => PRESERVED_LEGACY_MIGRATION_SET.has(row.version));
+        const legacyRowsWithChecksums = preservedLegacyRows
+          .filter(row => row.checksum != null)
+          .map(row => row.version);
+        if (legacyRowsWithChecksums.length) {
+          throw new Error(
+            'Preserved legacy migration rows must remain checksum-less until separately reviewed: ' +
+            legacyRowsWithChecksums.join(', ')
+          );
+        }
         const unrecognizedLedgerRows = ledger.rows
-          .filter(row => !knownVersions.has(row.version))
+          .filter(row => !knownVersions.has(row.version) && !PRESERVED_LEGACY_MIGRATION_SET.has(row.version))
           .map(row => row.version);
         if (unrecognizedLedgerRows.length) {
           throw new Error(
@@ -229,7 +251,12 @@ function createMigrationRunner({
           }
         }
 
-        return { applied, skipped, legacyChecksumRows };
+        return {
+          applied,
+          skipped,
+          legacyChecksumRows,
+          preservedLegacyRows: preservedLegacyRows.map(row => row.version)
+        };
       } finally {
         if (lockAcquired) {
           try {
@@ -313,6 +340,7 @@ if (require.main === module) {
 module.exports = {
   APPROVED_MIGRATION_FILES,
   APPROVED_MIGRATION_CHECKSUMS,
+  PRESERVED_LEGACY_MIGRATION_VERSIONS,
   assertApprovedMigrationChecksum,
   createMigrationPoolOptions,
   createMigrationRunner,

@@ -8,6 +8,7 @@
     "start": "node host.js",
     "start:cloud": "node host.js",
     "db:migrate": "node migrations/runner.js",
+    "db:reconcile": "node migrations/reconcile-ledger.js",
     "worker": "node worker.js",
     "start:worker": "node worker.js",
     "start:webhook": "node webhook.js",
