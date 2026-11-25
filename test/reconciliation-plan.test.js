@@ -1,0 +1,136 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const {
+  LEGACY_MIGRATION_EVIDENCE,
+  buildReconciliationPlan
+} = require('../migrations/reconciliation-plan');
+
+const checksum = 'a'.repeat(64);
+const manifest = {
+  '001_foundation_database': checksum,
+  '002_distributed_bot_worker_indexes': 'b'.repeat(64)
+};
+
+test('planner marks exact approved checksums as current without proposing writes', () => {
+  const plan = buildReconciliationPlan({
+    ledgerRows: [{ version: '001_foundation_database', checksum }],
+    approvedChecksums: manifest
+  });
+
+  assert.equal(plan.mode, 'read_only_plan');
+  assert.equal(plan.canRunMigrationRunner, false);
+  assert.equal(plan.entries[0].status, 'verified_current');
+  assert.equal(plan.entries[0].action, 'keep');
+});
+
+test('planner requires both a missing checksum and schema evidence before proposing adoption', () => {
+  const plan = buildReconciliationPlan({
+    ledgerRows: [{ version: '001_foundation_database', checksum: null }],
+    approvedChecksums: manifest,
+    verifiedSchemaVersions: ['001_foundation_database']
+  });
+
+  assert.equal(plan.entries[0].status, 'eligible_for_reviewed_adoption');
+  assert.equal(plan.entries[0].action, 'manual_approval_required');
+  assert.equal(plan.entries[0].proposedChecksum, checksum);
+  assert.equal(plan.canRunMigrationRunner, false);
+});
+
+test('planner blocks checksum adoption when schema evidence is absent', () => {
+  const plan = buildReconciliationPlan({
+    ledgerRows: [{ version: '001_foundation_database', checksum: null }],
+    approvedChecksums: manifest
+  });
+
+  assert.equal(plan.entries[0].status, 'blocked_missing_schema_evidence');
+  assert.equal(plan.blockingVersions[0], '001_foundation_database');
+});
+
+test('planner detects recorded checksum conflicts and stops', () => {
+  const plan = buildReconciliationPlan({
+    ledgerRows: [{ version: '001_foundation_database', checksum: 'c'.repeat(64) }],
+    approvedChecksums: manifest
+  });
+
+  assert.equal(plan.entries[0].status, 'conflict_checksum_mismatch');
+  assert.equal(plan.entries[0].action, 'stop_and_investigate');
+});
+
+test('recovered legacy migrations are preserved and never replayed', () => {
+  const plan = buildReconciliationPlan({
+    ledgerRows: [
+      { version: '000_staging_bootstrap', checksum: null },
+      { version: '008_customer_bot_transport_mode', checksum: null },
+      { version: '009_customer_inbox_lease_owner', checksum: null },
+      { version: '010_customer_webhook_processor', checksum: null },
+      { version: '20261122_cloudflare_customer_queue_outbox', checksum: null }
+    ],
+    approvedChecksums: manifest
+  });
+
+  assert.equal(plan.entries.length, 5);
+  for (const entry of plan.entries) {
+    assert.equal(entry.status, 'legacy_schema_verified_source_recovered');
+    assert.equal(entry.action, 'preserve_row_no_replay');
+  }
+  assert.equal(plan.blockingCount, 0);
+  assert.equal(plan.canRunMigrationRunner, false);
+});
+
+test('partially evidenced legacy migration remains a blocker', () => {
+  const plan = buildReconciliationPlan({
+    ledgerRows: [{ version: '20261123_cancel_non_cloudflare_outbox', checksum: null }],
+    approvedChecksums: manifest
+  });
+
+  assert.equal(plan.entries[0].status, 'legacy_partially_verified');
+  assert.equal(plan.entries[0].action, 'preserve_row_and_complete_review');
+  assert.deepEqual(plan.blockingVersions, ['20261123_cancel_non_cloudflare_outbox']);
+});
+
+test('unknown ledger versions are conflicts, not silently ignored', () => {
+  const plan = buildReconciliationPlan({
+    ledgerRows: [{ version: 'unknown_old_migration', checksum: 'd'.repeat(64) }],
+    approvedChecksums: manifest
+  });
+
+  assert.equal(plan.entries[0].status, 'conflict_unrecognized_ledger_entry');
+  assert.equal(plan.blockingCount, 1);
+});
+
+test('duplicate and malformed ledger rows are rejected', () => {
+  assert.throws(() => buildReconciliationPlan({
+    ledgerRows: [
+      { version: '001_foundation_database', checksum },
+      { version: '001_foundation_database', checksum }
+    ],
+    approvedChecksums: manifest
+  }), /Duplicate ledger version/);
+
+  assert.throws(() => buildReconciliationPlan({
+    ledgerRows: [{ version: '', checksum: null }],
+    approvedChecksums: manifest
+  }), /non-empty version/);
+});
+
+test('invalid approved checksum is rejected instead of copied into a plan', () => {
+  assert.throws(() => buildReconciliationPlan({
+    ledgerRows: [{ version: '001_foundation_database', checksum: null }],
+    approvedChecksums: { '001_foundation_database': 'not-a-checksum' },
+    verifiedSchemaVersions: ['001_foundation_database']
+  }), /Invalid approved checksum/);
+});
+
+test('historical source evidence remains pinned to recovered Git blobs', () => {
+  assert.equal(
+    LEGACY_MIGRATION_EVIDENCE['008_customer_bot_transport_mode'].sourceBlob,
+    '299aa2a439eef487c2dac4e5ca99b5085a9877b3'
+  );
+  assert.equal(
+    LEGACY_MIGRATION_EVIDENCE['20261123_cancel_non_cloudflare_outbox'].disposition,
+    'partially_applied'
+  );
+});
