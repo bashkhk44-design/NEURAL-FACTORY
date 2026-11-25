@@ -79,7 +79,7 @@
   "approval": {
     "status": "approved",
     "approvedBy": "bashkhk44-design (repository owner; explicit approval in ChatGPT conversation)",
-    "approvedAt": "2026-11-26T00:00:00Z",
+    "approvedAt": "2026-11-26",
     "reference": "CHATGPT-OWNER-APPROVAL-NEON-STAGING-CHECKSUM-RECONCILIATION-2026-11-26"
   }
 }
