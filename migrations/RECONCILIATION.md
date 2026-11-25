@@ -20,6 +20,8 @@ The planner:
   verified legacy rows, and unknown ledger versions;
 - never opens a database connection, emits executable SQL, or mutates the
   ledger;
+- keeps every legacy row blocked until the production migration runner is
+  explicitly updated to consume a reviewed reconciliation artifact;
 - always returns `canRunMigrationRunner: false`. It is a review aid, not an
   authorization or a migration runner.
 
@@ -31,6 +33,9 @@ The planner:
 - The ledger contains 16 rows: ten versions in the current approved
   34-file manifest and six historical versions outside that manifest.
 - The ten in-manifest rows have NULL checksums.
+- The existing ledger has no `checksum` column. The hardened migration runner
+  now checks for that column and stops before any DDL; it no longer adds the
+  column automatically to an existing legacy ledger.
 - The six historical versions are:
   `000_staging_bootstrap`, `008_customer_bot_transport_mode`,
   `009_customer_inbox_lease_owner`, `010_customer_webhook_processor`,
@@ -64,7 +69,8 @@ authorize the migration runner.
 2. Re-fetch the live Staging ledger and schema snapshot immediately before any
    reconciliation review; the recorded inspection is a dated snapshot.
 3. Run the read-only planner against that snapshot, with the schema-evidence
-   version list supplied explicitly from the reviewed evidence.
+   version list supplied explicitly from the reviewed evidence. Every legacy
+   row remains a blocker until the runner consumes a reviewed artifact.
 4. Independently review the six historical rows, especially the partial
    `20261123_cancel_non_cloudflare_outbox` data effect.
 5. Design a separate, versioned, owner-approved ledger reconciliation
