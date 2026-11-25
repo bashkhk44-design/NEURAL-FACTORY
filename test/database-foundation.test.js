@@ -64,6 +64,42 @@ test('core bootstrap precedes foundation and creates all foundation prerequisite
   assert.doesNotMatch(bootstrap, /\bDELETE\s+FROM\b/i);
 });
 
+test('startup verification covers the active nine-engine schema inventory', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'db.js'), 'utf8');
+  for (const table of [
+    'product_engine_records',
+    'product_engine_conversation_sessions',
+    'product_engine_update_receipts',
+    'product_engine_conversation_outbox',
+    'product_engine_result_notifications',
+    'product_catalog',
+    'capability_definitions',
+    'capability_dependencies',
+    'product_capabilities',
+    'project_capability_profiles',
+    'project_capability_items',
+    'store_products',
+    'store_checkout_quotes',
+    'store_stock_reservations',
+    'store_customer_carts',
+    'restaurant_menu_items',
+    'restaurant_order_quotes',
+    'booking_services',
+    'booking_slots',
+    'booking_reservations',
+    'service_catalog',
+    'service_work_items',
+    'media_sources',
+    'media_assets',
+    'topup_offers',
+    'topup_quotes',
+    'topup_work_items',
+    'manual_payment_intents'
+  ]) {
+    assert.match(source, new RegExp("'" + table + "'"));
+  }
+});
+
 test('application schema initializers are verification-only and contain no DDL', () => {
   const files = [
     ['db.js', /async function initDatabase\(\) \{([\s\S]*?)\n\}/],
