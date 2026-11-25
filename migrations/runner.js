@@ -124,6 +124,115 @@ function extractMigrationBody(sql, filename) {
   return body;
 }
 
+async function buildMigrationPreflight({
+  pool,
+  migrationsDir = __dirname,
+  fsApi = fs,
+  approvedMigrationFiles = APPROVED_MIGRATION_FILES,
+  approvedMigrationChecksums = APPROVED_MIGRATION_CHECKSUMS
+}) {
+  if (!pool || typeof pool.connect !== 'function') {
+    throw new TypeError('A PostgreSQL pool is required');
+  }
+
+  const client = await pool.connect();
+  try {
+    // This path deliberately performs SELECT statements only. It does not
+    // acquire advisory locks, create the ledger, or execute migration SQL.
+    const ledgerTable = await client.query(
+      "SELECT to_regclass('public.schema_migrations') AS table_name"
+    );
+    if (!ledgerTable.rows[0]?.table_name) {
+      return {
+        mode: 'preflight_only', readOnly: true, canRunMigrations: false,
+        blockers: ['schema_migrations ledger does not exist'], pending: [],
+        verified: [], preservedLegacy: []
+      };
+    }
+
+    const checksumColumn = await client.query(
+      "SELECT 1 FROM information_schema.columns " +
+      "WHERE table_schema = 'public' AND table_name = 'schema_migrations' " +
+      "AND column_name = 'checksum'"
+    );
+    if (checksumColumn.rowCount !== 1) {
+      return {
+        mode: 'preflight_only', readOnly: true, canRunMigrations: false,
+        blockers: ['schema_migrations.checksum column is missing'], pending: [],
+        verified: [], preservedLegacy: []
+      };
+    }
+
+    const files = listMigrationFiles(migrationsDir, fsApi, approvedMigrationFiles);
+    const ledger = await client.query(
+      'SELECT version, checksum FROM schema_migrations ORDER BY version'
+    );
+    const byVersion = new Map();
+    const blockers = [];
+    const verified = [];
+    const pending = [];
+    const preservedLegacy = [];
+
+    for (const row of ledger.rows) {
+      if (!row || typeof row.version !== 'string' || !row.version.trim()) {
+        blockers.push('ledger contains a malformed version row');
+        continue;
+      }
+      if (byVersion.has(row.version)) {
+        blockers.push('duplicate ledger version: ' + row.version);
+        continue;
+      }
+      byVersion.set(row.version, row.checksum);
+    }
+
+    for (const [version, checksum] of byVersion) {
+      if (PRESERVED_LEGACY_MIGRATION_SET.has(version)) {
+        if (checksum !== null) blockers.push('preserved historical row has a checksum: ' + version);
+        else preservedLegacy.push(version);
+      } else if (!files.some(filename => filename.replace(/\\.sql$/i, '') === version)) {
+        blockers.push('unrecognized ledger version: ' + version);
+      }
+    }
+
+    for (const version of PRESERVED_LEGACY_MIGRATION_VERSIONS) {
+      if (!byVersion.has(version)) blockers.push('expected preserved historical row is missing: ' + version);
+    }
+
+    for (const filename of files) {
+      const version = filename.replace(/\\.sql$/i, '');
+      const sql = fsApi.readFileSync(path.join(migrationsDir, filename), 'utf8');
+      let checksum;
+      try {
+        checksum = assertApprovedMigrationChecksum(filename, sql, approvedMigrationChecksums);
+        extractMigrationBody(sql, filename);
+      } catch (error) {
+        blockers.push(filename + ': ' + error.message);
+        continue;
+      }
+
+      if (!byVersion.has(version)) {
+        pending.push({ version, filename, checksum });
+      } else if (byVersion.get(version) === null) {
+        blockers.push('manifest ledger row has no checksum: ' + version);
+      } else if (byVersion.get(version) !== checksum) {
+        blockers.push('ledger checksum mismatch: ' + version);
+      } else {
+        verified.push(version);
+      }
+    }
+
+    return {
+      mode: 'preflight_only', readOnly: true,
+      canRunMigrations: blockers.length === 0 && pending.length === 0,
+      inventoryCount: files.length,
+      ledgerCount: ledger.rows.length,
+      blockers, verified, pending, preservedLegacy
+    };
+  } finally {
+    client.release();
+  }
+}
+
 function createMigrationRunner({
   pool,
   migrationsDir = __dirname,
@@ -327,6 +436,12 @@ async function main() {
       throw new Error('Refusing migration: expected neondb and neondb_owner.');
     }
     console.log('Verified staging database and owner role.');
+    if (process.argv.includes('--preflight-only')) {
+      const plan = await buildMigrationPreflight({ pool });
+      console.log('Migration preflight (read-only):', JSON.stringify(plan, null, 2));
+      if (!plan.canRunMigrations) process.exitCode = 2;
+      return;
+    }
     const result = await createMigrationRunner({ pool }).run();
     console.log('Database migrations complete:', JSON.stringify(result));
   } finally {
@@ -346,6 +461,7 @@ module.exports = {
   APPROVED_MIGRATION_CHECKSUMS,
   PRESERVED_LEGACY_MIGRATION_VERSIONS,
   assertApprovedMigrationChecksum,
+  buildMigrationPreflight,
   createMigrationPoolOptions,
   createMigrationRunner,
   extractMigrationBody,
