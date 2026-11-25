@@ -170,11 +170,11 @@ test('customer Telegram intake asks one question at a time, persists answers, an
     assert.equal(session.step, 'business_type');
     assert.match((await sendMessage(4, 'تجاوز الاختيار'))[0].text, /اختيار أحد الأزرار/);
 
-    await press(5, 'type:store');
+    const typeSelection = await press(5, 'type:store');
     assert.equal(session.step, 'ai_intake');
-    assert.equal(calls.turns.length, 1);
-    assert.equal(calls.turns[0], '');
-    assert.equal((await Promise.resolve('ما أنواع الكتب التي تريد عرضها؟')), 'ما أنواع الكتب التي تريد عرضها؟');
+    assert.equal(typeSelection.length, 1);
+    assert.equal(typeSelection[0].text, 'ما أنواع الكتب التي تريد عرضها؟');
+    assert.deepEqual(calls.turns, ['']);
 
     const firstAnswer = await sendMessage(6, 'كتب وروايات');
     assert.equal(firstAnswer.length, 1);
