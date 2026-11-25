@@ -2,9 +2,6 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pool } = require('../db');
-const projectDb = require('../project-db');
-const projectClarifications = require('../project-spec-clarifications');
 const aiIntake = require('../ai-intake');
 const { createIntakeRuntime } = require('../intake-bot');
 
@@ -73,6 +70,9 @@ class FakeBot {
 test('PostgreSQL-backed Telegram customer intake persists one-question flow and approved specification', {
   skip: !process.env.DATABASE_URL
 }, async () => {
+  const { pool } = require('../db');
+  const projectDb = require('../project-db');
+  const projectClarifications = require('../project-spec-clarifications');
   pool.options.ssl = false;
   const telegramUserId = String(700000000000 + Math.floor(Math.random() * 90000000000));
   const bot = new FakeBot();
