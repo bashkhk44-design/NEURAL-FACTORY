@@ -2,7 +2,6 @@
 
 require('dotenv').config();
 
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const {
@@ -38,6 +37,12 @@ const LOCK_KEY_2 = 2;
 function validateArtifact(artifact = ARTIFACT) {
   if (!artifact || artifact.schemaVersion !== 1 || artifact.operation !== 'adopt-reviewed-checksums') {
     throw new Error('Unsupported migration reconciliation artifact');
+  }
+  if (artifact.stagingTarget?.neonProject !== 'BOSS-BOT-PLATFORM-STAGING' ||
+      artifact.stagingTarget?.branch !== 'staging' ||
+      artifact.stagingTarget?.branchId !== 'br-royal-credit-be4ws4za' ||
+      artifact.stagingTarget?.database !== 'neondb') {
+    throw new Error('Reconciliation artifact is not pinned to the reviewed Neon Staging target');
   }
   if (!artifact.approval || !['pending', 'approved'].includes(artifact.approval.status)) {
     throw new Error('Reconciliation artifact approval state is invalid');
@@ -201,9 +206,13 @@ async function main() {
     connectionTimeoutMillis: 10000
   });
   try {
-    const identity = await pool.query('SELECT current_database() AS db, current_user AS role');
-    if (identity.rows[0]?.db !== 'neondb' || identity.rows[0]?.role !== 'neondb_owner') {
-      throw new Error('Refusing reconciliation: expected neondb and neondb_owner');
+    const identity = await pool.query(
+      "SELECT current_database() AS db, current_user AS role, current_setting('neon.branch_id', true) AS branch_id"
+    );
+    if (identity.rows[0]?.db !== 'neondb' ||
+        identity.rows[0]?.role !== 'neondb_owner' ||
+        identity.rows[0]?.branch_id !== ARTIFACT.stagingTarget.branchId) {
+      throw new Error('Refusing reconciliation: expected neondb, neondb_owner, and the exact reviewed Staging branch');
     }
     const result = await reconcileLedger({ pool, artifact: ARTIFACT, apply, approvalReference });
     console.log('Migration reconciliation result:', JSON.stringify(result));

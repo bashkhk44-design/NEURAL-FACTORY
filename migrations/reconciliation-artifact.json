@@ -6,7 +6,8 @@
     "neonProject": "BOSS-BOT-PLATFORM-STAGING",
     "branch": "staging",
     "database": "neondb",
-    "expectedLedgerRows": 16
+    "expectedLedgerRows": 16,
+    "branchId": "br-royal-credit-be4ws4za"
   },
   "evidence": {
     "provenanceDocument": "migrations/LEGACY_SOURCE_PROVENANCE.md",
