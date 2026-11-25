@@ -12,6 +12,7 @@ test('real Telegram custom approval callback atomically approves specification a
   const { createCustomWorkflow } = require('../product-engine-workflows/custom');
   const { createProductEngineTelegramRuntime } = require('../product-engine-telegram-runtime');
   const { createProductEngineCustomApprovalTelegram } = require('../product-engine-custom-approval-telegram');
+  const { createProjectAnalysisWorker } = require('../project-ai-worker');
 
   pool.options.ssl = false;
   await initProjectDatabase();
@@ -131,6 +132,56 @@ test('real Telegram custom approval callback atomically approves specification a
     assert.equal(Number(jobs.rows[0].spec_version), Number(canonical.rows[0].version));
     assert.match(replies.at(-1), /تم اعتماد المواصفات/);
     assert.match(replies.at(-1), new RegExp(String(jobs.rows[0].id)));
+
+    // Continue the same approved Telegram journey through the durable ANALYST worker.
+    // The model is deterministic here; PostgreSQL claim, lease, attempt and result writes are real.
+    const analysisNotices = [];
+    const analystWorker = createProjectAnalysisWorker({
+      pool,
+      analyze: async ({ project: approvedProject }) => {
+        assert.equal(String(approvedProject.project_id), projectId);
+        assert.equal(Number(approvedProject.spec_version), Number(canonical.rows[0].version));
+        assert.equal(approvedProject.spec.customApproval.requestId, String(submitted.request.id));
+        return {
+          readiness: 'ready_for_design',
+          text: 'Custom project analysis accepted',
+          structured: {
+            summary: 'Validated custom project',
+            confirmedRequirements: [{ sourceField: 'description', statement: 'Build a Telegram customer bot' }],
+            acceptanceTests: [{ scenario: 'Customer submits requirements', expected: 'Request is stored' }]
+          }
+        };
+      },
+      logger: { info() {}, error(error) { throw error instanceof Error ? error : new Error(String(error)); } },
+      notifyAdmin: async (...args) => analysisNotices.push(args)
+    });
+    assert.equal(await analystWorker.processOne(), true, 'the queued ANALYST job must be consumed');
+
+    const completedJob = await pool.query(
+      `SELECT status, analysis, spec_version FROM project_ai_jobs
+       WHERE id = $1 AND project_id = $2`,
+      [jobs.rows[0].id, projectId]
+    );
+    assert.equal(completedJob.rowCount, 1);
+    assert.equal(completedJob.rows[0].status, 'completed');
+    assert.equal(Number(completedJob.rows[0].spec_version), Number(canonical.rows[0].version));
+    assert.equal(completedJob.rows[0].analysis.readiness, 'ready_for_design');
+    assert.equal(completedJob.rows[0].analysis.text, 'Custom project analysis accepted');
+
+    const attempts = await pool.query(
+      `SELECT status, result FROM project_ai_job_attempts
+       WHERE job_id = $1 ORDER BY attempt_no`,
+      [jobs.rows[0].id]
+    );
+    assert.equal(attempts.rowCount, 1);
+    assert.equal(attempts.rows[0].status, 'completed');
+    assert.equal(attempts.rows[0].result.readiness, 'ready_for_design');
+    assert.equal(analysisNotices.length, 1);
+    assert.match(analysisNotices[0][1], /اكتمل تحليل المشروع/);
+    assert.equal(
+      analysisNotices[0][2].reply_markup.inline_keyboard[0][0].callback_data,
+      'project:design:' + projectId
+    );
   } finally {
     if (clientId) await pool.query('DELETE FROM clients WHERE id = $1', [clientId]);
     await pool.end();
