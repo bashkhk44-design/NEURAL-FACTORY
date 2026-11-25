@@ -60,7 +60,7 @@ jobs:
         env:
           STAGING_DATABASE_URL: ${{ secrets.NEON_EMPTY_OWNER_DATABASE_URL }}
           STAGING_OWNER_DATABASE_URL: ${{ secrets.NEON_EMPTY_OWNER_DATABASE_URL }}
-          DATABASE_URL: postgresql://production-guard.invalid/production/neondb
+          DATABASE_URL: postgresql://production-guard.invalid/production_guard
         run: npm run db:migrate
       - name: Verify application schema after ordered migrations
         run: |
