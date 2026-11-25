@@ -22,12 +22,12 @@ test('real Telegram custom approval callback atomically approves specification a
     FROM information_schema.columns
     WHERE table_schema = current_schema()
       AND table_name = 'project_ai_jobs'
-      AND column_name IN ('created_at', 'started_at', 'retry_cycle')
+      AND column_name IN ('created_at', 'started_at', 'completed_at', 'retry_cycle')
   `);
   assert.deepEqual(
     timestampColumns.rows.map(row => row.column_name).sort(),
-    ['created_at', 'retry_cycle', 'started_at'],
-    'project AI bootstrap must upgrade legacy job tables with creation, lease, and retry-cycle columns'
+    ['completed_at', 'created_at', 'retry_cycle', 'started_at'],
+    'project AI bootstrap must upgrade legacy job tables with creation, lease, completion, and retry-cycle columns'
   );
   const attemptRetryCycle = await pool.query(`
     SELECT column_name
