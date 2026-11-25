@@ -32,7 +32,7 @@ async function initProjectAiJobsDatabase() {
       ADD COLUMN IF NOT EXISTS retry_cycle INTEGER NOT NULL DEFAULT 1
   `);
   await pool.query(`
-    DO $
+    DO $$
     BEGIN
       IF NOT EXISTS (
         SELECT 1 FROM pg_constraint
@@ -43,7 +43,7 @@ async function initProjectAiJobsDatabase() {
           ADD CONSTRAINT project_ai_jobs_retry_cycle_positive CHECK (retry_cycle >= 1);
       END IF;
     END
-    $
+    $$
   `);
   // Preserve the best available historical start marker for running legacy jobs.
   await pool.query(`
@@ -81,7 +81,7 @@ async function initProjectAiJobsDatabase() {
       ADD COLUMN IF NOT EXISTS retry_cycle INTEGER NOT NULL DEFAULT 1
   `);
   await pool.query(`
-    DO $
+    DO $$
     BEGIN
       IF NOT EXISTS (
         SELECT 1 FROM pg_constraint
@@ -92,7 +92,7 @@ async function initProjectAiJobsDatabase() {
           ADD CONSTRAINT project_ai_job_attempts_retry_cycle_positive CHECK (retry_cycle >= 1);
       END IF;
     END
-    $
+    $$
   `);
 
   await pool.query(`
