@@ -5,7 +5,6 @@ const assert = require('node:assert/strict');
 const {
   ARTIFACT,
   EXPECTED_MANIFEST_VERSIONS,
-  HELD_PARTIAL_VERSION,
   PRESERVED_LEGACY_VERSIONS,
   reconcileLedger,
   validateArtifact
@@ -15,8 +14,7 @@ const { APPROVED_MIGRATION_CHECKSUMS } = require('../migrations/runner');
 function makePool({ checksumColumn = false, rows = null, locked = true } = {}) {
   const initial = rows || [
     ...EXPECTED_MANIFEST_VERSIONS.map(version => ({ version, checksum: null })),
-    ...PRESERVED_LEGACY_VERSIONS.map(version => ({ version, checksum: null })),
-    { version: HELD_PARTIAL_VERSION, checksum: null }
+    ...PRESERVED_LEGACY_VERSIONS.map(version => ({ version, checksum: null }))
   ];
   const state = new Map(initial.map(row => [row.version, row.checksum]));
   let hasChecksumColumn = checksumColumn;
@@ -53,8 +51,8 @@ test('artifact pins the exact ten current manifest checksums and preserves six h
   for (const entry of ARTIFACT.checksumAdoptions) {
     assert.equal(entry.checksum, APPROVED_MIGRATION_CHECKSUMS[entry.version + '.sql']);
   }
-  assert.equal(ARTIFACT.preservedLegacyVersions.length, 5);
-  assert.equal(ARTIFACT.heldPartialVersion, HELD_PARTIAL_VERSION);
+  assert.equal(ARTIFACT.preservedLegacyVersions.length, 6);
+  assert.equal(Object.hasOwn(ARTIFACT, 'heldPartialVersion'), false);
 });
 
 test('artifact rejects changed checksums and unknown legacy versions', () => {
@@ -64,7 +62,7 @@ test('artifact rejects changed checksums and unknown legacy versions', () => {
 
   const badLegacy = structuredClone(ARTIFACT);
   badLegacy.preservedLegacyVersions[0] = 'unknown_legacy';
-  assert.throws(() => validateArtifact(badLegacy), /exact five recovered legacy versions/);
+  assert.throws(() => validateArtifact(badLegacy), /exact six recovered historical versions/);
 });
 
 test('dry-run plans ten checksum adoptions and never issues DDL, UPDATE, or migration SQL', async () => {
@@ -72,8 +70,8 @@ test('dry-run plans ten checksum adoptions and never issues DDL, UPDATE, or migr
   const result = await reconcileLedger({ pool: mock.pool });
   assert.equal(result.mode, 'read_only_plan');
   assert.equal(result.checksumAdoptions.length, 10);
-  assert.equal(result.migrationRunnerBlocked, true);
-  assert.equal(result.heldPartialVersion, HELD_PARTIAL_VERSION);
+  assert.equal(result.migrationRunnerBlocked, false);
+  assert.equal(result.blockerReason, null);
   assert.equal(mock.calls.some(call => typeof call.sql === 'string' && /ALTER TABLE|UPDATE schema_migrations|INSERT INTO schema_migrations/i.test(call.sql)), false);
   assert.equal(mock.calls.some(call => typeof call.sql === 'string' && /CREATE TABLE|DROP TABLE|DELETE FROM/i.test(call.sql)), false);
 });
@@ -109,7 +107,7 @@ test('approved apply adds checksum metadata and updates only the ten manifest ro
   for (const entry of approved.checksumAdoptions) {
     assert.equal(mock.state.get(entry.version), entry.checksum);
   }
-  for (const version of [...PRESERVED_LEGACY_VERSIONS, HELD_PARTIAL_VERSION]) {
+  for (const version of PRESERVED_LEGACY_VERSIONS) {
     assert.equal(mock.state.get(version), null);
   }
   assert.equal(mock.calls.filter(call => typeof call.sql === 'string' && call.sql.startsWith('UPDATE schema_migrations SET checksum')).length, 10);
@@ -126,7 +124,7 @@ test('unexpected ledger rows abort without applying checksum updates', async () 
 
 test('missing expected ledger rows abort reconciliation', async () => {
   const mock = makePool();
-  mock.state.delete(HELD_PARTIAL_VERSION);
+  mock.state.delete('20261123_cancel_non_cloudflare_outbox');
   await assert.rejects(reconcileLedger({ pool: mock.pool }), /Expected Staging ledger rows are missing/);
   assert.equal(mock.calls.some(call => typeof call.sql === 'string' && call.sql.startsWith('UPDATE schema_migrations SET checksum')), false);
 });
@@ -138,12 +136,11 @@ test('checksum mismatch aborts reconciliation before writes', async () => {
   assert.equal(mock.calls.some(call => typeof call.sql === 'string' && call.sql.startsWith('UPDATE schema_migrations SET checksum')), false);
 });
 
-test('historical checksums are never overwritten and the partial migration stays held', async () => {
+test('historical checksums are never overwritten for any preserved legacy row', async () => {
   const mock = makePool();
   const rows = [
     ...EXPECTED_MANIFEST_VERSIONS.map(version => ({ version, checksum: null })),
-    ...PRESERVED_LEGACY_VERSIONS.map(version => ({ version, checksum: 'a'.repeat(64) })),
-    { version: HELD_PARTIAL_VERSION, checksum: null }
+    ...PRESERVED_LEGACY_VERSIONS.map(version => ({ version, checksum: 'a'.repeat(64) }))
   ];
   const state = makePool({ rows });
   await assert.rejects(reconcileLedger({ pool: state.pool }), /Historical row has an unexpected checksum/);

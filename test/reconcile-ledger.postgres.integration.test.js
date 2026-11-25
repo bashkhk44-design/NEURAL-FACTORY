@@ -6,7 +6,6 @@ const { Pool } = require('pg');
 const {
   ARTIFACT,
   EXPECTED_MANIFEST_VERSIONS,
-  HELD_PARTIAL_VERSION,
   PRESERVED_LEGACY_VERSIONS,
   reconcileLedger
 } = require('../migrations/reconcile-ledger');
@@ -30,8 +29,7 @@ test('reconciliation adopts only reviewed checksums on a disposable PostgreSQL d
 
   const allVersions = [
     ...EXPECTED_MANIFEST_VERSIONS,
-    ...PRESERVED_LEGACY_VERSIONS,
-    HELD_PARTIAL_VERSION
+    ...PRESERVED_LEGACY_VERSIONS
   ];
   for (const version of allVersions) {
     await pool.query(
@@ -80,7 +78,7 @@ test('reconciliation adopts only reviewed checksums on a disposable PostgreSQL d
   });
   assert.equal(applied.mode, 'applied');
   assert.equal(applied.checksumAdoptions.length, 10);
-  assert.equal(applied.migrationRunnerBlocked, true);
+  assert.equal(applied.migrationRunnerBlocked, false);
 
   const rows = await pool.query(
     'SELECT version, checksum FROM public.schema_migrations ORDER BY version'
@@ -90,7 +88,7 @@ test('reconciliation adopts only reviewed checksums on a disposable PostgreSQL d
   for (const entry of ARTIFACT.checksumAdoptions) {
     assert.equal(byVersion.get(entry.version), entry.checksum);
   }
-  for (const version of [...PRESERVED_LEGACY_VERSIONS, HELD_PARTIAL_VERSION]) {
+  for (const version of PRESERVED_LEGACY_VERSIONS) {
     assert.equal(byVersion.get(version), null);
   }
 
