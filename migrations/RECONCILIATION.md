@@ -7,116 +7,76 @@ ledger row exists. A legacy row without a checksum, or any ledger version outsid
 the reviewed manifest, blocks the entire migration run before the first SQL body
 is executed.
 
-## Current observed Staging state (2026-11-25)
+The recovered historical sources and read-only schema comparison are recorded
+in [LEGACY_SOURCE_PROVENANCE.md](./LEGACY_SOURCE_PROVENANCE.md). A pure,
+read-only planner is implemented in `migrations/reconciliation-plan.js` and
+covered by `test/reconciliation-plan.test.js`.
+
+The planner:
+- accepts a caller-supplied ledger snapshot, approved SHA-256 manifest, and
+  explicitly reviewed schema-evidence version list;
+- distinguishes current checksums, eligible-for-manual-adoption rows,
+  missing-evidence rows, checksum conflicts, verified legacy rows, partially
+  verified legacy rows, and unknown ledger versions;
+- never opens a database connection, emits executable SQL, or mutates the
+  ledger;
+- always returns `canRunMigrationRunner: false`. It is a review aid, not an
+  authorization or a migration runner.
+
+## Observed Staging state (2026-11-25)
 
 - Project: `BOSS-BOT-PLATFORM-STAGING`
 - Branch: `staging`
 - Database: `neondb`
-- `schema_migrations` has `version`, `description`, and `applied_at`; it has
-  no `checksum` column at the time of inspection.
-- The ledger contains 16 rows. Ten versions are present in the current
-  34-file approved manifest, but none of those ten rows has a recorded checksum.
-- Six ledger versions are outside the current manifest:
-  - `000_staging_bootstrap`
-  - `008_customer_bot_transport_mode`
-  - `009_customer_inbox_lease_owner`
-  - `010_customer_webhook_processor`
-  - `20261122_cloudflare_customer_queue_outbox`
-  - `20261123_cancel_non_cloudflare_outbox`
-- The current schema contains legacy transport columns and the Cloudflare outbox,
-  but that alone is not proof that every historical migration's full intended
-  behavior was applied.
+- The ledger contains 16 rows: ten versions in the current approved
+  34-file manifest and six historical versions outside that manifest.
+- The ten in-manifest rows have NULL checksums.
+- The six historical versions are:
+  `000_staging_bootstrap`, `008_customer_bot_transport_mode`,
+  `009_customer_inbox_lease_owner`, `010_customer_webhook_processor`,
+  `20261122_cloudflare_customer_queue_outbox`, and
+  `20261123_cancel_non_cloudflare_outbox`.
 
-## Read-only schema evidence collected (2026-11-25)
+## Recovered historical source and schema findings
 
-The following observations were queried directly from the shared Staging branch.
-No rows or schema objects were changed.
+See `LEGACY_SOURCE_PROVENANCE.md` for exact historical Git blob references,
+the recovered transport rename sequence, and object-by-object Staging
+comparisons. The previous apparent mismatch between `update_transport` and
+`transport_mode` is explained by migration 008 renaming the column created by
+`20261119_bot_update_transport`.
 
-### Customer bot transport and webhook processor
+Current evidence dispositions:
+- `000_staging_bootstrap`: `verified_applied` for declared schema invariants.
+- `008_customer_bot_transport_mode`: `verified_applied` for final schema invariants.
+- `009_customer_inbox_lease_owner`: `verified_applied` for declared column/index.
+- `010_customer_webhook_processor`: `verified_applied` for declared schema invariants; live bot routing is not proven because there are no bot rows.
+- `20261122_cloudflare_customer_queue_outbox`: `verified_applied` for declared structural invariants.
+- `20261123_cancel_non_cloudflare_outbox`: `partially_applied`; the cancelled state constraint exists, but the historical UPDATE effect cannot be reconstructed because both relevant tables are empty.
 
-- `telegram_bots.transport_mode` exists as `TEXT NOT NULL DEFAULT 'polling'`.
-- Its check constraints permit `polling` and `webhook`; the schema currently
-  contains both `telegram_bots_transport_mode_check` and
-  `telegram_bots_update_transport_check` on that same column.
-- `telegram_bots_active_transport_idx` indexes
-  `(transport_mode, id)` for active bots.
-- `telegram_bots.webhook_processor` exists as
-  `TEXT NOT NULL DEFAULT 'node'`, with a check constraint permitting
-  `node` and `cloudflare`, and an active processor index.
-- The table currently contains zero bot rows, so no live bot assignment can be
-  used to validate the processor-routing behavior.
+The ten checksum-less manifest entries have reviewed source checksums and
+matching final schema invariants documented. This makes them candidates for a
+separate manual checksum-adoption review; it does not write checksums or
+authorize the migration runner.
 
-### Customer inbox lease ownership
+## Required next steps
 
-- `bot_inbound_updates.locked_by` exists as nullable `TEXT`.
-- The table has `bot_inbound_updates_pending_order_idx` and
-  `bot_inbound_updates_processing_owner_idx`.
-- The table currently has no rows, so the data-preservation and active-lease
-  behavior cannot be validated from existing records.
+1. Keep production untouched and customer webhook processing disabled.
+2. Re-fetch the live Staging ledger and schema snapshot immediately before any
+   reconciliation review; the recorded inspection is a dated snapshot.
+3. Run the read-only planner against that snapshot, with the schema-evidence
+   version list supplied explicitly from the reviewed evidence.
+4. Independently review the six historical rows, especially the partial
+   `20261123_cancel_non_cloudflare_outbox` data effect.
+5. Design a separate, versioned, owner-approved ledger reconciliation
+   operation. It must preserve every existing row, must never replay legacy
+   SQL, must only adopt checksums for exact reviewed current source files,
+   and must be tested on a disposable Neon branch first.
+6. Do not execute that operation on shared Staging without a separate,
+   explicit user approval. Do not run the normal migration runner until the
+   reconciliation review is complete.
 
-### Cloudflare customer queue outbox
-
-- `cloudflare_customer_queue_outbox` exists with job, bot, update, state,
-  attempt, scheduling, lock, publication, error, and creation fields.
-- Its observed constraints include foreign keys to `platform_jobs` and
-  `telegram_bots`, unique constraints for `job_id` and
-  `(bot_id, update_id)`, non-negative attempts, and the states
-  `pending`, `publishing`, `published`, and `cancelled`.
-- Its dispatch and uniqueness indexes exist.
-- The table currently contains zero rows. Therefore the historical cancellation
-  effect attributed to `20261123_cancel_non_cloudflare_outbox` cannot be
-  confirmed from current data.
-
-### Source-to-schema discrepancy requiring resolution
-
-The current approved source file
-`migrations/20261119_bot_update_transport.sql` adds and indexes a column named
-`update_transport`. The live Staging schema instead has `transport_mode` and
-does not have `update_transport`. The ledger row for
-`20261119_bot_update_transport` has no checksum, and the original source for
-legacy `008_customer_bot_transport_mode` is not present in the current
-migration directory. The duplicate transport check-constraint names above add
-to the evidence that the historical and current migration lineages differ.
-
-This is a concrete unresolved mismatch. Do not mark either transport migration
-as verified, fabricate a checksum, or run the current migration source against
-Staging to try to repair it.
-
-## Provisional legacy dispositions
-
-These are evidence classifications, not permission to mutate Staging:
-
-| Ledger version | Provisional disposition | Evidence / limitation |
-| --- | --- | --- |
-| `000_staging_bootstrap` | unresolved | Original SQL and authoritative baseline are unavailable. |
-| `008_customer_bot_transport_mode` | partially_applied (schema evidence only) | `transport_mode`, allowed-value checks, and active index exist; original SQL is unavailable. |
-| `009_customer_inbox_lease_owner` | partially_applied (schema evidence only) | `locked_by` and lease-related indexes exist; original SQL is unavailable. |
-| `010_customer_webhook_processor` | partially_applied (schema evidence only) | `webhook_processor`, allowed-value check, and active index exist; original SQL is unavailable. |
-| `20261122_cloudflare_customer_queue_outbox` | partially_applied (schema evidence only) | Outbox table, constraints, and indexes exist; original SQL is unavailable and the table is empty. |
-| `20261123_cancel_non_cloudflare_outbox` | unresolved | Outbox and bot tables are empty, so the alleged cancellation effect cannot be established. |
-
-The approved-manifest entry `20261119_bot_update_transport` is also unresolved:
-its current source expects `update_transport`, which is absent from Staging, and
-its ledger checksum is NULL. This source-to-schema mismatch must be resolved
-before any checksum adoption or migration-runner authorization.
-
-## Required reconciliation procedure
-
-1. Keep production untouched and keep customer webhook processing disabled.
-2. Retrieve original SQL or independently documented invariants for each legacy
-   ledger version. Do not fabricate checksums for missing source files.
-3. Resolve the `update_transport` versus `transport_mode` lineage mismatch
-   against an authoritative historical source before adopting any checksum.
-4. Compare every table, column, constraint, index, sequence, grant, and data
-   invariant with the exact intended migration effect.
-5. Record the evidence and final disposition for each legacy version:
-   `verified_applied`, `partially_applied`, `not_applied`, or `conflict`.
-6. Only after review, introduce a versioned reconciliation artifact that can
-   safely adopt verified legacy state without re-running destructive or
-   non-idempotent SQL.
-7. Run the migration suite against an isolated disposable branch first. Do not
-   run migrations against the shared Staging branch until a separate explicit
-   approval is given.
+No database mutation, migration, production change, Cloudflare change, or
+webhook activation is authorized by this document or by the planner.
 
 ## Games scope
 
