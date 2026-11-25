@@ -18,7 +18,13 @@ const {
   validateMigrationTargets
 } = require('../migrations/runner');
 
-function makePool({ locked = true, failLedger = false, initialLedger = {} } = {}) {
+function makePool({
+  locked = true,
+  failLedger = false,
+  initialLedger = {},
+  ledgerExists = true,
+  checksumColumnExists = true
+} = {}) {
   const applied = new Map(Object.entries(initialLedger));
   const calls = [];
   const client = {
@@ -26,6 +32,12 @@ function makePool({ locked = true, failLedger = false, initialLedger = {} } = {}
       calls.push({ sql, params });
       if (sql.includes('pg_try_advisory_lock')) {
         return { rows: [{ locked }], rowCount: 1 };
+      }
+      if (sql.includes('to_regclass')) {
+        return { rows: [{ table_name: ledgerExists ? 'schema_migrations' : null }], rowCount: 1 };
+      }
+      if (sql.includes('information_schema.columns') && sql.includes("column_name = 'checksum'")) {
+        return { rows: checksumColumnExists ? [{ '?column?': 1 }] : [], rowCount: checksumColumnExists ? 1 : 0 };
       }
       if (sql.includes('SELECT version, checksum FROM schema_migrations ORDER BY version')) {
         return {
@@ -71,6 +83,41 @@ function createFixture(t, filename = '001_test_foundation.sql', sql = '-- fixtur
   fs.writeFileSync(path.join(directory, filename), sql);
   return { directory, filename, sql };
 }
+
+
+test('existing legacy ledger without checksum column blocks before any DDL or migration SQL', async (t) => {
+  const fixture = createFixture(t);
+  const mock = makePool({ checksumColumnExists: false });
+  const runner = createMigrationRunner({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+
+  await assert.rejects(runner.run(), /no checksum column; reviewed reconciliation is required/);
+  assert.equal(mock.calls.some(call => /CREATE TABLE|ALTER TABLE/.test(call.sql)), false);
+  assert.equal(mock.calls.some(call => call.sql === 'BEGIN'), false);
+  assert.equal(mock.calls.some(call => call.sql.includes('INSERT INTO schema_migrations')), false);
+});
+
+test('fresh database creates a checksum-capable ledger before applying approved migrations', async (t) => {
+  const fixture = createFixture(t);
+  const mock = makePool({ ledgerExists: false });
+  const runner = createMigrationRunner({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+
+  const result = await runner.run();
+  assert.deepEqual(result.applied, ['001_test_foundation']);
+  assert.equal(mock.calls.some(call => /CREATE TABLE schema_migrations/.test(call.sql)), true);
+  assert.equal(mock.calls.some(call => /ALTER TABLE schema_migrations/.test(call.sql)), false);
+});
 
 test('migration runner applies approved files once and records their checksum', async (t) => {
   const fixture = createFixture(t);
