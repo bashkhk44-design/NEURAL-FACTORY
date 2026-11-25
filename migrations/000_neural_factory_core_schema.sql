@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS client_projects (
 );
 ALTER TABLE client_projects
   ADD COLUMN IF NOT EXISTS client_id BIGINT,
-  ADD COLUMN IF NOT EXISTS name TEXT,
+  ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS business_type TEXT,
   ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'collecting_requirements',
   ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -59,6 +59,30 @@ ALTER TABLE client_projects
 
 CREATE UNIQUE INDEX IF NOT EXISTS clients_telegram_user_id_uq
   ON clients(telegram_user_id);
+
+DO $core_ownership$
+BEGIN
+  IF EXISTS (SELECT 1 FROM clients WHERE telegram_user_id IS NULL) THEN
+    RAISE EXCEPTION 'Core bootstrap blocked: clients contain rows without telegram_user_id; reconcile ownership before migration';
+  END IF;
+  ALTER TABLE clients ALTER COLUMN telegram_user_id SET NOT NULL;
+
+  IF EXISTS (SELECT 1 FROM client_projects WHERE client_id IS NULL) THEN
+    RAISE EXCEPTION 'Core bootstrap blocked: client_projects contain rows without client_id; reconcile ownership before migration';
+  END IF;
+  ALTER TABLE client_projects ALTER COLUMN client_id SET NOT NULL;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'client_projects_client_id_fkey'
+      AND conrelid = 'client_projects'::regclass
+  ) THEN
+    ALTER TABLE client_projects
+      ADD CONSTRAINT client_projects_client_id_fkey
+      FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE;
+  END IF;
+END;
+$core_ownership$;
 
 CREATE TABLE IF NOT EXISTS client_conversations (
   id BIGSERIAL PRIMARY KEY,
