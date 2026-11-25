@@ -27,6 +27,12 @@ function makePool({ locked = true, failLedger = false, initialLedger = {} } = {}
       if (sql.includes('pg_try_advisory_lock')) {
         return { rows: [{ locked }], rowCount: 1 };
       }
+      if (sql.includes('SELECT version, checksum FROM schema_migrations ORDER BY version')) {
+        return {
+          rows: [...applied.entries()].map(([version, checksum]) => ({ version, checksum })),
+          rowCount: applied.size
+        };
+      }
       if (sql.includes('SELECT version, checksum FROM schema_migrations')) {
         const checksum = applied.get(params[0]);
         return {
@@ -169,21 +175,33 @@ test('migration runner rejects a database ledger checksum that differs from revi
   await assert.rejects(runner.run(), /database ledger differs from reviewed SQL/);
 });
 
-test('legacy ledger rows without checksums are reported and never rewritten', async (t) => {
+test('legacy ledger rows without checksums block migrations until schema reconciliation', async (t) => {
   const fixture = createFixture(t);
   const mock = makePool({ initialLedger: { '001_test_foundation': null } });
-  const warnings = [];
   const runner = createMigrationRunner({
     pool: mock.pool,
     migrationsDir: fixture.directory,
     approvedMigrationFiles: [fixture.filename],
     approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
-    logger: { log() {}, warn(message) { warnings.push(message); }, error() {} }
+    logger: { log() {}, warn() {}, error() {} }
   });
-  const result = await runner.run();
-  assert.deepEqual(result.legacyChecksumRows, ['001_test_foundation']);
+  await assert.rejects(runner.run(), /requires schema reconciliation before continuing/);
   assert.equal(mock.applied.get('001_test_foundation'), null);
-  assert.equal(warnings.length, 1);
+  assert.equal(mock.calls.filter(call => call.sql === 'BEGIN').length, 0);
+});
+
+test('ledger entries outside the approved manifest block migrations', async (t) => {
+  const fixture = createFixture(t);
+  const mock = makePool({ initialLedger: { 'legacy_untracked_migration': 'a'.repeat(64) } });
+  const runner = createMigrationRunner({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+  await assert.rejects(runner.run(), /Unreconciled migration ledger entries block all migrations/);
+  assert.equal(mock.calls.filter(call => call.sql === 'BEGIN').length, 0);
 });
 
 test('the complete NEURAL-FACTORY migration inventory matches its reviewed checksums', () => {
@@ -206,6 +224,15 @@ test('product engine migrations preserve dependency order and immutable registry
   assert.ok(index('20261123_product_engine_conversation_outbox_fencing.sql') < index('20261123_product_engine_result_notifications.sql'));
   assert.ok(index('20261124_product_capability_registry.sql') < index('20261125_deprecate_games_product.sql'));
   assert.ok(index('20261125_deprecate_games_product.sql') < index('20261126_immutable_registry_definitions.sql'));
+});
+
+test('only nine product engines are seeded and legacy Games migration is a no-op', () => {
+  const registry = fs.readFileSync(path.join(__dirname, '..', 'migrations', '20261124_product_capability_registry.sql'), 'utf8');
+  const games = fs.readFileSync(path.join(__dirname, '..', 'migrations', '20261123_product_games_engine.sql'), 'utf8');
+  assert.doesNotMatch(registry, /\\('games',\\s*1,/);
+  assert.doesNotMatch(games, /CREATE TABLE IF NOT EXISTS product_games/i);
+  assert.doesNotMatch(games, /CREATE TABLE IF NOT EXISTS product_game_/i);
+  assert.match(games, /SELECT 1;/);
 });
 
 test('migration SQL wrapper is extracted without nested transaction commands', () => {
