@@ -229,7 +229,7 @@ test('product engine migrations preserve dependency order and immutable registry
 test('only nine product engines are seeded and legacy Games migration is a no-op', () => {
   const registry = fs.readFileSync(path.join(__dirname, '..', 'migrations', '20261124_product_capability_registry.sql'), 'utf8');
   const games = fs.readFileSync(path.join(__dirname, '..', 'migrations', '20261123_product_games_engine.sql'), 'utf8');
-  assert.doesNotMatch(registry, /\\('games',\\s*1,/);
+  assert.equal(registry.includes("('games',1,"), false);
   assert.doesNotMatch(games, /CREATE TABLE IF NOT EXISTS product_games/i);
   assert.doesNotMatch(games, /CREATE TABLE IF NOT EXISTS product_game_/i);
   assert.match(games, /SELECT 1;/);
