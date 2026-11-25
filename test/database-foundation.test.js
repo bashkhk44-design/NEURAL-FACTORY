@@ -52,24 +52,24 @@ test('core bootstrap precedes foundation and creates all foundation prerequisite
   }
   assert.match(bootstrap, /prevent_project_deployment_authorization_mutation/);
   assert.match(bootstrap, /prevent_project_release_artifact_mutation/);
-  assert.doesNotMatch(bootstrap, /\\bDROP\\s+(TABLE|COLUMN|SCHEMA)\\b/i);
-  assert.doesNotMatch(bootstrap, /\\bTRUNCATE\\b/i);
-  assert.doesNotMatch(bootstrap, /\\bDELETE\\s+FROM\\b/i);
+  assert.doesNotMatch(bootstrap, /\bDROP\s+(TABLE|COLUMN|SCHEMA)\b/i);
+  assert.doesNotMatch(bootstrap, /\bTRUNCATE\b/i);
+  assert.doesNotMatch(bootstrap, /\bDELETE\s+FROM\b/i);
 });
 
 test('application schema initializers are verification-only and contain no DDL', () => {
   const files = [
-    ['db.js', /async function initDatabase\\(\\) \\{([\\s\\S]*?)\\n\\}/],
-    ['project-db.js', /async function initProjectDatabase\\(\\) \\{([\\s\\S]*?)\\n\\}/],
-    ['project-ai-jobs.js', /async function initProjectAiJobsDatabase\\(\\) \\{([\\s\\S]*?)\\n\\}/],
-    ['project-approvals.js', /async function initProjectApprovalsDatabase\\(\\) \\{([\\s\\S]*?)\\n\\}/],
-    ['project-release.js', /async function initProjectReleaseDatabase\\(\\) \\{([\\s\\S]*?)\\n\\}/]
+    ['db.js', /async function initDatabase\(\) \{([\s\S]*?)\n\}/],
+    ['project-db.js', /async function initProjectDatabase\(\) \{([\s\S]*?)\n\}/],
+    ['project-ai-jobs.js', /async function initProjectAiJobsDatabase\(\) \{([\s\S]*?)\n\}/],
+    ['project-approvals.js', /async function initProjectApprovalsDatabase\(\) \{([\s\S]*?)\n\}/],
+    ['project-release.js', /async function initProjectReleaseDatabase\(\) \{([\s\S]*?)\n\}/]
   ];
   for (const [filename, pattern] of files) {
     const source = fs.readFileSync(path.join(__dirname, '..', filename), 'utf8');
     const match = source.match(pattern);
     assert.ok(match, filename + ' initializer must exist');
-    assert.doesNotMatch(match[1], /\\b(CREATE|ALTER|DROP)\\s+(TABLE|INDEX|FUNCTION|TRIGGER|SCHEMA)\\b/i,
+    assert.doesNotMatch(match[1], /\b(CREATE|ALTER|DROP)\s+(TABLE|INDEX|FUNCTION|TRIGGER|SCHEMA)\b/i,
       filename + ' must not execute DDL at runtime');
   }
 });
