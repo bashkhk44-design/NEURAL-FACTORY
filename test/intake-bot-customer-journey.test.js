@@ -55,7 +55,7 @@ class FakeBot {
 
     const messageText = update.message?.text;
     const command = typeof messageText === 'string' && messageText.startsWith('/')
-      ? messageText.slice(1).split(/\\s+/)[0].split('@')[0]
+      ? messageText.slice(1).split(/\s+/)[0].split('@')[0]
       : null;
     if (command && this.commands.has(command)) {
       await this.commands.get(command)(ctx);
