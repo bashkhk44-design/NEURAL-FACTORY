@@ -31,8 +31,10 @@ const PRESERVED_LEGACY_VERSIONS = Object.freeze([
   '20261122_cloudflare_customer_queue_outbox'
 ]);
 const HELD_PARTIAL_VERSION = '20261123_cancel_non_cloudflare_outbox';
+// Share the migration runner's advisory lock so reconciliation and normal
+// migration execution cannot overlap.
 const LOCK_KEY_1 = 20261117;
-const LOCK_KEY_2 = 2;
+const LOCK_KEY_2 = 1;
 
 function validateArtifact(artifact = ARTIFACT) {
   if (!artifact || artifact.schemaVersion !== 1 || artifact.operation !== 'adopt-reviewed-checksums') {
