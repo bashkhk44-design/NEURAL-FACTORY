@@ -144,7 +144,8 @@ async function buildMigrationPreflight({
     );
     if (!ledgerTable.rows[0]?.table_name) {
       return {
-        mode: 'preflight_only', readOnly: true, canRunMigrations: false,
+        mode: 'preflight_only', readOnly: true,
+        canRunMigrations: false, hasPendingMigrations: false, isFullyMigrated: false,
         blockers: ['schema_migrations ledger does not exist'], pending: [],
         verified: [], preservedLegacy: []
       };
@@ -157,7 +158,8 @@ async function buildMigrationPreflight({
     );
     if (checksumColumn.rowCount !== 1) {
       return {
-        mode: 'preflight_only', readOnly: true, canRunMigrations: false,
+        mode: 'preflight_only', readOnly: true,
+        canRunMigrations: false, hasPendingMigrations: false, isFullyMigrated: false,
         blockers: ['schema_migrations.checksum column is missing'], pending: [],
         verified: [], preservedLegacy: []
       };
@@ -221,9 +223,15 @@ async function buildMigrationPreflight({
       }
     }
 
+    const hasBlockers = blockers.length > 0;
+    const hasPendingMigrations = pending.length > 0;
+
     return {
-      mode: 'preflight_only', readOnly: true,
-      canRunMigrations: blockers.length === 0 && pending.length === 0,
+      mode: 'preflight_only',
+      readOnly: true,
+      canRunMigrations: !hasBlockers,
+      hasPendingMigrations,
+      isFullyMigrated: !hasBlockers && !hasPendingMigrations,
       inventoryCount: files.length,
       ledgerCount: ledger.rows.length,
       blockers, verified, pending, preservedLegacy
