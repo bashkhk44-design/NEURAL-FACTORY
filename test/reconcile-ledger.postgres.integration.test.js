@@ -16,7 +16,7 @@ const connectionString = process.env.RECONCILIATION_TEST_DATABASE_URL;
 test('reconciliation adopts only reviewed checksums on a disposable PostgreSQL database', {
   skip: !connectionString
 }, async (t) => {
-  const pool = new Pool({ connectionString, ssl: false, max: 1 });
+  const pool = new Pool({ connectionString, ssl: false, max: 2 });
   t.after(async () => {
     try { await pool.query('DROP TABLE IF EXISTS public.schema_migrations'); }
     finally { await pool.end(); }
@@ -38,6 +38,21 @@ test('reconciliation adopts only reviewed checksums on a disposable PostgreSQL d
       'INSERT INTO public.schema_migrations(version, description) VALUES ($1, $2)',
       [version, 'disposable legacy fixture']
     );
+  }
+
+  // The normal migration runner uses a session advisory lock. The
+  // reconciler must conflict with that same lock before inspecting or changing
+  // the ledger, even when it uses a transaction-scoped advisory lock.
+  const runnerLockClient = await pool.connect();
+  try {
+    await runnerLockClient.query('SELECT pg_advisory_lock(20261117, 1)');
+    await assert.rejects(
+      reconcileLedger({ pool }),
+      /Another migration reconciliation is already active/
+    );
+  } finally {
+    await runnerLockClient.query('SELECT pg_advisory_unlock(20261117, 1)');
+    runnerLockClient.release();
   }
 
   const plan = await reconcileLedger({ pool });
