@@ -52,6 +52,9 @@ test('core bootstrap precedes foundation and creates all foundation prerequisite
   }
   assert.match(bootstrap, /prevent_project_deployment_authorization_mutation/);
   assert.match(bootstrap, /prevent_project_release_artifact_mutation/);
+  assert.match(bootstrap, /ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT ''/);
+  assert.match(bootstrap, /CREATE UNIQUE INDEX IF NOT EXISTS clients_telegram_user_id_uq/);
+  assert.match(bootstrap, /UPDATE project_ai_jobs[\\s\\S]*WHERE status = 'running' AND started_at IS NULL/);
   assert.doesNotMatch(bootstrap, /\bDROP\s+(TABLE|COLUMN|SCHEMA)\b/i);
   assert.doesNotMatch(bootstrap, /\bTRUNCATE\b/i);
   assert.doesNotMatch(bootstrap, /\bDELETE\s+FROM\b/i);
