@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS telegram_bots (
   token_fingerprint TEXT
 );
 ALTER TABLE telegram_bots
-  ADD COLUMN IF NOT EXISTS name TEXT,
+  ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS username TEXT,
   ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE,
   ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -56,6 +56,9 @@ ALTER TABLE client_projects
   ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'collecting_requirements',
   ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+CREATE UNIQUE INDEX IF NOT EXISTS clients_telegram_user_id_uq
+  ON clients(telegram_user_id);
 
 CREATE TABLE IF NOT EXISTS client_conversations (
   id BIGSERIAL PRIMARY KEY,
@@ -144,6 +147,9 @@ ALTER TABLE project_ai_jobs
   ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 CREATE UNIQUE INDEX IF NOT EXISTS project_ai_jobs_project_spec_type_uq
   ON project_ai_jobs(project_id, spec_version, job_type);
+UPDATE project_ai_jobs
+SET started_at = created_at
+WHERE status = 'running' AND started_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS project_ai_job_attempts (
   id BIGSERIAL PRIMARY KEY,
