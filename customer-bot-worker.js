@@ -673,6 +673,7 @@ async function main() {
     heartbeatIntervalMs: Math.max(1000, Math.floor(Number(process.env.CUSTOMER_BOT_LEASE_SECONDS || DEFAULT_LEASE_SECONDS) * 1000 / 3)),
     maxBots: Number(process.env.CUSTOMER_BOT_WORKER_CAPACITY || DEFAULT_CAPACITY),
     productEngineTelegramRuntime,
+    manageProductEngineWorkers: false,
     onStatusPersistError: error => {
       console.error('WORKER LEASE HEARTBEAT LOST; stopping owned bots:', error.message);
       if (worker) void worker.stop();
