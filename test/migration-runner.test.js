@@ -10,6 +10,7 @@ const {
   APPROVED_MIGRATION_FILES,
   APPROVED_MIGRATION_CHECKSUMS,
   assertApprovedMigrationChecksum,
+  buildMigrationPreflight,
   createMigrationPoolOptions,
   createMigrationRunner,
   extractMigrationBody,
@@ -400,4 +401,63 @@ test('migration runner preserves the exact six recovered historical rows without
   assert.deepEqual(result.preservedLegacyRows.sort(), [...legacy].sort());
   assert.deepEqual(result.applied, ['001_test_foundation']);
   assert.equal(mock.calls.some(call => typeof call.sql === 'string' && legacy.some(version => call.sql.includes(version + '.sql'))), false);
+});
+
+
+test('preflight-only reads migration inventory and ledger without locks or writes', async (t) => {
+  const fixture = createFixture(t);
+  const mock = makePool({ initialLedger: { '001_test_foundation': getMigrationChecksum(fixture.sql) } });
+  const plan = await buildMigrationPreflight({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) }
+  });
+  assert.equal(plan.mode, 'preflight_only');
+  assert.equal(plan.readOnly, true);
+  assert.equal(plan.canRunMigrations, true);
+  assert.deepEqual(plan.verified, ['001_test_foundation']);
+  assert.deepEqual(plan.pending, []);
+  assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE TABLE|ALTER TABLE|^BEGIN$|^COMMIT$|^INSERT|^UPDATE|^DELETE/i.test(call.sql)), false);
+});
+
+test('preflight reports unapplied migrations as pending and never applies them', async (t) => {
+  const fixture = createFixture(t);
+  const mock = makePool();
+  const plan = await buildMigrationPreflight({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) }
+  });
+  assert.equal(plan.canRunMigrations, false);
+  assert.deepEqual(plan.pending.map(item => item.version), ['001_test_foundation']);
+  assert.equal(mock.applied.size, 0);
+  assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE TABLE|ALTER TABLE|^BEGIN$|^COMMIT$|^INSERT|^UPDATE|^DELETE/i.test(call.sql)), false);
+});
+
+test('preflight blocks unknown ledger versions and preserves historical rows without replay', async (t) => {
+  const fixture = createFixture(t);
+  const mock = makePool({
+    initialLedger: {
+      '001_test_foundation': getMigrationChecksum(fixture.sql),
+      '000_staging_bootstrap': null,
+      '008_customer_bot_transport_mode': null,
+      '009_customer_inbox_lease_owner': null,
+      '010_customer_webhook_processor': null,
+      '20261122_cloudflare_customer_queue_outbox': null,
+      '20261123_cancel_non_cloudflare_outbox': null,
+      'unknown_legacy_version': 'a'.repeat(64)
+    }
+  });
+  const plan = await buildMigrationPreflight({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) }
+  });
+  assert.equal(plan.canRunMigrations, false);
+  assert.ok(plan.blockers.some(item => item.includes('unrecognized ledger version')));
+  assert.equal(plan.preservedLegacy.length, 6);
+  assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE TABLE|ALTER TABLE|^BEGIN$|^COMMIT$|^INSERT|^UPDATE|^DELETE/i.test(call.sql)), false);
 });
