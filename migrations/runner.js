@@ -189,7 +189,7 @@ async function buildMigrationPreflight({
       if (PRESERVED_LEGACY_MIGRATION_SET.has(version)) {
         if (checksum !== null) blockers.push('preserved historical row has a checksum: ' + version);
         else preservedLegacy.push(version);
-      } else if (!files.some(filename => filename.replace(/\\.sql$/i, '') === version)) {
+      } else if (!files.some(filename => filename.replace(/\.sql$/i, '') === version)) {
         blockers.push('unrecognized ledger version: ' + version);
       }
     }
@@ -199,7 +199,7 @@ async function buildMigrationPreflight({
     }
 
     for (const filename of files) {
-      const version = filename.replace(/\\.sql$/i, '');
+      const version = filename.replace(/\.sql$/i, '');
       const sql = fsApi.readFileSync(path.join(migrationsDir, filename), 'utf8');
       let checksum;
       try {
