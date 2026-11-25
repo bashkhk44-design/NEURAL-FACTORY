@@ -132,7 +132,7 @@ jobs:
       - name: Verify Cloudflare staging ingress least-privilege grants
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $$
           BEGIN
             IF NOT has_column_privilege('boss_cf_queue_staging', 'public.platform_bot_inbound_updates', 'id', 'SELECT')
               OR NOT has_column_privilege('boss_cf_queue_staging', 'public.platform_bot_inbound_updates', 'state', 'SELECT')
@@ -150,7 +150,7 @@ jobs:
               RAISE EXCEPTION 'Cloudflare staging ingress role has excessive inbox privileges';
             END IF;
           END
-          $;
+          $$;
           SQL
       - name: Exercise real PostgreSQL queue operations
         run: node --test test/platform-queue.integration.test.js
