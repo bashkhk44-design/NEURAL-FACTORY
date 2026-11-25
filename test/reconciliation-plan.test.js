@@ -66,17 +66,19 @@ test('recovered legacy migrations are preserved and never replayed', () => {
       { version: '008_customer_bot_transport_mode', checksum: null },
       { version: '009_customer_inbox_lease_owner', checksum: null },
       { version: '010_customer_webhook_processor', checksum: null },
-      { version: '20261122_cloudflare_customer_queue_outbox', checksum: null }
+      { version: '20261122_cloudflare_customer_queue_outbox', checksum: null },
+      { version: '20261123_cancel_non_cloudflare_outbox', checksum: null }
     ],
     approvedChecksums: manifest
   });
 
-  assert.equal(plan.entries.length, 5);
-  for (const entry of plan.entries) {
+  assert.equal(plan.entries.length, 6);
+  for (const entry of plan.entries.slice(0, 5)) {
     assert.equal(entry.status, 'legacy_schema_verified_source_recovered');
     assert.equal(entry.action, 'preserve_row_no_replay');
   }
-  assert.equal(plan.blockingCount, 5);
+  assert.equal(plan.entries[5].status, 'legacy_partially_verified');
+  assert.equal(plan.blockingCount, 6);
   assert.equal(plan.canRunMigrationRunner, false);
 });
 
@@ -99,6 +101,37 @@ test('unexpected checksum values on a legacy row remain unverified blockers', ()
 
   assert.equal(plan.entries[0].status, 'legacy_checksum_unverified');
   assert.deepEqual(plan.blockingVersions, ['008_customer_bot_transport_mode']);
+});
+
+
+test('all ten reviewed checksum-less manifest versions require explicit manual adoption', () => {
+  const versions = [
+    '001_foundation_database',
+    '002_distributed_bot_worker_indexes',
+    '003_bot_runtime_commands',
+    '004_manager_command_recovery',
+    '005_worker_health_heartbeats',
+    '006_auto_remediation_audit',
+    '007_platform_bot_inbox',
+    '20261118_bot_runtime_status',
+    '20261119_bot_inbound_update_lease_owner',
+    '20261119_bot_update_transport'
+  ];
+  const approvedChecksums = Object.fromEntries(versions.map((version, index) => [
+    version,
+    String(index + 1).padStart(64, '0')
+  ]));
+  const plan = buildReconciliationPlan({
+    ledgerRows: versions.map(version => ({ version, checksum: null })),
+    approvedChecksums,
+    verifiedSchemaVersions: versions
+  });
+
+  assert.equal(plan.entries.length, 10);
+  assert.ok(plan.entries.every(entry => entry.status === 'eligible_for_reviewed_adoption'));
+  assert.ok(plan.entries.every(entry => entry.action === 'manual_approval_required'));
+  assert.equal(plan.blockingCount, 10);
+  assert.equal(plan.canRunMigrationRunner, false);
 });
 
 test('partially evidenced legacy migration remains a blocker', () => {
