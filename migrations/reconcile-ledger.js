@@ -71,7 +71,7 @@ function validateArtifact(artifact = ARTIFACT) {
   if (!Array.isArray(preserved) || preserved.length !== PRESERVED_LEGACY_VERSIONS.length ||
       new Set(preserved).size !== preserved.length ||
       PRESERVED_LEGACY_VERSIONS.some(version => !preserved.includes(version))) {
-    throw new Error('Artifact must preserve the exact five recovered legacy versions');
+    throw new Error('Artifact must preserve the exact six recovered historical versions');
   }
   if (artifact.legacyDisposition !== 'preserve_without_replay') {
     throw new Error('Legacy migrations must be preserved without replay');
