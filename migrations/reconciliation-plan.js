@@ -105,7 +105,16 @@ function buildReconciliationPlan({
       continue;
     }
 
-    if (legacy.disposition === 'verified_applied') {
+    if (row.checksum != null) {
+      entries.push({
+        version: row.version,
+        status: 'legacy_checksum_unverified',
+        action: 'preserve_row_and_verify_recorded_checksum',
+        sourceRef: legacy.sourceRef,
+        sourceBlob: legacy.sourceBlob,
+        evidence: legacy.evidence
+      });
+    } else if (legacy.disposition === 'verified_applied') {
       entries.push({
         version: row.version,
         status: 'legacy_schema_verified_source_recovered',
@@ -126,10 +135,10 @@ function buildReconciliationPlan({
     }
   }
 
-  const blocking = entries.filter(entry => ![
-    'verified_current',
-    'legacy_schema_verified_source_recovered'
-  ].includes(entry.status));
+  // The current migration runner does not yet consume this plan or accept
+  // legacy versions outside its numbered manifest. Therefore every legacy
+  // row remains a blocker even when its schema evidence is strong.
+  const blocking = entries.filter(entry => entry.status !== 'verified_current');
 
   return Object.freeze({
     mode: 'read_only_plan',
