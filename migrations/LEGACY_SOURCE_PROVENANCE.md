@@ -31,9 +31,7 @@ The staging-only baseline file
 `ops/neon-staging-migration-apply`; its Git blob SHA is
 `833a620c70480edcd73316507c8210dfdbc086b6`. The historical manual workflow
 `.github/workflows/neon-staging-migrations.yml` explicitly lists this file
-as a staging baseline, separate from the numbered runner allowlist. This
-establishes source provenance, but not by itself proof that every object and
-data invariant in the bootstrap is still present.
+as a staging baseline, separate from the numbered runner allowlist.
 
 Git blob SHAs above identify exact Git objects. They are not SQL SHA-256
 checksums and must never be copied into a migration checksum column.
@@ -59,52 +57,100 @@ This sequence explains why Staging has `transport_mode`, lacks
 the previously reported source-to-schema discrepancy as a historical rename,
 not evidence that the current migration should be run again.
 
-The observed schema remains subject to a read-only invariant comparison:
-column type/nullability/default, both check expressions, index definitions,
-and the webhook processor index must be checked against these exact sources
-before any legacy row can be marked `verified_applied`.
+## Read-only Staging comparison (2026-11-25)
 
-## Other recovered migration effects
+The following checks were performed against project
+`red-scene-64315357`, branch `br-royal-credit-be4ws4za`, database
+`neondb`. All SQL was read-only.
 
-- `009_customer_inbox_lease_owner.sql` adds nullable
-  `bot_inbound_updates.locked_by` and
-  `bot_inbound_updates_processing_owner_idx`. The observed Staging
-  column and index are consistent with this source. The separate pending
-  ordering index may have come from another migration and is not attributed
-  to this file.
-- `20261122_cloudflare_customer_queue_outbox.sql` creates the outbox,
-  foreign keys, uniqueness constraints, initial state check, and dispatch
-  index. The observed table and core constraints are consistent with it.
-- `20261123_cancel_non_cloudflare_outbox.sql` extends the state check with
-  `cancelled` and cancels pending/publishing rows for Node-owned bots. The
-  observed state check is consistent with the schema part of this migration.
-  Because Staging currently has no outbox rows or bot rows, the historical
-  UPDATE effect cannot be independently verified from data.
+### `000_staging_bootstrap`
 
-## Current disposition after source recovery
+All 14 application tables declared by the recovered bootstrap exist:
+`telegram_bots`, `clients`, `client_projects`,
+`client_conversations`, `project_specs`, `project_events`,
+`client_intake_sessions`, `project_secrets`, `project_ai_jobs`,
+`project_ai_job_attempts`, `project_build_approvals`,
+`project_release_candidates`, `project_release_approvals`, and
+`project_deployment_authorizations`.
 
-Source recovery narrows the unresolved work but does not authorize migration:
+Their bootstrap columns, types, nullability, defaults, primary/unique keys,
+foreign keys, checks, and declared indexes were compared with the recovered
+SQL and are present. Additional columns, constraints, and indexes belong to
+later migrations and are not treated as bootstrap requirements. The
+`schema_migrations` table and `000_staging_bootstrap` ledger row are also
+present.
 
-- `008_customer_bot_transport_mode`: historical SQL recovered; schema is
-  consistent with the intended final state, but complete invariant comparison
-  and an explicit reconciliation record are still required.
-- `009_customer_inbox_lease_owner`: historical SQL recovered; observed
-  column/index are consistent, but complete invariant comparison is still
-  required.
-- `010_customer_webhook_processor`: historical SQL recovered; observed
-  column/check/index are consistent, but complete invariant comparison is
-  still required.
-- `20261122_cloudflare_customer_queue_outbox`: historical SQL recovered;
-  table and structural constraints are consistent, but complete column,
-  foreign-key, sequence, and index comparison is still required.
-- `20261123_cancel_non_cloudflare_outbox`: historical SQL recovered and
-  the cancelled state is present; the data UPDATE cannot be proven because
-  both relevant tables are empty.
-- `000_staging_bootstrap`: historical staging baseline SQL recovered, but
-  its full object-by-object invariants have not yet been compared with the
-  current database.
+Disposition: `verified_applied` for the bootstrap's declared schema
+invariants. This is not a claim that later application behavior is live.
 
-No checksum has been fabricated or written. No migration has been run. The
-migration runner must continue to fail closed until a separate reviewed
-reconciliation mechanism validates the complete historical state and records
-its provenance without replaying old SQL.
+### `008_customer_bot_transport_mode` and
+`20261119_bot_update_transport`
+
+Staging has `telegram_bots.transport_mode TEXT NOT NULL DEFAULT 'polling'`,
+both expected allowed-value checks on that same column, and the active
+transport index on `(transport_mode, id)`. It has no
+`update_transport` column. This matches the recovered sequence in which
+the 20261119 migration added `update_transport` and migration 008 renamed
+it to `transport_mode`.
+
+Disposition: `verified_applied` for the final schema invariants of both
+steps. No transport value was changed by this audit.
+
+### `009_customer_inbox_lease_owner`
+
+Staging has nullable `bot_inbound_updates.locked_by TEXT` and the
+`bot_inbound_updates_processing_owner_idx` on
+`(locked_by, locked_at)` for processing rows. The additional pending-order
+index is present but is not attributed to this migration.
+
+Disposition: `verified_applied` for the declared column and index.
+
+### `010_customer_webhook_processor`
+
+Staging has `webhook_processor TEXT NOT NULL DEFAULT 'node'`, the check
+limiting values to `node|cloudflare`, and the active index on
+`(webhook_processor, transport_mode, id)`.
+
+Disposition: `verified_applied` for the declared schema invariants. There
+are currently zero Telegram bot rows, so no runtime processor assignment or
+routing behavior has been proven.
+
+### `20261122_cloudflare_customer_queue_outbox`
+
+Staging has the declared outbox columns, foreign keys to
+`platform_jobs` and `telegram_bots`, unique `job_id`, unique
+`(bot_id, update_id)`, non-negative attempts check, and dispatch index.
+The table has zero rows.
+
+Disposition: `verified_applied` for the declared structural invariants.
+
+### `20261123_cancel_non_cloudflare_outbox`
+
+Staging has the state constraint allowing
+`pending|publishing|published|cancelled`. Both the outbox and Telegram bot
+tables currently have zero rows, so there are no pending/publishing rows
+requiring cancellation now. The schema effect is present; the historical
+UPDATE's affected-row count at migration time cannot be reconstructed.
+
+Disposition: `partially_applied` for reconciliation purposes: the final
+schema invariant is present, but the historical data effect is not
+independently evidenced.
+
+## Remaining checksum reconciliation
+
+The six out-of-manifest ledger versions now have recovered source and
+schema evidence as described above. This does not by itself authorize
+adoption or removal of those ledger rows.
+
+Ten ledger versions are also present in the current approved manifest but
+have NULL checksums: `001_foundation_database` through
+`007_platform_bot_inbox`, `20261118_bot_runtime_status`,
+`20261119_bot_inbound_update_lease_owner`, and
+`20261119_bot_update_transport`. Their exact source/checksum and complete
+schema invariants still require a separate pass. The migration runner must
+continue to fail closed until every legacy row and every checksum-less
+manifest row has a reviewed reconciliation disposition.
+
+No checksum has been fabricated or written. No migration has been run.
+No Staging data, production data, Cloudflare configuration, or webhook
+mode was changed.
