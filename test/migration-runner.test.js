@@ -424,6 +424,8 @@ test('preflight-only reads migration inventory and ledger without locks or write
   assert.equal(plan.mode, 'preflight_only');
   assert.equal(plan.readOnly, true);
   assert.equal(plan.canRunMigrations, true);
+  assert.equal(plan.hasPendingMigrations, false);
+  assert.equal(plan.isFullyMigrated, true);
   assert.deepEqual(plan.verified, ['001_test_foundation']);
   assert.deepEqual(plan.pending, []);
   assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE TABLE|ALTER TABLE|^BEGIN$|^COMMIT$|^INSERT|^UPDATE|^DELETE/i.test(call.sql)), false);
@@ -438,7 +440,9 @@ test('preflight reports unapplied migrations as pending and never applies them',
     approvedMigrationFiles: [fixture.filename],
     approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) }
   });
-  assert.equal(plan.canRunMigrations, false);
+  assert.equal(plan.canRunMigrations, true);
+  assert.equal(plan.hasPendingMigrations, true);
+  assert.equal(plan.isFullyMigrated, false);
   assert.deepEqual(plan.pending.map(item => item.version), ['001_test_foundation']);
   assert.equal(mock.applied.size, 0);
   assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE TABLE|ALTER TABLE|^BEGIN$|^COMMIT$|^INSERT|^UPDATE|^DELETE/i.test(call.sql)), false);
@@ -465,6 +469,8 @@ test('preflight blocks unknown ledger versions and preserves historical rows wit
     approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) }
   });
   assert.equal(plan.canRunMigrations, false);
+  assert.equal(plan.hasPendingMigrations, false);
+  assert.equal(plan.isFullyMigrated, false);
   assert.ok(plan.blockers.some(item => item.includes('unrecognized ledger version')));
   assert.equal(plan.preservedLegacy.length, 6);
   assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE TABLE|ALTER TABLE|^BEGIN$|^COMMIT$|^INSERT|^UPDATE|^DELETE/i.test(call.sql)), false);
