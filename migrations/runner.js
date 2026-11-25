@@ -32,8 +32,8 @@ const APPROVED_MIGRATION_CHECKSUMS = Object.freeze({
   '20261123_product_engine_conversation_sessions.sql': 'a419ccf7ee76aebc0af90802caa5223dd10a126a745497a0be80d65d22dba26a',
   '20261123_product_engine_conversation_outbox_fencing.sql': '0b60d642c1b7c237b4b3f2fbbcfd990acf349eaf80373c5284b1b4687b4bb2af',
   '20261123_product_engine_result_notifications.sql': 'df9a86d897bd5c1f665651bc644d1412e049d9590a80f220a22783cc56872c10',
-  '20261123_product_games_engine.sql': '411835d68dad26a4c9cec73a36a2b0e0e7325534de7b0978c2c1ceccb3f0e0d4',
-  '20261124_product_capability_registry.sql': '71cc65a0bf96f61b841239808b9d1a5b8367ab21393f6886222b4cfb562b4e97',
+  '20261123_product_games_engine.sql': 'ab95f0be3f9b4b7807763b7a25d4eb89f6108855283637a3726586fcf1181222',
+  '20261124_product_capability_registry.sql': '10990c5b40aaa3cc4d329fa54094cbf065152e85cdc4a7a04dbdfdcf656226c3',
   '20261125_deprecate_games_product.sql': '020e9e061e1c5ac0cb26034f19896a9f89b2d06a4357501fc788e056713d0cbd',
   '20261126_immutable_registry_definitions.sql': '4c144c8ccfd683d24e44e0b232c46e7835279ec9bb76a3ea6da22ffc6a0bfb5a',
   '20261124_project_ai_job_retry_cycles.sql': '7217da8c067b44c8cc5aa0c85d8fa2a347918738fbc2775c45da32a671a228bc',
@@ -146,6 +146,20 @@ function createMigrationRunner({
         );
 
         const files = listMigrationFiles(migrationsDir, fsApi, approvedMigrationFiles);
+        const knownVersions = new Set(files.map(filename => filename.replace(/\\.sql$/i, '')));
+        const ledger = await client.query(
+          'SELECT version, checksum FROM schema_migrations ORDER BY version'
+        );
+        const unrecognizedLedgerRows = ledger.rows
+          .filter(row => !knownVersions.has(row.version))
+          .map(row => row.version);
+        if (unrecognizedLedgerRows.length) {
+          throw new Error(
+            'Unreconciled migration ledger entries block all migrations: ' +
+            unrecognizedLedgerRows.join(', ')
+          );
+        }
+
         for (const filename of files) {
           const version = filename.replace(/\.sql$/i, '');
           const sql = fsApi.readFileSync(path.join(migrationsDir, filename), 'utf8');
@@ -159,7 +173,10 @@ function createMigrationRunner({
             const recorded = existing.rows[0].checksum;
             if (recorded === null) {
               legacyChecksumRows.push(version);
-              logger.warn('Legacy migration has no recorded checksum; it will not be rewritten: ' + version);
+              throw new Error(
+                'Legacy migration has no recorded checksum and requires schema reconciliation before continuing: ' +
+                version
+              );
             } else if (typeof recorded !== 'string' || recorded !== checksum) {
               throw new Error('Migration checksum mismatch for ' + version + ': database ledger differs from reviewed SQL');
             }
