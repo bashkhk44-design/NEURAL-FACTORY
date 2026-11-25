@@ -443,7 +443,7 @@ test('preflight blocks on missing approved migration files without issuing datab
       '002_missing.sql': 'a'.repeat(64)
     }
   });
-  await assert.rejects(planPromise, /Migration inventory mismatch.*Missing approved files: 002_missing\\.sql/);
+  await assert.rejects(planPromise, /Migration inventory mismatch.*Missing approved files: 002_missing.sql/);
   assert.equal(mock.calls.filter(call => call.released).length, 1);
   assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE|ALTER|INSERT|UPDATE|DELETE|^BEGIN$|^COMMIT$/i.test(call.sql)), false);
 });
@@ -457,7 +457,7 @@ test('preflight blocks on unexpected migration SQL files without issuing databas
     migrationsDir: fixture.directory,
     approvedMigrationFiles: [fixture.filename],
     approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) }
-  }), /Migration inventory mismatch.*unexpected SQL files: 002_unreviewed\\.sql/);
+  }), /Migration inventory mismatch.*unexpected SQL files: 002_unreviewed.sql/);
   assert.equal(mock.calls.filter(call => call.released).length, 1);
   assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE|ALTER|INSERT|UPDATE|DELETE|^BEGIN$|^COMMIT$/i.test(call.sql)), false);
 });
