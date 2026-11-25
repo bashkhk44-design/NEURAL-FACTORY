@@ -23,11 +23,13 @@ async function initProjectAiJobsDatabase() {
   `);
 
   // CREATE TABLE IF NOT EXISTS does not upgrade older installations.
-  // The durable worker requires started_at to track and recover expired leases.
+  // Reconcile both timestamps because legacy job tables may lack either column.
   await pool.query(`
     ALTER TABLE project_ai_jobs
+      ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ
   `);
+  // Preserve the best available historical start marker for running legacy jobs.
   await pool.query(`
     UPDATE project_ai_jobs
     SET started_at = created_at
