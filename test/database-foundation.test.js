@@ -54,6 +54,10 @@ test('core bootstrap precedes foundation and creates all foundation prerequisite
   assert.match(bootstrap, /prevent_project_release_artifact_mutation/);
   assert.match(bootstrap, /ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT ''/);
   assert.match(bootstrap, /CREATE UNIQUE INDEX IF NOT EXISTS clients_telegram_user_id_uq/);
+  assert.match(bootstrap, /Core bootstrap blocked: clients contain rows without telegram_user_id/);
+  assert.match(bootstrap, /Core bootstrap blocked: client_projects contain rows without client_id/);
+  assert.match(bootstrap, /ALTER TABLE clients ALTER COLUMN telegram_user_id SET NOT NULL/);
+  assert.match(bootstrap, /ALTER TABLE client_projects ALTER COLUMN client_id SET NOT NULL/);
   assert.match(bootstrap, /UPDATE project_ai_jobs[\s\S]*WHERE status = 'running' AND started_at IS NULL/);
   assert.doesNotMatch(bootstrap, /\bDROP\s+(TABLE|COLUMN|SCHEMA)\b/i);
   assert.doesNotMatch(bootstrap, /\bTRUNCATE\b/i);
