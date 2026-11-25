@@ -83,6 +83,51 @@ present.
 Disposition: `verified_applied` for the bootstrap's declared schema
 invariants. This is not a claim that later application behavior is live.
 
+### Manifest migrations `001` through `007`
+
+The current approved source files were fetched from the PR #43 branch and
+compared with the read-only Staging catalog:
+
+- `001_foundation_database`: ownership columns and constraints on
+  `telegram_bots`; `bot_runtime_status`, `bot_inbound_updates`,
+  `platform_jobs`, `ai_usage`, and `platform_audit_logs`; their
+  declared keys, checks, foreign keys, and indexes are present.
+- `002_distributed_bot_worker_indexes`: both
+  `bot_runtime_status_lease_idx` and
+  `telegram_bots_active_runtime_idx` are present with the declared
+  definitions.
+- `003_bot_runtime_commands`: `bot_runtime_commands`, its action/status/
+  attempts checks, bot foreign key, and claim index are present.
+- `004_manager_command_recovery`: nullable `claimed_by` and
+  `claimed_at` columns and `bot_runtime_commands_recovery_idx` are present.
+- `005_worker_health_heartbeats`: `bot_worker_status`, its status and
+  capacity checks, primary key, and heartbeat index are present.
+- `006_auto_remediation_audit`: `bot_auto_remediation_attempts`, its
+  status check, bot foreign key, pending uniqueness index, history index,
+  and `bot_runtime_commands.auto_remediation_attempt_id` foreign key are
+  present.
+- `007_platform_bot_inbox`: `platform_bot_inbound_updates`, identity/
+  update/payload/state/attempt constraints, unique identity/update key, and
+  both claim and received indexes are present.
+
+Disposition: `verified_applied` for the declared schema invariants of
+these seven migrations.
+
+### `20261118_bot_runtime_status` and
+`20261119_bot_inbound_update_lease_owner`
+
+Both runtime-status indexes declared by the 20261118 migration are present:
+`bot_runtime_status_worker_heartbeat_idx` and
+`bot_runtime_status_status_heartbeat_idx`.
+
+The 20261119 inbox lease migration's nullable
+`bot_inbound_updates.locked_by TEXT` and
+`bot_inbound_updates_pending_order_idx` are present. The separate
+`bot_inbound_updates_processing_owner_idx` belongs to the recovered
+legacy 009 migration.
+
+Disposition: `verified_applied` for the declared schema invariants.
+
 ### `008_customer_bot_transport_mode` and
 `20261119_bot_update_transport`
 
@@ -143,13 +188,15 @@ schema evidence as described above. This does not by itself authorize
 adoption or removal of those ledger rows.
 
 Ten ledger versions are also present in the current approved manifest but
-have NULL checksums: `001_foundation_database` through
+have NULL checksums. Their source files and final schema invariants have now
+been reviewed: `001_foundation_database` through
 `007_platform_bot_inbox`, `20261118_bot_runtime_status`,
 `20261119_bot_inbound_update_lease_owner`, and
-`20261119_bot_update_transport`. Their exact source/checksum and complete
-schema invariants still require a separate pass. The migration runner must
-continue to fail closed until every legacy row and every checksum-less
-manifest row has a reviewed reconciliation disposition.
+`20261119_bot_update_transport`. The final schema state is consistent
+with those approved sources, but no checksum has been written to the
+database. A separate reconciliation mechanism must still record and
+authorize checksum adoption for these ten rows and account for the six
+historical ledger versions before the runner can proceed.
 
 No checksum has been fabricated or written. No migration has been run.
 No Staging data, production data, Cloudflare configuration, or webhook
