@@ -29,6 +29,7 @@ async function initProjectAiJobsDatabase() {
     ALTER TABLE project_ai_jobs
       ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS retry_cycle INTEGER NOT NULL DEFAULT 1
   `);
   await pool.query(`
