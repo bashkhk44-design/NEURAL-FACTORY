@@ -113,7 +113,7 @@ test('approved apply adds checksum metadata and updates only the ten manifest ro
     assert.equal(mock.state.get(version), null);
   }
   assert.equal(mock.calls.filter(call => typeof call.sql === 'string' && call.sql.startsWith('UPDATE schema_migrations SET checksum')).length, 10);
-  assert.equal(mock.calls.some(call => /INSERT INTO schema_migrations|DELETE FROM schema_migrations/i.test(call.sql)), false);
+  assert.equal(mock.calls.some(call => typeof call.sql === 'string' && /INSERT INTO schema_migrations|DELETE FROM schema_migrations/i.test(call.sql)), false);
   assert.equal(mock.calls.some(call => typeof call.sql === 'string' && call.sql.includes('ALTER TABLE schema_migrations ADD COLUMN checksum TEXT')), true);
 });
 
