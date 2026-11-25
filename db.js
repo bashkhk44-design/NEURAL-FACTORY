@@ -129,35 +129,8 @@ function decryptSecret(record) {
 }
 
 async function initDatabase() {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS telegram_bots (
-      id BIGSERIAL PRIMARY KEY,
-      name TEXT NOT NULL,
-      username TEXT,
-      active BOOLEAN NOT NULL DEFAULT TRUE,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-
-  await pool.query(`
-    ALTER TABLE telegram_bots
-    ADD COLUMN IF NOT EXISTS token_ciphertext TEXT,
-    ADD COLUMN IF NOT EXISTS token_iv TEXT,
-    ADD COLUMN IF NOT EXISTS token_auth_tag TEXT,
-    ADD COLUMN IF NOT EXISTS token_fingerprint TEXT
-  `);
-
-  await pool.query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS
-    telegram_bots_token_fingerprint_idx
-    ON telegram_bots(token_fingerprint)
-    WHERE token_fingerprint IS NOT NULL
-  `);
-
-  console.log('Neon PostgreSQL connected; telegram_bots table ready');
-
-  const { initProjectDatabase } = require('./project-db');
-  await initProjectDatabase();
+  // Schema ownership belongs to the reviewed migration runner, never app startup.
+  return verifyDatabaseSchema();
 }
 
 async function verifyDatabaseSchema() {
@@ -175,7 +148,13 @@ async function verifyDatabaseSchema() {
     'project_build_approvals',
     'project_release_candidates',
     'project_release_approvals',
-    'project_deployment_authorizations'
+    'project_deployment_authorizations',
+    'project_staff',
+    'bot_runtime_status',
+    'bot_inbound_updates',
+    'platform_jobs',
+    'ai_usage',
+    'platform_audit_logs'
   ];
 
   const result = await pool.query(
@@ -191,7 +170,7 @@ async function verifyDatabaseSchema() {
 
   if (missing.length) {
     throw new Error(
-      'قاعدة البيانات غير مهيأة. شغّل Neon Staging Bootstrap بصلاحية المالك. الجداول الناقصة: ' +
+      'Database schema is not migrated. Apply the reviewed migrations with the owner role. Missing tables: ' +
       missing.join(', ')
     );
   }
