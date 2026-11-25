@@ -406,7 +406,15 @@ test('migration runner preserves the exact six recovered historical rows without
 
 test('preflight-only reads migration inventory and ledger without locks or writes', async (t) => {
   const fixture = createFixture(t);
-  const mock = makePool({ initialLedger: { '001_test_foundation': getMigrationChecksum(fixture.sql) } });
+  const mock = makePool({ initialLedger: {
+    '001_test_foundation': getMigrationChecksum(fixture.sql),
+    '000_staging_bootstrap': null,
+    '008_customer_bot_transport_mode': null,
+    '009_customer_inbox_lease_owner': null,
+    '010_customer_webhook_processor': null,
+    '20261122_cloudflare_customer_queue_outbox': null,
+    '20261123_cancel_non_cloudflare_outbox': null
+  } });
   const plan = await buildMigrationPreflight({
     pool: mock.pool,
     migrationsDir: fixture.directory,
