@@ -240,6 +240,8 @@ jobs:
         run: node --test test/project-ai-worker.postgres.integration.test.js
       - name: Exercise customer analyst clarification on disposable PostgreSQL
         run: node --test test/project-spec-clarifications.postgres.integration.test.js
+      - name: Exercise PostgreSQL-backed Telegram customer intake and explicit approval
+        run: node --test test/intake-bot-customer-journey.postgres.integration.test.js
       - name: Exercise capability registry on disposable PostgreSQL
         run: node --test test/capability-registry.integration.test.js
       - name: Exercise product engine conversation repository on disposable PostgreSQL
