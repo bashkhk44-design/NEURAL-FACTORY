@@ -59,7 +59,7 @@ test('retry-cycle migration safely handles databases before or after runtime pro
   assert.match(migration, /to_regclass\('public\.project_ai_job_attempts'\) IS NOT NULL/);
   assert.match(migration, /project_ai_jobs_retry_cycle_positive/);
   assert.match(migration, /project_ai_job_attempts_retry_cycle_positive/);
-  assert.match(runner, /'20261124_project_ai_job_retry_cycles\.sql': '1ff3e12f46e676f2efee3b164fafd371cb0144f7a9ea813ba7c283dae3dac31d'/);
+  assert.match(runner, /'20261124_project_ai_job_retry_cycles\.sql': '7217da8c067b44c8cc5aa0c85d8fa2a347918738fbc2775c45da32a671a228bc'/);
 });
 
 test('Telegram ANALYST and DESIGNER handlers enqueue work for the fenced durable worker', () => {
