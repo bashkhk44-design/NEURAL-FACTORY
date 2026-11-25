@@ -36,7 +36,7 @@ const APPROVED_MIGRATION_CHECKSUMS = Object.freeze({
   '20261124_product_capability_registry.sql': '71cc65a0bf96f61b841239808b9d1a5b8367ab21393f6886222b4cfb562b4e97',
   '20261125_deprecate_games_product.sql': '020e9e061e1c5ac0cb26034f19896a9f89b2d06a4357501fc788e056713d0cbd',
   '20261126_immutable_registry_definitions.sql': '4c144c8ccfd683d24e44e0b232c46e7835279ec9bb76a3ea6da22ffc6a0bfb5a',
-  '20261124_project_ai_job_retry_cycles.sql': '8e026b495b75da7ce01bbedc8dd3289b1ac3ae5b654e9931e9ceea6f3d2b39cd',
+  '20261124_project_ai_job_retry_cycles.sql': 'a9c02abe2d7ad7a4873db0450953490318d6fd1091bd912e44ff0d54f8cabe00',
   '20261124_store_catalog_inventory.sql': 'a23a831d224a18a1f3580e579ff5e0aa5e663e7c64ab1efd15047dc882e8313a',
   '20261124_store_customer_carts.sql': '140fb384a1d62fea34322a9a30554a4095584ea11ead1a6316cca4fd7013d669',
   '20261124_restaurant_native_menu.sql': '2f147ced2110986537cdd75140918c34fb3ae2f3be1cedd861ec256f0f3e6744',
