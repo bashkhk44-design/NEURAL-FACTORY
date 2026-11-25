@@ -146,7 +146,7 @@ function createMigrationRunner({
         );
 
         const files = listMigrationFiles(migrationsDir, fsApi, approvedMigrationFiles);
-        const knownVersions = new Set(files.map(filename => filename.replace(/\\.sql$/i, '')));
+        const knownVersions = new Set(files.map(filename => filename.replace(/\.sql$/i, '')));
         const ledger = await client.query(
           'SELECT version, checksum FROM schema_migrations ORDER BY version'
         );
