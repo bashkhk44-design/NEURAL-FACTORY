@@ -77,9 +77,9 @@
   ],
   "legacyDisposition": "preserve_without_replay",
   "approval": {
-    "status": "pending",
-    "approvedBy": null,
-    "approvedAt": null,
-    "reference": null
+    "status": "approved",
+    "approvedBy": "bashkhk44-design (repository owner; explicit approval in ChatGPT conversation)",
+    "approvedAt": "2026-11-26T00:00:00Z",
+    "reference": "CHATGPT-OWNER-APPROVAL-NEON-STAGING-CHECKSUM-RECONCILIATION-2026-11-26"
   }
 }
