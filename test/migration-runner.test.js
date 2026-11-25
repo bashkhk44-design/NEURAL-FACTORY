@@ -404,6 +404,64 @@ test('migration runner preserves the exact six recovered historical rows without
 });
 
 
+
+test('preflight blocks when the migration ledger table is missing and releases the client', async () => {
+  const mock = makePool({ ledgerExists: false });
+  const plan = await buildMigrationPreflight({ pool: mock.pool });
+  assert.equal(plan.mode, 'preflight_only');
+  assert.equal(plan.readOnly, true);
+  assert.equal(plan.canRunMigrations, false);
+  assert.equal(plan.hasPendingMigrations, false);
+  assert.equal(plan.isFullyMigrated, false);
+  assert.deepEqual(plan.blockers, ['schema_migrations ledger does not exist']);
+  assert.equal(mock.calls.filter(call => call.released).length, 1);
+  assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE|ALTER|INSERT|UPDATE|DELETE|^BEGIN$|^COMMIT$/i.test(call.sql)), false);
+});
+
+test('preflight blocks when the checksum column is missing and releases the client', async () => {
+  const mock = makePool({ checksumColumnExists: false });
+  const plan = await buildMigrationPreflight({ pool: mock.pool });
+  assert.equal(plan.mode, 'preflight_only');
+  assert.equal(plan.readOnly, true);
+  assert.equal(plan.canRunMigrations, false);
+  assert.equal(plan.hasPendingMigrations, false);
+  assert.equal(plan.isFullyMigrated, false);
+  assert.deepEqual(plan.blockers, ['schema_migrations.checksum column is missing']);
+  assert.equal(mock.calls.filter(call => call.released).length, 1);
+  assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE|ALTER|INSERT|UPDATE|DELETE|^BEGIN$|^COMMIT$/i.test(call.sql)), false);
+});
+
+test('preflight blocks on missing approved migration files without issuing database writes', async (t) => {
+  const fixture = createFixture(t);
+  const mock = makePool();
+  const planPromise = buildMigrationPreflight({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename, '002_missing.sql'],
+    approvedMigrationChecksums: {
+      [fixture.filename]: getMigrationChecksum(fixture.sql),
+      '002_missing.sql': 'a'.repeat(64)
+    }
+  });
+  await assert.rejects(planPromise, /Migration inventory mismatch.*Missing approved files: 002_missing\\.sql/);
+  assert.equal(mock.calls.filter(call => call.released).length, 1);
+  assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE|ALTER|INSERT|UPDATE|DELETE|^BEGIN$|^COMMIT$/i.test(call.sql)), false);
+});
+
+test('preflight blocks on unexpected migration SQL files without issuing database writes', async (t) => {
+  const fixture = createFixture(t);
+  fs.writeFileSync(path.join(fixture.directory, '002_unreviewed.sql'), 'BEGIN; SELECT 2; COMMIT;');
+  const mock = makePool();
+  await assert.rejects(buildMigrationPreflight({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) }
+  }), /Migration inventory mismatch.*unexpected SQL files: 002_unreviewed\\.sql/);
+  assert.equal(mock.calls.filter(call => call.released).length, 1);
+  assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE|ALTER|INSERT|UPDATE|DELETE|^BEGIN$|^COMMIT$/i.test(call.sql)), false);
+});
+
 test('preflight-only reads migration inventory and ledger without locks or writes', async (t) => {
   const fixture = createFixture(t);
   const mock = makePool({ initialLedger: {
