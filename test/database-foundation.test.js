@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const bootstrapPath = path.join(__dirname, '..', 'migrations', '000_neural_factory_core_schema.sql');
 const migrationPath = path.join(__dirname, '..', 'migrations', '001_foundation_database.sql');
 const docsPath = path.join(__dirname, '..', 'docs', 'DATABASE_FOUNDATION_V1.md');
 
@@ -22,6 +23,55 @@ test('database foundation migration is additive and transactional', () => {
   assert.doesNotMatch(sql, /\bDROP\s+(TABLE|COLUMN|SCHEMA)\b/i);
   assert.doesNotMatch(sql, /\bTRUNCATE\b/i);
   assert.doesNotMatch(sql, /\bDELETE\s+FROM\b/i);
+});
+
+
+test('core bootstrap precedes foundation and creates all foundation prerequisites', () => {
+  const bootstrap = fs.readFileSync(bootstrapPath, 'utf8');
+  const runner = fs.readFileSync(path.join(__dirname, '..', 'migrations', 'runner.js'), 'utf8');
+  const approved = runner.indexOf("'000_neural_factory_core_schema.sql'");
+  const foundation = runner.indexOf("'001_foundation_database.sql'");
+  assert.ok(approved >= 0 && foundation > approved, 'core bootstrap must run before migration 001');
+  for (const table of [
+    'telegram_bots',
+    'clients',
+    'client_projects',
+    'client_conversations',
+    'project_specs',
+    'project_events',
+    'client_intake_sessions',
+    'project_secrets',
+    'project_ai_jobs',
+    'project_ai_job_attempts',
+    'project_build_approvals',
+    'project_release_candidates',
+    'project_release_approvals',
+    'project_deployment_authorizations'
+  ]) {
+    assert.match(bootstrap, new RegExp('CREATE TABLE IF NOT EXISTS ' + table + '\\b', 'i'));
+  }
+  assert.match(bootstrap, /prevent_project_deployment_authorization_mutation/);
+  assert.match(bootstrap, /prevent_project_release_artifact_mutation/);
+  assert.doesNotMatch(bootstrap, /\\bDROP\\s+(TABLE|COLUMN|SCHEMA)\\b/i);
+  assert.doesNotMatch(bootstrap, /\\bTRUNCATE\\b/i);
+  assert.doesNotMatch(bootstrap, /\\bDELETE\\s+FROM\\b/i);
+});
+
+test('application schema initializers are verification-only and contain no DDL', () => {
+  const files = [
+    ['db.js', /async function initDatabase\\(\\) \\{([\\s\\S]*?)\\n\\}/],
+    ['project-db.js', /async function initProjectDatabase\\(\\) \\{([\\s\\S]*?)\\n\\}/],
+    ['project-ai-jobs.js', /async function initProjectAiJobsDatabase\\(\\) \\{([\\s\\S]*?)\\n\\}/],
+    ['project-approvals.js', /async function initProjectApprovalsDatabase\\(\\) \\{([\\s\\S]*?)\\n\\}/],
+    ['project-release.js', /async function initProjectReleaseDatabase\\(\\) \\{([\\s\\S]*?)\\n\\}/]
+  ];
+  for (const [filename, pattern] of files) {
+    const source = fs.readFileSync(path.join(__dirname, '..', filename), 'utf8');
+    const match = source.match(pattern);
+    assert.ok(match, filename + ' initializer must exist');
+    assert.doesNotMatch(match[1], /\\b(CREATE|ALTER|DROP)\\s+(TABLE|INDEX|FUNCTION|TRIGGER|SCHEMA)\\b/i,
+      filename + ' must not execute DDL at runtime');
+  }
 });
 
 test('database foundation documents that production migration is not auto-run', () => {
