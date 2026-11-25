@@ -76,8 +76,29 @@ test('recovered legacy migrations are preserved and never replayed', () => {
     assert.equal(entry.status, 'legacy_schema_verified_source_recovered');
     assert.equal(entry.action, 'preserve_row_no_replay');
   }
-  assert.equal(plan.blockingCount, 0);
+  assert.equal(plan.blockingCount, 5);
   assert.equal(plan.canRunMigrationRunner, false);
+});
+
+test('legacy rows remain blocked until the migration runner consumes a reviewed plan', () => {
+  const plan = buildReconciliationPlan({
+    ledgerRows: [{ version: '008_customer_bot_transport_mode', checksum: null }],
+    approvedChecksums: manifest
+  });
+
+  assert.equal(plan.entries[0].status, 'legacy_schema_verified_source_recovered');
+  assert.equal(plan.entries[0].action, 'preserve_row_no_replay');
+  assert.deepEqual(plan.blockingVersions, ['008_customer_bot_transport_mode']);
+});
+
+test('unexpected checksum values on a legacy row remain unverified blockers', () => {
+  const plan = buildReconciliationPlan({
+    ledgerRows: [{ version: '008_customer_bot_transport_mode', checksum: 'e'.repeat(64) }],
+    approvedChecksums: manifest
+  });
+
+  assert.equal(plan.entries[0].status, 'legacy_checksum_unverified');
+  assert.deepEqual(plan.blockingVersions, ['008_customer_bot_transport_mode']);
 });
 
 test('partially evidenced legacy migration remains a blocker', () => {
