@@ -19,13 +19,15 @@ function makePool({ checksumColumn = false, rows = null, locked = true } = {}) {
     { version: HELD_PARTIAL_VERSION, checksum: null }
   ];
   const state = new Map(initial.map(row => [row.version, row.checksum]));
+  let hasChecksumColumn = checksumColumn;
   const calls = [];
   const client = {
     async query(sql, params = []) {
       calls.push({ sql, params });
       if (sql.includes('pg_try_advisory_xact_lock')) return { rows: [{ locked }], rowCount: 1 };
       if (sql.includes('to_regclass')) return { rows: [{ table_name: 'schema_migrations' }], rowCount: 1 };
-      if (sql.includes('information_schema.columns')) return { rows: checksumColumn ? [{ '?column?': 1 }] : [], rowCount: checksumColumn ? 1 : 0 };
+      if (sql.includes('information_schema.columns')) return { rows: hasChecksumColumn ? [{ '?column?': 1 }] : [], rowCount: hasChecksumColumn ? 1 : 0 };
+      if (sql.startsWith('ALTER TABLE schema_migrations ADD COLUMN checksum TEXT')) { hasChecksumColumn = true; return { rows: [], rowCount: 0 }; }
       if (sql.includes('SELECT version, NULL::text AS checksum')) {
         return { rows: [...state].map(([version, checksum]) => ({ version, checksum })), rowCount: state.size };
       }
@@ -146,4 +148,34 @@ test('historical checksums are never overwritten and the partial migration stays
   const state = makePool({ rows });
   await assert.rejects(reconcileLedger({ pool: state.pool }), /Historical row has an unexpected checksum/);
   assert.equal(state.calls.some(call => call.sql.startsWith('UPDATE schema_migrations SET checksum')), false);
+});
+
+
+test('reconciliation is idempotent after the ten reviewed checksums have been adopted', async () => {
+  const mock = makePool();
+  const approved = {
+    ...ARTIFACT,
+    approval: {
+      status: 'approved',
+      approvedBy: 'owner-review',
+      approvedAt: '2026-11-25T12:00:00.000Z',
+      reference: 'owner-approval-idempotency'
+    }
+  };
+  const first = await reconcileLedger({
+    pool: mock.pool,
+    artifact: approved,
+    apply: true,
+    approvalReference: 'owner-approval-idempotency'
+  });
+  const second = await reconcileLedger({
+    pool: mock.pool,
+    artifact: approved,
+    apply: true,
+    approvalReference: 'owner-approval-idempotency'
+  });
+  assert.equal(first.checksumAdoptions.length, 10);
+  assert.deepEqual(second.checksumAdoptions, []);
+  assert.equal(mock.calls.filter(call => call.sql.startsWith('UPDATE schema_migrations SET checksum')).length, 10);
+  assert.equal(mock.calls.filter(call => call.sql.startsWith('ALTER TABLE schema_migrations ADD COLUMN checksum TEXT')).length, 1);
 });
