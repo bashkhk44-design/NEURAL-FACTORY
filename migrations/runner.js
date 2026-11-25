@@ -34,7 +34,7 @@ const APPROVED_MIGRATION_CHECKSUMS = Object.freeze({
   '20261123_product_engine_result_notifications.sql': 'df9a86d897bd5c1f665651bc644d1412e049d9590a80f220a22783cc56872c10',
   '20261123_product_games_engine.sql': 'ab95f0be3f9b4b7807763b7a25d4eb89f6108855283637a3726586fcf1181222',
   '20261124_product_capability_registry.sql': '10990c5b40aaa3cc4d329fa54094cbf065152e85cdc4a7a04dbdfdcf656226c3',
-  '20261125_deprecate_games_product.sql': '020e9e061e1c5ac0cb26034f19896a9f89b2d06a4357501fc788e056713d0cbd',
+  '20261125_deprecate_games_product.sql': '7fb09b78417a3efd683afd62aa25f50b97b3c01a4efe2d7d8dd6bcbf1d7750d4',
   '20261126_immutable_registry_definitions.sql': '4c144c8ccfd683d24e44e0b232c46e7835279ec9bb76a3ea6da22ffc6a0bfb5a',
   '20261124_project_ai_job_retry_cycles.sql': '7217da8c067b44c8cc5aa0c85d8fa2a347918738fbc2775c45da32a671a228bc',
   '20261125_project_ai_job_updated_at.sql': '43df535e27da19968c006f923d440d2ebc0938cb989915e6811e9397a45f180f',
