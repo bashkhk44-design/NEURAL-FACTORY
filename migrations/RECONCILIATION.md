@@ -25,17 +25,20 @@ The planner:
 - always returns `canRunMigrationRunner: false`. It is a review aid, not an
   authorization or a migration runner.
 
-## Observed Staging state (2026-11-25)
+## Observed Staging state (read-only recheck, 2026-11-25)
 
 - Project: `BOSS-BOT-PLATFORM-STAGING`
-- Branch: `staging`
+- Branch: `staging` (`br-royal-credit-be4ws4za`)
 - Database: `neondb`
 - The ledger contains 16 rows: ten versions in the current approved
-  34-file manifest and six historical versions outside that manifest.
+  35-file manifest and six historical versions outside that manifest.
 - The ten in-manifest rows have NULL checksums.
 - The existing ledger has no `checksum` column. The hardened migration runner
   now checks for that column and stops before any DDL; it no longer adds the
   column automatically to an existing legacy ledger.
+- The 35-file manifest includes the new
+  `20261126_immutable_registry_definitions` migration. It is not present in
+  this Staging ledger snapshot and has not been applied there.
 - The six historical versions are:
   `000_staging_bootstrap`, `008_customer_bot_transport_mode`,
   `009_customer_inbox_lease_owner`, `010_customer_webhook_processor`,
@@ -58,6 +61,13 @@ Current evidence dispositions:
 - `20261122_cloudflare_customer_queue_outbox`: `verified_applied` for declared structural invariants.
 - `20261123_cancel_non_cloudflare_outbox`: `partially_applied`; the cancelled state constraint exists, but the historical UPDATE effect cannot be reconstructed because both relevant tables are empty.
 
+The current Staging schema still lacks tables introduced by later NEURAL-FACTORY
+migrations, including product-engine conversation/outbox tables, the product
+and capability registry, native store/restaurant/booking/service catalogs,
+media and top-up tables, and `project_staff`. Their absence is consistent with
+the old 16-row ledger and does not establish a migration failure: the normal
+runner is intentionally blocked until the legacy ledger is reconciled.
+
 The ten checksum-less manifest entries have reviewed source checksums and
 matching final schema invariants documented. This makes them candidates for a
 separate manual checksum-adoption review; it does not write checksums or
@@ -67,7 +77,7 @@ authorize the migration runner.
 
 1. Keep production untouched and customer webhook processing disabled.
 2. Re-fetch the live Staging ledger and schema snapshot immediately before any
-   reconciliation review; the recorded inspection is a dated snapshot.
+   reconciliation review; this document records a dated read-only snapshot.
 3. Run the read-only planner against that snapshot, with the schema-evidence
    version list supplied explicitly from the reviewed evidence. Every legacy
    row remains a blocker until the runner consumes a reviewed artifact.
