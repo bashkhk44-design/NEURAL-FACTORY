@@ -136,14 +136,29 @@ function createMigrationRunner({
         lockAcquired = lock.rows[0]?.locked === true;
         if (!lockAcquired) throw new Error('Another migration runner is already active');
 
-        await client.query(
-          'CREATE TABLE IF NOT EXISTS schema_migrations (' +
-          'version TEXT PRIMARY KEY, description TEXT NOT NULL, ' +
-          'applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), checksum TEXT)'
+        const ledgerTable = await client.query(
+          "SELECT to_regclass('public.schema_migrations') AS table_name"
         );
-        await client.query(
-          'ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum TEXT'
-        );
+        if (!ledgerTable.rows[0]?.table_name) {
+          // A genuinely fresh database has no history to reconcile. Create the
+          // ledger with checksum support before applying the first migration.
+          await client.query(
+            'CREATE TABLE schema_migrations (' +
+            'version TEXT PRIMARY KEY, description TEXT NOT NULL, ' +
+            'applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), checksum TEXT)'
+          );
+        } else {
+          const checksumColumn = await client.query(
+            "SELECT 1 FROM information_schema.columns " +
+            "WHERE table_schema = 'public' AND table_name = 'schema_migrations' " +
+            "AND column_name = 'checksum'"
+          );
+          if (checksumColumn.rowCount !== 1) {
+            throw new Error(
+              'Existing migration ledger has no checksum column; reviewed reconciliation is required before any schema change'
+            );
+          }
+        }
 
         const files = listMigrationFiles(migrationsDir, fsApi, approvedMigrationFiles);
         const knownVersions = new Set(files.map(filename => filename.replace(/\.sql$/i, '')));
