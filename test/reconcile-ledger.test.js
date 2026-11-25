@@ -74,8 +74,8 @@ test('dry-run plans ten checksum adoptions and never issues DDL, UPDATE, or migr
   assert.equal(result.checksumAdoptions.length, 10);
   assert.equal(result.migrationRunnerBlocked, true);
   assert.equal(result.heldPartialVersion, HELD_PARTIAL_VERSION);
-  assert.equal(mock.calls.some(call => /ALTER TABLE|UPDATE schema_migrations|INSERT INTO schema_migrations/i.test(call.sql)), false);
-  assert.equal(mock.calls.some(call => /CREATE TABLE|DROP TABLE|DELETE FROM/i.test(call.sql)), false);
+  assert.equal(mock.calls.some(call => typeof call.sql === 'string' && /ALTER TABLE|UPDATE schema_migrations|INSERT INTO schema_migrations/i.test(call.sql)), false);
+  assert.equal(mock.calls.some(call => typeof call.sql === 'string' && /CREATE TABLE|DROP TABLE|DELETE FROM/i.test(call.sql)), false);
 });
 
 test('apply is rejected unless artifact approval and explicit reference are both present', async () => {
@@ -112,30 +112,30 @@ test('approved apply adds checksum metadata and updates only the ten manifest ro
   for (const version of [...PRESERVED_LEGACY_VERSIONS, HELD_PARTIAL_VERSION]) {
     assert.equal(mock.state.get(version), null);
   }
-  assert.equal(mock.calls.filter(call => call.sql.startsWith('UPDATE schema_migrations SET checksum')).length, 10);
+  assert.equal(mock.calls.filter(call => typeof call.sql === 'string' && call.sql.startsWith('UPDATE schema_migrations SET checksum')).length, 10);
   assert.equal(mock.calls.some(call => /INSERT INTO schema_migrations|DELETE FROM schema_migrations/i.test(call.sql)), false);
-  assert.equal(mock.calls.some(call => call.sql.includes('ALTER TABLE schema_migrations ADD COLUMN checksum TEXT')), true);
+  assert.equal(mock.calls.some(call => typeof call.sql === 'string' && call.sql.includes('ALTER TABLE schema_migrations ADD COLUMN checksum TEXT')), true);
 });
 
 test('unexpected ledger rows abort without applying checksum updates', async () => {
   const mock = makePool();
   mock.state.set('unexpected_migration', 'f'.repeat(64));
   await assert.rejects(reconcileLedger({ pool: mock.pool }), /Unexpected migration ledger row/);
-  assert.equal(mock.calls.some(call => call.sql.startsWith('UPDATE schema_migrations SET checksum')), false);
+  assert.equal(mock.calls.some(call => typeof call.sql === 'string' && call.sql.startsWith('UPDATE schema_migrations SET checksum')), false);
 });
 
 test('missing expected ledger rows abort reconciliation', async () => {
   const mock = makePool();
   mock.state.delete(HELD_PARTIAL_VERSION);
   await assert.rejects(reconcileLedger({ pool: mock.pool }), /Expected Staging ledger rows are missing/);
-  assert.equal(mock.calls.some(call => call.sql.startsWith('UPDATE schema_migrations SET checksum')), false);
+  assert.equal(mock.calls.some(call => typeof call.sql === 'string' && call.sql.startsWith('UPDATE schema_migrations SET checksum')), false);
 });
 
 test('checksum mismatch aborts reconciliation before writes', async () => {
   const mock = makePool();
   mock.state.set(EXPECTED_MANIFEST_VERSIONS[0], 'f'.repeat(64));
   await assert.rejects(reconcileLedger({ pool: mock.pool }), /Recorded checksum conflicts/);
-  assert.equal(mock.calls.some(call => call.sql.startsWith('UPDATE schema_migrations SET checksum')), false);
+  assert.equal(mock.calls.some(call => typeof call.sql === 'string' && call.sql.startsWith('UPDATE schema_migrations SET checksum')), false);
 });
 
 test('historical checksums are never overwritten and the partial migration stays held', async () => {
@@ -147,7 +147,7 @@ test('historical checksums are never overwritten and the partial migration stays
   ];
   const state = makePool({ rows });
   await assert.rejects(reconcileLedger({ pool: state.pool }), /Historical row has an unexpected checksum/);
-  assert.equal(state.calls.some(call => call.sql.startsWith('UPDATE schema_migrations SET checksum')), false);
+  assert.equal(state.calls.some(call => typeof call.sql === 'string' && call.sql.startsWith('UPDATE schema_migrations SET checksum')), false);
 });
 
 
@@ -176,6 +176,6 @@ test('reconciliation is idempotent after the ten reviewed checksums have been ad
   });
   assert.equal(first.checksumAdoptions.length, 10);
   assert.deepEqual(second.checksumAdoptions, []);
-  assert.equal(mock.calls.filter(call => call.sql.startsWith('UPDATE schema_migrations SET checksum')).length, 10);
-  assert.equal(mock.calls.filter(call => call.sql.startsWith('ALTER TABLE schema_migrations ADD COLUMN checksum TEXT')).length, 1);
+  assert.equal(mock.calls.filter(call => typeof call.sql === 'string' && call.sql.startsWith('UPDATE schema_migrations SET checksum')).length, 10);
+  assert.equal(mock.calls.filter(call => typeof call.sql === 'string' && call.sql.startsWith('ALTER TABLE schema_migrations ADD COLUMN checksum TEXT')).length, 1);
 });

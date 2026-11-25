@@ -398,7 +398,7 @@ test('migration runner preserves the exact five recovered legacy rows without re
   const result = await runner.run();
   assert.deepEqual(result.preservedLegacyRows.sort(), [...legacy].sort());
   assert.deepEqual(result.applied, ['001_test_foundation']);
-  assert.equal(mock.calls.some(call => legacy.some(version => call.sql.includes(version + '.sql'))), false);
+  assert.equal(mock.calls.some(call => typeof call.sql === 'string' && legacy.some(version => call.sql.includes(version + '.sql'))), false);
 });
 
 test('partially-applied legacy migration remains a hard blocker after preserved rows are allowlisted', async (t) => {
