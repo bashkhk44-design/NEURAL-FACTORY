@@ -121,7 +121,7 @@ jobs:
           FRESH_DATABASE_URL: postgresql://boss:boss_test_password@localhost:5433/neondb
         run: |
           psql "$FRESH_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $fresh$
           DECLARE
             required_table TEXT;
             required_tables TEXT[] := ARRAY[
@@ -153,7 +153,7 @@ jobs:
             IF NOT EXISTS (SELECT 1 FROM product_catalog WHERE product_key = 'games' AND status = 'deprecated') THEN
               RAISE EXCEPTION 'Games must remain a deprecated tombstone in the fresh schema';
             END IF;
-          END $;
+          END $fresh$;
           SQL
       - name: Create pre-existing application schema for legacy-upgrade coverage
         run: |
