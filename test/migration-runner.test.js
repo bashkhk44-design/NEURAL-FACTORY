@@ -97,7 +97,7 @@ test('existing legacy ledger without checksum column blocks before any DDL or mi
   });
 
   await assert.rejects(runner.run(), /no checksum column; reviewed reconciliation is required/);
-  assert.equal(mock.calls.some(call => /CREATE TABLE|ALTER TABLE/.test(call.sql)), false);
+  assert.equal(mock.calls.some(call => typeof call.sql === 'string' && /CREATE TABLE|ALTER TABLE/.test(call.sql)), false);
   assert.equal(mock.calls.some(call => call.sql === 'BEGIN'), false);
   assert.equal(mock.calls.some(call => call.sql.includes('INSERT INTO schema_migrations')), false);
 });
