@@ -99,6 +99,12 @@ jobs:
           node-version: 24
       - name: Install dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Create isolated migration reconciliation database
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE neural_reconciliation_test'
+      - name: Exercise migration reconciliation on disposable PostgreSQL
+        env:
+          RECONCILIATION_TEST_DATABASE_URL: postgresql://boss:boss_test_password@localhost:5432/neural_reconciliation_test
+        run: node --test test/reconcile-ledger.postgres.integration.test.js
       - name: Create isolated migration owner and ingress role fixtures
         env:
           FRESH_DATABASE_URL: postgresql://boss:boss_test_password@localhost:5433/neondb
