@@ -67,9 +67,9 @@ function createTelegramUpdateHandler({
         AND bot.id = inbound.bot_id
         AND bot.active = TRUE
         AND bot.update_transport = 'webhook'
-        AND NULLIF(BTRIM(bot.token_ciphertext), '') IS NOT NULL
-        AND NULLIF(BTRIM(bot.token_iv), '') IS NOT NULL
-        AND NULLIF(BTRIM(bot.token_auth_tag), '') IS NOT NULL
+        AND NULLIF(REGEXP_REPLACE(bot.token_ciphertext, '[[:space:]]', '', 'g'), '') IS NOT NULL
+        AND NULLIF(REGEXP_REPLACE(bot.token_iv, '[[:space:]]', '', 'g'), '') IS NOT NULL
+        AND NULLIF(REGEXP_REPLACE(bot.token_auth_tag, '[[:space:]]', '', 'g'), '') IS NOT NULL
         AND EXISTS (
           SELECT 1
           FROM client_projects AS project
