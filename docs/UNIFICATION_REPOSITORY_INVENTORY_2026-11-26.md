@@ -556,3 +556,102 @@ This file is a point-in-time recovery index for Phase 1 of the NEURAL-FACTORY un
 - NEURAL-FACTORY `main`: branch API reported `protected=false`; required status checks were disabled/empty.
 - BOSS-WHATSAPP-BOT `main`: branch API reported `protected=true`, while the returned protection object showed protection disabled and no required status checks. Treat this as an inconsistent protection signal requiring later settings review; no protection settings were changed.
 - No branches, tags, PRs, commits, database resources, Cloudflare settings, secrets, webhooks, or deployments were modified by the inventory operation.
+
+## Initial default-branch tree comparison (Phase 2 — partial)
+
+Compared recursive Git trees at the exact baseline SHAs:
+- NEURAL-FACTORY `main`: `5f6855050bca2f8009ca99d6f469cb875f819071`
+- BOSS-WHATSAPP-BOT `main`: `5c7ed85639cd37fcb6e1a317643efaafc265f502`
+
+Both tree responses were complete (`truncated=false`).
+
+| Metric | Result |
+|---|---:|
+| Destination tracked files | 359 |
+| Legacy tracked files | 187 |
+| Same path and identical blob SHA | 122 |
+| Same path but different blob SHA | 55 |
+| Destination-only paths | 182 |
+| Legacy-only paths | 10 |
+
+### Legacy-only paths at legacy main
+
+These ten paths exist in legacy `main` but not under the same path in destination `main`. This does not prove their functionality is missing; equivalent logic may have been moved or renamed and must be checked by symbol/behavior and PR history.
+
+- `DATABASE_BOOTSTRAP.md`
+- `bot-ownership.js`
+- `project-authorization.js`
+- `scripts/bootstrap-database.js`
+- `test/bot-ownership.test.js`
+- `test/database-bootstrap.test.js`
+- `test/neon-staging-migrations-workflow.test.js`
+- `test/project-authorization.test.js`
+- `test/project-client-status-allowlist.test.js`
+- `test/telegram-master-callback-authorization.test.js`
+
+### Same-path files with different blob SHAs
+
+- `.env.platform.example`
+- `.env.worker.example`
+- `.github/workflows/ai-quality.yml`
+- `.github/workflows/deploy-cloudflare-platform-staging.yml`
+- `.github/workflows/neon-staging-migrations.yml`
+- `.github/workflows/provision-neon-hyperdrive.yml`
+- `.gitignore`
+- `ai-intake.js`
+- `bot-runtime.js`
+- `cloudflare/wrangler.staging.jsonc`
+- `customer-bot-worker.js`
+- `customer-bot.js`
+- `db.js`
+- `deployment-preflight-worker.js`
+- `gemini-analyst.js`
+- `intake-bot.js`
+- `migrations/runner.js`
+- `package.json`
+- `platform-bot-update-handler.js`
+- `platform-queue.js`
+- `platform-webhook.js`
+- `platform-worker.js`
+- `postgres-ssl.js`
+- `project-ai-jobs.js`
+- `project-approvals.js`
+- `project-db.js`
+- `project-pipeline.js`
+- `project-release.js`
+- `queue-worker.js`
+- `runtime-monitor.js`
+- `telegram-master.js`
+- `telegram-update-handler.js`
+- `test/ai-intake.test.js`
+- `test/bot-runtime-management.test.js`
+- `test/cloudflare-platform-worker.test.js`
+- `test/customer-bot-worker-control.integration.test.js`
+- `test/customer-bot-worker.integration.test.js`
+- `test/customer-bot-worker.test.js`
+- `test/customer-bot.test.js`
+- `test/migration-runner.test.js`
+- `test/platform-bot-update-handler.test.js`
+- `test/platform-bot-update.integration.test.js`
+- `test/platform-queue.integration.test.js`
+- `test/platform-queue.test.js`
+- `test/platform-webhook-ingress.test.js`
+- `test/platform-webhook-validation.test.js`
+- `test/platform-worker-wiring.test.js`
+- `test/postgres-ssl.test.js`
+- `test/project-release.integration.test.js`
+- `test/telegram-master-import.test.js`
+- `test/telegram-update-handler.test.js`
+- `test/telegram-webhook.test.js`
+- `webhook.js`
+- `worker.js`
+- `wrangler.staging.jsonc`
+
+### Interpretation and remaining Phase 2 work
+
+- The destination main has substantially more tracked files, but that alone does not prove it contains every legacy capability.
+- 10 legacy-main paths are absent by path; each must be mapped to a moved equivalent or a migration gap.
+- 55 same-path files differ and require semantic review for regressions, improvements, or divergence.
+- 182 destination-only paths include new product-engine, workflow, migration, and test material; they require integration/behavior review, not deletion.
+- The default-branch comparison is only the first layer. Phase 2 must also inspect open legacy PR heads and the destination PR stack (especially #10, #11, #12, #44 and relevant engine/payment/store/Telegram PRs) before its gap matrix can be closed.
+- **Phase 2 remains IN_PROGRESS.** No code was changed by this comparison.
