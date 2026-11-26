@@ -80,7 +80,7 @@ Additional observations:
 Each phase must have its own evidence and completion record in Section 4. Do not start the next phase until the current phase's exit criteria are met and its record is saved and read back.
 
 ### Phase 1 — Protect repositories and establish the source-of-truth snapshot
-**Status: BLOCKED**
+**Status: IN_PROGRESS**
 
 - Refresh default branch names and SHAs for both repositories.
 - Inventory branches, tags, open/closed/merged PRs, and relevant commits in both repositories.
@@ -267,7 +267,7 @@ Update this section immediately after each phase. Never overwrite prior evidence
 
 | Phase | Status | Started | Completed | Evidence / PR / commit | Remaining blockers |
 |---|---|---|---|---|---|
-| 1. Baseline and protection | BLOCKED | 2026-11-26 | — | [Refreshed recovery inventory](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md); current branch/PR counts, default SHAs, tag refs, and ruleset evidence saved | Destination has zero repository rulesets; classic branch-protection reads are blocked by GitHub integration HTTP 403; protection policy requires owner review/approval |
+| 1. Baseline and protection | IN_PROGRESS | 2026-11-26 | — | [Recovery inventory](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md); destination branch/PR counts refreshed; `protect-main` is now Active on `main` with the agreed four protections and no bypass; see the appended protection follow-up | Exact current head SHAs for every branch and a fully refreshed legacy PR/branch inventory still require evidence before Phase 1 can be VERIFIED |
 | 2. Repository comparison | BLOCKED | 2026-11-26 | — | Earlier Phase 2 audits are preserved in this tracker; [PR #47](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/47) is open and unmerged, parked pending Phase 1 gate | Resume only after Phase 1 is VERIFIED; then finish feature-level parity and source-branch reconciliation |
 | 3. Migration ledger | NOT_STARTED | — | — | — | Depends on Phase 2 |
 | 4. Port missing work | NOT_STARTED | — | — | — | Depends on Phase 3 |
@@ -544,3 +544,17 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 
 
 - Provenance correction: legacy PR #97 is MERGED and introduced the manual Neon staging bootstrap workflow; #96 is a separate closed/unmerged proposal. Destination retains the workflow path but its required STAGING environment variables, hostname pinning, direct-pool TLS, and workflow-level idempotency proof are incomplete. Keep it blocked from dispatch.
+
+
+### Phase 1 protection follow-up — 2026-11-26
+
+- Owner created the destination GitHub repository ruleset `protect-main`; the saved GitHub page confirms **Active**, target `main` only, and an empty bypass list.
+- The agreed protection policy is in place: restrict deletions, require a pull request before merging, require the four status checks (`database-migration`, `ai-quality (22)`, `ai-quality (24)`, `sandbox-integration`), and block force pushes. No required reviewer approval count or up-to-date-branch requirement was added.
+- This supersedes the earlier Phase 1 snapshot statement that the destination had zero repository rulesets. The earlier statement remains as historical evidence of the state before the owner created the ruleset.
+- Refreshed destination inventory: 53 branches and 47 PRs; the current open-PR search returns 18 open PRs. The saved inventory records 29 closed PRs and 25 merged PRs. Branch-name enumeration independently returned all 53 destination branches.
+- Refreshed legacy inventory: branch-name enumeration returned 217 branches across three pages; the current open-PR search returns 62 open PRs. The saved inventory records 186 total PRs (124 closed, 117 merged); those non-open totals and every legacy branch head SHA still need a current full refresh before the inventory can be treated as final.
+- Current destination stack checks: PR #42 and #43 are merged; PR #44 remains open/draft on `main`; PR #45 remains open/draft stacked on #44; PR #46 remains open/draft on `main`; PR #47 remains open on `main`. PR #46, #47, and #44 each have all four required CI jobs completed successfully on the inspected heads. These are CI results, not approval to merge.
+- The current PR #46 head is `4c58e5b643c6238482ec86544fd7e1e5ca32ffb1`; PR #47 head is `8864bf9b1196979851c30a6319232b9860aa285c`. The inventory's earlier PR #46 head entry is stale and must be refreshed in the recovery inventory.
+- The GitHub branch-search connector returns branch names but not branch head SHAs. Therefore the complete exact-head-SHA refresh across all 53 destination and 217 legacy branches has not yet been established from this pass. The current default-branch SHA is still recorded in the inventory as `5f6855050bca2f8009ca99d6f469cb875f819071`, but a fresh direct ref read is still required.
+- No PR was merged, no branch was deleted, and no Neon, Cloudflare, secret, webhook, or deployment setting was changed.
+- **Phase 1 remains IN_PROGRESS, not VERIFIED. Phase 2 remains BLOCKED by the mandatory phase gate.**
