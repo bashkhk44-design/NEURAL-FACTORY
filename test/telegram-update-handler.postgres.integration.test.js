@@ -3,6 +3,36 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Pool } = require('pg');
+const crypto = require('node:crypto');
+
+const TEST_ENCRYPTION_KEY = Buffer.alloc(32, 0x5a);
+
+function encryptTestToken(token) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', TEST_ENCRYPTION_KEY, iv);
+  const ciphertext = Buffer.concat([
+    cipher.update(token, 'utf8'),
+    cipher.final()
+  ]).toString('base64');
+  return {
+    token_ciphertext: ciphertext,
+    token_iv: iv.toString('hex'),
+    token_auth_tag: cipher.getAuthTag().toString('hex')
+  };
+}
+
+function decryptTestToken(record) {
+  const decipher = crypto.createDecipheriv(
+    'aes-256-gcm',
+    TEST_ENCRYPTION_KEY,
+    Buffer.from(record.token_iv, 'hex')
+  );
+  decipher.setAuthTag(Buffer.from(record.token_auth_tag, 'hex'));
+  return Buffer.concat([
+    decipher.update(record.token_ciphertext, 'base64'),
+    decipher.final()
+  ]).toString('utf8');
+}
 const { createTelegramUpdateHandler } = require('../telegram-update-handler');
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -150,14 +180,22 @@ test('Telegram webhook claims require complete AES-256-GCM token material on rea
 
     await t.test('complete ciphertext, IV, and authentication tag are claimed and dispatched', async () => {
       const seeded = await seedUpdate();
+      const expectedToken = 'real-aes-256-gcm-telegram-test-token';
+      const encrypted = encryptTestToken(expectedToken);
+      await pool.query(
+        `UPDATE telegram_bots
+         SET token_ciphertext = $2, token_iv = $3, token_auth_tag = $4
+         WHERE id = $1`,
+        [seeded.botId, encrypted.token_ciphertext, encrypted.token_iv, encrypted.token_auth_tag]
+      );
       let handled = 0;
       const handler = createTelegramUpdateHandler({
         pool,
         decryptToken(record) {
-          assert.equal(record.token_ciphertext, seeded.token.token_ciphertext);
-          assert.equal(record.token_iv, seeded.token.token_iv);
-          assert.equal(record.token_auth_tag, seeded.token.token_auth_tag);
-          return 'decrypted-test-token';
+          assert.equal(record.token_ciphertext, encrypted.token_ciphertext);
+          assert.equal(record.token_iv, encrypted.token_iv);
+          assert.equal(record.token_auth_tag, encrypted.token_auth_tag);
+          return decryptTestToken(record);
         },
         botFactory: () => ({
           async init() {},
@@ -173,11 +211,51 @@ test('Telegram webhook claims require complete AES-256-GCM token material on rea
 
       assert.deepEqual(result, { processed: true, botId: seeded.botId, updateId: seeded.updateId });
       assert.equal(handled, 1);
+      assert.equal(decryptTestToken(encrypted), expectedToken);
       const state = await pool.query(
         'SELECT state FROM bot_inbound_updates WHERE bot_id = $1 AND update_id = $2',
         [seeded.botId, seeded.updateId]
       );
       assert.equal(state.rows[0].state, 'processed');
+    });
+
+    await t.test('rejects a tampered AES-256-GCM authentication tag before bot initialization', async () => {
+      const seeded = await seedUpdate();
+      const encrypted = encryptTestToken('tamper-detection-token');
+      const corruptedTag = Buffer.from(encrypted.token_auth_tag, 'hex');
+      corruptedTag[0] ^= 0x01;
+      await pool.query(
+        `UPDATE telegram_bots
+         SET token_ciphertext = $2, token_iv = $3, token_auth_tag = $4
+         WHERE id = $1`,
+        [seeded.botId, encrypted.token_ciphertext, encrypted.token_iv, corruptedTag.toString('hex')]
+      );
+      let botFactoryCalls = 0;
+      const handler = createTelegramUpdateHandler({
+        pool,
+        decryptToken: decryptTestToken,
+        botFactory() {
+          botFactoryCalls += 1;
+          return { async init() {}, async handleUpdate() {} };
+        }
+      });
+
+      await assert.rejects(
+        handler({
+          id: seeded.jobId,
+          locked_by: seeded.workerId,
+          payload: { botId: seeded.botId, updateId: seeded.updateId }
+        }, { workerId: seeded.workerId }),
+        /auth|authenticate|Unsupported state|unable to authenticate/i
+      );
+      assert.equal(botFactoryCalls, 0, 'tampered tokens must not initialize customer bots');
+      const state = await pool.query(
+        'SELECT state, attempts, last_error FROM bot_inbound_updates WHERE bot_id = $1 AND update_id = $2',
+        [seeded.botId, seeded.updateId]
+      );
+      assert.equal(state.rows[0].state, 'failed');
+      assert.equal(state.rows[0].attempts, 1);
+      assert.match(state.rows[0].last_error, /auth|authenticate|Unsupported state|unable to authenticate/i);
     });
 
     for (const invalidField of ['token_ciphertext', 'token_iv', 'token_auth_tag']) {
