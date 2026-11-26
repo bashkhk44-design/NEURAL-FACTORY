@@ -158,6 +158,8 @@ jobs:
         run: node --test test/platform-bot-inbox.integration.test.js
       - name: Exercise atomic platform bot update dispatch on disposable PostgreSQL
         run: node --test test/platform-bot-update.integration.test.js
+      - name: Exercise customer Telegram webhook AES-GCM claim guards on disposable PostgreSQL
+        run: node --test test/telegram-update-handler.postgres.integration.test.js
       - name: Exercise isolated deployment worker on disposable PostgreSQL
         run: node --test test/deployment-preflight-worker.postgres.integration.test.js
       - name: Exercise deployment worker lease recovery on disposable PostgreSQL
