@@ -416,3 +416,12 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Inventory correction: the exact 11 path-only absences for `staging/harden-schema-verification` are now listed explicitly in the inventory; the previous duplicated test-path prose is superseded. Count remains 11.
 
 - Inventory correction: `product-market-foundation` contains 49 Markdown documents under `product/` (plus the directory entry), not 50. The 49-path manifest was cross-checked against the source tree.
+
+
+### Phase 2 execution log — customer webhook authorization boundary
+
+- Deepened the orphan customer-webhook worker comparison. Destination webhook ingress enqueues `telegram.update`, and a leased handler exists, but the production worker handler map only consumes master/intake updates; the polling customer worker does not consume this queue.
+- Found an additional security-sensitive difference: the legacy webhook handler checked project status, latest approved spec, approved release candidate, and deployment authorization before handling. The destination webhook handler checks active bot/transport/lease but does not repeat that release-authorization predicate; the polling runtime's periodic authorization check is not called by this handler.
+- Current webhook-handler tests cover active bot, transport, leases, and runtime injection but do not prove rejection after release authorization is revoked.
+- Mark customer webhook transport BLOCKED pending destination-native queue consumer, current release authorization enforcement, and end-to-end negative-path tests. Keep polling as the separately implemented path.
+- No code, database, migration, secret, webhook, Cloudflare configuration, or deployment was changed. **Phase 2 remains IN_PROGRESS.**
