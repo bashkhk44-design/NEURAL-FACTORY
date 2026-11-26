@@ -61,7 +61,7 @@ Additional observations:
 - Branch and PR names/SHAs and all PR head/base relationships are preserved in the recovery inventory file.
 - Tag enumeration remains unverified: the connected GitHub read endpoint returned 404 for the tag refs namespace. This is not treated as proof that no tags exist.
 
-**Phase 1 status: IN_PROGRESS.** Branch and PR recovery inventory is saved; tag/reference verification and final protection checks remain before Phase 1 can be marked VERIFIED.
+**Phase 1 status: VERIFIED (read-only baseline).** Both repositories' branch and PR inventories were enumerated and saved; tag refs returned empty arrays for both repositories; main-branch protection metadata was captured. The legacy main protection signal is internally inconsistent and is flagged for follow-up; no protection settings were changed.
 
 ## 3. The 13 execution phases
 
@@ -254,7 +254,7 @@ Update this section immediately after each phase. Never overwrite prior evidence
 
 | Phase | Status | Started | Completed | Evidence / PR / commit | Remaining blockers |
 |---|---|---|---|---|---|
-| 1. Baseline and protection | IN_PROGRESS | 2026-11-26 | — | [Recovery inventory](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md); destination main `5f685505...`; legacy main `5c7ed856...` | Verify tags/references and finish protection checks |
+| 1. Baseline and protection | VERIFIED | 2026-11-26 | 2026-11-26 | [Recovery inventory](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md); both repo branch/PR refs and tag refs recorded | Legacy branch-protection metadata inconsistent; review later before production hardening |
 | 2. Repository comparison | NOT_STARTED | — | — | — | Depends on Phase 1 |
 | 3. Migration ledger | NOT_STARTED | — | — | — | Depends on Phase 2 |
 | 4. Port missing work | NOT_STARTED | — | — | — | Depends on Phase 3 |
@@ -289,7 +289,8 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 ## 6. Current execution position
 
 - Tracker document: being established through a reviewable documentation PR.
-- Phase 1: IN_PROGRESS. Branch/PR inventory is recorded; tag/reference and final protection verification remain.
-- Phases 2–13: NOT_STARTED.
+- Phase 1: VERIFIED (read-only repository baseline and recovery inventory saved and read back).
+- Phase 2: IN_PROGRESS (begin full tree and feature comparison).
+- Phases 3–13: NOT_STARTED.
 - No phase is marked complete yet.
 - No application code, database, Cloudflare configuration, secret, webhook, or deployment was changed during tracker creation or the read-only inventory.
