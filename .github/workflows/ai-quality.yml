@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - fix/central-product-engine-lifecycle
       - feature/ai-suite-hardening
       - foundation/durable-queue-workers-v1
       - feat/runtime-health-monitor
