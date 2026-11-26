@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { ACTIVE_PRODUCT_KEYS, createProductEngineRecords } = require('../product-engine-records');
 
-function fixture({ duplicateRecord = null, lookupRecord = null, failProjectEvent = false, failSecondUpdate = false } = {}) {
+function fixture({ duplicateRecord = null, lookupRecord = null, failProjectEvent = false, failSecondUpdate = false, recordStates = {} } = {}) {
   const calls = [];
   const pool = {
     async query(sql, params) {
@@ -29,13 +29,13 @@ function fixture({ duplicateRecord = null, lookupRecord = null, failProjectEvent
               ? { rowCount: 1, rows: [duplicateRecord] }
               : { rowCount: 0, rows: [] };
           }
-          if (sql.includes('INSERT INTO project_events') && failProjectEvent) {
+          if (sql.includes('SELECT record_type, status') && sql.includes('FOR UPDATE')) {\n            const id = String(params[0]);\n            const row = recordStates[id] || (id === '32'\n              ? { record_type: 'store_order', status: 'payment_pending' }\n              : { record_type: 'topup_order', status: 'quoting' });\n            return { rowCount: 1, rows: [row] };\n          }\n          if (sql.includes('INSERT INTO project_events') && failProjectEvent) {
             throw new Error('audit insert failed');
           }
           if (sql.includes('UPDATE product_engine_records')) {
             updateCount++;
             if (failSecondUpdate && updateCount === 2) return { rowCount: 0, rows: [] };
-            return { rowCount: 1, rows: [{ id: '31', project_id: '41', client_id: '9', product_key: 'topups', status: 'confirmed' }] };
+            return { rowCount: 1, rows: [{ id: params[0], project_id: '41', client_id: '9', product_key: params[3], record_type: recordStates[String(params[0])]?.record_type || 'topup_order', status: params[6] }] };
           }
           return { rowCount: 0, rows: [] };
         },
@@ -56,7 +56,7 @@ test('shared records are restricted to the nine active engines', async () => {
 
 test('create persists record and audit event atomically with verified tenant context', async () => {
   const { records, calls } = fixture();
-  const result = await records.create({ context, productKey: 'topups', recordType: 'topup_order', idempotencyKey: 'order-000001', payload: { offerId: 'pubg-60' } });
+  const result = await records.create({ context, productKey: 'topups', recordType: 'topup_order', status: 'quoting', idempotencyKey: 'order-000001', payload: { offerId: 'pubg-60' } });
   assert.equal(result.created, true);
   assert.equal(result.record.id, '31');
   assert.ok(calls.some(call => call.sql === 'BEGIN'));
@@ -68,13 +68,13 @@ test('create persists record and audit event atomically with verified tenant con
   assert.ok(createAudit.sql.includes("'actorTelegramUserId', $7::text"));
   assert.equal(createAudit.params[6], '777');
   const insert = calls.find(call => call.sql.includes('INSERT INTO product_engine_records'));
-  assert.deepEqual(insert.params.slice(0, 8), ['41', '9', '7001', 'topups', 'topup_order', 'requested', 'order-000001', '777']);
+  assert.deepEqual(insert.params.slice(0, 8), ['41', '9', '7001', 'topups', 'topup_order', 'quoting', 'order-000001', '777']);
 });
 
 test('idempotency returns the original request and rejects key reuse with different content', async () => {
   const duplicateRecord = {
     id: '31', project_id: '41', client_id: '9', product_key: 'topups',
-    record_type: 'topup_order', status: 'requested',
+    record_type: 'topup_order', status: 'quoting',
     payload: { offerId: 'pubg-60', region: 'TR' }
   };
   const { records, calls } = fixture({ duplicateRecord });
@@ -142,12 +142,12 @@ test('get and list queries always scope by project and tenant owner', async () =
 
 test('transition is tenant scoped, state constrained, and audited in one transaction', async () => {
   const { records, calls } = fixture();
-  const record = await records.transition({ context, productKey: 'topups', recordId: '31', fromStatuses: ['requested'], toStatus: 'confirmed', result: { providerReference: 'ref-1' } });
+  const record = await records.transition({ context, productKey: 'topups', recordId: '31', fromStatuses: ['quoting'], toStatus: 'quoted', result: { providerReference: 'ref-1' } });
   assert.equal(record.status, 'confirmed');
   assert.ok(calls.some(call => call.sql === 'BEGIN'));
   assert.ok(calls.some(call => call.sql === 'COMMIT'));
   const update = calls.find(call => call.sql.includes('UPDATE product_engine_records'));
-  assert.deepEqual(update.params[4], ['requested']);
+  assert.equal(update.params[4], 'quoting');
   const updateCall = calls.find(call => call.sql.includes('UPDATE product_engine_records'));
   assert.equal(updateCall.params[8], '777');
   assert.equal(updateCall.params[9], null);
@@ -161,7 +161,7 @@ test('transition rolls back the status update when its audit event cannot be wri
   const { records, calls } = fixture({ failProjectEvent: true });
   await assert.rejects(records.transition({
     context, productKey: 'topups', recordId: '31',
-    fromStatuses: ['requested'], toStatus: 'confirmed'
+    fromStatuses: ['quoting'], toStatus: 'quoted'
   }), /audit insert failed/);
   assert.ok(calls.some(call => call.sql === 'BEGIN'));
   assert.ok(calls.some(call => call.sql === 'ROLLBACK'));
@@ -172,7 +172,7 @@ test('transition supports optimistic concurrency using the expected update times
   const { records, calls } = fixture();
   const expectedUpdatedAt = '2026-11-23T01:00:00.000Z';
   await records.transition({ context, productKey: 'topups', recordId: '31',
-    fromStatuses: ['requested'], toStatus: 'confirmed', expectedUpdatedAt });
+    fromStatuses: ['quoting'], toStatus: 'quoted', expectedUpdatedAt });
   const update = calls.find(call => call.sql.includes('UPDATE product_engine_records'));
   assert.equal(update.params[9], expectedUpdatedAt);
   assert.match(update.sql, /\$10::timestamptz IS NULL OR updated_at = \$10::timestamptz/);
@@ -199,7 +199,7 @@ test('transitionMany updates multiple tenant records and audit events in one tra
   const updated = await records.transitionMany({
     context,
     transitions: [
-      { productKey: 'store', recordId: '32', fromStatuses: ['awaiting_payment'], toStatus: 'paid', result: { paymentId: '31' } },
+      { productKey: 'store', recordId: '32', fromStatuses: ['payment_pending'], toStatus: 'paid', result: { paymentId: '31' } },
       { productKey: 'payments', recordId: '31', fromStatuses: ['pending'], toStatus: 'succeeded', result: { providerEventId: 'evt_1' } }
     ]
   });
@@ -218,7 +218,7 @@ test('transitionMany rolls back every record transition when any audit write fai
     context,
     transitions: [
       { productKey: 'payments', recordId: '31', fromStatuses: ['pending'], toStatus: 'succeeded' },
-      { productKey: 'store', recordId: '32', fromStatuses: ['awaiting_payment'], toStatus: 'paid' }
+      { productKey: 'store', recordId: '32', fromStatuses: ['payment_pending'], toStatus: 'paid' }
     ]
   }), /audit insert failed/);
   assert.equal(calls.filter(call => call.sql === 'BEGIN').length, 1);
@@ -232,7 +232,7 @@ test('transitionMany rejects duplicate record targets and malformed batches befo
     context,
     transitions: [
       { productKey: 'payments', recordId: '31', fromStatuses: ['pending'], toStatus: 'succeeded' },
-      { productKey: 'store', recordId: '31', fromStatuses: ['awaiting_payment'], toStatus: 'paid' }
+      { productKey: 'store', recordId: '31', fromStatuses: ['payment_pending'], toStatus: 'paid' }
     ]
   }), /same record more than once/);
   await assert.rejects(records.transitionMany({ context, transitions: [] }), /between 2 and 10/);
@@ -240,7 +240,7 @@ test('transitionMany rejects duplicate record targets and malformed batches befo
 });
 
 test('transitionMany rolls back the first update when a later record state no longer matches', async () => {
-  const { records, calls } = fixture({ failSecondUpdate: true });
+  const { records, calls } = fixture({ failSecondUpdate: true, recordStates: {\n    '31': { record_type: 'payment', status: 'pending' },\n    '32': { record_type: 'store_order', status: 'payment_pending' }\n  } });
   await assert.rejects(records.transitionMany({
     context,
     transitions: [
