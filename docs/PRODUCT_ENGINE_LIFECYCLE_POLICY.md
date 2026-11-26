@@ -139,8 +139,8 @@ The pair is valid only when the payment payload references the same store order 
 ### 3.2 Store payment settlement
 
 For a linked payment:
-- `payment: pending | provider_request_pending | reconciliation_required -> succeeded` pairs with `store_order: payment_pending -> paid`.
-- `payment: pending | provider_request_pending | reconciliation_required -> failed` pairs with `store_order: payment_pending -> payment_failed`.
+- `payment: pending | provider_request_pending | creation_reconciliation_required | reconciliation_required -> succeeded` pairs with `store_order: payment_pending -> paid`.
+- `payment: pending | provider_request_pending | creation_reconciliation_required | reconciliation_required -> failed` pairs with `store_order: payment_pending -> payment_failed`.
 
 A mismatched outcome (payment succeeded + order payment_failed, or payment failed + order paid) must be rejected. If one side is already at the matching target, only the remaining transition plus event application may proceed, after verifying the pair.
 
@@ -157,7 +157,7 @@ The following decisions resolve D1–D12 using fail-closed behavior. They are en
 | D1 | Restaurant progression is monotonic. Forward skips are allowed from `accepted` to `ready/completed` and from `preparing` to `completed`; backward transitions are forbidden. |
 | D2 | Cancellation reconciliation may resolve to `cancelled`, `cancellation_rejected`, or a provider-confirmed live progression state (`accepted/preparing/ready/completed`) through explicit edges only. |
 | D3 | `cancellation_rejected` is terminal in the first release because the current workflow exposes no safe restoration/retry operation. |
-| D4 | Booking reconciliation is operation-specific: reserve can resolve to `held/slot_unavailable/expired`; confirm can resolve to `confirmed/rejected` (or `held` only as an explicit “confirmation did not occur” result); cancel can resolve to `cancelled`. Cross-operation outcomes are rejected. |
+| D4 | Booking reconciliation is operation-specific: reserve can resolve to `held/slot_unavailable/expired`; confirm can resolve to `confirmed/rejected` (or `held` only as an explicit “confirmation did not occur” result); cancel can resolve to `cancelled`, `held`, or `confirmed`; `held/confirmed` mean the provider explicitly reports that cancellation did not occur and restore the known live state. Cross-operation outcomes are rejected. |
 | D5 | `delivery_reconciliation_required` is treated as legacy/unreachable; it is readable but no new transition into or out of it is registered. |
 | D6 | `waiting_for_staff` is treated as legacy/unreachable; it is readable but cannot be created or used as a new transition target/source. |
 | D7 | Support status self-transitions are prohibited. Repeated messages may update message records, but do not write a same-status ticket transition. |
