@@ -117,14 +117,14 @@ The transitions below describe paths visible in current workflow code. They are 
 
 ### 3.1 Product record table
 
-The recursive Git tree contained 369 files (not truncated). Production JavaScript source files were scanned in batches for direct SQL mutations of `product_engine_records`. The matching mutation statements were confined to:
+The recursive Git tree contained 369 files (not truncated). All 120 tracked production JavaScript files (excluding tests) and all 34 tracked SQL migration files were scanned for direct SQL mutations of `product_engine_records`. The matching mutation statements were confined to:
 
 - `product-engine-records.js`: the shared `INSERT`, single-record `UPDATE`, and batch `UPDATE` paths.
 - `product-engine-workflows/custom.js`: direct `SELECT ... FOR UPDATE` to lock/read the request within approval, followed by `records.transition(..., transactionClient: client)`; no direct status UPDATE.
 
 The table migration `migrations/20261123_product_engine_records.sql` constrains status to a syntactic regular expression, not a per-type state set. This is consistent with the missing central lifecycle enforcement.
 
-This scan is scoped to tracked production JavaScript on the audited tree. It is not a proof about dynamically generated SQL, external services, manual database access, or files outside the tracked tree.
+This scan is scoped to tracked JavaScript and SQL migration files on the audited tree. It is not a proof about dynamically generated SQL, external services, manual database access, or files outside the tracked tree. No database trigger or migration-side status mutation for `product_engine_records` was found.
 
 ### 3.2 Separate status domains (not product-record transitions)
 
@@ -132,7 +132,7 @@ This scan is scoped to tracked production JavaScript on the audited tree. It is 
 - `project_specs.status`, `project_ai_jobs.status`, and release/deployment authorization statuses: project build/deployment lifecycle.
 - Conversation session and conversation outbox statuses in `product-engine-conversation-repository.js`.
 - Result-notification outbox statuses in `product-engine-result-notification-repository.js`.
-- Legacy bot worker / job / heartbeat statuses in runtime worker files.
+- Legacy bot worker / job / heartbeat statuses in runtime worker files, plus project AI job/attempt, project spec, release candidate, and deployment authorization lifecycles.
 - Deprecated games runtime writes `product_games.status`; games are not one of the nine active product-record engines and are not to be added to this policy.
 
 ## 4. Central enforcement requirements
