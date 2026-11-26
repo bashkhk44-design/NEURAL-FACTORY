@@ -375,3 +375,13 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Full findings and disposition are recorded in `UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md`.
 - No workflow or migration was dispatched; no database, secret, Cloudflare setting, webhook, or deployment was changed.
 - **Phase 2 remains IN_PROGRESS.** Continue the notification/migration schema comparison and remaining legacy branch reconciliation; do not enter Phase 3.
+
+
+### Phase 2 execution log — legacy project notification outbox comparison (2026-11-26)
+
+- Confirmed legacy PRs #132 and #133 are OPEN / NOT MERGED.
+- Compared the legacy project/intake notification outbox and bot-identity update receipts with destination product-engine sessions, update receipts, fenced action outbox, and result-notification outbox.
+- Destination has a newer tenant-scoped durable action/result delivery architecture, but the separate intake-bot path still sends clarification messages directly; full project/intake event outbox parity is not proven.
+- Recorded the exact schema responsibilities, architecture substitution, and required decision in the repository inventory. Do not port the old migration without an approved destination-native schema design.
+- No migration or workflow was dispatched; no database, secret, Cloudflare setting, webhook, or deployment was changed.
+- **Phase 2 remains IN_PROGRESS.** Continue remaining legacy PR/branch reconciliation and behavior proof; do not enter Phase 3.
