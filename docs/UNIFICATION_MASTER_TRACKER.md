@@ -541,3 +541,6 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Priority A/B findings remain blockers to Phase 2 VERIFIED until corrected or explicitly accepted/retired with evidence and owner decision.
 - All nine engines remain `contract_only`; do not equate action schemas or workflow code with customer-ready engines.
 - **Phase 2 remains IN_PROGRESS.** No code or infrastructure changes were made.
+
+
+- Provenance correction: legacy PR #97 is MERGED and introduced the manual Neon staging bootstrap workflow; #96 is a separate closed/unmerged proposal. Destination retains the workflow path but its required STAGING environment variables, hostname pinning, direct-pool TLS, and workflow-level idempotency proof are incomplete. Keep it blocked from dispatch.
