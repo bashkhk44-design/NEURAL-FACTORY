@@ -192,8 +192,9 @@ No database access, environment reads, clock, network, or side effects belong in
 2. Implemented: repository `create`, `transition`, and `transitionMany` enforcement. Transition paths lock the actual row, validate its stored record type and exact current status, and ignore caller attempts to broaden edge permission.
 3. Implemented: atomic payment/store pair validation; settlement pairs must agree on success/failure outcome.
 4. Implemented: support ticket repeated same-state actions skip status writes; messages remain separately persisted.
-5. Added/updated tests for initial-state validation, allowed/forbidden edges, broad caller `fromStatuses`, transaction rollback, and matched/mismatched payment/store batches. Tests have not yet been executed in this environment.
-6. Still required before PR: run focused tests, full `npm test`, `node --check` on touched JavaScript, and `git diff --check`; perform a read-only staging legacy-row inventory. Do not merge or deploy without explicit approval.
+5. Added/updated tests for initial-state validation, allowed/forbidden edges, broad caller `fromStatuses`, transaction rollback, and matched/mismatched payment/store batches. Full `npm test` passed on Node.js 22 and 24 in GitHub Actions run [45910823076](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/45910823076); the Cloudflare Worker and isolated staging configuration dry-runs also passed on Node.js 24, and sandbox integration passed.
+6. The disposable PostgreSQL migration/integration job in that run was still in progress at the time of this update, with no failures recorded. It is not a Neon staging or production database operation.
+7. Still required before PR: complete the disposable PostgreSQL job, run `node --check` and `git diff --check` explicitly, and perform a read-only staging legacy-row inventory. Do not merge or deploy without explicit approval.
 
 ## 6. Scope exclusions
 
@@ -211,6 +212,6 @@ The following are separate lifecycle domains and must remain separate policy mod
 - The source inventory is documented in `docs/PRODUCT_ENGINE_LIFECYCLE_AUDIT.md`.
 - D1–D12 are resolved conservatively and encoded in the registry.
 - The pure policy module is integrated into the shared records repository on this feature branch.
-- Tests were added/updated but have not been run; no passing test result is claimed.
+- Full unit test suite passed on Node.js 22 and 24; the disposable PostgreSQL integration job remains pending. No claim of a fully green overall workflow is made yet.
 - No database migration, database row, secret, provider setting, deployment, merge, or `main` branch change has been made.
 - Before deployment, complete read-only staging inventory and runtime validation; unknown legacy records remain readable but writes to unregistered types/statuses will be rejected.
