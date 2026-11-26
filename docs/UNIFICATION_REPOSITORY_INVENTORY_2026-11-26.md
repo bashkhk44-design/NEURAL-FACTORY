@@ -1605,3 +1605,45 @@ The customer polling path is wired. The customer webhook handler/worker files fr
 `intake-bot.js::sendProjectClarificationToClient()` persists the request before sending, then marks delivery failure if Telegram send fails. No durable retry dispatcher for these customer clarification messages was found. This is distinct from the product-engine result-notification outbox.
 
 **Disposition:** conversation and AI clarification capabilities are substantially implemented in destination main; keep customer webhook, manager service authorization, Gemini JSON extraction tests, and selected bootstrap/release-routing E2E paths open. No code, database, migration, secret, webhook, Cloudflare setting, or deployment was changed.
+
+
+### Exact manifest — 34 legacy branch names without a PR head ref
+
+The 34 names returned by the current branch/PR API enumeration are:
+
+- `cloudflare-adapter-contract-validation`
+- `cloudflare-adapter-contract-validation2`
+- `cloudflare-adapter-contract-validation-final`
+- `cloudflare-conversation-outbox-dispatch-validation`
+- `cloudflare-conversation-outbox-dispatch-validation-2`
+- `cloudflare-conversation-schemas-validation`
+- `cloudflare-conversation-schemas-validation-2`
+- `cloudflare-conversation-schemas-validation-3`
+- `cloudflare-conversation-schemas-validation-4`
+- `cloudflare-customer-consumer-consumer-ci`
+- `cloudflare-customer-consumer-poc-ci`
+- `cloudflare-customer-consumer-poc-validate`
+- `cloudflare-customer-outbox-ci`
+- `cloudflare-customer-outbox-ci-2`
+- `cloudflare-durable-session-validation-2`
+- `cloudflare-durable-session-validation-4`
+- `cloudflare-durable-session-validation-5`
+- `cloudflare-fenced-conversation-outbox-validation`
+- `cloudflare-telegram-conversation-validation`
+- `cloudflare-unified-factory-integration-validation`
+- `cloudflare-unified-lease-fencing-validation`
+- `cloudflare-unified-lease-fencing-validation-2`
+- `cloudflare-unified-platform-integration-validation`
+- `cloudflare-webhook-prep`
+- `feat/manager-distributed-worker-control`
+- `feature/telegram-product-engine-conversation-wiring`
+- `feature/telegram-product-engine-conversation-wiring-v2`
+- `feature/telegram-product-engine-conversation-wiring-v3`
+- `feature/unified-product-engine-adapter-contracts`
+- `main`
+- `nine-engine-action-contract-unification`
+- `product-market-foundation`
+- `staging/harden-schema-verification`
+- `staging-db-check`
+
+This manifest is a branch-name inventory, not a statement that all 34 represent independent features. Validation branches overlap heavily; one adapter-validation branch shares its exact tip SHA with `feature/unified-product-engine-adapter-contracts`. The 34 branch names resolve to 33 distinct commit tips.
