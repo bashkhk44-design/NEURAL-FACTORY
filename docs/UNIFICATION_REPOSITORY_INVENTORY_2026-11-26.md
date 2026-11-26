@@ -1220,3 +1220,22 @@ Polling customer bots retain a separate periodic authorization check; this findi
 ### Documentation/source contradiction in customer webhook path
 
 Destination `PLATFORM_BOT_WORKER.md` states that customer updates remain on an "existing `telegram.update` worker path", and `cloudflare/PLATFORM_BOT_WEBHOOK_DESIGN.md` states that customer Telegram webhooks use the customer inbox and ownership checks. The inspected production source does not substantiate that statement: the platform worker handler map is master/intake-only, the customer bot worker is polling-oriented, and the customer update handler has no production queue-worker composition. Treat the documentation claim as **unverified and potentially stale** until the actual `telegram.update` consumer is wired and tested. This contradiction reinforces the customer-webhook activation blocker; do not infer an operational consumer from the documentation.
+
+
+## Phase 2 branch-only semantic review — manager worker controls and health endpoints (2026-11-26)
+
+### `feat/manager-distributed-worker-control`
+
+- This orphan branch changes 43 paths relative to old main; all 43 path names exist in destination main, so there is no path-only missing source file.
+- Its central PostgreSQL integration test, `test/customer-bot-worker-control.integration.test.js`, exists in destination main and has evolved from one manager-start command scenario to nine integration scenarios covering durable manager start commands, abandoned-command reclaim, automatic-remediation success/failure/recovery, healthy-runtime verification, lease ownership changes, runtime lease-fence rejection, and protection against stopping a bot owned by another live worker.
+- Destination unit tests also cover capacity/lease bounds, stale command ownership, claimed-bot release after lease loss, 100-bot capacity, tenant-owned server references, and worker/outbox supervision. `bot-runtime-management.test.js` adds fencing-generation, stale-lease, authorization-revocation, and lifecycle coverage.
+- **Disposition:** the manager distributed-worker-control feature is substantially represented and strengthened in destination main. Retain the current code/tests; do not port the old branch snapshot. The source-level comparison does not itself substitute for a fresh CI run in the current commit.
+
+### `staging-db-check` and health-server test parity
+
+- The orphan branch adds `test/health-server.test.js`, which checks readiness and liveness responses against runtime-ready/stopping state. That exact test path is absent in destination main.
+- Destination `health-server.js` deliberately separates semantics: `/healthz` and `/livez` always report liveness, while `/health` and `/readyz` return 503 until the Telegram runtime is ready or while it is stopping. This differs from the older test's expectation that `/healthz` is readiness-gated.
+- Destination main currently has no test file matching `health-server`; therefore the new endpoint contract is not directly regression-tested in the inspected tree.
+- **Disposition:** the endpoint semantics may be an intentional liveness/readiness split, not a functional regression. Add an explicit destination test for all four routes and ready/stopping states in a later authorized code/test task. Do not restore the old test unchanged because its `/healthz` expectation conflicts with current semantics.
+
+No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed.
