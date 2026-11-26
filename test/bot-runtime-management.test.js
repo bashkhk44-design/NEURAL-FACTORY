@@ -600,3 +600,29 @@ test('injects the product-engine Telegram runtime into customer bots and supervi
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.deepEqual(calls, atStop);
 });
+
+
+test('allows the dedicated customer worker to own product-engine workers without a second supervisor', async () => {
+  const records = [{ id: 93, project_id: 42, client_id: 9, name: 'Single owner', username: 'single_owner_bot', active: true, token_ciphertext: 'x' }];
+  const pool = fixturePool(records);
+  const bots = fixtureBotFactory();
+  let workerFactories = 0;
+  const productEngineTelegramRuntime = {
+    createConversationOutboxWorker() { workerFactories += 1; return { async processBatch() { return { claimed: 0 }; } }; },
+    createResultNotificationWorker() { workerFactories += 1; return { async processBatch() { return { claimed: 0 }; } }; }
+  };
+  const runtime = createBotRuntime({
+    pool,
+    decryptToken: () => 'token',
+    createCustomerBot: record => bots.create(record),
+    productEngineTelegramRuntime,
+    manageProductEngineWorkers: false,
+    logger: { log() {}, error() {} },
+    heartbeatIntervalMs: 100000
+  });
+
+  await runtime.startBotById(93);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(workerFactories, 0);
+  await runtime.stopBotRuntime();
+});

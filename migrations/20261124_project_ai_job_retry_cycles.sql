@@ -4,6 +4,8 @@ DO $$
 BEGIN
   IF to_regclass('public.project_ai_jobs') IS NOT NULL THEN
     ALTER TABLE public.project_ai_jobs
+      ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS error TEXT,
       ADD COLUMN IF NOT EXISTS retry_cycle INTEGER NOT NULL DEFAULT 1;
     IF NOT EXISTS (
       SELECT 1 FROM pg_constraint

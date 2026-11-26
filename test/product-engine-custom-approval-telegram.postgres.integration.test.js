@@ -12,9 +12,31 @@ test('real Telegram custom approval callback atomically approves specification a
   const { createCustomWorkflow } = require('../product-engine-workflows/custom');
   const { createProductEngineTelegramRuntime } = require('../product-engine-telegram-runtime');
   const { createProductEngineCustomApprovalTelegram } = require('../product-engine-custom-approval-telegram');
+  const { createProjectAnalysisWorker } = require('../project-ai-worker');
 
   pool.options.ssl = false;
   await initProjectDatabase();
+
+  const timestampColumns = await pool.query(`
+    SELECT column_name
+    FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'project_ai_jobs'
+      AND column_name IN ('created_at', 'started_at', 'completed_at', 'retry_cycle', 'error')
+  `);
+  assert.deepEqual(
+    timestampColumns.rows.map(row => row.column_name).sort(),
+    ['completed_at', 'created_at', 'error', 'retry_cycle', 'started_at'],
+    'project AI bootstrap must upgrade legacy job tables with creation, lease, completion, and retry-cycle columns'
+  );
+  const attemptRetryCycle = await pool.query(`
+    SELECT column_name
+    FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'project_ai_job_attempts'
+      AND column_name = 'retry_cycle'
+  `);
+  assert.equal(attemptRetryCycle.rowCount, 1, 'legacy AI attempt tables must be upgraded with retry-cycle state');
 
   const suffix = String(Date.now()) + String(Math.floor(Math.random() * 100000));
   const telegramUserId = String(720000000000 + Math.floor(Math.random() * 70000000000));
@@ -131,6 +153,56 @@ test('real Telegram custom approval callback atomically approves specification a
     assert.equal(Number(jobs.rows[0].spec_version), Number(canonical.rows[0].version));
     assert.match(replies.at(-1), /تم اعتماد المواصفات/);
     assert.match(replies.at(-1), new RegExp(String(jobs.rows[0].id)));
+
+    // Continue the same approved Telegram journey through the durable ANALYST worker.
+    // The model is deterministic here; PostgreSQL claim, lease, attempt and result writes are real.
+    const analysisNotices = [];
+    const analystWorker = createProjectAnalysisWorker({
+      pool,
+      analyze: async ({ project: approvedProject }) => {
+        assert.equal(String(approvedProject.project_id), projectId);
+        assert.equal(Number(approvedProject.spec_version), Number(canonical.rows[0].version));
+        assert.equal(approvedProject.spec.customApproval.requestId, String(submitted.request.id));
+        return {
+          readiness: 'ready_for_design',
+          text: 'Custom project analysis accepted',
+          structured: {
+            summary: 'Validated custom project',
+            confirmedRequirements: [{ sourceField: 'description', statement: 'Build a Telegram customer bot' }],
+            acceptanceTests: [{ scenario: 'Customer submits requirements', expected: 'Request is stored' }]
+          }
+        };
+      },
+      logger: { info() {}, error(error) { throw error instanceof Error ? error : new Error(String(error)); } },
+      notifyAdmin: async (...args) => analysisNotices.push(args)
+    });
+    assert.equal(await analystWorker.processOne(), true, 'the queued ANALYST job must be consumed');
+
+    const completedJob = await pool.query(
+      `SELECT status, analysis, spec_version FROM project_ai_jobs
+       WHERE id = $1 AND project_id = $2`,
+      [jobs.rows[0].id, projectId]
+    );
+    assert.equal(completedJob.rowCount, 1);
+    assert.equal(completedJob.rows[0].status, 'completed');
+    assert.equal(Number(completedJob.rows[0].spec_version), Number(canonical.rows[0].version));
+    assert.equal(completedJob.rows[0].analysis.readiness, 'ready_for_design');
+    assert.equal(completedJob.rows[0].analysis.text, 'Custom project analysis accepted');
+
+    const attempts = await pool.query(
+      `SELECT status, result FROM project_ai_job_attempts
+       WHERE job_id = $1 ORDER BY attempt_no`,
+      [jobs.rows[0].id]
+    );
+    assert.equal(attempts.rowCount, 1);
+    assert.equal(attempts.rows[0].status, 'completed');
+    assert.equal(attempts.rows[0].result.readiness, 'ready_for_design');
+    assert.equal(analysisNotices.length, 1);
+    assert.match(analysisNotices[0][1], /اكتمل تحليل المشروع/);
+    assert.equal(
+      analysisNotices[0][2].reply_markup.inline_keyboard[0][0].callback_data,
+      'project:design:' + projectId
+    );
   } finally {
     if (clientId) await pool.query('DELETE FROM clients WHERE id = $1', [clientId]);
     await pool.end();

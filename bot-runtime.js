@@ -10,6 +10,7 @@ function createBotRuntime({
   decryptToken,
   createCustomerBot,
   productEngineTelegramRuntime = null,
+  manageProductEngineWorkers = true,
   productEngineWorkerPollIntervalMs = 1000,
   productEngineWorkerErrorRetryMs = 5000,
   logger = console,
@@ -34,7 +35,7 @@ function createBotRuntime({
   }
   const runningBots = new Map();
   const botOperationTails = new Map();
-  const productEngineWorkerSupervisor = productEngineTelegramRuntime
+  const productEngineWorkerSupervisor = productEngineTelegramRuntime && manageProductEngineWorkers
     ? createProductEngineWorkerSupervisor({
         runtime: productEngineTelegramRuntime,
         workerId: String(workerId),

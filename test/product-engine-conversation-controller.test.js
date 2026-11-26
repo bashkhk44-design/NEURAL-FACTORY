@@ -108,6 +108,29 @@ test('asks one validated question at a time and atomically queues the completed 
   });
 });
 
+test('persists camelCase customer field names as lowercase step keys', async () => {
+  const repository = createRepository();
+  const controller = createProductEngineConversationController({
+    repository,
+    clock: () => 1_800_000_000_000
+  });
+  const started = await controller.start({
+    scope, productKey: 'payments', action: 'create_payment',
+    updateId: '150', updatePayload: { update_id: 150, message: { text: '/engine payments create_payment' } }
+  });
+  assert.equal(started.prompt.type, 'question');
+  assert.equal(started.prompt.field, 'amountMinor');
+  assert.equal(repository.transitions[0].stepKey, 'amount-minor');
+
+  const next = await controller.answer({
+    scope, updateId: '151',
+    updatePayload: { update_id: 151, message: { text: '1250' } },
+    value: '1250'
+  });
+  assert.equal(next.prompt.field, 'currency');
+  assert.equal(repository.transitions[1].stepKey, 'currency');
+});
+
 test('Store checkout quote loads cart items from the trusted server resolver and never from customer input', async () => {
   const { createConversationServerValueResolver } = require('../customer-bot-worker');
   const lookups = [];

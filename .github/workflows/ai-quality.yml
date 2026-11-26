@@ -85,9 +85,12 @@ jobs:
           node-version: 24
       - name: Install dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Create isolated migration owner role
+      - name: Create isolated migration owner and ingress role fixtures
         run: |
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE neondb_owner LOGIN SUPERUSER PASSWORD 'ci_owner_password'"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE neondb_owner LOGIN SUPERUSER PASSWORD 'ci_owner_password';
+          CREATE ROLE boss_cf_queue_staging NOLOGIN;
+          SQL
       - name: Create pre-existing application schema
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
@@ -126,6 +129,29 @@ jobs:
           STAGING_OWNER_DATABASE_URL: postgresql://neondb_owner:ci_owner_password@localhost:5432/neondb
           DATABASE_URL: postgresql://boss:boss_test_password@localhost:5432/production_guard
         run: npm run db:migrate
+      - name: Verify Cloudflare staging ingress least-privilege grants
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT has_column_privilege('boss_cf_queue_staging', 'public.platform_bot_inbound_updates', 'id', 'SELECT')
+              OR NOT has_column_privilege('boss_cf_queue_staging', 'public.platform_bot_inbound_updates', 'state', 'SELECT')
+              OR NOT has_column_privilege('boss_cf_queue_staging', 'public.platform_bot_inbound_updates', 'payload', 'SELECT')
+              OR NOT has_column_privilege('boss_cf_queue_staging', 'public.platform_bot_inbound_updates', 'bot_identity', 'INSERT')
+              OR NOT has_column_privilege('boss_cf_queue_staging', 'public.platform_bot_inbound_updates', 'update_id', 'INSERT')
+              OR NOT has_column_privilege('boss_cf_queue_staging', 'public.platform_bot_inbound_updates', 'payload', 'INSERT')
+              OR NOT has_column_privilege('boss_cf_queue_staging', 'public.platform_bot_inbound_updates', 'payload', 'UPDATE')
+              OR NOT has_sequence_privilege('boss_cf_queue_staging', 'public.platform_bot_inbound_updates_id_seq', 'USAGE') THEN
+              RAISE EXCEPTION 'Cloudflare staging ingress role is missing required inbox privileges';
+            END IF;
+            IF has_table_privilege('boss_cf_queue_staging', 'public.platform_bot_inbound_updates', 'DELETE')
+              OR has_table_privilege('boss_cf_queue_staging', 'public.platform_bot_inbound_updates', 'TRUNCATE')
+              OR has_column_privilege('boss_cf_queue_staging', 'public.platform_bot_inbound_updates', 'state', 'UPDATE') THEN
+              RAISE EXCEPTION 'Cloudflare staging ingress role has excessive inbox privileges';
+            END IF;
+          END
+          $$;
+          SQL
       - name: Exercise real PostgreSQL queue operations
         run: node --test test/platform-queue.integration.test.js
       - name: Exercise isolated platform bot inbox on disposable PostgreSQL
@@ -178,6 +204,24 @@ jobs:
         run: node --test test/topups-catalog.integration.test.js
       - name: Exercise support tickets and staff authorization on disposable PostgreSQL
         run: node --test test/support-workflow.integration.test.js
+      - name: Exercise real Telegram media catalog search through engine service and PostgreSQL outbox
+        run: node --test test/product-engine-media-telegram-acceptance.integration.test.js
+      - name: Exercise real Telegram manual payment request through engine service and PostgreSQL outbox
+        run: node --test test/product-engine-payments-telegram-acceptance.integration.test.js
+      - name: Exercise real Telegram custom requirements intake through engine service and PostgreSQL outbox
+        run: node --test test/product-engine-custom-telegram-intake.integration.test.js
+      - name: Exercise real Telegram support intake through engine service and PostgreSQL outbox
+        run: node --test test/product-engine-support-telegram-acceptance.integration.test.js
+      - name: Exercise real Telegram top-up catalog intake through engine service and PostgreSQL outbox
+        run: node --test test/product-engine-topups-telegram-acceptance.integration.test.js
+      - name: Exercise real Telegram store catalog intake through engine service and PostgreSQL outbox
+        run: node --test test/product-engine-store-telegram-acceptance.integration.test.js
+      - name: Exercise real Telegram restaurant menu intake through engine service and PostgreSQL outbox
+        run: node --test test/product-engine-restaurant-telegram-acceptance.integration.test.js
+      - name: Exercise real Telegram booking availability intake through engine service and PostgreSQL outbox
+        run: node --test test/product-engine-booking-telegram-acceptance.integration.test.js
+      - name: Exercise real Telegram services request intake through engine service and PostgreSQL outbox
+        run: node --test test/product-engine-services-telegram-acceptance.integration.test.js
       - name: Exercise manual payment settlement and linked Store order atomicity on disposable PostgreSQL
         run: node --test test/manual-payment-catalog.integration.test.js
       - name: Exercise product engine Telegram tenant authorization on disposable PostgreSQL

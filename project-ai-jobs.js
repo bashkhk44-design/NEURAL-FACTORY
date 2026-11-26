@@ -22,6 +22,39 @@ async function initProjectAiJobsDatabase() {
     )
   `);
 
+  // CREATE TABLE IF NOT EXISTS does not upgrade older installations.
+  // Reconcile timestamps and retry-cycle state because legacy job tables may
+  // predate the worker lease and retry-cycle migrations.
+  await pool.query(`
+    ALTER TABLE project_ai_jobs
+      ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS error TEXT,
+      ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      ADD COLUMN IF NOT EXISTS retry_cycle INTEGER NOT NULL DEFAULT 1
+  `);
+  await pool.query(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'project_ai_jobs_retry_cycle_positive'
+          AND conrelid = 'project_ai_jobs'::regclass
+      ) THEN
+        ALTER TABLE project_ai_jobs
+          ADD CONSTRAINT project_ai_jobs_retry_cycle_positive CHECK (retry_cycle >= 1);
+      END IF;
+    END
+    $$
+  `);
+  // Preserve the best available historical start marker for running legacy jobs.
+  await pool.query(`
+    UPDATE project_ai_jobs
+    SET started_at = created_at
+    WHERE status = 'running' AND started_at IS NULL
+  `);
+
   // Reconcile older installations where CREATE TABLE IF NOT EXISTS preserved
   // project_ai_jobs without the uniqueness required by ON CONFLICT callers.
   await pool.query(`
@@ -45,9 +78,33 @@ async function initProjectAiJobsDatabase() {
     )
   `);
 
+  // The retry-cycle migration can predate creation of this legacy table.
+  await pool.query(`
+    ALTER TABLE project_ai_job_attempts
+      ADD COLUMN IF NOT EXISTS retry_cycle INTEGER NOT NULL DEFAULT 1
+  `);
+  await pool.query(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'project_ai_job_attempts_retry_cycle_positive'
+          AND conrelid = 'project_ai_job_attempts'::regclass
+      ) THEN
+        ALTER TABLE project_ai_job_attempts
+          ADD CONSTRAINT project_ai_job_attempts_retry_cycle_positive CHECK (retry_cycle >= 1);
+      END IF;
+    END
+    $$
+  `);
+
   await pool.query(`
     CREATE INDEX IF NOT EXISTS project_ai_job_attempts_job_idx
     ON project_ai_job_attempts(job_id, attempt_no DESC)
+  `);
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS project_ai_job_attempts_cycle_idx
+    ON project_ai_job_attempts(job_id, retry_cycle, attempt_no DESC)
   `);
 }
 

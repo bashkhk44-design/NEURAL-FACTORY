@@ -252,12 +252,20 @@ function validateConversationAnswer(schema, fieldName, rawValue) {
     });
   }
   if (definition.type === 'url_list') {
-    if (!Array.isArray(rawValue) || rawValue.length > definition.maxItems) {
+    const values = Array.isArray(rawValue)
+      ? rawValue
+      : typeof rawValue === 'string'
+        ? rawValue.split(/\r?\n/).map(item => item.trim()).filter(Boolean)
+        : null;
+    if (!values || values.length > definition.maxItems) {
       throw new TypeError(fieldName + ' must be a bounded URL list');
     }
-    return rawValue.map(item => {
+    return values.map(item => {
+      if (typeof item !== 'string' || !item.trim()) {
+        throw new TypeError(fieldName + ' contains an invalid URL');
+      }
       let url;
-      try { url = new URL(item); } catch (_) { throw new TypeError(fieldName + ' contains an invalid URL'); }
+      try { url = new URL(item.trim()); } catch (_) { throw new TypeError(fieldName + ' contains an invalid URL'); }
       if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) {
         throw new TypeError(fieldName + ' URLs must use HTTP or HTTPS');
       }

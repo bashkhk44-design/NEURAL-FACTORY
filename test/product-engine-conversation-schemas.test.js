@@ -70,6 +70,10 @@ test('user-entered values are normalized and strictly validated', () => {
     validateConversationAnswer(custom, 'references', ['https://example.com/docs']),
     ['https://example.com/docs']
   );
+  assert.deepEqual(
+    validateConversationAnswer(custom, 'references', 'https://example.com/brief\nhttps://example.org/spec'),
+    ['https://example.com/brief', 'https://example.org/spec']
+  );
   assert.throws(
     () => validateConversationAnswer(custom, 'references', ['javascript:alert(1)']),
     /HTTP or HTTPS/
