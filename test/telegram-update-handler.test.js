@@ -50,7 +50,7 @@ test('Telegram update handler claims, dispatches, and marks an update processed'
   assert.match(calls[0].sql, /bot\.update_transport = 'webhook'/);
   assert.match(calls[0].sql, /NOT EXISTS/);
   assert.match(calls[0].sql, /project_deployment_authorizations/);
-  assert.match(calls[0].sql, /authorization.status = 'authorized'/);
+  assert.match(calls[0].sql, /deployment_auth.status = 'authorized'/);
   assert.match(calls[0].sql, /project.status = 'spec_approved'/);
   assert.match(calls[0].sql, /latest.version/);
   assert.match(calls[0].sql, /bot.token_ciphertext IS NOT NULL/);
@@ -368,7 +368,7 @@ test('Telegram webhook claim fails closed when current project release authoriza
 
   assert.equal(botFactoryCalls, 0);
   assert.match(calls[0], /project_deployment_authorizations/);
-  assert.match(calls[0], /authorization.status = 'authorized'/);
+  assert.match(calls[0], /deployment_auth.status = 'authorized'/);
   assert.match(calls[0], /spec.version = \(/);
   assert.match(calls[0], /project.status = 'spec_approved'/);
 });
