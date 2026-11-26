@@ -6,10 +6,10 @@ This file is a point-in-time recovery index for Phase 1 of the NEURAL-FACTORY un
 
 - Default branch: `main`
 - Default branch SHA: `5f6855050bca2f8009ca99d6f469cb875f819071`
-- Branches enumerated: **52**
-- Pull requests enumerated (all states, API pages): **46**
-- Open: **17**; closed: **29**; merged: **25**; open drafts: **17**
-- Repository pushed_at: `2026-11-26T00:30:40Z`; updated_at: `2026-11-20T17:54:11Z`
+- Branches enumerated: **53**
+- Pull requests enumerated (all states, API pages): **47**
+- Open: **18**; closed: **29**; merged: **25**; open drafts: **17**
+- Repository pushed_at: `2026-11-26T01:23:11Z`; updated_at: `2026-11-20T17:54:11Z`
 
 ### Branches and exact head SHAs
 
@@ -17,7 +17,7 @@ This file is a point-in-time recovery index for Phase 1 of the NEURAL-FACTORY un
 |---|---|
 | `audit/2026-11-21-deep-review` | `5de50d66c3859388b44d016fb30ed9f6450107f3` |
 | `booking-native-slots-unification-2026-11-24` | `bc20c8f857b8c44392b595c01b657434f4ad277c` |
-| `docs/unification-master-tracker-2026-11-26` | `2898bcebd461735ddb9f8c9df05c0bab200911cd` |
+| `docs/unification-master-tracker-2026-11-26` | `5c3a1482ae6943fe18c2555ce974b66747930434` |
 | `durable-project-ai-worker-unification-2026-11-24` | `15d833cc91c6bac8dec53b276bff9a2c1a8ab964` |
 | `engineering-hardening-followup-2026-11-25` | `1c275b9b6ceafe22b3e1a366116a40452d5806b3` |
 | `engineering-hardening-preflight-2026-11-26` | `610024516e8725fcabfd12aa3815b0ef4d43e868` |
@@ -25,6 +25,7 @@ This file is a point-in-time recovery index for Phase 1 of the NEURAL-FACTORY un
 | `factory-unification-2026-11-24` | `f473f601cc04595bea8041a358bbd70a441a41da` |
 | `feat/hybrid-hosting-optional-admin-architecture` | `573dfd3c3d680c0245ede3444f848031b7519937` |
 | `feat/project-hosting-admin-decisions-contract` | `d7975bfa9637fb8ec56714f1200c6f7aab038c22` |
+| `fix/customer-webhook-release-authorization-2026-11-26` | `8864bf9b1196979851c30a6319232b9860aa285c` |
 | `fix/platform-telegram-order-dead-letter` | `feca6829e4f86419dce60c314f64dd4e0138c2cf` |
 | `fix/platform-webhook-content-encoding` | `cb612e05ac72f95b5e9ebcb84c81a8eb873a4cbc` |
 | `fix/support-media-idempotency-replay-2026-11-24` | `b7bfb495ff4ab37624ba61a9a46ad162c2103231` |
@@ -72,6 +73,7 @@ This file is a point-in-time recovery index for Phase 1 of the NEURAL-FACTORY un
 
 | PR | State | Draft | Title | Head branch @ SHA | Base | Merged at |
 |---|---|---|---|---|---|---|
+| [#47](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/47) | open | no | fix: enforce current release authorization for customer webhooks | `fix/customer-webhook-release-authorization-2026-11-26` @ `8864bf9b1196979851c30a6319232b9860aa285c` | `main` | — |
 | [#46](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/46) | open | yes | docs: add master tracker for full repository unification | `docs/unification-master-tracker-2026-11-26` @ `2898bcebd461735ddb9f8c9df05c0bab200911cd` | `main` | — |
 | [#45](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/45) | open | yes | [WIP] Add read-only migration preflight mode | `engineering-hardening-preflight-2026-11-26` @ `610024516e8725fcabfd12aa3815b0ef4d43e868` | `engineering-hardening-followup-2026-11-25` | — |
 | [#44](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/44) | open | yes | [WIP] Preserve historical migration checksums during Games retirement | `engineering-hardening-followup-2026-11-25` @ `1c275b9b6ceafe22b3e1a366116a40452d5806b3` | `main` | — |
@@ -1414,3 +1416,15 @@ Reviewed PRs #105–#130 (excluding absent numbers in the repository history). K
 **Batch conclusion:** most platform queue, Hyperdrive, migration, and bot-management foundations are represented by newer destination architecture. The principal unresolved items from this batch are service-layer manager authorization, column-level schema readiness, customer webhook consumption/authorization, bootstrap workflow safety, and worker availability/queue-age operations. No old PR snapshot was merged or copied.
 
 No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed.
+
+
+## Phase 1 refresh evidence — 2026-11-26
+
+- Re-read both default branches: destination `main` remains `5f6855050bca2f8009ca99d6f469cb875f819071`; legacy `main` remains `5c7ed85639cd37fcb6e1a317643efaafc265f502`.
+- Re-enumerated branches and all PR pages: destination has 53 branches and 47 PRs (18 open, 29 closed, 25 merged); legacy has 217 branches and 186 PRs (62 open, 124 closed, 117 merged).
+- Added destination PR #47 and its branch/head SHA; refreshed the tracker branch head SHA for PR #46.
+- `git/matching-refs/tags/` returned empty arrays for both repositories.
+- Repository rulesets: destination returned none; legacy returned two active rulesets, `protect-main` and `protect-staging`.
+- Classic branch-protection reads returned HTTP 403 (`Resource not accessible by integration`) for both repositories. This is an access limitation and does not prove classic protection is absent.
+- No branch, PR, database, Cloudflare setting, secret, webhook, or deployment was changed.
+- **Phase 1 remains BLOCKED:** the destination currently has no repository ruleset, and classic branch protection could not be inspected. A protection policy must be reviewed and explicitly approved before Phase 1 can be closed.
