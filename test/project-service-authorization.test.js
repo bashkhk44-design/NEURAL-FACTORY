@@ -5,13 +5,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {
-  configureManagerIdentity,
   assertAuthorizedManager,
   assertTelegramUserId
 } = require('../project-authorization');
 
 test('manager authorization accepts only the configured manager identity', () => {
-  configureManagerIdentity('123456');
+  process.env.TELEGRAM_ADMIN_ID = '123456';
   assert.equal(assertAuthorizedManager('123456'), true);
   assert.throws(() => assertAuthorizedManager('654321'), /غير مصرح/);
   assert.throws(() => assertAuthorizedManager('not-a-number'), /معرّف المدير غير صالح/);
