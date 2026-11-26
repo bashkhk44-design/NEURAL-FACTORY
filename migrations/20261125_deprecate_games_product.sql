@@ -2,10 +2,16 @@
 -- This migration is additive and must be applied only through the approved migration workflow.
 BEGIN;
 
-UPDATE product_catalog
-SET status = 'deprecated'
-WHERE product_key = 'games'
-  AND status = 'active';
+INSERT INTO product_catalog(product_key, version, display_name, description, status)
+VALUES (
+  'games',
+  1,
+  'Games',
+  'Legacy product retained for historical compatibility; unavailable for new projects',
+  'deprecated'
+)
+ON CONFLICT (product_key, version) DO UPDATE
+SET status = 'deprecated';
 
 INSERT INTO schema_migrations(version, description)
 VALUES (

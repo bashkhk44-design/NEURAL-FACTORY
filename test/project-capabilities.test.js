@@ -63,8 +63,7 @@ test('games product is deprecated without deleting its catalogue row or source f
   const migrationPath = path.join(__dirname, '..', 'migrations',
     '20261125_deprecate_games_product.sql');
   const sql = fs.readFileSync(migrationPath, 'utf8');
-  assert.ok(sql.includes("SET status = 'deprecated'"));
-  assert.ok(sql.includes("WHERE product_key = 'games'"));
+  assert.match(sql, /VALUES\s*\(\s*'games',[\s\S]*?'deprecated'\s*\)\s*ON CONFLICT \(product_key, version\) DO UPDATE\s*SET status = 'deprecated'/);
   assert.ok(!sql.toLowerCase().includes('delete from product_catalog'));
   assert.ok(sql.includes('20261125_deprecate_games_product'));
   assert.ok(sql.includes('ON CONFLICT (version) DO NOTHING'));

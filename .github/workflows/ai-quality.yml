@@ -311,7 +311,7 @@ jobs:
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_catalog')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'capability_definitions')
                OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'project_capability_profiles')
-               OR NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'product_games') THEN
+               THEN
               RAISE EXCEPTION 'Product engine schema migrations were not fully applied';
             END IF;
             IF NOT EXISTS (

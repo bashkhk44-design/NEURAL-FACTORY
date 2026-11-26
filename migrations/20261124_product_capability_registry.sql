@@ -222,7 +222,6 @@ INSERT INTO product_catalog(product_key, version, display_name, description)
 VALUES
   ('media',1,'Media','بوتات محتوى مرخص أو مملوك للعميل'),
   ('topups',1,'Top-ups','بوتات شحن الألعاب والرصيد'),
-  ('games',1,'Games','بوتات الألعاب والمسابقات'),
   ('store',1,'Store','بوتات المتاجر'),
   ('restaurant',1,'Restaurant','بوتات المطاعم'),
   ('booking',1,'Booking','بوتات الحجوزات'),
