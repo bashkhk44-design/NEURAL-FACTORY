@@ -1647,3 +1647,49 @@ The 34 names returned by the current branch/PR API enumeration are:
 - `staging-db-check`
 
 This manifest is a branch-name inventory, not a statement that all 34 represent independent features. Validation branches overlap heavily; one adapter-validation branch shares its exact tip SHA with `feature/unified-product-engine-adapter-contracts`. The 34 branch names resolve to 33 distinct commit tips.
+
+
+## Phase 2 consolidated unresolved-gap register (2026-11-26)
+
+This register consolidates findings from the PR and branch audits. "Open" means not yet corrected or explicitly accepted/retired; source-level findings have not been treated as executed runtime failures unless stated.
+
+### Priority A — security/state-machine/activation blockers
+
+1. **Manager service authorization:** merged legacy #124's service-layer manager identity invariant is absent from destination project approval, release, deployment authorization, and AI-job service functions. Telegram callback guards alone do not replace it.
+2. **Customer project status allowlist:** destination `updateClientProjectStatus()` accepts arbitrary status strings and does not constrain prior state. Restore a service/SQL transition allowlist.
+3. **AI provider credential boundary:** exported `ai-router.providers()` returns raw provider keys. Make provider credentials private and expose metadata-only inventory.
+4. **Customer webhook transport:** no production worker consumes queued customer `telegram.update` jobs. The handler also does not repeat current approved-release/deployment-authorization checks. Keep customer webhook mode disabled until both are enforced and E2E tested.
+5. **Staging deployment branch restriction:** Cloudflare staging deploy workflow has manual confirmation/environment gating but no in-file approved-ref check. External environment branch restrictions are unknown.
+6. **AI router resource/error bounds:** no input size caps, timeout clamp, safe provider error classification, or dedicated security regression tests.
+
+### Priority B — database/deployment safety
+
+7. **Neon bootstrap workflow mismatch:** `neon-staging-bootstrap.yml` does not provide `STAGING_DATABASE_URL` and `STAGING_OWNER_DATABASE_URL` required by the current migration runner. Do not dispatch.
+8. **Direct workflow TLS bypass:** five Neon workflows still use `rejectUnauthorized: false` instead of the shared strict TLS helper.
+9. **Migration preflight diagnostic defect:** `neon-staging-migrations.yml` has a missing string concatenation operator in the allowlist mismatch error path, causing a runtime TypeError. No workflow was run.
+10. **Column-level schema readiness:** `verifyDatabaseSchema()` verifies required table existence but not required ownership columns; old #122's active-schema check is not represented. Add column checks or strict migration-ledger prerequisite.
+11. **Bootstrap boundary:** a callable schema-mutating `initDatabase()` remains in destination source; normal startup is read-only, but maintenance/bootstrap caller separation and a full isolated bootstrap test are not fully proven.
+12. **Cloudflare staging workflow regression tests:** no direct test proves approved branch/ref guard, exact environment, and workflow configuration.
+
+### Priority C — reliability and test coverage
+
+13. General project/intake admin notifications are sent directly; the old project notification dispatcher/outbox lease semantics are not proven in the new intake path.
+14. Customer analyst clarification delivery is persisted, but Telegram delivery failure is marked rather than automatically retried by a durable dispatcher.
+15. Direct health-server endpoint tests are absent for `/healthz`, `/livez`, `/health`, and `/readyz`.
+16. Chunked oversized webhook request without `Content-Length` has no direct regression test.
+17. Gemini analyst `extractAnalysisJson()` has no direct unit test; AI-intake's separate JSON extractor test is not equivalent.
+18. Privileged Telegram callbacks passed a 23-handler source spot-check (22 admin-guarded plus one customer-authorized path), but the comprehensive callback-guard regression test is absent.
+19. Full bootstrap/release-routing E2E tests and some project design readiness gates remain absent by path; current component/integration tests cover portions, not every full flow.
+20. Dedicated intake product-catalogue and health-server tests from old branches are not present by path; assess whether current customer-bot and platform tests provide equivalent behavior.
+
+### Priority D — product/governance decisions and readiness
+
+21. All nine destination product engines remain `contract_only`; 42 action schemas and workflows do not mean engines are customer-enabled. Provider adapters and acceptance evidence must be completed before activation.
+22. The old `product-market-foundation` branch contains 49 Arabic product/commercial governance documents absent from destination main. Preserve and curate after owner/legal review; do not publish draft pricing, terms, privacy policy, SLA, or claims as binding.
+23. The old 50-team charter/ownership/control matrix are important but unmerged governance proposals. They define responsibility workstreams, not 50 autonomous AI agents. Reconcile into a destination-native governance model only after review.
+24. Old customer declarative `boss-telegram.json` runtime config is an unmerged proposal; decide whether custom bots remain engine-only or also support bounded declarative command/menu configuration.
+25. Companion website remains a product-scope option; admin dashboard remains OPTIONAL per current approved decision; Games remains retired.
+
+### Phase 2 exit rule
+
+Phase 2 cannot become VERIFIED while any Priority A or B item is unexamined, and every Priority C/D item must receive an explicit disposition (implement, accept as out of scope, or retire) with evidence and owner decision. Then the destination test suite and CI must pass on the exact candidate commit, and the inventory/tracker must be read back and hash-verified. No production activation, webhook enablement, migration, or deploy is implied by Phase 2 completion.
