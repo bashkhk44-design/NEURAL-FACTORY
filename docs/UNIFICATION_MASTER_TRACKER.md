@@ -425,3 +425,5 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Current webhook-handler tests cover active bot, transport, leases, and runtime injection but do not prove rejection after release authorization is revoked.
 - Mark customer webhook transport BLOCKED pending destination-native queue consumer, current release authorization enforcement, and end-to-end negative-path tests. Keep polling as the separately implemented path.
 - No code, database, migration, secret, webhook, Cloudflare configuration, or deployment was changed. **Phase 2 remains IN_PROGRESS.**
+
+- Additional evidence: `PLATFORM_BOT_WORKER.md` and `cloudflare/PLATFORM_BOT_WEBHOOK_DESIGN.md` claim a customer `telegram.update` worker path, but inspected production wiring does not substantiate it. Treat this documentation as unverified/stale until the consumer is wired and tested.
