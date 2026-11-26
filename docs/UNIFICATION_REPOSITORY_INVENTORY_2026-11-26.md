@@ -1215,3 +1215,8 @@ A second source-level pass compared the legacy orphan branch's `customer-webhook
 **Disposition:** this is a **security-sensitive parity gap / fail-closed blocker for customer webhook activation**, in addition to the missing queue consumer. Before webhook transport can be enabled, a destination-native worker must consume `telegram.update` and revalidate the current approved release + deployment authorization at the webhook processing boundary (or prove an equivalent atomic active-bot revocation mechanism), with tests for revoked authorization, stale specification, wrong project/bot binding, duplicate updates, ordering, lease loss, and retry. The old worker cannot be copied as-is because it uses the old conversation runtime and old lease integration.
 
 Polling customer bots retain a separate periodic authorization check; this finding is specifically about the customer webhook path. No code or infrastructure was changed.
+
+
+### Documentation/source contradiction in customer webhook path
+
+Destination `PLATFORM_BOT_WORKER.md` states that customer updates remain on an "existing `telegram.update` worker path", and `cloudflare/PLATFORM_BOT_WEBHOOK_DESIGN.md` states that customer Telegram webhooks use the customer inbox and ownership checks. The inspected production source does not substantiate that statement: the platform worker handler map is master/intake-only, the customer bot worker is polling-oriented, and the customer update handler has no production queue-worker composition. Treat the documentation claim as **unverified and potentially stale** until the actual `telegram.update` consumer is wired and tested. This contradiction reinforces the customer-webhook activation blocker; do not infer an operational consumer from the documentation.
