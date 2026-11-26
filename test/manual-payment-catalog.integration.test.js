@@ -165,18 +165,30 @@ test('manual Payments adapter never fabricates success and atomically settles pa
 
     const orderCreated = await records.create({
       context, productKey: 'store', recordType: 'store_order',
-      status: 'awaiting_payment', idempotencyKey: 'manual-store-order-' + suffix,
+      status: 'quoting', idempotencyKey: 'manual-store-order-' + suffix,
       payload: { items: [{ productId: 'sku-manual', quantity: 1 }] },
       result: {
         quote: { amountMinor: 2500, currency: 'TRY' },
         reservationReference: 'reservation-' + suffix
       }
     });
+    let payableOrder = await records.transition({
+      context, productKey: 'store', recordId: String(payableOrder.id),
+      fromStatuses: ['quoting'], toStatus: 'quoted'
+    });
+    payableOrder = await records.transition({
+      context, productKey: 'store', recordId: String(payableOrder.id),
+      fromStatuses: ['quoted'], toStatus: 'reserving_stock'
+    });
+    payableOrder = await records.transition({
+      context, productKey: 'store', recordId: String(payableOrder.id),
+      fromStatuses: ['reserving_stock'], toStatus: 'awaiting_payment'
+    });
     const linked = await workflow.handle({
       action: 'create_payment', context,
       payload: {
         amountMinor: 2500, currency: 'TRY', description: 'Store order payment',
-        storeOrderId: String(orderCreated.record.id),
+        storeOrderId: String(payableOrder.id),
         idempotencyKey: 'manual-store-payment-' + suffix
       }
     });
