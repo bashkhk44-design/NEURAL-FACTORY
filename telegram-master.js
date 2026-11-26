@@ -246,8 +246,8 @@ async function showEligibleProjectSelection(ctx, {
     if (page.page > 0) keyboard.text('⬅️ السابق', pageCallback(page.page - 1));
     if (page.page < page.pageCount - 1) keyboard.text('التالي ➡️', pageCallback(page.page + 1));
   }
-  const message = title + '\\nالصفحة: ' + (page.page + 1) + '/' + page.pageCount +
-    ' | المشاريع المؤهلة: ' + page.total + '\\n\\nاختر المشروع من القائمة:';
+  const message = title + '\nالصفحة: ' + (page.page + 1) + '/' + page.pageCount +
+    ' | المشاريع المؤهلة: ' + page.total + '\n\nاختر المشروع من القائمة:';
   if (ctx.callbackQuery) return ctx.editMessageText(message, { reply_markup: keyboard });
   return ctx.reply(message, { reply_markup: keyboard });
 }
