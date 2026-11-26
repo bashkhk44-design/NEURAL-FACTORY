@@ -494,3 +494,13 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Classic branch-protection API reads returned HTTP 403 for both repositories because the GitHub integration lacks access. This does not prove classic protection is absent.
 - **Phase 1 remains BLOCKED.** The destination protection state is incomplete at the ruleset layer and classic protection cannot be inspected. Do not modify protection settings without an owner-approved policy.
 - **Phase 2 is paused by the mandatory gate.** Prior audit notes and PR #47 remain preserved; PR #47 is open/unmerged and no further work or merge is performed until Phase 1 is VERIFIED.
+
+
+### Phase 2 execution log — legacy PRs #137–#144 and AI router/deployment hardening
+
+- Reviewed merged #137 notification lease-race fix against destination result-notification fencing. Customer result outbox is covered; general intake/admin notifications still call `notifyAdmin()` directly and lack proven durable retry semantics.
+- Found destination staging deployment workflow has manual confirmation and environment gating but no explicit approved-branch/ref check; the proposed #138 guard and its workflow regression test are absent.
+- Reviewed open #141 declarative customer-bot config proposal; destination uses engine-based runtime instead. Record as a product capability decision, not a shipped legacy feature.
+- Reviewed open #143 AI router security proposal against current source: exported `providers()` returns raw provider keys, input size/timeouts are not bounded, upstream errors are not safely categorized, and no dedicated security tests exist. Mark high-priority hardening gap.
+- Reviewed open #144 historical infrastructure baseline; preserve as dated evidence and revalidate acceptance gates rather than copying old Render observations.
+- Recorded missing bootstrap/health/workflow regression tests from #135–#140. No code or workflow was changed. **Phase 2 remains IN_PROGRESS.**
