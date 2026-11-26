@@ -168,7 +168,7 @@ The following decisions resolve D1–D12 using fail-closed behavior. They are en
 
 ### 5.1 Pure policy module
 
-Create a pure module (proposed path: `product-engine-lifecycle-policy.js`) exporting immutable registry data and validators:
+Created the pure module at `product-engine-lifecycle-policy.js` exporting immutable registry data and validators:
 - `getLifecycle(productKey, recordType)`
 - `assertInitialStatus(productKey, recordType, status)`
 - `assertTransition(productKey, recordType, fromStatus, toStatus)`
