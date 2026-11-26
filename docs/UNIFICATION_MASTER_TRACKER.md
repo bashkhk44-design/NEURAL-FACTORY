@@ -17,6 +17,18 @@
 - Do not deploy, change production secrets, enable production Telegram webhooks, or apply shared/production database migrations without separate explicit approval.
 - PR #44 requires its own explicit merge approval; approval to merge another PR does not authorize #44.
 
+
+## 1A. Mandatory phase-gate rule (owner instruction — 2026-11-26)
+
+This rule overrides any conversational request to "continue" or "تابع":
+
+- **Never start, execute, or partially enter Phase N+1 while Phase N is not fully completed and VERIFIED.**
+- A request such as "continue" means continue the current phase only. It is not permission to skip, waive, or downgrade an exit criterion.
+- A phase remains IN_PROGRESS or BLOCKED while even one material item, evidence check, test, documentation update, GitHub save, or read-back verification required by its exit criteria remains outstanding.
+- Before closing a phase: satisfy every exit criterion; record exact evidence and unresolved limitations; save the updated tracker/inventory to GitHub; read the saved files back from GitHub; verify the saved contents and commit SHA; only then mark the phase VERIFIED.
+- If a check cannot be completed, record it as an explicit blocker and remain in the same phase. Do not silently defer it to a later phase.
+- This gate applies even if the user repeatedly says "تابع". The assistant must keep working inside the current phase until its exit criteria are met. No convenience, time pressure, or apparent progress overrides this rule.
+
 ## 2. Baseline snapshot
 
 Last verified repository baseline when this tracker was bootstrapped:
@@ -68,7 +80,7 @@ Additional observations:
 Each phase must have its own evidence and completion record in Section 4. Do not start the next phase until the current phase's exit criteria are met and its record is saved and read back.
 
 ### Phase 1 — Protect repositories and establish the source-of-truth snapshot
-**Status: NOT_STARTED**
+**Status: VERIFIED**
 
 - Refresh default branch names and SHAs for both repositories.
 - Inventory branches, tags, open/closed/merged PRs, and relevant commits in both repositories.
@@ -255,7 +267,7 @@ Update this section immediately after each phase. Never overwrite prior evidence
 | Phase | Status | Started | Completed | Evidence / PR / commit | Remaining blockers |
 |---|---|---|---|---|---|
 | 1. Baseline and protection | VERIFIED | 2026-11-26 | 2026-11-26 | [Recovery inventory](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md); both repo branch/PR refs and tag refs recorded | Legacy branch-protection metadata inconsistent; review later before production hardening |
-| 2. Repository comparison | IN_PROGRESS | 2026-11-26 | — | [Recovery inventory, tree comparison, and PR audit](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md); #10/#11/#12 all paths present but blobs differ; selected legacy clarification/webhook chain reviewed | Complete remaining legacy PR triage and behavior-level parity review |
+| 2. Repository comparison | IN_PROGRESS | 2026-11-26 | — | [Recovery inventory, tree comparison, and PR audit](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md); destination PRs #10/#11/#12 and legacy clarification/webhook chain reviewed; additional 24 legacy PR-specific changed-file lists audited (including engines, AI privacy/skills, customer transport, deployment, ownership, migrations, and platform runtime) | Remaining legacy PR/branch triage; semantic mapping and behavior-level parity for all candidate gaps; compare contents/workflows for same-path overlaps |
 | 3. Migration ledger | NOT_STARTED | — | — | — | Depends on Phase 2 |
 | 4. Port missing work | NOT_STARTED | — | — | — | Depends on Phase 3 |
 | 5. Shared kernel | NOT_STARTED | — | — | — | Depends on Phases 3–4 |
@@ -290,7 +302,7 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 
 - Tracker document: being established through a reviewable documentation PR.
 - Phase 1: VERIFIED (read-only repository baseline and recovery inventory saved and read back).
-- Phase 2: IN_PROGRESS. Default-branch tree comparison and selected PR-stack/path audit recorded; full 62-open-legacy-PR triage and behavior-level equivalence remain.
+- Phase 2: IN_PROGRESS. Default-branch tree comparison, selected PR-stack audit, and a second batch of 24 legacy PR-specific changed-file audits are recorded; the full relevant legacy PR/branch inventory and behavior-level equivalence review remain.
 - Phases 3–13: NOT_STARTED.
 - No phase is marked complete yet.
 - No application code, database, Cloudflare configuration, secret, webhook, or deployment was changed during tracker creation or the read-only inventory.
