@@ -54,7 +54,25 @@ No source code was merged or changed, no branch was deleted, and no database, mi
 - Current main already contains the durable project-analysis worker, retry-cycle handling, persisted clarification/session flow, and worker composition. PR #11 is not an independent missing subsystem; its overlapping edits must be reconciled with current main.
 - Disposition: **SUPERSEDED / RECONCILE SELECTED DELTAS ONLY**. Do not merge the branch wholesale or merge it independently of PR #10.
 
-### PR #12 — product engine kernel and nine workflow contracts
+### PR #11 — focused durable AI and clarification lifecycle review (2026-11-26)
+
+### Mainline reconciliation
+
+- Current `main` contains and wires `project-ai-worker.js` from `worker.js`, including queued ANALYST/DESIGNER claims, bounded retry cycles, heartbeats, expired-job recovery, current-spec validation, attempt ownership, and stale-result rejection.
+- Current `main` also contains `project-analysis-contract.js` and `gemini-analyst.js` structured JSON normalization. Analysis readiness is derived from validated blocking questions and risks rather than trusting a model-supplied readiness field.
+- Current `main` contains the persisted customer clarification lifecycle in `project-spec-clarifications.js` and `intake-bot.js`: pending request creation, customer answer ownership by Telegram ID, update-id idempotency, new approved spec version, and queued re-analysis.
+- Worker composition is already present in `worker.js`; PR #11 is not the missing source of these broad features.
+
+### Residual delivery and lifecycle gaps
+
+- `markClientClarificationDeliveryFailed` marks a failed Telegram delivery as `delivery_failed`; the inspected flow does not enqueue a durable retry for that request. The customer-facing pending-request lookup selects only `pending`, so a failed delivery is not automatically recoverable by the customer.
+- The AI worker's `defaultAdminNotifier` sends directly through Telegram Bot API. Completion, retry-exhaustion, and recovery notifications are best-effort; failures are logged but not persisted to a durable notification outbox.
+- Existing source inspection confirms update-id deduplication and client/project row locking, but this review did not execute concurrent PostgreSQL tests. Keep concurrency, duplicate webhook delivery, stale-spec, and delivery-failure recovery tests as required evidence.
+- The PR is 62 commits ahead and 116 behind `main`, with 33 changed paths and no branch-only paths in the prior tree inventory. It is structurally divergent and includes already-integrated runtime and migration changes.
+
+**Disposition after focused review:** Keep PR #11 **SUPERSEDED / RECONCILE SELECTED DELTAS ONLY**. Do not merge wholesale. The highest-value remaining work is a durable clarification-delivery retry path and durable AI notification outbox, followed by PostgreSQL-backed idempotency and race tests.
+
+## PR #12 — product engine kernel and nine workflow contracts
 
 - Status: open, Draft, unmerged. Branch: `product-engine-kernel-unification-2026-11-24`.
 - Compare against main: 96 commits ahead / 116 behind; 127 PR changed paths.
