@@ -43,7 +43,7 @@ function loadDbWithPool(pool) {
   };
 }
 
-function createPool({ bot, project, updated } = {}) {
+function createPool({ bot, project, updated, existingProject } = {}) {
   const queries = [];
   const client = {
     async query(sql, params = []) {
@@ -57,6 +57,10 @@ function createPool({ bot, project, updated } = {}) {
           id: '9', client_id: null, project_id: null, active: false,
           update_transport: 'polling'
         }] } : { rowCount: bot ? 1 : 0, rows: bot ? [bot] : [] };
+      }
+      if (sql.includes('SELECT client_id FROM client_projects WHERE id = $1 FOR UPDATE')) {
+        const owner = existingProject === undefined ? { client_id: '3' } : existingProject;
+        return { rowCount: owner ? 1 : 0, rows: owner ? [owner] : [] };
       }
       if (sql.includes('FROM client_projects p') && sql.includes('FOR UPDATE')) {
         return project === undefined ? { rowCount: 1, rows: [{ id: '7', client_id: '3' }] }
@@ -120,9 +124,58 @@ test('bot assignment is idempotent for the same existing project', async () => {
   try {
     const result = await loaded.db.assignTelegramBotToProject({ botId: 9, projectId: 7 });
     assert.equal(result.project_id, '7');
+    assert.ok(pool.queries.some(q => q.sql.includes('SELECT client_id FROM client_projects WHERE id = $1 FOR UPDATE')));
     assert.ok(pool.queries.some(q => q.sql === 'COMMIT'));
     assert.equal(pool.queries.some(q => q.sql.includes('UPDATE telegram_bots')), false);
-    assert.equal(pool.queries.some(q => q.sql.includes('FROM client_projects')), false);
+    assert.equal(pool.queries.some(q => q.sql.includes('FROM client_projects p')), false);
+  } finally {
+    loaded.restore();
+  }
+});
+
+
+test('bot assignment rejects an existing project binding with a different client owner', async () => {
+  const bot = { id: '9', client_id: '44', project_id: '7', active: false };
+  const pool = createPool({ bot, existingProject: { client_id: '3' } });
+  const loaded = loadDbWithPool(pool);
+  try {
+    await assert.rejects(
+      loaded.db.assignTelegramBotToProject({ botId: 9, projectId: 7 }),
+      /Bot and project ownership mismatch/
+    );
+    assert.ok(pool.queries.some(q => q.sql === 'ROLLBACK'));
+    assert.equal(pool.queries.some(q => q.sql === 'COMMIT'), false);
+    assert.equal(pool.queries.some(q => q.sql.includes('UPDATE telegram_bots')), false);
+  } finally {
+    loaded.restore();
+  }
+});
+
+test('bot assignment rejects an existing project binding when the bot owner is missing', async () => {
+  const bot = { id: '9', client_id: null, project_id: '7', active: false };
+  const pool = createPool({ bot, existingProject: { client_id: '3' } });
+  const loaded = loadDbWithPool(pool);
+  try {
+    await assert.rejects(
+      loaded.db.assignTelegramBotToProject({ botId: 9, projectId: 7 }),
+      /Bot and project ownership mismatch/
+    );
+    assert.ok(pool.queries.some(q => q.sql === 'ROLLBACK'));
+  } finally {
+    loaded.restore();
+  }
+});
+
+test('bot assignment rejects an existing project binding when the project is missing', async () => {
+  const bot = { id: '9', client_id: '3', project_id: '7', active: false };
+  const pool = createPool({ bot, existingProject: null });
+  const loaded = loadDbWithPool(pool);
+  try {
+    await assert.rejects(
+      loaded.db.assignTelegramBotToProject({ botId: 9, projectId: 7 }),
+      /Bot and project ownership mismatch/
+    );
+    assert.ok(pool.queries.some(q => q.sql === 'ROLLBACK'));
   } finally {
     loaded.restore();
   }
