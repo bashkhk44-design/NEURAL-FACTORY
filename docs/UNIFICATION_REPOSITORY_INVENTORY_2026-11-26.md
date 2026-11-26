@@ -813,3 +813,52 @@ A third batch inspected the PR-specific changed-file lists for 32 additional leg
 - This batch increases the reviewed legacy PR-specific set; it does not close Phase 2 because PR-specific file presence is not behavioral proof and material closed/merged branch work has not yet been exhaustively reconciled.
 - No source PR was merged, no branch was deleted, and no application, database, Cloudflare, secret, webhook, or deployment state was changed.
 - Phase 2 remains **IN_PROGRESS**.
+
+
+## Phase 2 semantic/content review — AI, deployment, and Telegram composition (2026-11-26)
+
+This review moved beyond path counts for selected high-risk legacy PR workstreams. Destination baseline remains `NEURAL-FACTORY main` at `5f6855050bca2f8009ca99d6f469cb875f819071`.
+
+### A. AI skills, customer support, knowledge, memory, and external-consent work
+
+Inspected PR-specific file lists and source-branch policy documents for legacy PRs #145–#148 and #152, then checked the destination main recursive tree and relevant current AI source paths.
+
+**Observed destination state:**
+- Destination main contains AI pipeline modules (`ai-intake.js`, `ai-builder.js`, `ai-designer.js`, `ai-tester.js`, `ai-fixer.js`, `ai-deployer.js`, `ai-router.js`).
+- Destination main does **not** contain the legacy modules `ai-memory.js`, `ai-skill-registry.js`, `ai-skill-runtime.js`, `ai-customer-support.js`, `ai-project-knowledge.js`, `ai-project-customer-support.js`, `ai-external-processing-consent.js`, `ai-external-processing-consent-store.js`, or `ai-consent-aware-skill-handlers.js`. No same-purpose implementation was located in the 359-file destination tree during this pass.
+- PR #147's own policy explicitly says the registry/runtime are not integrated with `customer-bot.js`/`bot-runtime.js`, do not connect to Telegram, and do not yet execute actual customer-support/search handlers. Therefore this PR is a standalone capability foundation, not a completed customer-facing AI skill.
+- PR #148's policy explicitly says it is a bot-scoped bridge to approved project specifications, not a semantic knowledge base; it does not connect itself to customer bots and has no production host combining it with #147.
+- PR #148 further states that external provider mode must call a trusted per-request consent assertion; it does not itself supply a consent table/migration.
+- PR #152 supplies a separate consent gate/store and migration, with bot+user+provider+purpose scoping, explicit self-consent, revocation, expiry, and fail-closed checks. Its own policy says it still does not provide a Telegram consent UI.
+- PR #145 is a separate privacy-first memory context engine. Its source path and tests are absent from destination main; no equivalent memory-context engine was identified in this tree scan.
+
+**Disposition:** classify #145–#148 and #152 as **candidate unintegrated AI product capabilities**, not as completed integrations. They are not automatically to be copied: the implementation must first be reviewed for compatibility with the current tenant/project model, current AI provider policy, customer-bot runtime, and data-retention/security rules. Required future decision: retain, redesign, or explicitly retire each capability, with tests. Do not claim customer-facing AI skills, memory, project knowledge, or external-consent workflow are already live in NEURAL-FACTORY.
+
+### B. Deployment target approval, secret management, and worker artifact generation
+
+Inspected the changed-file list for legacy PR #142 and compared its core module names with destination main.
+
+- Legacy #142 includes dedicated modules for approved deployment secrets, Cloudflare deployment store/target/Telegram approval, provider mock, worker artifact generation, and a Cloudflare deployment-target migration, plus two runnable starter examples and tests.
+- Destination main has a different deployment/release foundation: `deployment-preflight.js`, `deployment-preflight-worker.js`, `deployment-readiness.js`, `deployment-readiness-telegram.js`, `project-release.js`, `project-sandbox.js`, dependency/design artifact modules, and staging Cloudflare worker/config.
+- Destination main does not contain the legacy `approved-deployment-secrets.js`, `cloudflare-deployment-store.js`, `cloudflare-deployment-target.js`, `cloudflare-deployment-telegram.js`, `cloudflare-worker-artifact.js`, or the legacy `migrations/20261121_cloudflare_deployment_targets.sql` paths.
+- The destination release/preflight modules validate release artifacts, tests, and preflight execution; path and header inspection alone do not establish that they implement the full per-target approval lifecycle, encrypted approved deployment secrets, tenant-scoped target registry, generated customer Worker package, and rollback/activation behavior from #142.
+
+**Disposition:** #142 remains a **high-priority candidate capability gap / architecture substitution**. Map each legacy responsibility to destination release/preflight/secret/deployment code and tests. Where no equivalent exists, decide whether to port or redesign it. No deployment target, secret, example worker, or migration was applied.
+
+### C. Customer Telegram conversation composition and transport
+
+Inspected legacy #194's changed-file list and current destination implementations `customer-bot-worker.js`, `customer-bot.js`, `telegram-update-handler.js`, and `product-engine-telegram-runtime.js`.
+
+- Legacy #194 changes `customer-webhook-worker.js`, `product-engine-conversation-runtime.js`, and `product-engine-conversation-telegram.js`; these exact paths are absent from destination main.
+- Destination has a different composition: `customer-bot.js` imports the product-engine conversation schema and runtime; `product-engine-telegram-runtime.js` composes the durable conversation repository/controller, conversation outbox worker, result-notification repository/worker/sender, and Telegram dispatchers.
+- `customer-bot-worker.js` is a lease-based customer-bot worker and includes polling of owned bots; `telegram-update-handler.js` processes queued `telegram.update` jobs and passes updates to `bot.handleUpdate()`. The latter is evidence of an update-processing path, not by itself proof of a complete customer webhook ingress lifecycle.
+- Current code inspection confirms a materially different architecture, not a literal port of #194. The old customer webhook worker must be mapped against the current ingress, queue, update handler, and customer worker as one lifecycle.
+
+**Disposition:** classify customer transport as **architecture substitution requiring end-to-end proof**. Required proof includes webhook registration/secret validation, ingress-to-queue idempotency, bot/tenant scoping, duplicate update handling, lease/fencing/recovery, polling-mode behavior, webhook-mode behavior, and customer result delivery. Do not claim both modes are fully proven from the source inspection alone.
+
+### D. Review outcome and remaining Phase 2 work
+
+- This pass establishes concrete non-presence of several legacy AI/deployment modules in destination main and documents explicit integration limitations stated by the legacy PRs themselves.
+- These findings are stronger than path-name comparison but are still not a final code-quality verdict on the old branches; their tests, dependency assumptions, migration safety, and compatibility must be reviewed before any selective port.
+- No source PR was merged, no branch was deleted, and no application code, database, Cloudflare setting, secret, webhook, or deployment was changed.
+- Phase 2 remains **IN_PROGRESS**. The AI and deployment candidate gaps, current Telegram transport lifecycle, engine contract parity, migration/ownership parity, and the remaining legacy PR/branch inventory still require closure evidence.
