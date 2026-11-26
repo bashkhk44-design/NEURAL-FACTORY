@@ -169,7 +169,7 @@ async function showProjects(ctx, requestedPage = 0) {
     JOIN clients c ON c.id = p.client_id
   `);
   const total = Number(countResult.rows[0]?.count || 0);
-  const pageWindow = getPageWindow(total, requestedPage, 10);
+  const pageWindow = getPageWindow(total, requestedPage, 5);
   const result = await pool.query(`
     SELECT
       p.id, p.name, p.business_type, p.status,
