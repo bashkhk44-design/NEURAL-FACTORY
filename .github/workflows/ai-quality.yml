@@ -9,6 +9,7 @@ on:
       - feat/runtime-health-monitor
       - 'factory-*'
       - 'fix-*'
+      - 'fix/**'
       - 'store-*'
       - 'payment-*'
       - 'nine-engine-*'
