@@ -91,7 +91,7 @@ test('Telegram webhook claims require complete AES-256-GCM token material on rea
     `);
 
     let nextId = 1;
-    async function seedUpdate(missingField = null) {
+    async function seedUpdate(invalidField = null, invalidValue = null) {
       const id = nextId++;
       const botId = 100 + id;
       const updateId = 500 + id;
@@ -102,7 +102,7 @@ test('Telegram webhook claims require complete AES-256-GCM token material on rea
         token_iv: 'iv-' + id,
         token_auth_tag: 'tag-' + id
       };
-      if (missingField) token[missingField] = null;
+      if (invalidField) token[invalidField] = invalidValue;
 
       await pool.query(
         `INSERT INTO client_projects (id, client_id, status)
@@ -176,9 +176,11 @@ test('Telegram webhook claims require complete AES-256-GCM token material on rea
       assert.equal(state.rows[0].state, 'processed');
     });
 
-    for (const missingField of ['token_ciphertext', 'token_iv', 'token_auth_tag']) {
-      await t.test('refuses claim when ' + missingField + ' is NULL', async () => {
-        const seeded = await seedUpdate(missingField);
+    for (const invalidField of ['token_ciphertext', 'token_iv', 'token_auth_tag']) {
+      for (const invalidValue of [null, '', '   ']) {
+        const invalidLabel = invalidValue === null ? 'NULL' : JSON.stringify(invalidValue);
+        await t.test('refuses claim when ' + invalidField + ' is ' + invalidLabel, async () => {
+        const seeded = await seedUpdate(invalidField, invalidValue);
         let decryptCalls = 0;
         let botFactoryCalls = 0;
         const handler = createTelegramUpdateHandler({
@@ -207,7 +209,8 @@ test('Telegram webhook claims require complete AES-256-GCM token material on rea
         );
         assert.equal(state.rows[0].state, 'queued');
         assert.equal(state.rows[0].attempts, 0);
-      });
+        });
+      }
     }
   } finally {
     await pool.end();
