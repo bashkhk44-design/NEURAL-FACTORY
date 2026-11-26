@@ -143,11 +143,20 @@ async function buildMigrationPreflight({
       "SELECT to_regclass('public.schema_migrations') AS table_name"
     );
     if (!ledgerTable.rows[0]?.table_name) {
+      const applicationTables = await client.query(
+        "SELECT tablename FROM pg_catalog.pg_tables " +
+        "WHERE schemaname = 'public' AND tablename <> 'schema_migrations' " +
+        "ORDER BY tablename"
+      );
+      const blockers = applicationTables.rows.length
+        ? ['schema_migrations ledger is missing while public application tables already exist (' +
+          applicationTables.rows.map(row => row.tablename).join(', ') +
+          '); refuse bootstrap and require a reviewed legacy-upgrade path']
+        : ['schema_migrations ledger does not exist'];
       return {
         mode: 'preflight_only', readOnly: true,
         canRunMigrations: false, hasPendingMigrations: false, isFullyMigrated: false,
-        blockers: ['schema_migrations ledger does not exist'], pending: [],
-        verified: [], preservedLegacy: []
+        blockers, pending: [], verified: [], preservedLegacy: []
       };
     }
 
@@ -287,6 +296,19 @@ function createMigrationRunner({
           "SELECT to_regclass('public.schema_migrations') AS table_name"
         );
         if (!ledgerTable.rows[0]?.table_name) {
+          // Do not even create the migration ledger on top of a populated
+          // application schema. Legacy upgrades require a separate reviewed path.
+          const applicationTables = await client.query(
+            "SELECT tablename FROM pg_catalog.pg_tables " +
+            "WHERE schemaname = 'public' ORDER BY tablename"
+          );
+          if (applicationTables.rows.length > 0) {
+            throw new Error(
+              'Core bootstrap refused: migration ledger is missing while public tables already exist (' +
+              applicationTables.rows.map(row => row.tablename).join(', ') +
+              '); use a reviewed legacy-upgrade path'
+            );
+          }
           // A genuinely fresh database has no history to reconcile. Create the
           // ledger with checksum support before applying the first migration.
           await client.query(
