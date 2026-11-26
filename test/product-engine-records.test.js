@@ -86,7 +86,7 @@ test('idempotency returns the original request and rejects key reuse with differ
   };
   const { records, calls } = fixture({ duplicateRecord });
   const replay = await records.create({
-    context, productKey: 'topups', recordType: 'topup_order',
+    context, productKey: 'topups', recordType: 'topup_order', status: 'quoting',
     idempotencyKey: 'order-000001',
     payload: { region: 'TR', offerId: 'pubg-60' }
   });
@@ -105,6 +105,15 @@ test('create rejects missing trusted tenant identity and malformed payloads', as
   await assert.rejects(records.create({ context: { project: { id: '41' }, tenant: { clientId: '9' } }, productKey: 'store', recordType: 'order' }), /Verified project and tenant context/);
   await assert.rejects(records.create({ context, productKey: 'store', recordType: 'order', payload: ['not-object'] }), /plain JSON object/);
   await assert.rejects(records.create({ context, productKey: 'store', recordType: 'order', idempotencyKey: 'bad' }), /Invalid idempotency key/);
+});
+
+test('create requires an explicit lifecycle initial state', async () => {
+  const { records, calls } = fixture();
+  await assert.rejects(records.create({
+    context, productKey: 'topups', recordType: 'topup_order',
+    idempotencyKey: 'order-000003', payload: {}
+  }), /Invalid record type or status/);
+  assert.equal(calls.some(call => call.sql.includes('INSERT INTO product_engine_records')), false);
 });
 
 test('idempotency lookup is tenant scoped and rejects mismatched payload reuse', async () => {
