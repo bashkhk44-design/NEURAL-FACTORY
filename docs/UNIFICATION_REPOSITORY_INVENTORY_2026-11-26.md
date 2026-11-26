@@ -1693,3 +1693,12 @@ This register consolidates findings from the PR and branch audits. "Open" means 
 ### Phase 2 exit rule
 
 Phase 2 cannot become VERIFIED while any Priority A or B item is unexamined, and every Priority C/D item must receive an explicit disposition (implement, accept as out of scope, or retire) with evidence and owner decision. Then the destination test suite and CI must pass on the exact candidate commit, and the inventory/tracker must be read back and hash-verified. No production activation, webhook enablement, migration, or deploy is implied by Phase 2 completion.
+
+
+### Additional correction — merged legacy PR #97 Neon staging bootstrap
+
+Legacy PR #97 (MERGED) added the original manual Neon staging bootstrap workflow. It required an exact confirmation, checked the connected database name and role, applied migrations 001–007, ran the migration runner twice to verify idempotency, and checked required tables and migration records. This is a shipped old-repository capability, unlike closed/unmerged PR #96.
+
+Destination main retains the workflow path but has materially changed it to a 33-file checksum-pinned migration runner and separate owner/application credentials. The current workflow does not pass the runner's required `STAGING_DATABASE_URL` and `STAGING_OWNER_DATABASE_URL`, does not pin the expected Neon hostname, bypasses shared TLS verification in direct Pool connections, and does not repeat the migration command as the old workflow did. The runner itself has idempotency/checksum tests, but the workflow's end-to-end double-run contract is not proven.
+
+**Disposition:** #97's manual, confirmed staging-only bootstrap intent is retained, but workflow parity is incomplete and the current workflow remains BLOCKED from dispatch. Reconcile its environment/host/TLS contract and add a workflow-level idempotency test before considering it equivalent. No workflow was run.
