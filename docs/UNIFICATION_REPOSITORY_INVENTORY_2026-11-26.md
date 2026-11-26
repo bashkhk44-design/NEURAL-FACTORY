@@ -1006,3 +1006,55 @@ Destination main has a newer but different product-engine conversation architect
 **Disposition:** classify as **partial functional overlap / architecture substitution, with an intake-event delivery gap still to prove**. The new product-engine outbox is materially stronger for customer product actions and result notifications, but it is not automatically equivalent to the legacy project-wide notification outbox. Determine whether all customer intake/project notifications must be durable and retryable; if yes, design a destination-native event contract that composes with the current tenant-scoped outbox without duplicating notification systems. The old `project_intake_update_receipts` semantics also need a direct comparison with the current `client_conversations` update-id dedupe index and product-engine update receipts. Do not port the old migration or dispatch its workflow without an approved schema decision.
 
 The old explicit migration workflow does not replace the destination's migration/target blockers already recorded above. No migration, database, workflow, secret, webhook, or deployment was changed.
+
+
+## Phase 2 semantic review — legacy PRs #183–#186: engine action, adapter, Telegram, and conversation contracts (2026-11-26)
+
+**Source status:** Legacy PRs #183, #184, #185, and #186 are OPEN / NOT MERGED. Their changes are proposals/specifications in the old repository, not merged old-system functionality. Destination main was reviewed directly.
+
+### #183 — customer / privileged / internal action boundaries
+
+- Destination main contains `product-engine-contract.js`, `product-engine-registry.js`, `product-engine-runtime.js`, `product-engine-service.js`, and `test/product-engine-action-contract.test.js`.
+- The current action contract classifies workflow actions into customer, privileged, and internal sets, and the test compares all declared actions against actual workflow action branches and verifies the classes are disjoint.
+- Destination has **42 customer-conversation action schemas** across the nine active engines: Media 2, Top-ups 5, Store 9, Restaurant 5, Booking 5, Services 5, Support 6, Payments 2, Custom 3. The four additional Store cart actions (`view_cart`, `add_to_cart`, `remove_from_cart`, `create_payment`) explain why the current total exceeds the earlier 38-action conversation-contract baseline.
+- Current runtime also validates plain JSON payloads and a 32 KiB bound, rejects undeclared actions, checks readiness, resolves tenant/project/bot from trusted DB/runtime context, verifies approved spec and capability snapshot integrity, and separates privileged dispatch from internal dispatch.
+- Important state: all nine destination engine definitions still have `implementationStatus: 'contract_only'`. Therefore the presence of workflows, action schemas, and conversation code does **not** mean any engine is customer-enabled. The readiness gate remains fail-closed.
+
+**Disposition:** the action-boundary design is present and has destination-native tests; retain it. Do not mark engines implemented based on these contracts.
+
+### #184 — canonical adapter dependency manifest
+
+- Destination main contains `product-engine-adapter-contracts.js` and `test/product-engine-adapter-contracts.test.js`.
+- The manifest checks required adapter methods, shared record methods, additional atomic `transitionMany` support for Store and Payments, trusted payment webhook resolver, and owner/staff authorizers.
+- The test compares each engine's declared adapter methods with actual calls in `product-engine-workflows/<engine>.js`, and tests missing dependencies fail closed.
+- Destination manifest has evolved beyond the legacy proposal, including Store cart methods and Restaurant owner authorization.
+- The legacy documentation file `docs/PRODUCT_ENGINE_ADAPTER_CONTRACTS.md` is not present on destination main; the executable manifest and tests are the canonical current source.
+
+**Disposition:** substantially covered by destination-native code and tests, with a richer contract. Retain the current manifest and keep its workflow-call parity test authoritative.
+
+### #185 — Telegram integration contract
+
+- The legacy PR adds a specification document only; that exact document is not present in destination main.
+- Destination code implements key parts of the specified boundary: `product-engine-telegram-runtime.js` composes one process-scoped service, customer dispatcher, privileged dispatcher, conversation repository/controller, durable action outbox worker, result-notification repository/worker/sender.
+- `customer-bot.js` registers `/products`, `/engine`, `/cancel`, and contextual order/media commands. It checks live readiness before starting a conversation. The `/engine` input is not an arbitrary executable action: the controller requires a registered action schema, and runtime dispatch separately checks the engine's declared customer action.
+- The dedicated `customer-bot-worker.js::main()` creates the product-engine runtime, supplies the trusted conversation server-value resolver and bot-token decryptor, creates both outbox workers, and passes the same runtime into `createBotRuntime()` so polling customer bots receive it.
+- The runtime factory intentionally does not register Telegram handlers itself; handler registration is performed by the customer-bot factory. The master Telegram process creates a separate privileged runtime for custom approval/manual operations.
+- `telegram-update-handler.js` supports injection of a product-engine runtime, but this review did not prove that the production webhook host constructs and passes the same configured runtime. Therefore polling-worker composition is source-proven; full webhook-host composition remains unverified.
+
+**Disposition:** the polling path has a concrete architecture implementation, not merely a document. Keep webhook transport composition as an explicit E2E acceptance item. Do not claim the entire Telegram integration is live or production-ready.
+
+### #186 — safe conversational payload contract
+
+- The legacy PR adds a specification document only; that exact document is not present on destination main.
+- Destination main implements an executable schema registry in `product-engine-conversation-schemas.js` for all 42 current customer action schemas. User-entered values are type/length/range/enum validated; secret-like fields and unexpected keys are rejected; server-owned IDs are resolved separately; server-generated idempotency keys are injected; confirmation fields require an explicit confirmation step; payloads are capped at 32 KiB.
+- `product-engine-conversation-controller.js` asks one field at a time, persists versioned conversation state, scopes it to bot/project/client/Telegram user, uses update receipts for duplicate/replay detection, and uses optimistic version checks. It re-resolves server-owned references immediately before dispatch and rejects changed/stale references.
+- The conversation repository atomically records Telegram update receipts, session changes, and outbox events. The outbox worker uses lease generations, heartbeats, bounded exponential retries, and atomic completion with result-notification persistence.
+- This is stronger than a prose contract in several respects, but the actual schema and handler tests remain the source of truth. Some contextual actions rely on the trusted `resolveConversationServerValues` callback; production polling worker supplies `createConversationServerValueResolver({pool})`, while the runtime's default resolver is intentionally empty and is not sufficient for actions requiring server-owned references.
+
+**Disposition:** safe conversation mechanics are substantially implemented in destination main. Keep the 42 executable schemas and their tests; retain webhook E2E, production resolver wiring, and all engine readiness/provider acceptance as gates.
+
+### Overall engine-contract conclusion
+
+The four legacy PRs do not need blind merging. Destination main contains a more evolved action/adapter manifest plus a durable conversational intake and outbox architecture. However, all nine engines remain `contract_only`, and the Telegram webhook host path was not fully proven in this review. These are architecture and test findings, not an authorization to activate providers or deploy engines.
+
+No code, database, migration, secret, webhook, Cloudflare setting, or deployment was changed. No PR was merged and no branch was deleted.
