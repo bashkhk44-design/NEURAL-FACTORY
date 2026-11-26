@@ -1734,3 +1734,338 @@ This delta supplements the point-in-time inventory above; it does not erase the 
 - The old repository open-PR search returned 62 open PRs. The full closed/merged split and exact current head SHAs across all 217 legacy branches remain to be refreshed.
 
 - Inventory note: PR #46's head SHA is intentionally resolved from the live PR record because edits to the tracker and inventory are committed on that same branch; a frozen SHA inside the branch's own inventory would become stale with each documentation commit.
+
+
+## Complete GitHub API ref and PR snapshot — 2026-11-26
+
+The previous connector branch search returned branch names only. This snapshot uses the GitHub REST branch collection and records every current branch head SHA.
+
+### Branch counts and exact head coverage
+
+- `NEURAL-FACTORY`: 53 branches, all 53 head SHAs retrieved; `main` = `5f6855050bca2f8009ca99d6f469cb875f819071`.
+- `BOSS-WHATSAPP-BOT`: 217 branches, all 217 head SHAs retrieved in pages of 100, 100, and 17; `main` = `5c7ed85639cd37fcb6e1a317643efaafc265f502`.
+
+### Destination branch heads — NEURAL-FACTORY
+
+| Branch | Current head SHA |
+|---|---|
+| `audit/2026-11-21-deep-review` | `5de50d66c3859388b44d016fb30ed9f6450107f3` |
+| `booking-native-slots-unification-2026-11-24` | `bc20c8f857b8c44392b595c01b657434f4ad277c` |
+| `docs/unification-master-tracker-2026-11-26` | `86a0802e9b76f6cb87be5486f8e9873209604343` |
+| `durable-project-ai-worker-unification-2026-11-24` | `15d833cc91c6bac8dec53b276bff9a2c1a8ab964` |
+| `engineering-hardening-followup-2026-11-25` | `1c275b9b6ceafe22b3e1a366116a40452d5806b3` |
+| `engineering-hardening-preflight-2026-11-26` | `610024516e8725fcabfd12aa3815b0ef4d43e868` |
+| `factory-migration-integrity-2026-11-24` | `f7471096b52acfe41b3cd5f28f8ee0f7d020e63e` |
+| `factory-unification-2026-11-24` | `f473f601cc04595bea8041a358bbd70a441a41da` |
+| `feat/hybrid-hosting-optional-admin-architecture` | `573dfd3c3d680c0245ede3444f848031b7519937` |
+| `feat/project-hosting-admin-decisions-contract` | `d7975bfa9637fb8ec56714f1200c6f7aab038c22` |
+| `fix/customer-webhook-release-authorization-2026-11-26` | `8864bf9b1196979851c30a6319232b9860aa285c` |
+| `fix/platform-telegram-order-dead-letter` | `feca6829e4f86419dce60c314f64dd4e0138c2cf` |
+| `fix/platform-webhook-content-encoding` | `cb612e05ac72f95b5e9ebcb84c81a8eb873a4cbc` |
+| `fix/support-media-idempotency-replay-2026-11-24` | `b7bfb495ff4ab37624ba61a9a46ad162c2103231` |
+| `fix/telegram-intake-conversation-dedupe` | `39938e92678fe9bb02d4a39e8266ac582923ee5e` |
+| `free-first-manual-ops-telegram-2026-11-24` | `047bf9b3240913e4ff6751f9bd90e3ed478a3fcb` |
+| `main` | `5f6855050bca2f8009ca99d6f469cb875f819071` |
+| `nine-engine-booking-expiry-guard-2026-11-24` | `30b3edc38f6d4f333659c9d5362218190f396ac4` |
+| `nine-engine-payment-idempotency-2026-11-24` | `cb770e32c1bec7e2823823a85fc76c17ee77d737` |
+| `nine-engine-practical-acceptance-2026-11-25` | `cae858b2a8fd67b6e129660b6c41866d6492fbf6` |
+| `nine-engine-restaurant-cancel-reference-guard-2026-11-24` | `8a9bd33fb9c2a0c61ac6458542a5b95c1523fcc8` |
+| `nine-engine-runtime-acceptance-parity-2026-11-24` | `12b7b5e10e1ba6ff6a1dd48dadcd5f9f6d179904` |
+| `nine-engine-runtime-lifecycle-2026-11-24` | `e095fec501268a8f4ce0b60c126ac667a509e26d` |
+| `nine-engine-service-idempotency-2026-11-24` | `03c5717741b4487d76ad456ca8eee4281bb669bd` |
+| `nine-engine-store-release-reference-guard-2026-11-24` | `5efbbca993e5780a2ea41cb279050d53c536510f` |
+| `nine-engine-store-reservation-integrity-2026-11-24` | `63fb5c491e66e01fe25b9cb4cf2b119e99f22d01` |
+| `nine-engine-support-media-idempotency-2026-11-24` | `fdd7fddd6d56edac093b698d388425e906cc0d6a` |
+| `nine-engine-telegram-postgres-conversation-outbox-acceptance-2026-11-24` | `a750b2cab2f5b3c6e435a803a582edc602de879f` |
+| `nine-engine-topups-quote-integrity-2026-11-24` | `0da8aefd3cf40124514435587063b7770daa5c86` |
+| `nine-engine-unified-acceptance-2026-11-24` | `ea3a3790a4bdb14eea7c094d3d1e738f91d43904` |
+| `payment-internal-webhook-dispatch-2026-11-24-v2` | `01f6e00c216ba0b1ccbf15ca681f2d65c2b2d3f3` |
+| `payment-internal-webhook-dispatch-2026-11-24` | `1f3214117db0129128e2fb3d1298d595476d19ce` |
+| `payment-settlement-atomicity-2026-11-24` | `29b0a72fdc3d06df89505bb3cccfdeba4d47def8` |
+| `payment-store-order-bridge-2026-11-24` | `8ec33e253480217cd1a5c632850ef94f6a0c0c9f` |
+| `payment-webhook-http-ingress-2026-11-24` | `bb15ed0ecf3dc9c08b530b94f732bf37b15d20d3` |
+| `payments-internal-webhook-dispatch-2026-11-24` | `1f3214117db0129128e2fb3d1298d595476d19ce` |
+| `product-engine-kernel-base-2026-11-24` | `0eb84933201913db2141b36daa4d4663a3cc68f7` |
+| `product-engine-kernel-unification-2026-11-24` | `458c32a5fb1fda530323ea34c227cfad5fc09773` |
+| `real-customer-handler-postgres-gate-2026-11-24` | `bb2ec0033c788170cb7cf1ce39ce531c17d0a94c` |
+| `reconcile-nine-engine-migration-safety-2026-11-25` | `6cb3d5aa36d1e7693e292718888d7d9d0b8fc4de` |
+| `restaurant-native-menu-unification-2026-11-24` | `97f8f4f0f37dda11f41e23f21812f3d1472137dc` |
+| `store-customer-order-ownership-2026-11-24` | `b3c0ae1b510ae57d7cdb23e4641f9a3cbc8c9472` |
+| `store-dashboard-one-time-auth-2026-11-24` | `95561ed374e51e1c41e0f5ca6e0fa86f1556949c` |
+| `store-native-catalog-unification-2026-11-24` | `ec67ea2423d2284fa5fc325b7542d028132dc5a2` |
+| `store-owner-authorization-dashboard-foundation-2026-11-24` | `95561ed374e51e1c41e0f5ca6e0fa86f1556949c` |
+| `store-persistent-cart-2026-11-24` | `107c0e93232fa61b9c1359845d7d929a67fb1218` |
+| `store-telegram-contextual-payment-flow-2026-11-24` | `2b22e062ec3ad22656fb08f9fa177b92cb861544` |
+| `telegram-postgres-conversation-outbox-acceptance-2026-11-24` | `c84326376073c628770fca0d18024cbece544791` |
+| `test/platform-telegram-crash-recovery` | `51907d5c845946574262c3594792c1f80677e363` |
+| `test/platform-update-lease-loss-fencing` | `b988c22a9bf30bb59b0ec162164c3796618d8853` |
+| `test/platform-webhook-database-failure` | `131920c60b01be65f6523650dea3d4589531c914` |
+| `test/project-pipeline-acceptance-gates` | `6f97b76eb58f49cdfbfa86cbee197f5c5b7a954d` |
+| `topups-quote-integrity-2026-11-24` | `01b92e7ad74844db9ce2fce56aab4779ad2a02c6` |
+
+### Legacy branch heads — BOSS-WHATSAPP-BOT
+
+| Branch | Current head SHA |
+|---|---|
+| `admin-clarification-versioned-spec` | `0403c25e71de785257dd98990d7f560ef0125956` |
+| `ai-intake-quality-contracts` | `64362d8361f768dc3fd50d985dc824355e68a6d5` |
+| `analyst-json-extraction-tests` | `8ec92008a3935617184d126e543e26e355472861` |
+| `audit-hardening` | `6151cc63f04d09524ff5bdc4154ad075d9b87343` |
+| `ci/audit-hardening-push-checks` | `6ce46cfd9c94ba84b8dc6b5e29a72b726bd156ae` |
+| `cloudflare-adapter-contract-validation` | `9e5dcd4a44688cdde4366a3a6ebc5de003f31adb` |
+| `cloudflare-adapter-contract-validation2` | `bc577f5767e0affc047b758be45dfbfcdd1d8fe5` |
+| `cloudflare-adapter-contract-validation-final` | `4130009d0fb9c10af56db392240f2a8f6e15331b` |
+| `cloudflare-adapter-contracts-parity-check` | `356741387369d34af9e3c3e2575e0083ef183c22` |
+| `cloudflare-ci-staging-branch` | `37421d5cadf2ac5be443895825bcc8c54798fc32` |
+| `cloudflare-conversation-outbox-dispatch-validation` | `2327ae6c45089e0c3d6fddfadcdaa33ffcf1696d` |
+| `cloudflare-conversation-outbox-dispatch-validation-2` | `5b3b4d43b70eb61493bf3a8d3ad210a92a7eebf8` |
+| `cloudflare-conversation-schemas-validation` | `54891fef698ab0d5b5f7d20e48a77ca5e3d8016f` |
+| `cloudflare-conversation-schemas-validation-2` | `75e72b82e4dee755470146bfcf69876ce0624d13` |
+| `cloudflare-conversation-schemas-validation-3` | `ad2afef2e686a77abc12cc26e9f728d75a872ea7` |
+| `cloudflare-conversation-schemas-validation-4` | `c52b5f1e7d49459c0d0205b7e16667918a48da4c` |
+| `cloudflare-current-runtime-audit` | `e7edee9626b72d411d7514c68ecd63a6ceca1b29` |
+| `cloudflare-customer-consumer-consumer-ci` | `18cd6f50a444dad7230fad8b7753f92372c7925d` |
+| `cloudflare-customer-consumer-poc-ci` | `72a6a94aea02cbebcc9ecd3770b2746dfcf7ccd8` |
+| `cloudflare-customer-consumer-poc-validate` | `ceefdca93410dbaf410c87b6798e4e258353c24c` |
+| `cloudflare-customer-outbox-ci` | `83bfbb6f1baabb2384619c2accf04d32ee393a00` |
+| `cloudflare-customer-outbox-ci-2` | `94b6b6e23de89342474cc2203ebd52b015d6990e` |
+| `cloudflare-db-check-staging` | `1405d373485be662182291285c8fb428f727da6a` |
+| `cloudflare-db-schema-staging` | `2338550d9f52fa0bf15917e7f56fa33b20f9deca` |
+| `cloudflare-durable-session-validation` | `83426d2784224e5637856605111f9daef81d834f` |
+| `cloudflare-durable-session-validation-2` | `83426d2784224e5637856605111f9daef81d834f` |
+| `cloudflare-durable-session-validation-4` | `9315d43306d8ee99130f1f26d340ec1853f63035` |
+| `cloudflare-durable-session-validation-5` | `a4ca51399f4c8e29c86633843dbde6def243af68` |
+| `cloudflare-fenced-conversation-outbox-validation` | `0e56bbcf32fa527341c5476336918dcf8cb4899a` |
+| `cloudflare-fix-generation-handoff-test-race-20261123` | `79ecf9b39f48f06276921f365050e53986377740` |
+| `cloudflare-fix-nine-engine-runtime-fencing-20261123` | `697a94cc2fcd307ac4cffc3b2a3c8ca5d2be0f50` |
+| `cloudflare-intake-runtime-factory` | `ff4afa11d1527760c6e42723f923b1fee2bc8c8b` |
+| `cloudflare-master-runtime-factory` | `8ebf48559d88fbee5578c1459318ab2c2844b94b` |
+| `cloudflare-nine-engine-action-contract-unification` | `e76534c192e1a8756ecc98dfd367c6e6a4a701ce` |
+| `cloudflare-platform-bot-webhook-design` | `d853dbefed901488838f38aae7b4588dd0dee25e` |
+| `cloudflare-platform-edge-worker` | `dcca5cafe18ff9fcbcc8bf99ad6260424db7a5ec` |
+| `cloudflare-staging-compatibility-guards` | `04e7451ed051f7062ac4e45d66553c683d3121f2` |
+| `cloudflare-staging-gate-status` | `13a1b7cf31d19930887cf2161d1815d80cb90714` |
+| `cloudflare-staging-integration` | `41bf926f7411899568cb5426c6bb690558309169` |
+| `cloudflare-staging-migration-runner-hardening-20261122` | `356079164c1b53e85c265f82707985967fd32333` |
+| `cloudflare-telegram-conversation-validation` | `3edabaa33ec9ddadf698eb1c95b672c84212ce9e` |
+| `cloudflare-unified-factory-integration-validation` | `b04095a5be184b36c5f088af722db41eb030d76a` |
+| `cloudflare-unified-lease-fencing-validation` | `63d3d58326294f28a9729decaf29bfc7b559039b` |
+| `cloudflare-unified-lease-fencing-validation-2` | `97e7fb1fb8193d71dcc09cac550c1056440be000` |
+| `cloudflare-unified-migration-runner` | `e9fa686478e3fbbc3140045e8eeddec1f6c582da` |
+| `cloudflare-unified-platform-integration-validation` | `0099206af69356ebcffee7717e3d02cae3910df6` |
+| `cloudflare-webhook-prep` | `282d79af227ed5114a0a994734afdc2b2d048ac5` |
+| `cloudflare-worker-bounded-db-io` | `769e67167c8af1f8e759b867d97ef257bb656207` |
+| `cloudflare-worker-staging-ingress` | `eb1b5bf3286138a0ed328619feccd1dc180e94d1` |
+| `customer-facing-analyst-clarifications` | `161fe69b94e1c0b5288dd94194955b7abfac214a` |
+| `disable-legacy-cloudflare-deploy-v2` | `9b9a655ea65f9be84d15a87cd7dc06b3e8014cd3` |
+| `disable-stale-cloudflare-deploy` | `0d7cd17071df0966bfdcab732ba37620c50950df` |
+| `disable-unverified-cloudflare-staging-deploy` | `c6ce3af2c128d5d6f19193b2656d12e8512959af` |
+| `docs/boss-50-team-charter` | `ffc0433d7850b6a55f06ce33be6d09c385f45f80` |
+| `docs/boss-control-matrix` | `bac0a81a4915f8d6373f583771e5a58442c6fba4` |
+| `docs/boss-repository-ownership-map` | `72e8cc758c2f419200fab983a00dd764e7da3b55` |
+| `feat/ai-builder-design-contract` | `2b52e72670be85f0ea312f5f254ed76570e4e40c` |
+| `feat/ai-external-processing-consent-v1` | `0f7033cd552e4fe9afedc6472135919143e20285` |
+| `feat/ai-memory-context-v1` | `bd506c5303ccedbbe44cbde8879153245e2eea26` |
+| `feat/ai-project-knowledge-adapter-v1` | `94d1bd418feb7986c512e96c7e13374b4d7b6a4b` |
+| `feat/ai-router-safety-v1` | `7d4af25176eef1e51256103c7973b9e87e3960e3` |
+| `feat/ai-skill-registry-v1` | `892152dc4a64590d086a818cacfb85d79e57370d` |
+| `feat/ai-skill-runtime-v1` | `e1fe99cc96cb21b1e9d73e916adedc4ce20aec47` |
+| `feat/analyst-deterministic-readiness` | `d82f768bf858538e9190a92aea660e92adf7a3d9` |
+| `feat/controlled-dependency-preparation` | `091d5f98a2aabc4e8130bbd39107042f7c855291` |
+| `feat/deployment-preflight-worker-postgres-integration` | `d6595723c15bd8c8448b503b8c33bdd16c2345d0` |
+| `feat/deployment-preflight-worker-recovery-integration` | `d4a7e1ee87bcf121a468a81425bf5e00243afa95` |
+| `feat/deployment-preflight-worker-v1` | `0f832760ce42979b65f508fe9e68f273d66f7bd9` |
+| `feat/deployment-readiness-contract` | `b615ccebd1fffe4dfc7448334b515f3eb7801d41` |
+| `feat/deployment-target-approval-v1` | `e3a42ed2214d4eb62da60ab2a50304194d9927e0` |
+| `feat/distinguish-test-failures-from-sandbox-errors` | `78a227e659a8265ee92132cac675ef20407b97d4` |
+| `feat/distributed-customer-bot-workers` | `ccb755a63aedf5a478a3b6e24359d28d994d7ef4` |
+| `feat/enforce-dependency-preflight` | `98ae83d799520c4bf20a95ea95846d25004b9eb3` |
+| `feat/execute-approved-acceptance-tests` | `2c964c80a36a31c1ec400b73fb2bbccb080236e5` |
+| `feat/explicit-deployment-authorization` | `3a1bbe5cf868f8d3afa46e498a8bda5747a05cf4` |
+| `feat/isolated-deployment-preflight` | `b923150c8f1e2388f1fd531025d4d09a65d129c5` |
+| `feat/isolated-project-runtime-tests` | `b7b60b50e374c0758960be6e31ab803a6701dc5e` |
+| `feat/manager-distributed-worker-control` | `131394e28ba239bff781bd92b3085c5bc55fcdf1` |
+| `feat/nine-engine-records-hardening` | `52997657d5968ef6e194a7bb0f83465a47b515bc` |
+| `feat/postgres-worker-heartbeat-integration` | `19b951b4ccc8e37ba049ea9fbdfe02f202926d50` |
+| `feat/queue-worker-database-reconnect` | `d5aab6f959bb1e1c2b33a9dbabcfb22480ccd24a` |
+| `feat/queue-worker-drain-active-job` | `39f47368888f66c113b1ba24e088dff92d496e97` |
+| `feat/queue-worker-interruptible-shutdown` | `265777a2250c27a8a1f31419ecc289d73b28e08b` |
+| `feat/queue-worker-lease-heartbeat` | `68cb8e607ef5f1a688a96926619d775384a2a1bb` |
+| `feat/release-approval-handoff` | `dfad97dc1dcee0925ed7c4082d6a69cebc3139ed` |
+| `feat/reproducible-offline-dependency-runtime` | `8ba44b808a9b984966d41a16b57169920060faee` |
+| `feat/runtime-health-monitor` | `3b3e6f09f3eecc9bd7e4ace8c0bf74ab1423ba8c` |
+| `feat/safe-auto-remediation` | `8a9c30fdeb2f0852205764c600c04f9baca2476c` |
+| `feat/safe-offline-dependency-unpacking` | `3edc2db4e7d7dc080ea4a81e23e09c6544db268b` |
+| `feat/sandbox-verified-dependency-runtime` | `792220564a92ae78390222a8811b4c7442e3c706` |
+| `feat/secure-dependency-preflight` | `6cd30d36a19678ac5d5b914a080c198726d68b6d` |
+| `feat/telegram-deployment-readiness-review` | `4fd084f47525b568ad270cbee37cd2beec55349e` |
+| `feat/termux-safe-worker-test-kit` | `0823f1eaea29d190e50ca462ee6633f40982be9a` |
+| `feat/verified-dependency-artifacts` | `991f83f65f970d54a2b79bc4cf008c441800d73e` |
+| `feat/verified-offline-dependency-artifacts` | `71df45912d88f18cc79b663abf082e7834c4acba` |
+| `feat/versioned-traceable-ai-design` | `573ad24cf387c3523cb2b4adbd91cef4bd495268` |
+| `feature/ai-suite-hardening` | `b09b8947a61f5857c00a1496716d7aea7d3cae09` |
+| `feature/bot-client-project-assignment` | `abf35004e52d979640d319a3aebfcb8c52108236` |
+| `feature/bot-client-project-assignment-main` | `a469413b8486e85bb562bb8e6c76666dbba48ff1` |
+| `feature/conversation-outbox-dispatcher` | `5b3b4d43b70eb61493bf3a8d3ad210a92a7eebf8` |
+| `feature/durable-product-engine-conversation-controller` | `8f9ab7867269c59674971cfbafae320c481329f3` |
+| `feature/durable-product-engine-sessions` | `a4ca51399f4c8e29c86633843dbde6def243af68` |
+| `feature/fenced-conversation-outbox` | `0e56bbcf32fa527341c5476336918dcf8cb4899a` |
+| `feature/interactive-ai-intake` | `0f8cc4a2ffd125a0ab026d8e377272422c049d2a` |
+| `feature/product-engine-conversation-payload-contracts` | `581b0228a614c65a75ad8f708c9ad2393ad3e4de` |
+| `feature/product-engine-conversation-schemas` | `c52b5f1e7d49459c0d0205b7e16667918a48da4c` |
+| `feature/product-engine-telegram-wiring-contract` | `8f784897e1f6caa37ba91d3038946ced54c0802b` |
+| `feature/telegram-product-engine-conversation-wiring` | `fa29c604c24cfdb5c87222ae653250dc7250fd0e` |
+| `feature/telegram-product-engine-conversation-wiring-v2` | `a06d0a4d744537c6330a4b6c8835801177e29058` |
+| `feature/telegram-product-engine-conversation-wiring-v3` | `ab575a682c7e1089c4bb067fb603e6d3cd3927de` |
+| `feature/telegram-product-engine-conversation-wiring-v4` | `746fd64e22c638812388e95249bb462d9ca20aaf` |
+| `feature/unified-product-engine-adapter-contracts` | `4130009d0fb9c10af56db392240f2a8f6e15331b` |
+| `fix/ai-intake-completion-guard` | `36f1cb135fe2e4cc7cb0ff023dc2002e7138e433` |
+| `fix/approved-customer-bot-runtime-v1` | `49710c157494f5b4c4e8102175aebb17efcb7a1f` |
+| `fix/bot-assignment-schema-compatibility` | `855ed50732e0f649a4655aa18bb3adbde02b27a0` |
+| `fix/bot-assignment-schema-search-path` | `a82d87fef3a890142ce65d70e84d9b4ef8320485` |
+| `fix/canonical-cloudflare-staging-preview-config` | `f0af8423070fd4708d1c2e31dce0cf9357ae768c` |
+| `fix/client-project-status-allowlist` | `b991e0e72aacc6602234819de130405cfe903fc2` |
+| `fix/cloudflare-staging-preview-config` | `c64511f9f68148b60db32a0abbcc15fea99709a9` |
+| `fix/cloudflare-staging-worker-name` | `e089b58d3569736313b871fb0e5473e36155933a` |
+| `fix/customer-bot-management-v1` | `bedebce25c558463e0e1886367be75af0dc05b0e` |
+| `fix/customer-webhook-bot-init` | `770bf2cf144fa3c4d5c9e94644304e86f53d24e8` |
+| `fix/deployment-authorization-telegram-handler` | `e28650b20489a69a6e9846d6f8882da7b74dc07f` |
+| `fix/explicit-database-bootstrap-order` | `54486ca505a1d737e8594a227782ebe62a6bf296` |
+| `fix/gemini-model-config-consistency` | `8d252d7b5cf72255da01a08d71ba976355af4df8` |
+| `fix/gemini-settings-model-source` | `336aa30669dd4012007e2f9c57e7d6439508e763` |
+| `fix/intake-quota-fallback` | `fc4b8e8d6a78c98e419054dc7edf1510b7ea07a2` |
+| `fix/isolated-staging-schema-bootstrap` | `8c8defb289729321b925881007a9f1e901ad3c3f` |
+| `fix/liveness-test-endpoint-contract` | `3b1c0db9f00ba873066a86e02cacc46fccdf1aa6` |
+| `fix/migration-runner-tls-verification-20261121` | `66172fc6ae558ad016417f3440c8097fbf6ffc48` |
+| `fix/neon-preflight-syntax-current-main-20261120` | `76ce1a9c4a967e3b6b892af352e6a813715fe53a` |
+| `fix/neon-staging-preflight-js-syntax-20261119` | `13b2081dc00ebb5d368c0ac286e51ac327ca1a02` |
+| `fix/platform-bot-update-ordering` | `1c16c154979e62de75e8c127b58d3aab9818895e` |
+| `fix/platform-inbox-queue-atomicity` | `8179d0703b8dbf03c986530cda9dfc75e055ddaa` |
+| `fix/platform-webhook-runtime-lock` | `ed7387d0326407f242f3981ebf76e8114cc4ce2d` |
+| `fix/platform-webhook-runtime-lock-health` | `5395b4a1b1a95b826341980f2f30d611361624d9` |
+| `fix/platform-worker-resource-cleanup` | `fddfe6a775043107ff093f19b8233d8209f254b5` |
+| `fix/production-migration-tls-verification` | `eb9626cc1250928a50b4e950395c52a0d2bcfd37` |
+| `fix/project-ai-job-service-authorization` | `4d70663be2d2134cf0d5a68ba3295bc5edc3890e` |
+| `fix/project-specific-build-approvals` | `38ab001c2110311d77c2e3bb6a6ef60ef9c0139f` |
+| `fix/queue-worker-stop-before-next-claim` | `bf0fda3c91ca1aaf59022c45d8b03c8d525b0b2f` |
+| `fix/recover-stuck-manager-commands` | `32f88f64de2a501cbb2fc28f0da410c6cc843cbe` |
+| `fix/review-five-runtime-safety` | `21cc2b8398fc457e3e525388b35d373bbe205a46` |
+| `fix/reviewed-migration-allowlist` | `9951b0034023a4cc78d9db1959b5c56932103368` |
+| `fix/reviewed-migration-allowlist-main` | `5f598c90dabd26b77c497dc0798bd995f5eae943` |
+| `fix/runtime-lock-recovery` | `4dda877861625282c9356a0a6c8aeb2e94a3109c` |
+| `fix/runtime-postgres-tls-url-options` | `3cc21f64ee1bf86754c32bc43ca590ed148750cd` |
+| `fix/service-layer-project-authorization` | `8e5209a30531e71efe272ff8b129235fe45d3ae7` |
+| `fix/shared-customer-bot-handlers` | `0ebddc2b2d9a750acb3c26e3ad7ce41be4b8127c` |
+| `fix/staging-cloudflare-workflow-ref-guard` | `d7f4bc648faf0f433fd903d6976dd895a2edac33` |
+| `fix/staging-neon-readonly-audit` | `5c0610fffeb3e5037212a99e2c11eb9e728c1f22` |
+| `fix/staging-outbox-leases-and-neon-workflows` | `e8d4acea56274124157d1a14bf22338518a60e65` |
+| `fix/staging-worker-name-guard-v2` | `6f9ccfe128a713f5e290bfc8126a22d77b6fd9e1` |
+| `fix/termux-launcher-root-path` | `87b27989fcd7d607d37339ab74a7270e958a508c` |
+| `fix/validate-inbox-heartbeat-before-claim` | `862ed8a26f387d7941369d00e424364f5eb923a2` |
+| `fix/webhook-startup-environment-validation` | `513c51c6ae280ad66db01519594952eaea4bd695` |
+| `fix/worker-database-ssl-config-validation` | `0d0648e9eec70fc878cd649532910c5d2e2c11a7` |
+| `fix/worker-env-config-preflight` | `a6333dcd380a63a279a4be87da5392349bd235e2` |
+| `fix/worker-startup-secret-validation` | `ca3e487af46e4fe1b42a1b0daaffa96e189f08e5` |
+| `foundation/database-v1` | `111988da2b87cd934834d3637a6a2095d0d06b4e` |
+| `foundation/durable-queue-workers-v1` | `45c9cdf72837b6d786cdd2fae4d3d024c06db879` |
+| `hardening/telegram-runtime-recovery` | `d969d45ee97e6990b6334eee8568188dba3f6903` |
+| `intake-import-boundary-tests` | `7a848681fc617239e11ba53522793b13cff8bc09` |
+| `intake-webhook-handler-factory` | `60feef72863e084ff13f7247bb05b5caf8bf468e` |
+| `integration/cloudflare-staging-reconcile` | `e211d50da1f96580716872770c767994f16714e6` |
+| `integration/product-engine-conversation-runtime-composition` | `d73d24a84e807d799d92a3e41afcdddaa8ad2c22` |
+| `integration/product-engine-customer-conversation-handlers` | `06b4006f1a69789ce707a6c10e0da12b873d29e7` |
+| `integration/product-engine-outbox-supervision` | `bd527056c153faaf157e52a2f77077af45a5b1ab` |
+| `integration/unified-factory-migrations-and-engines` | `2269c139ab42c9f9c0d605fd0f952ce43289831e` |
+| `integration/unified-lease-fencing-heartbeat-20261123` | `bc9085ba9cc389d6593555f87267653430539a5a` |
+| `main` | `5c7ed85639cd37fcb6e1a317643efaafc265f502` |
+| `master-webhook-runtime-factory` | `6b38b1d08f80f23ddf14128bcec6eff2b750e70a` |
+| `nine-engine-action-contract-unification` | `535ec08fc9cdc15112943b5244efa3ffb0109ca1` |
+| `ops/cloudflare-staging-isolation` | `47c466c283d67b30ab5278c7de74ca04df1f3893` |
+| `ops/explicit-database-bootstrap-20261121` | `4503c5feaa2760e3c1d1798681a858efb8e7c21d` |
+| `ops/infrastructure-baseline-20261121` | `e823925f4510ca03b6cee84523e06ee0507c0d56` |
+| `ops/migration-runner-verified-tls-20261121` | `0f51fdbe7f178434ce7dd8904750641d4291a787` |
+| `ops/neon-staging-bootstrap` | `30c20f0bb98fce8d444e5d58c191f73831fd9fbf` |
+| `ops/neon-staging-bootstrap-main` | `dfbdc258321a784c57e5b12ce459d360231251b9` |
+| `ops/neon-staging-migration-apply` | `ba29afd4bd97363577b488c8980bcc66cb21dc92` |
+| `ops/neon-staging-migration-runner` | `a3a58e84402078dd8da42c9ac6ccaa286fbeb902` |
+| `ops/neon-staging-migration-workflow-only` | `55256a664b753eca83d8262557daf0e6ce543581` |
+| `ops/verified-neon-tls-workflows-20261121` | `f915b2cbd422d96f555908d6b657ff62dfbfd610` |
+| `platform-bot-inbox-migration` | `6d75b465d7069c9bd2e730f2a7023c84a55369cd` |
+| `platform-bot-update-dispatch` | `6de5750932971ccec36880b680efc9f8a9cc77c9` |
+| `platform-bot-worker-wiring` | `f069902abda4bfa980a74da2e80a43daa033f479` |
+| `platform-telegram-webhook-ingress` | `5096e2d33d0296269707ee04a71369dac366978d` |
+| `platform-worker-wiring` | `a56c1bd4d06d6a6c8abe36a2d722d279804e362b` |
+| `prep/cloudflare-staging-deploy` | `383210312be0df1528a07ea3962c10dac9f76503` |
+| `product-market-foundation` | `ba0fc21d6834ad728528df0245d3410fa71f16f2` |
+| `restore-approved-cloudflare-staging` | `1eab09119218f1aa645f924d29ab450fa155d581` |
+| `security/cloudflare-staging-hyperdrive-guard` | `624a9c6475bdcd2897345875c57a0e1f2647ca18` |
+| `security/fence-runtime-command-leases` | `fd39578d10f668ba009b7ee5d4cd59bbb2a1aa15` |
+| `security/harden-telegram-webhook-payload-validation` | `2c9d20a170365c42abc3f3c136c54a8b557c7191` |
+| `security/harden-webhook-request-framing-and-timeouts` | `b315dab4310751d60cf70a1dc1ec5933b7bd682f` |
+| `security/private-only-admin-controls` | `c62c35cf67c2577f12c7a98a7d53030c4461ea86` |
+| `security/strict-telegram-queue-update-ids` | `30fbb6d6e71068ce738584104bd6089369c0a8f4` |
+| `security/verify-all-postgres-tls-certificates` | `e0ac099f71d1c3e8e0588f60a5998617b8ec0010` |
+| `security/verify-intake-session-ownership` | `5723bedd52a22e2bba96f9f4856ce9941cb85017` |
+| `security/verify-webhook-postgres-tls-certificates` | `b2f4a3d6ec812d544b6f161307d4074cdffa8608` |
+| `security/verify-worker-postgres-tls-certificates` | `5463fd0c0ea03bfb44007b3cb53d758caac7c1a9` |
+| `setup/termux-free-worker-test` | `c400cbc5b1901dde082c2a7ef70fd3a0f2b0cf46` |
+| `staging/cloudflare-customer-consumer-poc` | `3ef7152c1cbeee5185596191ffb08c80be5acd6c` |
+| `staging/customer-webhook-transport` | `5b478e87f90c98ba10b29ead49b040bf211b17d0` |
+| `staging/fix-neon-staging-migrations` | `4fdd9f617285a5a815e4e5560b008562044bb236` |
+| `staging/harden-schema-verification` | `cb0478b782ecd1a7a2c12f5f90f5073677960d43` |
+| `staging/unified-platform-tls-migrations` | `af5adcc479f91b120e2aaa02733aed3f7622456c` |
+| `staging-db-check` | `c6acbb6ad615261446017ca862bd29d3d77a9f0a` |
+| `structured-analyst-readiness-gate` | `1f5d07233f7ed6b81d63ba2170911168d6b04e82` |
+| `test/health-readiness-contract` | `ecd40ae99ce46b619651e8b92eac521c53ddf90b` |
+| `test/platform-bot-update-ordering-integration` | `0be328f1c249664983fbba885b4a673466136853` |
+| `test/queue-worker-drains-failed-active-job` | `0ed15eeaaf582fb0113d1e87cb2dc219989e7856` |
+| `test/queue-worker-failure-heartbeat-ordering` | `dfcf61df672114f71c430c1a05e6f042c7a61836` |
+| `test/queue-worker-heartbeat-error-fails-closed` | `845870bfddb801d013163b8b43b4d45914323c4f` |
+| `test/queue-worker-lease-ownership-regressions` | `d2350353b1128e346e72cc7e7865ce44de66accf` |
+| `test/queue-worker-waits-for-inflight-heartbeat` | `91cd616008f919c304ee1e0b8a9a10791cb3a39b` |
+| `test/webhook-chunked-body-limit` | `9791a5f6aff689491c9d3d0233e990ffa6cd0e97` |
+
+### Full PR counts
+
+| Repository | Total | Open | Closed | Merged | Closed unmerged |
+|---|---:|---:|---:|---:|---:|
+| NEURAL-FACTORY | 47 | 18 | 29 | 25 | 4 |
+| BOSS-WHATSAPP-BOT | 186 | 62 | 124 | 117 | 7 |
+
+These totals come from the complete `state=all` PR collection, not a capped search query.
+
+### All currently open destination PRs
+
+| PR | State | Head branch | Head SHA | Base |
+|---|---|---|---|---|
+| [#47](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/47) | ready | `fix/customer-webhook-release-authorization-2026-11-26` | `8864bf9b1196979851c30a6319232b9860aa285c` | `main` |
+| [#46](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/46) | draft | `docs/unification-master-tracker-2026-11-26` | `86a0802e9b76f6cb87be5486f8e9873209604343` | `main` |
+| [#45](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/45) | draft | `engineering-hardening-preflight-2026-11-26` | `610024516e8725fcabfd12aa3815b0ef4d43e868` | `engineering-hardening-followup-2026-11-25` |
+| [#44](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/44) | draft | `engineering-hardening-followup-2026-11-25` | `1c275b9b6ceafe22b3e1a366116a40452d5806b3` | `main` |
+| [#25](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/25) | draft | `nine-engine-unified-acceptance-2026-11-24` | `ea3a3790a4bdb14eea7c094d3d1e738f91d43904` | `store-owner-authorization-dashboard-foundation-2026-11-24` |
+| [#24](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/24) | draft | `store-owner-authorization-dashboard-foundation-2026-11-24` | `95561ed374e51e1c41e0f5ca6e0fa86f1556949c` | `store-customer-order-ownership-2026-11-24` |
+| [#23](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/23) | draft | `store-customer-order-ownership-2026-11-24` | `b3c0ae1b510ae57d7cdb23e4641f9a3cbc8c9472` | `store-persistent-cart-2026-11-24` |
+| [#22](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/22) | draft | `store-persistent-cart-2026-11-24` | `107c0e93232fa61b9c1359845d7d929a67fb1218` | `payment-webhook-http-ingress-2026-11-24` |
+| [#21](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/21) | draft | `payment-webhook-http-ingress-2026-11-24` | `bb15ed0ecf3dc9c08b530b94f732bf37b15d20d3` | `payment-internal-webhook-dispatch-2026-11-24-v2` |
+| [#20](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/20) | draft | `payment-internal-webhook-dispatch-2026-11-24-v2` | `01f6e00c216ba0b1ccbf15ca681f2d65c2b2d3f3` | `store-telegram-contextual-payment-flow-2026-11-24` |
+| [#17](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/17) | draft | `store-telegram-contextual-payment-flow-2026-11-24` | `2b22e062ec3ad22656fb08f9fa177b92cb861544` | `payment-store-order-bridge-2026-11-24` |
+| [#16](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/16) | draft | `payment-store-order-bridge-2026-11-24` | `8ec33e253480217cd1a5c632850ef94f6a0c0c9f` | `payment-settlement-atomicity-2026-11-24` |
+| [#15](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/15) | draft | `payment-settlement-atomicity-2026-11-24` | `29b0a72fdc3d06df89505bb3cccfdeba4d47def8` | `store-native-catalog-unification-2026-11-24` |
+| [#14](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/14) | draft | `restaurant-native-menu-unification-2026-11-24` | `97f8f4f0f37dda11f41e23f21812f3d1472137dc` | `store-native-catalog-unification-2026-11-24` |
+| [#13](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/13) | draft | `store-native-catalog-unification-2026-11-24` | `ec67ea2423d2284fa5fc325b7542d028132dc5a2` | `product-engine-kernel-base-2026-11-24` |
+| [#12](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/12) | draft | `product-engine-kernel-unification-2026-11-24` | `458c32a5fb1fda530323ea34c227cfad5fc09773` | `main` |
+| [#11](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/11) | draft | `durable-project-ai-worker-unification-2026-11-24` | `15d833cc91c6bac8dec53b276bff9a2c1a8ab964` | `main` |
+| [#10](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/10) | draft | `factory-unification-2026-11-24` | `f473f601cc04595bea8041a358bbd70a441a41da` | `main` |
+
+### Destination protection read-back
+
+GitHub ruleset `protect-main` (ID `28126265`) was read back from the REST API:
+- Enforcement: `active`.
+- Target include: `refs/heads/main`; exclude: none.
+- Bypass actors: none; current user bypass: `never`.
+- Rules: `deletion`, `non_fast_forward`, `pull_request`, `required_status_checks`.
+- Required checks: `database-migration`, `ai-quality (22)`, `ai-quality (24)`, `sandbox-integration`.
+- Required approving reviews: 0. Strict up-to-date requirement: false. Status checks on creation are not bypassed.
+- The GitHub branch API also reports `main.protected=true`.
+
+This supersedes the earlier limitation note: all branch head SHAs and complete PR totals are now available and recorded in this section.
