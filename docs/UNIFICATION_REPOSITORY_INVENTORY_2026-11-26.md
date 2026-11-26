@@ -892,3 +892,55 @@ Inspected legacy #194's changed-file list and current destination implementation
 **Disposition:** record #142 as a **high-priority candidate capability gap / architecture-substitution review required**, not as merged historical functionality and not as a feature that can be copied wholesale. The destination's generic release authorization, preflight, readiness, artifact integrity, and rollback foundations should be retained. The missing provider-specific target registry, target-change approval invalidation, Cloudflare manager controls, encrypted secret lifecycle/runtime injection, and associated migration/tests require an explicit retain/redesign/retire decision and a destination-native design before any implementation. Do not port the legacy migration into shared staging or production. Do not read, create, or alter secrets; do not enable provider deployment.
 
 **Review boundary:** PR #142's remaining 68-file content (including starter examples, Worker templates, provider mock, integration tests, and build/test workflow changes) still requires separate compatibility and behavior review. PR #142 remains OPEN/NOT MERGED in the legacy repository. No code, migration, infrastructure, secret, webhook, or deployment was changed by this review.
+
+
+## Phase 2 correction and additional semantic review — secrets, ownership, AI-job authorization, and DB bootstrap (2026-11-26)
+
+### Correction to the PR #142 destination secret mapping
+
+A deeper inspection of destination-main `project-db.js` found an existing `project_secrets` table and secret APIs that were not identified in the first PR #142 pass. The earlier statement that the destination had no `project_secrets` table is superseded by this correction.
+
+Destination main provides:
+- `project_secrets` with project-scoped ciphertext, IV, and authentication-tag columns.
+- `setProjectSecret`, `deleteProjectSecret`, and `getProjectSecretNames`, scoped to the owning customer via `clients.telegram_user_id`.
+- `getProjectSecrets` decrypts stored values for the owning customer.
+- `db.js` supplies `encryptSecret` / `decryptSecret`.
+
+This is a real encrypted, customer-owned secret-storage capability. It is not equivalent to the full legacy PR #142 deployment-secret workflow: the inspected destination does not show manager-authorized secret administration, nor a dedicated approved-release runner that decrypts only the release's required environment names into a trusted deployment adapter using short-lived buffers. The exact deployment handoff/injection remains unproven. The Cloudflare target registry, provider-specific target controls, and target migration findings from the prior review remain unchanged.
+
+### Legacy PR #100 — bot ownership assignment
+
+**Source status:** OPEN / NOT MERGED in the legacy repository.
+
+- Legacy #100 adds client listing, project listing, and a transaction that locks a bot, verifies that the selected project belongs to the selected client, and updates both `client_id` and `project_id`.
+- Destination main implements assignment in `db.js::assignTelegramBotToProject`: it locks the bot, rejects an already-owned or partially assigned bot, verifies that the project has the current approved spec, approved release, and deployment authorization, derives `client_id` from the selected project, then updates bot ownership in a transaction.
+- Destination `telegram-master.js` exposes admin-only `bot:assign` and `bot:assign-project` callbacks and invokes the database assignment service. The admin guard is checked before listing/assigning.
+- The destination UI lists eligible projects directly rather than reproducing the old client-then-project picker. Ownership is derived from the project row, avoiding a caller-supplied client/project mismatch.
+
+**Disposition:** classify as **substantially covered by a stronger architecture substitution at source level**. Preserve the new eligibility gates and derived ownership. Still require destination test evidence for cross-client/project mismatch, duplicate assignment, partial ownership, unapproved release, transaction rollback, and non-admin callback rejection before declaring parity VERIFIED. Do not port the legacy module.
+
+### Legacy PR #125 — manager authorization for AI-job service operations
+
+**Source status:** OPEN / NOT MERGED in the legacy repository.
+
+- Legacy #125 adds `assertAuthorizedManager` at the AI-job service boundary, including read, create, attempt lifecycle, completion/failure, and recovery methods. Its tests assert missing/unauthorized manager identities are rejected before database access.
+- Destination main `project-ai-jobs.js` has no equivalent `assertAuthorizedManager` checks in the inspected service methods. It accepts `adminTelegramId` in create-job calls as request metadata, but that is not the same as validating the caller.
+- Destination `telegram-master.js` does guard relevant interactive AI callbacks with `isAdmin(ctx)`. Internal project-pipeline and worker/recovery paths call AI-job service functions directly, which explains why some operations intentionally lack a Telegram identity parameter.
+- This means callback-level access control exists, but the service boundary does not preserve the legacy PR's explicit manager-identity invariant. The complete caller graph and trust boundary have not yet been proven.
+
+**Disposition:** **security-sensitive authorization parity gap / redesign decision required**. Do not blindly add the legacy check to internal worker calls. First separate trusted internal worker capabilities from externally callable manager operations, then prove every public/Telegram entry point is guarded and every internal call is authenticated by a trusted boundary. Add tests that prove unauthorized external access is rejected before DB access while legitimate worker recovery remains functional.
+
+### Legacy PR #151 — keep schema changes out of runtime startup
+
+**Source status:** OPEN / NOT MERGED in the legacy repository.
+
+- Legacy #151 introduces an explicit `bootstrapDatabaseSchema()`, changes `initDatabase()` to read-only schema verification, and documents the separate bootstrap order: bootstrap prerequisites, run allowlisted migrations, then verify required schema.
+- Destination main's inspected `telegram-master.js::start()` calls `verifyDatabaseSchema()` before acquiring the runtime lock; this path is read-only and fails closed when required tables are missing.
+- Destination main has an explicit checksum-allowlisted migration runner and `npm run db:migrate`, plus Neon staging bootstrap workflows. However, destination `db.js` still contains an exported mutating `initDatabase()` that creates/alters `telegram_bots` and delegates to `project-db.js::initProjectDatabase()`, which creates project tables including `project_secrets`. The package scripts inspected do not expose the same single `db:bootstrap` command documented by legacy #151.
+- Therefore the normal Telegram master startup path is evidenced as read-only, but the complete API/maintenance-operation separation is not identical: a callable schema-mutating initializer remains in the destination source.
+
+**Disposition:** **partially covered by the migration/verification architecture, with a remaining API-boundary hardening review**. Keep normal startup on `verifyDatabaseSchema()`; ensure no runtime entry point invokes `initDatabase()`; document and test the explicit owner-controlled bootstrap/migration path; and decide whether the mutating initializer should be renamed/restricted or wrapped in an explicit maintenance command. No bootstrap, migration, or database operation was run.
+
+### Scope and safety
+
+All three source PRs #100, #125, and #151 are OPEN / NOT MERGED in the legacy repository. Their source changes are comparison evidence, not proof that those changes shipped in the old system. This pass is source-level only; tests in these PRs were inspected selectively, not executed. No source code, database, migration, secret, Cloudflare setting, webhook, or deployment was changed.
