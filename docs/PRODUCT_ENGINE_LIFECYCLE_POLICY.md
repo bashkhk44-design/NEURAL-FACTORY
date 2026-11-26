@@ -154,7 +154,7 @@ The following decisions resolve D1–D12 using fail-closed behavior. They are en
 | D1 | Restaurant progression is monotonic. Forward skips are allowed from `accepted` to `ready/completed` and from `preparing` to `completed`; backward transitions are forbidden. |
 | D2 | Cancellation reconciliation may resolve to `cancelled`, `cancellation_rejected`, or a provider-confirmed live progression state (`accepted/preparing/ready/completed`) through explicit edges only. |
 | D3 | `cancellation_rejected` is terminal in the first release because the current workflow exposes no safe restoration/retry operation. |
-| D4 | Booking reconciliation is operation-specific: reserve can resolve to `held/slot_unavailable/expired`; confirm can resolve to `confirmed/rejected` (or `held` only as an explicit “confirmation did not occur” result); cancel can resolve to `cancelled`, `held`, or `confirmed`; `held/confirmed` mean the provider explicitly reports that cancellation did not occur and restore the known live state. Cross-operation outcomes are rejected. |
+| D4 | Booking reconciliation is operation-specific: reserve can resolve to `held/slot_unavailable/expired`; confirm can resolve to `confirmed/rejected` (or `held` only as an explicit “confirmation did not occur” result); cancel can resolve to `cancelled`, `held`, `confirmed`, or `expired`; `held/confirmed` mean the provider explicitly reports that cancellation did not occur and restore the known live state, while `expired` means the hold expired independently. Cross-operation outcomes are rejected. |
 | D5 | `delivery_reconciliation_required` is treated as legacy/unreachable; it is readable but no new transition into or out of it is registered. |
 | D6 | `waiting_for_staff` is treated as legacy/unreachable; it is readable but cannot be created or used as a new transition target/source. |
 | D7 | Support status self-transitions are prohibited. Repeated messages may update message records, but do not write a same-status ticket transition. |
@@ -163,25 +163,6 @@ The following decisions resolve D1–D12 using fail-closed behavior. They are en
 | D10 | Store `payment_failed` can only proceed to `cancellation_requested` in this release; no retry edge is introduced. |
 | D11 | Top-up `fulfilled` can only enter the refund sub-lifecycle through `refund_requested`; it cannot return to submission or fulfillment. |
 | D12 | No database-wide legacy inventory is claimed. Before enabling repository enforcement in a deployed environment, run a read-only staging inventory grouped by product key, record type, and status. Existing unknown rows remain readable; unknown writes fail closed. |
-
-## 5. Implementation contract
-
-These are not cosmetic. The policy registry should not be marked final until each is answered by code evidence or an explicit product decision.
-
-| ID | Question | Safe default |
-|---|---|---|
-| D1 | Does restaurant `preparing/ready/completed` permit forward skips from `accepted` or `status_reconciliation_required`? | Permit only monotonic forward progression; disallow backward edges. |
-| D2 | What should restaurant cancellation reconciliation do when provider reports `accepted/preparing/ready`? | Return to the provider-confirmed live state only through explicit cancellation-rejected recovery edges; never write it indiscriminately. |
-| D3 | Should `cancellation_rejected` be terminal for restaurant and booking? | Treat as non-terminal only if workflow explicitly restores the active reservation/order state. |
-| D4 | Split booking reconciliation by operation (reserve, confirm, cancel)? | Yes; reject cross-operation outcomes. |
-| D5 | Is service `delivery_reconciliation_required` still produced? | Treat as unreachable and reject until a producer is located. |
-| D6 | Who produces support `waiting_for_staff`? | Reject creation/transition into it until a producer is identified; keep legacy rows readable. |
-| D7 | Should support same-status writes be allowed for reply/escalation? | No status self-edge except explicitly registered no-op/update use cases. |
-| D8 | What is the lifecycle purpose of payment `reconciliation_required` versus `creation_reconciliation_required`? | Keep separate; allow webhook settlement only for the exact documented producer states. |
-| D9 | Is payment `failed` always terminal? | Yes unless a distinct retry/new-payment record workflow is implemented. |
-| D10 | Can store `payment_failed` be retried, or only cancelled? | Current workflow only supports cancellation; do not add retry edges. |
-| D11 | Is top-up `fulfilled` final except for refund sub-lifecycle? | Yes; only `fulfilled -> refund_requested` is allowed. |
-| D12 | Are any old persisted record types/statuses outside the nine current workflows? | Inventory DB rows read-only before enabling enforcement; preserve legacy readability and block unknown writes. |
 
 ## 5. Implementation contract
 
@@ -206,12 +187,12 @@ No database access, environment reads, clock, network, or side effects belong in
 
 ### 5.3 Compatibility and rollout
 
-1. Add policy tests first, including every allowed edge and representative forbidden edges.
-2. Add tests proving a caller cannot authorize an invalid edge by supplying a broad `fromStatuses`.
-3. Add atomic batch tests for correct and mismatched payment/store pairs.
-4. Add legacy-row compatibility fixtures and, separately, a read-only staging data inventory before enabling enforcement.
-5. Run focused tests, full `npm test`, `node --check` on touched JavaScript, and `git diff --check`.
-6. Only after all checks pass should a PR be proposed. Do not merge or deploy without explicit approval.
+1. Implemented: pure immutable registry and validators in `product-engine-lifecycle-policy.js`.
+2. Implemented: repository `create`, `transition`, and `transitionMany` enforcement. Transition paths lock the actual row, validate its stored record type and exact current status, and ignore caller attempts to broaden edge permission.
+3. Implemented: atomic payment/store pair validation; settlement pairs must agree on success/failure outcome.
+4. Implemented: support ticket repeated same-state actions skip status writes; messages remain separately persisted.
+5. Added/updated tests for initial-state validation, allowed/forbidden edges, broad caller `fromStatuses`, transaction rollback, and matched/mismatched payment/store batches. Tests have not yet been executed in this environment.
+6. Still required before PR: run focused tests, full `npm test`, `node --check` on touched JavaScript, and `git diff --check`; perform a read-only staging legacy-row inventory. Do not merge or deploy without explicit approval.
 
 ## 6. Scope exclusions
 
@@ -227,5 +208,8 @@ The following are separate lifecycle domains and must remain separate policy mod
 ## 7. Current approval status
 
 - The source inventory is documented in `docs/PRODUCT_ENGINE_LIFECYCLE_AUDIT.md`.
-- The conservative D1–D12 decisions above are adopted for the first implementation pass. The registry also explicitly permits only the observed provider-refresh and custom-edit self-edges listed in rule 7; support self-edges remain blocked. The registry remains subject to provider-specific validation and staging data inventory.
-- No code, migration, database row, secret, provider setting, deployment, or `main` branch is changed by this document.
+- D1–D12 are resolved conservatively and encoded in the registry.
+- The pure policy module is integrated into the shared records repository on this feature branch.
+- Tests were added/updated but have not been run; no passing test result is claimed.
+- No database migration, database row, secret, provider setting, deployment, merge, or `main` branch change has been made.
+- Before deployment, complete read-only staging inventory and runtime validation; unknown legacy records remain readable but writes to unregistered types/statuses will be rejected.
