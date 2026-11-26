@@ -200,17 +200,8 @@ jobs:
             echo "Expected refusal: populated legacy schema was rejected."
           fi
           psql "postgresql://boss:boss_test_password@localhost:5432/neondb" -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
-          BEGIN
-            IF to_regclass('public.schema_migrations') IS NOT NULL THEN
-              RAISE EXCEPTION 'Refusal was not clean: schema_migrations was created';
-            END IF;
-            IF (SELECT COUNT(*) FROM clients) <> 1
-               OR (SELECT COUNT(*) FROM client_projects) <> 1
-               OR (SELECT COUNT(*) FROM telegram_bots) <> 1 THEN
-              RAISE EXCEPTION 'Refusal changed or removed existing fixture rows';
-            END IF;
-          END $;
+          test "$(psql "postgresql://boss:boss_test_password@localhost:5432/neondb" -tAc "SELECT to_regclass('public.schema_migrations') IS NULL")" = "t"
+          test "$(psql "postgresql://boss:boss_test_password@localhost:5432/neondb" -tAc "SELECT (SELECT COUNT(*) FROM clients) = 1 AND (SELECT COUNT(*) FROM client_projects) = 1 AND (SELECT COUNT(*) FROM telegram_bots) = 1")" = "t"
           SQL
       - name: Verify migration is idempotent on the isolated fresh database
         env:
