@@ -1,6 +1,7 @@
 'use strict';
 
 const { stableJson } = require('./capability-registry');
+const { assertInitialStatus, assertTransition, assertTransitionBatch } = require('./product-engine-lifecycle-policy');
 
 const ACTIVE_PRODUCT_KEYS = Object.freeze([
   'media', 'topups', 'store', 'restaurant', 'booking',
@@ -48,6 +49,7 @@ function createProductEngineRecords({ pool }) {
     const tenant = requireContext(context);
     if (!ACTIVE_PRODUCT_KEYS.includes(productKey)) throw new TypeError('Inactive product engine.');
     if (!KEY.test(recordType || '') || !KEY.test(status || '')) throw new TypeError('Invalid record type or status.');
+    assertInitialStatus(productKey, recordType, status);
     if (idempotencyKey !== null && !IDEMPOTENCY_KEY.test(String(idempotencyKey))) {
       throw new TypeError('Invalid idempotency key.');
     }
@@ -198,19 +200,30 @@ function createProductEngineRecords({ pool }) {
     if (!client || typeof client.query !== 'function') throw new TypeError('A PostgreSQL transaction client is required.');
     try {
       if (ownsTransaction) await client.query('BEGIN');
+      const current = await client.query(`
+        SELECT record_type, status
+        FROM product_engine_records
+        WHERE id = $1 AND project_id = $2 AND client_id = $3 AND product_key = $4
+          AND EXISTS (SELECT 1 FROM clients c WHERE c.id = product_engine_records.client_id AND c.telegram_user_id = $5)
+        FOR UPDATE
+      `, [String(recordId), tenant.projectId, tenant.clientId, productKey, tenant.tenantTelegramUserId]);
+      if (!current.rowCount || !fromStatuses.includes(current.rows[0].status)) {
+        throw new Error('Record not found in this project or transition is not allowed.');
+      }
+      assertTransition(productKey, current.rows[0].record_type, current.rows[0].status, toStatus);
       const changed = await client.query(`
         UPDATE product_engine_records
         SET status = $7, result = $8::jsonb,
             actor_telegram_user_id = COALESCE($9, actor_telegram_user_id),
             updated_at = NOW()
         WHERE id = $1 AND project_id = $2 AND client_id = $3 AND product_key = $4
-          AND status = ANY($5::text[])
+          AND status = $5
           AND EXISTS (SELECT 1 FROM clients c WHERE c.id = product_engine_records.client_id AND c.telegram_user_id = $6)
           AND ($10::timestamptz IS NULL OR updated_at = $10::timestamptz)
         RETURNING id, project_id, client_id, product_key, record_type,
           status, idempotency_key, payload, result, created_at, updated_at
       `, [String(recordId), tenant.projectId, tenant.clientId, productKey,
-        fromStatuses, tenant.tenantTelegramUserId, toStatus, JSON.stringify(cleanResult), tenant.actorId, expectedUpdatedAt]);
+        current.rows[0].status, tenant.tenantTelegramUserId, toStatus, JSON.stringify(cleanResult), tenant.actorId, expectedUpdatedAt]);
       if (!changed.rowCount) throw new Error('Record not found in this project or transition is not allowed.');
       await client.query(`
         INSERT INTO project_events(project_id, event_type, details)
@@ -277,21 +290,39 @@ function createProductEngineRecords({ pool }) {
     if (!client || typeof client.query !== 'function') throw new TypeError('A PostgreSQL transaction client is required.');
     try {
       if (ownsTransaction) await client.query('BEGIN');
-      const updated = [];
+      const locked = [];
       for (const item of normalized) {
+        const current = await client.query(`
+          SELECT record_type, status
+          FROM product_engine_records
+          WHERE id = $1 AND project_id = $2 AND client_id = $3 AND product_key = $4
+            AND EXISTS (SELECT 1 FROM clients c WHERE c.id = product_engine_records.client_id AND c.telegram_user_id = $5)
+          FOR UPDATE
+        `, [item.recordId, tenant.projectId, tenant.clientId, item.productKey, tenant.tenantTelegramUserId]);
+        if (!current.rowCount || !item.fromStatuses.includes(current.rows[0].status)) {
+          throw new Error('Atomic record transition rejected: record missing, tenant mismatch, or state changed.');
+        }
+        locked.push({ ...item, recordType: current.rows[0].record_type, fromStatus: current.rows[0].status });
+      }
+      assertTransitionBatch(locked.map(item => ({
+        productKey: item.productKey, recordType: item.recordType, recordId: item.recordId,
+        fromStatus: item.fromStatus, toStatus: item.toStatus
+      })));
+      const updated = [];
+      for (const item of locked) {
         const changed = await client.query(`
           UPDATE product_engine_records
           SET status = $7, result = $8::jsonb,
               actor_telegram_user_id = COALESCE($9, actor_telegram_user_id),
               updated_at = NOW()
           WHERE id = $1 AND project_id = $2 AND client_id = $3 AND product_key = $4
-            AND status = ANY($5::text[])
+            AND status = $5
             AND EXISTS (SELECT 1 FROM clients c WHERE c.id = product_engine_records.client_id AND c.telegram_user_id = $6)
             AND ($10::timestamptz IS NULL OR updated_at = $10::timestamptz)
           RETURNING id, project_id, client_id, product_key, record_type,
             status, idempotency_key, payload, result, created_at, updated_at
         `, [item.recordId, tenant.projectId, tenant.clientId, item.productKey,
-          item.fromStatuses, tenant.tenantTelegramUserId, item.toStatus,
+          item.fromStatus, tenant.tenantTelegramUserId, item.toStatus,
           JSON.stringify(item.result), tenant.actorId, item.expectedUpdatedAt]);
         if (!changed.rowCount) {
           throw new Error('Atomic record transition rejected: record missing, tenant mismatch, or state changed.');
