@@ -34,7 +34,7 @@ const REGISTRY = Object.freeze({
   }, ['failed', 'refunded', 'refund_rejected']),
 
   'store:store_order': freezeLifecycle(['quoting'], {
-    quoting: ['quoted', 'quote_reconciliation_required'],
+    quoting: ['quoted', 'quote_reconciliation_required', 'failed'],
     quote_reconciliation_required: ['quoted', 'failed'],
     quoted: ['reserving_stock'],
     reserving_stock: ['awaiting_payment', 'failed', 'stock_reconciliation_required'],
@@ -47,7 +47,7 @@ const REGISTRY = Object.freeze({
   }, ['failed', 'paid', 'cancelled']),
 
   'restaurant:restaurant_order': freezeLifecycle(['quoting'], {
-    quoting: ['quoted', 'quote_reconciliation_required'],
+    quoting: ['quoted', 'quote_reconciliation_required', 'failed'],
     quote_reconciliation_required: ['quoted', 'failed'],
     quoted: ['submitting', 'cancelling'],
     submitting: ['accepted', 'rejected', 'status_reconciliation_required'],
@@ -72,7 +72,7 @@ const REGISTRY = Object.freeze({
 
   'services:service_request': freezeLifecycle(['requested'], {
     requested: ['quoting'],
-    quoting: ['quoted', 'quote_reconciliation_required'],
+    quoting: ['quoted', 'quote_reconciliation_required', 'failed'],
     quoted: ['submitting'],
     submitting: ['accepted', 'rejected', 'execution_reconciliation_required'],
     execution_reconciliation_required: ['accepted', 'in_progress', 'delivered', 'rejected'],
