@@ -29,6 +29,7 @@ Last verified repository baseline when this tracker was bootstrapped:
 | Baseline timestamp | `2026-11-26T00:17:02Z` |
 | Tracker branch | `docs/unification-master-tracker-2026-11-26` |
 | Tracker bootstrap base | `5f6855050bca2f8009ca99d6f469cb875f819071` |
+| Legacy default branch baseline | `5c7ed85639cd37fcb6e1a317643efaafc265f502` |
 
 **Important:** This is a point-in-time baseline, not proof that repository reconciliation is complete. Refresh both repositories' default-branch SHAs and all relevant branch/PR heads at the start of Phase 1.
 
@@ -43,6 +44,24 @@ Last verified repository baseline when this tracker was bootstrapped:
 | #44 | Historical Games migration checksums and reconciliation safeguards | Draft; previously clean after retargeting main | Review separately; do not merge without explicit owner approval |
 
 Known legacy-repository PR workstreams to include in the audit (not an exhaustive list): #194, #195, #196, #197, #198, #199, #201, #202. Discover all other relevant open, closed, merged, and abandoned branches/PRs before concluding the inventory.
+
+## 2A. Phase 1 initial repository snapshot (2026-11-26)
+
+A recovery inventory was saved at [UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md) on this same branch.
+
+| Repository | Default branch SHA | Branches | PRs (all states) | Open PRs | Closed PRs | Merged PRs |
+|---|---|---:|---:|---:|---:|---:|
+| NEURAL-FACTORY | `5f6855050bca2f8009ca99d6f469cb875f819071` | 52 | 46 | 17 | 29 | 25 |
+| BOSS-WHATSAPP-BOT | `5c7ed85639cd37fcb6e1a317643efaafc265f502` | 217 | 186 | 62 | 124 | 117 |
+
+Additional observations:
+- All 17 open PRs in NEURAL-FACTORY were drafts in this snapshot.
+- The legacy repository has 62 open PRs, including 47 drafts; its open work is not represented by its `main` branch alone.
+- Legacy `main` was at `5c7ed85639cd37fcb6e1a317643efaafc265f502` (commit dated 2026-11-22), while repository metadata showed a later push on 2026-11-25. Therefore, relevant work exists on branches beyond legacy `main`.
+- Branch and PR names/SHAs and all PR head/base relationships are preserved in the recovery inventory file.
+- Tag enumeration remains unverified: the connected GitHub read endpoint returned 404 for the tag refs namespace. This is not treated as proof that no tags exist.
+
+**Phase 1 status: IN_PROGRESS.** Branch and PR recovery inventory is saved; tag/reference verification and final protection checks remain before Phase 1 can be marked VERIFIED.
 
 ## 3. The 13 execution phases
 
@@ -235,7 +254,7 @@ Update this section immediately after each phase. Never overwrite prior evidence
 
 | Phase | Status | Started | Completed | Evidence / PR / commit | Remaining blockers |
 |---|---|---|---|---|---|
-| 1. Baseline and protection | NOT_STARTED | — | — | — | Full inventory required |
+| 1. Baseline and protection | IN_PROGRESS | 2026-11-26 | — | [Recovery inventory](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md); destination main `5f685505...`; legacy main `5c7ed856...` | Verify tags/references and finish protection checks |
 | 2. Repository comparison | NOT_STARTED | — | — | — | Depends on Phase 1 |
 | 3. Migration ledger | NOT_STARTED | — | — | — | Depends on Phase 2 |
 | 4. Port missing work | NOT_STARTED | — | — | — | Depends on Phase 3 |
@@ -270,7 +289,7 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 ## 6. Current execution position
 
 - Tracker document: being established through a reviewable documentation PR.
-- Phase 1: NOT_STARTED.
+- Phase 1: IN_PROGRESS. Branch/PR inventory is recorded; tag/reference and final protection verification remain.
 - Phases 2–13: NOT_STARTED.
-- No phase is marked complete by this tracker bootstrap.
-- No repository code, database, Cloudflare configuration, secret, webhook, or deployment was changed as part of defining this plan.
+- No phase is marked complete yet.
+- No application code, database, Cloudflare configuration, secret, webhook, or deployment was changed during tracker creation or the read-only inventory.
