@@ -463,3 +463,11 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Rechecked the current manual Neon bootstrap workflow against `migrations/runner.js`: required `STAGING_DATABASE_URL` and `STAGING_OWNER_DATABASE_URL` are not provided, and direct pools bypass the shared TLS helper. Keep it undispatched.
 - Recorded the missing direct health-server regression test and current endpoint semantic distinction.
 - No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed. **Phase 2 remains IN_PROGRESS.**
+
+
+### Phase 2 execution log — merged PR #124 manager authorization parity
+
+- Confirmed legacy PR #124 was merged and provided a service-layer manager identity check across AI jobs, project approvals, release operations, and deployment authorization.
+- Destination retains Telegram callback-level `isAdmin` checks but the inspected service functions accept numeric `adminTelegramId` / `telegramUserId` values without verifying the configured manager. The current product-engine owner/staff authorizer is a different boundary.
+- Current release/approval tests do not prove rejection of a different numeric manager identity. Mark this as a high-priority security parity gap; design an immutable injected service authorizer rather than copying the old mutable global identity module.
+- This is distinct from and broader than the open legacy PR #125 AI-job authorization proposal. **Phase 2 remains IN_PROGRESS.**
