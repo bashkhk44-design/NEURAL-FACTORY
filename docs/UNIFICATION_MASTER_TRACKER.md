@@ -504,3 +504,13 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Reviewed open #143 AI router security proposal against current source: exported `providers()` returns raw provider keys, input size/timeouts are not bounded, upstream errors are not safely categorized, and no dedicated security tests exist. Mark high-priority hardening gap.
 - Reviewed open #144 historical infrastructure baseline; preserve as dated evidence and revalidate acceptance gates rather than copying old Render observations.
 - Recorded missing bootstrap/health/workflow regression tests from #135–#140. No code or workflow was changed. **Phase 2 remains IN_PROGRESS.**
+
+
+### Phase 2 execution log — legacy PRs #161–#176
+
+- Reviewed open 50-team charter, repository ownership map, and control matrix. They define 50 responsibility/workstream units, explicitly not 50 autonomous agents. Preserve for destination-native governance; admin dashboard optional remains the current decision and supersedes the older "core product" dashboard proposal.
+- Reviewed health/readiness, chunked webhook, callback guard, and client-status allowlist PRs. Destination callback guards passed a 23-handler source spot-check, but the regression test is absent; chunked no-Content-Length test is absent; direct health-server test is absent.
+- Found a confirmed state-machine gap: destination `updateClientProjectStatus()` accepts caller-supplied statuses without the merged #174 allowlist or prior-state constraint. Mark high priority for later authorized code/test correction.
+- Reviewed open #176 nine-engine/customer-consumer POC and docs. Nine-engine catalogue and Games retirement match current decisions; all engines remain contract_only. Companion website remains optional; owner dashboard requirement in old docs is superseded by the approved optional-dashboard decision.
+- Customer webhook consumer from #176 remains unmerged and is not wired in destination main.
+- No code, migration, workflow, secret, webhook, Cloudflare setting, or deployment was changed. **Phase 2 remains IN_PROGRESS.**
