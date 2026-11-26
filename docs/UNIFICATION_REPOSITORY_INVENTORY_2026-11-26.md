@@ -548,7 +548,7 @@ This file is a point-in-time recovery index for Phase 1 of the NEURAL-FACTORY un
 - GitHub branch and pull-request inventories are point-in-time snapshots; refresh them before any merge, branch deletion, or migration.
 - A branch head SHA is a recovery reference, not proof that its changes are absent from or present in the destination default branch.
 - PR base branches vary. Stacked PRs must be resolved in dependency order and compared to the current destination main.
-- GitHub tag listing could not be confirmed through the connected GitHub read endpoint in this run (the tags/refs endpoint returned 404). Do not infer that no tags exist; verify tags separately before closing Phase 1.
+- The initial tag-ref request returned 404, but a subsequent direct read of `git/matching-refs/tags/` succeeded for both repositories and returned empty arrays. The refreshed verification therefore found no tag refs in either repository at this snapshot.
 - No source branch or PR was modified, merged, or deleted during this inventory.
 
 ## Tag and branch-protection verification
