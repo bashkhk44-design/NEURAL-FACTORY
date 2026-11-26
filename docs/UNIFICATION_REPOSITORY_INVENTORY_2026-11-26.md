@@ -1579,3 +1579,29 @@ No code, migration, workflow, secret, webhook, Cloudflare setting, or deployment
 **Overall conclusion:** destination main contains the shared tenant-scoped records, nine-engine registry, immutable definitions, runtime lease fencing, and migration/TLS foundation represented by #178–#187. Customer webhook transport, customer intake delivery, service-layer authorization, and direct-workflow TLS remain distinct open gaps. No PR from this batch was merged or copied.
 
 No code, migration, workflow, database, secret, webhook, Cloudflare setting, or deployment was changed.
+
+
+## Phase 2 review — legacy PRs #188–#202 (2026-11-26)
+
+All PRs #188 and #190–#202 remain OPEN / NOT MERGED; #189 is closed validation-only. Their source branches are proposals, not merged legacy functionality.
+
+### Durable product-engine conversations (#188–#197)
+
+Destination main contains tenant-scoped conversation sessions and update receipts, optimistic versioning, 42 action payload schemas, secret/unexpected-field rejection, server-owned value resolution, confirmation and idempotency rules, one-question-at-a-time controller, atomic conversation outbox, lease-generation fencing, bounded retries, result-notification worker, and customer polling runtime composition. The current tests cover repository, controller, schemas, outbox, runtime composition, worker supervision, and result notifications.
+
+The customer polling path is wired. The customer webhook handler/worker files from #194/#197 are absent; the ingress enqueues `telegram.update`, but no production consumer is wired and the webhook handler does not repeat the current approved-release/deployment-authorization check. Keep the customer webhook path BLOCKED.
+
+### AI intake and analyst (#198–#202)
+
+- #198's dedicated test file is absent, but `test/ai-intake.test.js` covers JSON parsing, malformed responses, required goal/features, missing items, customer journey, and next-message quality.
+- #199's structured analyst gate is present in `project-analysis-contract.js`; `project-pipeline.js` / `project-ai-worker.js` only allow design after the latest approved spec has a completed analyst result with `ready_for_design`. The test suite covers critical/high blockers, source-backed requirements, risks, and acceptance tests.
+- #200's dedicated Gemini JSON-extraction test is absent. `gemini-analyst.js::extractAnalysisJson()` exists, but the different `ai-intake` extractor tests do not prove it. Add direct tests for plain/fenced/malformed/empty JSON and surrounding prose.
+- #201/#202 versioned analyst clarification is implemented: admin request → one pending customer question → answer scoped to matching Telegram user and spec version → new approved spec version → durable analysis job. Unit and PostgreSQL integration tests cover stale requests, duplicate updates, one pending question per client, cancellation, and answer persistence.
+- Old #202 tests for AI attempt fencing/recovery are substantially covered by `test/project-ai-worker.postgres.integration.test.js`, including stale-attempt rejection and recovery of analysis/design jobs.
+- Exact old tests `test/project-db-bootstrap.integration.test.js`, `test/project-design-readiness-gates.test.js`, and `test/telegram-master-release-routing.test.js` are absent; current migration, analyst-contract, worker, and Telegram code cover parts but do not prove all three full E2E paths.
+
+### Clarification delivery reliability
+
+`intake-bot.js::sendProjectClarificationToClient()` persists the request before sending, then marks delivery failure if Telegram send fails. No durable retry dispatcher for these customer clarification messages was found. This is distinct from the product-engine result-notification outbox.
+
+**Disposition:** conversation and AI clarification capabilities are substantially implemented in destination main; keep customer webhook, manager service authorization, Gemini JSON extraction tests, and selected bootstrap/release-routing E2E paths open. No code, database, migration, secret, webhook, Cloudflare setting, or deployment was changed.
