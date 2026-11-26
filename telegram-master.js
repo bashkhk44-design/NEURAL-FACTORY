@@ -52,6 +52,8 @@ const {
   createProductEngineCustomApprovalTelegram
 } = runtimeDependencies;
 
+const { getPageWindow } = require('./project-list-pagination');
+
 const botFactory = options.createBot || ((botToken) => new Bot(botToken, { client: { timeoutSeconds: 45 } }));
 const CUSTOMER_BOT_WORKER_MODE = env.CUSTOMER_BOT_WORKER_MODE === 'external';
 
@@ -160,19 +162,28 @@ async function sendProjectApprovalPanel(ctx, projectId, designJob) {
   );
 }
 
-async function showProjects(ctx) {
+async function showProjects(ctx, requestedPage = 0) {
+  const countResult = await pool.query(`
+    SELECT COUNT(*)::int AS count
+    FROM client_projects p
+    JOIN clients c ON c.id = p.client_id
+  `);
+  const total = Number(countResult.rows[0]?.count || 0);
+  const pageWindow = getPageWindow(total, requestedPage, 10);
   const result = await pool.query(`
     SELECT
       p.id, p.name, p.business_type, p.status,
       c.first_name, c.telegram_username, c.telegram_user_id
     FROM client_projects p
     JOIN clients c ON c.id = p.client_id
-    ORDER BY p.created_at DESC
-    LIMIT 50
-  `);
+    ORDER BY p.created_at DESC, p.id DESC
+    LIMIT $1 OFFSET $2
+  `, [pageWindow.pageSize, pageWindow.offset]);
 
-  if (!result.rows.length) {
-    return ctx.reply('📁 لا توجد مشاريع مسجلة حالياً.');
+  if (!total) {
+    const message = '📁 لا توجد مشاريع مسجلة حالياً.';
+    if (ctx.callbackQuery) return ctx.editMessageText(message, { reply_markup: menu() });
+    return ctx.reply(message, { reply_markup: menu() });
   }
 
   const labels = {
@@ -181,30 +192,42 @@ async function showProjects(ctx) {
     completed: 'مكتمل',
     cancelled: 'ملغى'
   };
-
-  await ctx.reply(`📁 مشاريع العملاء (آخر ${result.rows.length} مشروع):`);
+  const lines = [
+    '📁 مشاريع العملاء',
+    'الصفحة: ' + (pageWindow.page + 1) + '/' + pageWindow.pageCount +
+      ' | الإجمالي: ' + pageWindow.total,
+    ''
+  ];
+  const keyboard = new InlineKeyboard();
 
   for (const p of result.rows) {
     const client = p.first_name || p.telegram_username || p.telegram_user_id;
     const status = labels[p.status] || p.status;
-    const message =
-      `📁 مشروع رقم ${p.id}\n` +
-      `الاسم: ${p.name}\n` +
-      `العميل: ${client}\n` +
-      `النشاط: ${p.business_type || 'غير محدد'}\n` +
-      `الحالة: ${status}`;
+    lines.push(
+      '📁 مشروع رقم ' + p.id +
+      '\\nالاسم: ' + p.name +
+      '\\nالعميل: ' + client +
+      '\\nالنشاط: ' + (p.business_type || 'غير محدد') +
+      '\\nالحالة: ' + status
+    );
 
     if (p.status === 'spec_approved') {
-      const keyboard = new InlineKeyboard()
-        .text('🧠 AI ANALYST', `project:ai:${p.id}`)
-        .text('🧩 ملف القدرات', `project:capabilities:${p.id}`);
-      await ctx.reply(message, { reply_markup: keyboard });
-    } else {
-      await ctx.reply(message);
+      keyboard.text('🧠 #' + p.id, 'project:ai:' + p.id)
+        .text('🧩 #' + p.id, 'project:capabilities:' + p.id).row();
     }
   }
-}
 
+  if (pageWindow.pageCount > 1) {
+    if (pageWindow.page > 0) keyboard.text('⬅️ السابق', 'projects:page:' + (pageWindow.page - 1));
+    if (pageWindow.page < pageWindow.pageCount - 1) keyboard.text('التالي ➡️', 'projects:page:' + (pageWindow.page + 1));
+  }
+
+  const message = lines.join('\\n\\n');
+  if (ctx.callbackQuery) {
+    return ctx.editMessageText(message, { reply_markup: keyboard });
+  }
+  return ctx.reply(message, { reply_markup: keyboard });
+}
 
 async function showProductEngines(ctx) {
   const message = formatProductEngineAdminStatus();
@@ -386,6 +409,12 @@ bot.callbackQuery(/^bots:page:(\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
   await ctx.answerCallbackQuery();
   return showBots(ctx, Number(ctx.match[1]));
+});
+
+bot.callbackQuery(/^projects:page:(\\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  await ctx.answerCallbackQuery();
+  return showProjects(ctx, Number(ctx.match[1]));
 });
 
 bot.callbackQuery(/^bot:(start|stop|restart):(\d+)$/, async (ctx) => {
