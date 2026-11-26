@@ -708,3 +708,53 @@ Important distinction: the destination has `webhook.js`, `customer-bot-worker.js
 4. Legacy PR #202 head contains a large combined tree because its branch is stacked on earlier factory work. Its PR-specific changed-file list (24 files) is the correct narrow scope; do not treat the full 302-file branch tree as the delta of PR #202.
 5. The old repository has 62 open PRs; this selected chain is not exhaustive. Remaining engine, deployment, payments, store, topups, media, admin, migration, and runtime PRs still need triage.
 6. **Phase 2 remains IN_PROGRESS.** No code was modified, no PR was merged, no branch was deleted, and no shared infrastructure was changed.
+
+
+## Phase 2 additional legacy PR audit — batch 2 (2026-11-26)
+
+This batch inspected the PR-specific changed-file lists (not whole stacked branch trees) for 24 additional open legacy PRs and compared each changed path with the destination `main` tree at baseline `5f6855050bca2f8009ca99d6f469cb875f819071` (359 tracked files; recursive tree response not truncated).
+
+**Important interpretation:** same-path presence is only a locator signal. It does not prove that the behavior, security properties, tests, or runtime wiring survived. Missing paths are candidates for semantic mapping, not automatic proof that the feature is absent.
+
+| Legacy PR | Changed paths | Same paths in destination | Changed paths absent by same name | Initial disposition |
+|---|---:|---:|---:|---|
+| #178 nine-engine tenant-scoped records/runtime | 67 | 60 | 7 | Engine/runtime paths mostly exist; customer webhook handler, selected docs/tests, and removed migration need semantic mapping |
+| #177 migration allowlist/TLS hardening | 4 | 4 | 0 | Path coverage complete; compare contents and test behavior |
+| #176 customer webhook queue + engine/runtime stack | 82 | 54 | 28 | Significant transport/queue path differences; compare destination conversation controller/outbox and customer worker behavior |
+| #152 external AI consent | 12 | 3 | 9 | Consent implementation, persistence migration, and tests are candidate gaps; inspect destination privacy controls before disposition |
+| #150 PostgreSQL TLS/migration/runtime hardening | 12 | 12 | 0 | Path coverage complete; content and CI behavior still require review |
+| #149 Neon workflow TLS verification | 7 | 7 | 0 | Path coverage complete; content and workflow behavior still require review |
+| #148 bot-scoped project knowledge | 8 | 0 | 8 | Candidate gap: knowledge adapter, customer-support composition, PostgreSQL isolation test |
+| #147 fail-closed AI skill runtime | 10 | 0 | 10 | Candidate gap: skill registry/runtime/customer-support handler and policy/tests |
+| #146 AI skills registry | 3 | 0 | 3 | Candidate gap; overlaps #147 and must be reconciled as one workstream |
+| #145 privacy-first AI memory | 3 | 0 | 3 | Candidate gap; assess whether in-scope and whether an equivalent exists |
+| #143 AI router credential isolation | 2 | 1 | 1 | Router path exists; dedicated security test path absent |
+| #142 Cloudflare deployment target approval/templates/secrets | 68 | 21 | 47 | Significant candidate gap in target approval, secret management, worker artifacts/templates and acceptance tests; compare newer deployment pipeline before deciding |
+| #141 customer bot approved release config | 11 | 9 | 2 | Customer-bot config/test absent by path; check whether current runtime/release gates provide equivalent |
+| #134 unified platform runtime/TLS/notification outbox | 37 | 22 | 15 | Platform runtime paths overlap; notification outbox paths absent but destination has separate result-notification architecture requiring behavior comparison |
+| #131 migration runner TLS | 2 | 2 | 0 | Path coverage complete; content and test semantics still require review |
+| #130 Telegram platform worker/notification outbox | 29 | 20 | 9 | Platform worker paths overlap; platform-host/notification outbox/test paths need semantic mapping |
+| #129 platform worker lock/wake-up | 15 | 11 | 4 | Platform host/runtime lock paths absent by name; verify current worker lease/fencing design |
+| #128 isolated customer webhook transport | 20 | 12 | 8 | Customer webhook worker/transport migration and tests absent by name; verify current customer worker transport coverage |
+| #125 AI job manager authorization | 4 | 3 | 1 | Authorization implementation paths overlap; dedicated test path absent |
+| #122 assignment schema search-path detection | 2 | 2 | 0 | Path coverage complete; content and test semantics still require review |
+| #100 Telegram bot ownership assignment | 4 | 2 | 2 | Legacy bot-ownership module/test absent by name; map to current tenant/project ownership and Telegram authorization |
+| #99 reviewed migration allowlist | 4 | 3 | 1 | Migration runner/workflow overlap; runner-specific test absent by name |
+| #98 Cloudflare bundle + Neon staging preflight | 9 | 6 | 3 | Current Cloudflare worker/config and migration runner overlap; bundle workflow/bootstrap migration/tests need mapping |
+| #94 Cloudflare platform webhook/staging foundation | 23 | 22 | 1 | Broad path overlap; one health test absent by name; review changed content and current staging wiring |
+
+### High-priority semantic review queue discovered in batch 2
+
+1. **AI privacy and skills:** #145–#148 and #152. The destination tree does not contain the legacy module paths for the skill runtime, bot-scoped project knowledge adapter, or external-AI consent store. This is not yet a final feature-gap verdict; inspect destination AI routing, project knowledge, privacy boundaries, and persisted consent before deciding.
+2. **Customer Telegram transport:** #128, #176, #178. Legacy webhook worker/handler paths are absent by name while destination uses a different customer worker plus product-engine conversation controller/repository/outbox/result-notification composition. Verify both polling and webhook modes, tenant scoping, lease/fencing, duplicate handling, and result delivery.
+3. **Deployment authorization and artifact generation:** #142 and #141. Several legacy deployment-target/secret/template paths are absent by name. Destination has deployment preflight, release, and readiness modules; compare exact capability boundaries and executable artifact validation.
+4. **Platform worker and notification delivery:** #129, #130, #134. Compare the legacy platform-host/runtime-lock/notification-outbox design with current platform worker/queue and product-engine result-notification architecture.
+5. **Ownership and authorization:** #100 and #125. Map legacy bot ownership and manager authorization behavior to current tenant/project ownership, Telegram authorizers, and AI job fencing.
+6. **Migration and infrastructure hardening:** #98, #99, #131, #149, #150, #177. Matching paths exist, but content-level and workflow-level parity has not yet been established.
+
+### Batch 2 conclusion
+
+- 24 PR-specific changed-file lists were inspected.
+- The batch exposed multiple candidate gaps and architecture substitutions; no source feature was declared lost solely because its path was absent.
+- No source PR was merged, no branch was deleted, and no application, database, Cloudflare, secret, webhook, or deployment state was changed.
+- Phase 2 remains **IN_PROGRESS**. Remaining legacy open PRs and material closed/merged branch work still require triage, followed by content/behavior-level comparisons for all candidate gaps above.
