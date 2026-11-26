@@ -1239,3 +1239,53 @@ Destination `PLATFORM_BOT_WORKER.md` states that customer updates remain on an "
 - **Disposition:** the endpoint semantics may be an intentional liveness/readiness split, not a functional regression. Add an explicit destination test for all four routes and ready/stopping states in a later authorized code/test task. Do not restore the old test unchanged because its `/healthz` expectation conflicts with current semantics.
 
 No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed.
+
+
+## Phase 2 semantic review — legacy PR batch #1–#64 (2026-11-26)
+
+### Batch status
+
+- Reviewed legacy PR metadata for #1–#64: all are closed; **62 merged**, while **#11 and #13 were closed without merge**.
+- The two unmerged PRs are not automatically considered lost: every changed path from both PRs exists in destination main, but the destination implementations have evolved and must be judged by behavior rather than path presence.
+- This batch covers the early Telegram-only conversion, AI intake/pipeline hardening, multi-bot database/worker foundation, worker management/recovery, sandbox/dependency verification, deployment approval/preflight, queue lifecycle, Termux tooling, and worker/webhook configuration/TLS.
+
+### High-value semantic spot checks
+
+1. **#11 — durable queue and isolated worker foundation (closed, not merged):**
+   - All 16 changed paths exist in destination main.
+   - The current `platform-queue.js` is a later, more constrained implementation: workers claim only registered job types, preserve Telegram per-bot update ordering, use idempotent enqueue, and support lease-aware recovery.
+   - The current `queue-worker.js` adds lease heartbeats, fenced completion/failure, explicit shutdown wakeups, refusal to claim after shutdown starts, and bounded retry/recovery behavior. Current queue and worker tests cover these contracts.
+   - **Disposition:** foundation preserved and strengthened through later code; do not port the original unmerged snapshot.
+
+2. **#13 — safe free Termux worker test setup (closed, not merged):**
+   - All 23 changed paths exist in destination main, including `docs/TERMUX_FREE_WORKER_TEST.md` and `scripts/termux-worker.sh`.
+   - Current instructions require a dedicated test Neon branch, a separate local environment file, matching test encryption key, TLS requirement, exact host/database identity checks, reproducible `npm ci`, and an explicit `RUN-TEST-WORKER` confirmation. They explicitly warn that the worker can process all eligible jobs in the configured database and do not run migrations, set webhooks, or deploy.
+   - **Disposition:** the user-facing Termux test-kit capability is present. Its use remains optional and must not be pointed at production.
+
+3. **#14–#18 — bot management, distributed workers, manager command recovery, health monitoring, and safe remediation:**
+   - Destination has the manager controls, worker/runtime lifecycle, durable manager command processing, worker lease/fencing, runtime monitoring, and bounded remediation modules/tests.
+   - The later orphan `feat/manager-distributed-worker-control` review found destination integration coverage expanded to nine manager-command/remediation scenarios.
+   - **Disposition:** substantially represented by evolved destination architecture; preserve current implementations.
+
+4. **#20–#34 — project-scoped approvals, isolated sandbox, verified/offline dependency preparation, deterministic AI intake/design/build/test:**
+   - Destination contains project-scoped specification/release gates, isolated project sandbox, dependency preflight and verified artifact tooling, and the AI Analyst/Designer/Builder/Tester/Fixer modules with acceptance tests.
+   - This review is a feature-family mapping, not proof that every legacy test scenario has a destination equivalent; detailed runtime acceptance remains a later gate.
+   - **Disposition:** architecture retained in the new repository; continue semantic test-case reconciliation before marking the entire family VERIFIED.
+
+5. **#35–#43 — immutable release approval and deployment preflight worker:**
+   - Destination has `project-release.js`, `deployment-readiness.js`, `deployment-preflight.js`, isolated preflight worker/recovery, Telegram readiness/authorization surfaces, and PostgreSQL integration tests.
+   - The more recent #142 comparison separately found the provider-specific Cloudflare target registry/approval lifecycle and secret injection are not fully proven.
+   - **Disposition:** generic release/deployment safety is retained; do not treat it as proof of live provider deployment.
+
+6. **#44–#54 — queue heartbeat, database recovery, graceful shutdown, lease ownership, failure ordering:**
+   - Destination `queue-worker.js` and its dedicated test suite cover heartbeats, in-flight heartbeat waiting, lease-loss fencing, graceful drain, stop-before-next-claim, retry persistence, and transient database/loop recovery.
+   - **Disposition:** later implementation is more complete than the early worker snapshots.
+
+7. **#55–#64 — startup validation, resource bounds, Termux launcher, PostgreSQL TLS, Telegram webhook framing:**
+   - Destination has worker/webhook startup validation, resource limits, Termux script, shared PostgreSQL TLS helper, webhook secret validation, body bounds, and relevant tests.
+   - This does not close the separate finding that five direct Neon GitHub workflow scripts still bypass the shared TLS helper with `rejectUnauthorized: false`.
+   - **Disposition:** runtime-level hardening is substantially represented; workflow-level TLS bypass remains an open security gap.
+
+**Batch conclusion:** no evidence from #1–#64 requires importing the original PR snapshots wholesale. The two closed/unmerged PRs #11 and #13 have destination equivalents. Keep this batch at **source-level/spot-check parity**, not final Phase 2 VERIFIED, until remaining PR-specific test behavior and all other PR ranges are reconciled.
+
+No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed.
