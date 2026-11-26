@@ -1,0 +1,217 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { Pool } = require('pg');
+const { createTelegramUpdateHandler } = require('../telegram-update-handler');
+
+const databaseUrl = process.env.DATABASE_URL;
+function isDisposableCiDatabase() {
+  if (process.env.CI !== 'true' || !databaseUrl) return false;
+  try {
+    const url = new URL(databaseUrl);
+    return ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+      && url.pathname === '/neondb';
+  } catch {
+    return false;
+  }
+}
+
+const enabled = isDisposableCiDatabase();
+if (process.env.CI === 'true' && databaseUrl && !enabled) {
+  throw new Error('Refusing Telegram webhook PostgreSQL integration test: CI DATABASE_URL must target the disposable loopback neondb service.');
+}
+
+test('Telegram webhook claims require complete AES-256-GCM token material on real PostgreSQL', {
+  skip: !enabled && 'requires the disposable loopback neondb PostgreSQL service in CI'
+}, async t => {
+  const adminPool = new Pool({ connectionString: databaseUrl, max: 1 });
+  const schema = 'telegram_webhook_token_' + process.pid + '_' + Date.now();
+  await adminPool.query('CREATE SCHEMA ' + schema);
+  const pool = new Pool({
+    connectionString: databaseUrl,
+    options: '-c search_path=' + schema,
+    max: 2
+  });
+
+  try {
+    await pool.query(String.raw\`
+      CREATE TABLE client_projects (
+        id BIGINT PRIMARY KEY,
+        client_id BIGINT NOT NULL,
+        status TEXT NOT NULL
+      );
+      CREATE TABLE project_specs (
+        project_id BIGINT NOT NULL,
+        version INTEGER NOT NULL,
+        status TEXT NOT NULL
+      );
+      CREATE TABLE project_release_candidates (
+        id BIGINT PRIMARY KEY,
+        project_id BIGINT NOT NULL,
+        spec_version INTEGER NOT NULL,
+        status TEXT NOT NULL
+      );
+      CREATE TABLE project_deployment_authorizations (
+        release_id BIGINT NOT NULL,
+        status TEXT NOT NULL
+      );
+      CREATE TABLE telegram_bots (
+        id BIGINT PRIMARY KEY,
+        client_id BIGINT NOT NULL,
+        project_id BIGINT NOT NULL,
+        name TEXT NOT NULL,
+        active BOOLEAN NOT NULL,
+        update_transport TEXT NOT NULL,
+        token_ciphertext TEXT,
+        token_iv TEXT,
+        token_auth_tag TEXT
+      );
+      CREATE TABLE bot_inbound_updates (
+        id BIGSERIAL PRIMARY KEY,
+        bot_id BIGINT NOT NULL,
+        update_id BIGINT NOT NULL,
+        payload JSONB NOT NULL,
+        state TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        locked_at TIMESTAMPTZ,
+        locked_by TEXT,
+        processed_at TIMESTAMPTZ,
+        last_error TEXT,
+        UNIQUE (bot_id, update_id)
+      );
+      CREATE TABLE platform_jobs (
+        id BIGINT PRIMARY KEY,
+        job_type TEXT NOT NULL,
+        status TEXT NOT NULL,
+        locked_by TEXT NOT NULL,
+        locked_at TIMESTAMPTZ NOT NULL,
+        idempotency_key TEXT
+      );
+    \`);
+
+    let nextId = 1;
+    async function seedUpdate(missingField = null) {
+      const id = nextId++;
+      const botId = 100 + id;
+      const updateId = 500 + id;
+      const jobId = 900 + id;
+      const workerId = 'postgres-webhook-worker-' + id;
+      const token = {
+        token_ciphertext: 'ciphertext-' + id,
+        token_iv: 'iv-' + id,
+        token_auth_tag: 'tag-' + id
+      };
+      if (missingField) token[missingField] = null;
+
+      await pool.query(
+        \`INSERT INTO client_projects (id, client_id, status)
+         VALUES ($1, $2, 'spec_approved')\`,
+        [id, id]
+      );
+      await pool.query(
+        \`INSERT INTO project_specs (project_id, version, status)
+         VALUES ($1, 1, 'approved')\`,
+        [id]
+      );
+      await pool.query(
+        \`INSERT INTO project_release_candidates (id, project_id, spec_version, status)
+         VALUES ($1, $2, 1, 'approved')\`,
+        [id, id]
+      );
+      await pool.query(
+        \`INSERT INTO project_deployment_authorizations (release_id, status)
+         VALUES ($1, 'authorized')\`,
+        [id]
+      );
+      await pool.query(
+        \`INSERT INTO telegram_bots
+          (id, client_id, project_id, name, active, update_transport,
+           token_ciphertext, token_iv, token_auth_tag)
+         VALUES ($1, $2, $3, 'Integration bot', TRUE, 'webhook', $4, $5, $6)\`,
+        [botId, id, id, token.token_ciphertext, token.token_iv, token.token_auth_tag]
+      );
+      await pool.query(
+        \`INSERT INTO bot_inbound_updates (bot_id, update_id, payload, state)
+         VALUES ($1, $2, $3::jsonb, 'queued')\`,
+        [botId, updateId, JSON.stringify({ update_id: updateId })]
+      );
+      await pool.query(
+        \`INSERT INTO platform_jobs (id, job_type, status, locked_by, locked_at, idempotency_key)
+         VALUES ($1, 'telegram.update', 'processing', $2, NOW(), $3)\`,
+        [jobId, workerId, 'telegram.update:' + botId + ':' + updateId]
+      );
+      return { botId, updateId, jobId, workerId, token };
+    }
+
+    await t.test('complete ciphertext, IV, and authentication tag are claimed and dispatched', async () => {
+      const seeded = await seedUpdate();
+      let handled = 0;
+      const handler = createTelegramUpdateHandler({
+        pool,
+        decryptToken(record) {
+          assert.equal(record.token_ciphertext, seeded.token.token_ciphertext);
+          assert.equal(record.token_iv, seeded.token.token_iv);
+          assert.equal(record.token_auth_tag, seeded.token.token_auth_tag);
+          return 'decrypted-test-token';
+        },
+        botFactory: () => ({
+          async init() {},
+          async handleUpdate() { handled += 1; }
+        })
+      });
+
+      const result = await handler({
+        id: seeded.jobId,
+        locked_by: seeded.workerId,
+        payload: { botId: seeded.botId, updateId: seeded.updateId }
+      }, { workerId: seeded.workerId });
+
+      assert.deepEqual(result, { processed: true, botId: seeded.botId, updateId: seeded.updateId });
+      assert.equal(handled, 1);
+      const state = await pool.query(
+        'SELECT state FROM bot_inbound_updates WHERE bot_id = $1 AND update_id = $2',
+        [seeded.botId, seeded.updateId]
+      );
+      assert.equal(state.rows[0].state, 'processed');
+    });
+
+    for (const missingField of ['token_ciphertext', 'token_iv', 'token_auth_tag']) {
+      await t.test('refuses claim when ' + missingField + ' is NULL', async () => {
+        const seeded = await seedUpdate(missingField);
+        let decryptCalls = 0;
+        let botFactoryCalls = 0;
+        const handler = createTelegramUpdateHandler({
+          pool,
+          decryptToken() { decryptCalls += 1; return 'must-not-run'; },
+          botFactory() {
+            botFactoryCalls += 1;
+            return { async init() {}, async handleUpdate() {} };
+          }
+        });
+
+        await assert.rejects(
+          handler({
+            id: seeded.jobId,
+            locked_by: seeded.workerId,
+            payload: { botId: seeded.botId, updateId: seeded.updateId }
+          }, { workerId: seeded.workerId }),
+          /unavailable/
+        );
+
+        assert.equal(decryptCalls, 0);
+        assert.equal(botFactoryCalls, 0);
+        const state = await pool.query(
+          'SELECT state, attempts FROM bot_inbound_updates WHERE bot_id = $1 AND update_id = $2',
+          [seeded.botId, seeded.updateId]
+        );
+        assert.equal(state.rows[0].state, 'queued');
+        assert.equal(state.rows[0].attempts, 0);
+      });
+    }
+  } finally {
+    await pool.end();
+    await adminPool.query('DROP SCHEMA ' + schema + ' CASCADE');
+    await adminPool.end();
+  }
+});
