@@ -655,3 +655,56 @@ These ten paths exist in legacy `main` but not under the same path in destinatio
 - 182 destination-only paths include new product-engine, workflow, migration, and test material; they require integration/behavior review, not deletion.
 - The default-branch comparison is only the first layer. Phase 2 must also inspect open legacy PR heads and the destination PR stack (especially #10, #11, #12, #44 and relevant engine/payment/store/Telegram PRs) before its gap matrix can be closed.
 - **Phase 2 remains IN_PROGRESS.** No code was changed by this comparison.
+
+## Destination PR-stack reconciliation snapshot (2026-11-26)
+
+Compared the exact tree at each open destination PR head with destination `main` baseline `5f6855050bca2f8009ca99d6f469cb875f819071`. This is a path/blob inventory, not a code-review approval.
+
+| PR | Head SHA | Files at PR head | Same blob as main | Same path, different blob | PR-head paths absent from main |
+|---|---|---:|---:|---:|---:|
+| #10 ownership/fencing/runtime | `f473f601cc04595bea8041a358bbd70a441a41da` | 190 | 167 | 23 | 0 |
+| #11 durable AI worker/clarification | `15d833cc91c6bac8dec53b276bff9a2c1a8ab964` | 201 | 179 | 22 | 0 |
+| #12 engine kernel/nine workflows | `458c32a5fb1fda530323ea34c227cfad5fc09773` | 293 | 216 | 77 | 0 |
+
+Interpretation: every path present in these three PR-head trees is already represented by the same path in current destination main, but 122 path contents across the three snapshots differ (23+22+77, with overlap between PRs). This indicates the PRs are stale/diverged snapshots whose code must be reviewed against current main; it does **not** mean all their intended behavior is integrated. Do not merge #10/#11/#12 as-is. Inspect semantic deltas and test intent before closing or superseding them.
+
+PR #44 remains separate: its head is `1c275b9b6ceafe22b3e1a366116a40452d5806b3`, draft, mergeable/clean against main at this snapshot, 50 commits ahead and 2 behind, with 23 changed files. Its migration reconciliation work remains pending independent review and explicit owner approval; no merge or database write was performed.
+
+## Legacy PR-stack feature-path audit (selected customer journey chain)
+
+Inspected the actual changed-file lists for legacy PRs #202, #201, #199, #197, #193, and #188, then compared their branch-head trees with destination main. This selection is the customer clarification/conversation chain, not the complete 62-open-PR audit.
+
+| Legacy PR | Subject | Changed files in PR | PR-head files at same path in destination main | PR-head files absent by path |
+|---|---|---:|---:|---:|
+| #202 | Customer-facing analyst clarification | 24 | 19 | 5 |
+| #201 | Versioned analyst clarification | 7 | 7 | 0 |
+| #199 | Structured analyst readiness | 4 | 4 | 0 |
+| #197 | Telegram polling/webhook conversation wiring | 36 | 30 | 6 |
+| #193 | Durable one-question-at-a-time controller | 4 | 4 | 0 |
+| #188 | Tenant-scoped durable conversation sessions | 6 | 6 | 0 |
+
+The five absent paths from #202 are test coverage files:
+- `test/project-ai-job-attempt-fencing.integration.test.js`
+- `test/project-ai-jobs-recovery-scope.test.js`
+- `test/project-db-bootstrap.integration.test.js`
+- `test/project-design-readiness-gates.test.js`
+- `test/telegram-master-release-routing.test.js`
+
+The six absent paths from #197 are a separate customer-webhook worker implementation, its contract docs, and tests:
+- `customer-webhook-update-handler.js`
+- `customer-webhook-worker.js`
+- `docs/PRODUCT_ENGINE_CONVERSATIONAL_PAYLOAD_CONTRACT.md`
+- `docs/PRODUCT_ENGINE_CONVERSATION_RESULT_NOTIFICATION_CONTRACT.md`
+- `test/customer-webhook-update-handler.test.js`
+- `test/customer-webhook-worker.test.js`
+
+Important distinction: the destination has `webhook.js`, `customer-bot-worker.js`, the durable product-engine conversation controller/repository/outbox/result-notification modules, and customer-facing clarification functions in `intake-bot.js`. Therefore the six absent legacy paths may be superseded by a different runtime composition; this requires wiring/behavior comparison, not blind copying. The new main `customer-bot-worker.js` uses a different implementation and must be checked for transport-mode coverage. Do not assume webhook parity yet.
+
+## Phase 2 interim findings
+
+1. The destination PRs #10/#11/#12 are stale snapshots with all file paths represented in current main; their differing blobs need semantic reconciliation. Blind merge would risk reintroducing older content.
+2. The legacy clarification chain #201/#199/#193/#188 has full same-path coverage in destination main, while #202 adds five absent test files and changed versions of shared files. Test intent and coverage still need comparison.
+3. The legacy Telegram webhook chain #197 contains a separate worker/handler and contract docs absent by path from destination main. The destination has a different worker/webhook architecture; verify that architecture covers the same lifecycle before dispositioning the legacy paths.
+4. Legacy PR #202 head contains a large combined tree because its branch is stacked on earlier factory work. Its PR-specific changed-file list (24 files) is the correct narrow scope; do not treat the full 302-file branch tree as the delta of PR #202.
+5. The old repository has 62 open PRs; this selected chain is not exhaustive. Remaining engine, deployment, payments, store, topups, media, admin, migration, and runtime PRs still need triage.
+6. **Phase 2 remains IN_PROGRESS.** No code was modified, no PR was merged, no branch was deleted, and no shared infrastructure was changed.
