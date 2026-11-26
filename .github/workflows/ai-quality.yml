@@ -115,6 +115,7 @@ jobs:
           SQL
           psql "$FRESH_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE neondb_owner LOGIN SUPERUSER PASSWORD 'ci_owner_password';
+          CREATE ROLE boss_cf_queue_staging NOLOGIN;
           SQL
       - name: Apply the complete migration chain to a genuinely empty PostgreSQL database
         env:
