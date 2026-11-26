@@ -11,6 +11,7 @@ function isDisposableCiDatabase() {
   try {
     const url = new URL(databaseUrl);
     return ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+      && url.port === '5432'
       && url.pathname === '/neondb';
   } catch {
     return false;
@@ -27,14 +28,17 @@ test('Telegram webhook claims require complete AES-256-GCM token material on rea
 }, async t => {
   const adminPool = new Pool({ connectionString: databaseUrl, max: 1 });
   const schema = 'telegram_webhook_token_' + process.pid + '_' + Date.now();
-  await adminPool.query('CREATE SCHEMA ' + schema);
-  const pool = new Pool({
-    connectionString: databaseUrl,
-    options: '-c search_path=' + schema,
-    max: 2
-  });
+  let schemaCreated = false;
+  let pool;
 
   try {
+    await adminPool.query('CREATE SCHEMA ' + schema);
+    schemaCreated = true;
+    pool = new Pool({
+      connectionString: databaseUrl,
+      options: '-c search_path=' + schema,
+      max: 2
+    });
     await pool.query(String.raw`
       CREATE TABLE client_projects (
         id BIGINT PRIMARY KEY,
@@ -177,7 +181,7 @@ test('Telegram webhook claims require complete AES-256-GCM token material on rea
     });
 
     for (const invalidField of ['token_ciphertext', 'token_iv', 'token_auth_tag']) {
-      for (const invalidValue of [null, '', '   ']) {
+      for (const invalidValue of [null, '', '   ', '\t', '\n', '\r']) {
         const invalidLabel = invalidValue === null ? 'NULL' : JSON.stringify(invalidValue);
         await t.test('refuses claim when ' + invalidField + ' is ' + invalidLabel, async () => {
         const seeded = await seedUpdate(invalidField, invalidValue);
@@ -317,8 +321,14 @@ test('Telegram webhook claims require complete AES-256-GCM token material on rea
       });
     }
   } finally {
-    await pool.end();
-    await adminPool.query('DROP SCHEMA ' + schema + ' CASCADE');
-    await adminPool.end();
+    try {
+      if (pool) await pool.end();
+    } finally {
+      try {
+        if (schemaCreated) await adminPool.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');
+      } finally {
+        await adminPool.end();
+      }
+    }
   }
 });
