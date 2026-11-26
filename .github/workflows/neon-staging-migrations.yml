@@ -39,7 +39,7 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Test staging migration allowlist
-        run: node --test migrations/runner.test.js
+        run: node --test test/migration-runner.test.js
 
       - name: Verify secret, exact Neon target, role, and migration set
         run: |
@@ -93,7 +93,7 @@ jobs:
                 'Migration set differs from reviewed allowlist. Unexpected: ' +
                 (unexpected.join(', ') || 'none') + '; missing: ' +
                 (missing.join(', ') || 'none') + '; missing baseline: ' +
-                (missingBaseline.join(', ') || 'none') + '; runner allowlist mismatch: '
+                (missingBaseline.join(', ') || 'none') + '; runner allowlist mismatch: ' +
                 (JSON.stringify(runnerFiles) !== JSON.stringify(expectedFiles) ? 'yes' : 'no')
               );
             }
