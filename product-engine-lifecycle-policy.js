@@ -43,7 +43,7 @@ const REGISTRY = Object.freeze({
     payment_pending: ['paid', 'payment_failed'],
     payment_failed: ['cancellation_requested'],
     cancellation_requested: ['cancelled', 'cancellation_reconciliation_required'],
-    cancellation_reconciliation_required: ['cancelled', 'held', 'confirmed']
+    cancellation_reconciliation_required: ['cancelled']
   }, ['failed', 'paid', 'cancelled']),
 
   'restaurant:restaurant_order': freezeLifecycle(['quoting'], {
@@ -66,8 +66,8 @@ const REGISTRY = Object.freeze({
     confirming: ['confirmed', 'rejected', 'confirmation_reconciliation_required', 'held'],
     confirmation_reconciliation_required: ['confirmed', 'rejected', 'held'],
     confirmed: ['cancelling'],
-    cancelling: ['cancelled', 'cancellation_rejected', 'cancellation_reconciliation_required'],
-    cancellation_reconciliation_required: ['cancelled']
+    cancelling: ['cancelled', 'cancellation_rejected', 'cancellation_reconciliation_required', 'held', 'confirmed', 'expired'],
+    cancellation_reconciliation_required: ['cancelled', 'held', 'confirmed', 'expired']
   }, ['slot_unavailable', 'expired', 'rejected', 'cancelled', 'cancellation_rejected']),
 
   'services:service_request': freezeLifecycle(['requested'], {
