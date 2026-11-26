@@ -53,9 +53,9 @@ test('Telegram update handler claims, dispatches, and marks an update processed'
   assert.match(calls[0].sql, /deployment_auth.status = 'authorized'/);
   assert.match(calls[0].sql, /project.status = 'spec_approved'/);
   assert.match(calls[0].sql, /latest.version/);
-  assert.match(calls[0].sql, /NULLIF\(BTRIM\(bot\.token_ciphertext\), ''\) IS NOT NULL/);
-  assert.match(calls[0].sql, /NULLIF\(BTRIM\(bot\.token_iv\), ''\) IS NOT NULL/);
-  assert.match(calls[0].sql, /NULLIF\(BTRIM\(bot\.token_auth_tag\), ''\) IS NOT NULL/);
+  assert.match(calls[0].sql, /REGEXP_REPLACE\\(bot\\.token_ciphertext, '\\[\\[:space:\\]\\]', '', 'g'\\)/);
+  assert.match(calls[0].sql, /REGEXP_REPLACE\\(bot\\.token_iv, '\\[\\[:space:\\]\\]', '', 'g'\\)/);
+  assert.match(calls[0].sql, /REGEXP_REPLACE\\(bot\\.token_auth_tag, '\\[\\[:space:\\]\\]', '', 'g'\\)/);
   assert.match(calls[0].sql, /earlier.update_id < inbound.update_id/);
   assert.ok(calls[0].sql.includes('active_job.locked_by = $4'));
   assert.ok(calls[0].sql.includes('locked_by = $4'));
@@ -413,9 +413,9 @@ test('Telegram webhook claim requires all three non-empty AES-256-GCM token fiel
 
       assert.equal(decryptCalls, 0);
       assert.equal(botFactoryCalls, 0);
-      assert.match(calls[0], /NULLIF\(BTRIM\(bot\.token_ciphertext\), ''\) IS NOT NULL/);
-      assert.match(calls[0], /NULLIF\(BTRIM\(bot\.token_iv\), ''\) IS NOT NULL/);
-      assert.match(calls[0], /NULLIF\(BTRIM\(bot\.token_auth_tag\), ''\) IS NOT NULL/);
+      assert.match(calls[0], /REGEXP_REPLACE\\(bot\\.token_ciphertext, '\\[\\[:space:\\]\\]', '', 'g'\\)/);
+      assert.match(calls[0], /REGEXP_REPLACE\\(bot\\.token_iv, '\\[\\[:space:\\]\\]', '', 'g'\\)/);
+      assert.match(calls[0], /REGEXP_REPLACE\\(bot\\.token_auth_tag, '\\[\\[:space:\\]\\]', '', 'g'\\)/);
     });
   }
 });
