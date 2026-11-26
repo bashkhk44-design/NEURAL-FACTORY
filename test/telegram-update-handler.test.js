@@ -49,6 +49,11 @@ test('Telegram update handler claims, dispatches, and marks an update processed'
   assert.match(calls[0].sql, /bot\.active = TRUE/);
   assert.match(calls[0].sql, /bot\.update_transport = 'webhook'/);
   assert.match(calls[0].sql, /NOT EXISTS/);
+  assert.match(calls[0].sql, /project_deployment_authorizations/);
+  assert.match(calls[0].sql, /authorization.status = 'authorized'/);
+  assert.match(calls[0].sql, /project.status = 'spec_approved'/);
+  assert.match(calls[0].sql, /latest.version/);
+  assert.match(calls[0].sql, /bot.token_ciphertext IS NOT NULL/);
   assert.match(calls[0].sql, /earlier.update_id < inbound.update_id/);
   assert.ok(calls[0].sql.includes('active_job.locked_by = $4'));
   assert.ok(calls[0].sql.includes('locked_by = $4'));
@@ -328,4 +333,42 @@ test('webhook Telegram updates inject the canonical product-engine runtime into 
 
   assert.deepEqual(result, { processed: true, botId: 90, updateId: 901 });
   assert.equal(receivedOptions.productEngineTelegramRuntime, productEngineTelegramRuntime);
+});
+
+
+test('Telegram webhook claim fails closed when current project release authorization is unavailable', async () => {
+  const calls = [];
+  let botFactoryCalls = 0;
+  const pool = {
+    async query(sql) {
+      calls.push(sql);
+      if (sql.includes("SET state = 'processing'")) return { rowCount: 0, rows: [] };
+      if (sql.includes('SELECT state FROM bot_inbound_updates')) {
+        return { rowCount: 1, rows: [{ state: 'queued' }] };
+      }
+      throw new Error('unexpected SQL');
+    }
+  };
+  const handler = createTelegramUpdateHandler({
+    pool,
+    decryptToken: () => 'must-not-be-used',
+    botFactory: () => {
+      botFactoryCalls += 1;
+      return { async init() {}, async handleUpdate() {} };
+    }
+  });
+
+  await assert.rejects(
+    handler(
+      { id: 901, locked_by: 'revoked-release-worker', payload: { botId: 90, updateId: 901 } },
+      { workerId: 'revoked-release-worker' }
+    ),
+    /unavailable/
+  );
+
+  assert.equal(botFactoryCalls, 0);
+  assert.match(calls[0], /project_deployment_authorizations/);
+  assert.match(calls[0], /authorization.status = 'authorized'/);
+  assert.match(calls[0], /spec.version = \(/);
+  assert.match(calls[0], /project.status = 'spec_approved'/);
 });
