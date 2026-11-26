@@ -290,6 +290,16 @@ Update this section immediately after each phase. Never overwrite prior evidence
 - No application code or shared infrastructure was changed; no PR was merged and no branch was deleted.
 - **Phase 2 remains IN_PROGRESS.** Do not start Phase 3 until all material legacy branches/PRs are triaged, candidate features are mapped to destination behavior/tests, and the Phase 2 exit criteria are met and read-back verified.
 
+
+### Phase 2 progress record — semantic review of candidate gaps (2026-11-26)
+
+- Reviewed source policy documents for legacy AI PRs #147, #148, and #152 and verified the destination main tree for corresponding modules. AI skill registry/runtime, customer-support handler, project-knowledge adapter, privacy memory, and external-processing consent modules are absent by path, and no equivalent was located in the destination tree during this pass.
+- Confirmed the old AI skill/knowledge PRs explicitly describe themselves as foundations/contracts without production customer-bot integration; #152 adds a consent store/gate but no Telegram consent UI. These are candidate unintegrated capabilities, not proven completed features.
+- Compared legacy deployment PR #142's approved target/secrets/worker-artifact modules with current destination release/preflight/sandbox modules. Several core legacy modules and migration are absent by path; parity is not established.
+- Inspected destination customer Telegram composition: current worker/update-handler/conversation-runtime architecture differs from legacy #194's customer webhook worker and Telegram conversation runtime files. Polling and queued update processing are evidenced, but the full webhook ingress-to-result lifecycle and both transport modes are not yet proven end-to-end.
+- Detailed findings and safe dispositions are recorded in the repository inventory.
+- No application code or shared infrastructure was changed; no PR was merged and no branch was deleted.
+- **Phase 2 remains IN_PROGRESS.** Do not enter Phase 3 until all candidate gaps have an explicit retain/redesign/retire disposition and required behavior/test evidence, and remaining source history has been reconciled.
 ## 5. Required report after every phase
 
 Every phase completion report must include:
