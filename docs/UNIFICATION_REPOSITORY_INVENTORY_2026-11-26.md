@@ -1319,3 +1319,23 @@ No code, workflow, database, migration, secret, webhook, Cloudflare setting, or 
 **Batch conclusion:** destination main has the platform-webhook hardening and Cloudflare staging safety contracts from #65–#86, with the stale deployment workflow intentionally retired. PR #86's closed/unmerged validation intent is present in destination tests. No old PR snapshot should be merged wholesale.
 
 No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed.
+
+
+## Phase 2 correction — customer webhook consumer composition (2026-11-26)
+
+This correction supersedes the earlier statements in this inventory that no production customer webhook queue consumer was wired.
+
+- The destination's production entrypoint is `worker.js` (also exposed by `npm run worker` and `npm run start:worker` in `package.json`).
+- `worker.js` constructs `createTelegramUpdateHandler({ pool, decryptToken, productEngineTelegramRuntime })` and registers it as `telegram.update`.
+- It then creates `createPlatformBotWorker(...)`, merges that worker's master/intake handlers into the same handler map, and passes the combined map to `createQueueWorker`.
+- Therefore the production queue consumer composition for customer `telegram.update` **is present**. The earlier source audit inspected `platform-worker.js` but missed the separate canonical `worker.js` entrypoint; the claim that the customer webhook queue has no production consumer was a false positive.
+- The dedicated `platform-worker.js` entrypoint is limited to master/intake jobs, but it is not the only production worker entrypoint and must not be used to infer that customer updates have no consumer.
+- This source-level wiring does not prove a live webhook has been registered with Telegram, a deployed worker is running, or a live Telegram delivery succeeded. Those remain separate operational/E2E gates.
+
+### Remaining customer webhook authorization blocker
+
+The independent security finding remains valid: before this correction, `telegram-update-handler.js` claimed customer updates based on bot activity, webhook transport, ordering, and queue lease, but did not require the current project to be `spec_approved`, its latest specification and matching release candidate to be approved, and the release deployment authorization to be `authorized`.
+
+PR #47 adds that fail-closed predicate to the atomic inbox-claim statement and adds regression coverage. It is draft pending CI/review; do not enable customer webhook mode or treat the blocker as closed until the PR's complete CI and review gates pass.
+
+No live Telegram registration, shared database write, Cloudflare change, secret change, or deployment was performed by this correction.
