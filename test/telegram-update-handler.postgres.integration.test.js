@@ -141,7 +141,7 @@ test('Telegram webhook claims require complete AES-256-GCM token material on rea
          VALUES ($1, 'telegram.update', 'processing', $2, NOW(), $3)`,
         [jobId, workerId, 'telegram.update:' + botId + ':' + updateId]
       );
-      return { botId, updateId, jobId, workerId, token };
+      return { botId, updateId, jobId, workerId, token, projectId: id };
     }
 
     await t.test('complete ciphertext, IV, and authentication tag are claimed and dispatched', async () => {
@@ -211,6 +211,110 @@ test('Telegram webhook claims require complete AES-256-GCM token material on rea
         assert.equal(state.rows[0].attempts, 0);
         });
       }
+    }
+
+    const authorizationFailures = [
+      {
+        name: 'rejects a release with no deployment authorization',
+        async mutate(seeded) {
+          await pool.query(
+            'DELETE FROM project_deployment_authorizations WHERE release_id = $1',
+            [seeded.projectId]
+          );
+        }
+      },
+      {
+        name: 'rejects a release whose deployment authorization is revoked',
+        async mutate(seeded) {
+          await pool.query(
+            "UPDATE project_deployment_authorizations SET status = 'revoked' WHERE release_id = $1",
+            [seeded.projectId]
+          );
+        }
+      },
+      {
+        name: 'rejects a bot when project ownership does not match the bot client',
+        async mutate(seeded) {
+          await pool.query(
+            'UPDATE client_projects SET client_id = client_id + 1000 WHERE id = $1',
+            [seeded.projectId]
+          );
+        }
+      },
+      {
+        name: 'rejects a release tied to an older approved specification',
+        async mutate(seeded) {
+          await pool.query(
+            "INSERT INTO project_specs (project_id, version, status) VALUES ($1, 2, 'approved')",
+            [seeded.projectId]
+          );
+        }
+      },
+      {
+        name: 'rejects a release candidate that is no longer approved',
+        async mutate(seeded) {
+          await pool.query(
+            "UPDATE project_release_candidates SET status = 'rejected' WHERE id = $1",
+            [seeded.projectId]
+          );
+        }
+      },
+      {
+        name: 'rejects a release candidate for a different specification version',
+        async mutate(seeded) {
+          await pool.query(
+            'UPDATE project_release_candidates SET spec_version = 0 WHERE id = $1',
+            [seeded.projectId]
+          );
+        }
+      },
+      {
+        name: 'rejects a project that is no longer spec-approved',
+        async mutate(seeded) {
+          await pool.query(
+            "UPDATE client_projects SET status = 'cancelled' WHERE id = $1",
+            [seeded.projectId]
+          );
+        }
+      }
+    ];
+
+    for (const scenario of authorizationFailures) {
+      await t.test(scenario.name, async () => {
+        const seeded = await seedUpdate();
+        await scenario.mutate(seeded);
+        let decryptCalls = 0;
+        let botFactoryCalls = 0;
+        const handler = createTelegramUpdateHandler({
+          pool,
+          decryptToken() {
+            decryptCalls += 1;
+            return 'must-not-be-used';
+          },
+          botFactory() {
+            botFactoryCalls += 1;
+            return { async init() {}, async handleUpdate() {} };
+          }
+        });
+
+        await assert.rejects(
+          handler({
+            id: seeded.jobId,
+            locked_by: seeded.workerId,
+            payload: { botId: seeded.botId, updateId: seeded.updateId }
+          }, { workerId: seeded.workerId }),
+          /unavailable/
+        );
+
+        assert.equal(decryptCalls, 0, 'unauthorized updates must not decrypt bot tokens');
+        assert.equal(botFactoryCalls, 0, 'unauthorized updates must not initialize customer bots');
+        const state = await pool.query(
+          'SELECT state, attempts FROM bot_inbound_updates WHERE bot_id = $1 AND update_id = $2',
+          [seeded.botId, seeded.updateId]
+        );
+        assert.equal(state.rows[0].state, 'queued');
+        assert.equal(state.rows[0].attempts, 0);
+      });
     }
   } finally {
     await pool.end();
