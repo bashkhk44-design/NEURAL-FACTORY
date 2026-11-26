@@ -385,3 +385,17 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Recorded the exact schema responsibilities, architecture substitution, and required decision in the repository inventory. Do not port the old migration without an approved destination-native schema design.
 - No migration or workflow was dispatched; no database, secret, Cloudflare setting, webhook, or deployment was changed.
 - **Phase 2 remains IN_PROGRESS.** Continue remaining legacy PR/branch reconciliation and behavior proof; do not enter Phase 3.
+
+
+### Phase 2 execution log — legacy engine and Telegram contract cluster #183–#186 (2026-11-26)
+
+- Confirmed legacy PRs #183–#186 remain OPEN / NOT MERGED.
+- Compared the legacy action-boundary and adapter-contract proposals with destination action manifests, service/runtime dispatch, adapter conformance tests, and nine engine definitions.
+- Counted 42 executable conversation action schemas across the nine active engines; the earlier 38-action baseline predates four additional Store actions.
+- Verified all nine destination engine definitions remain `contract_only`; no engine can be declared ready merely because handlers and conversation schemas exist.
+- Verified polling worker source constructs the shared product-engine Telegram runtime, trusted server-value resolver, conversation outbox worker, result-notification worker, and injects the runtime into customer bot construction.
+- Verified one-question-at-a-time intake, tenant-scoped durable sessions, replay receipts, explicit confirmations, server-owned references, payload validation, and fenced/retryable outbox behavior at source level.
+- Kept production webhook-host runtime injection as UNVERIFIED; `telegram-update-handler.js` supports injection, but the actual production host composition was not established in this audit.
+- Full responsibility mapping and dispositions are recorded in `UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md`.
+- No code, database, migration, secret, webhook, Cloudflare setting, or deployment was changed.
+- **Phase 2 remains IN_PROGRESS.** Continue complete PR/branch inventory and E2E boundary evidence; do not enter Phase 3.
