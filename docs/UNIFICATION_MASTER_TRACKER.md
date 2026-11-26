@@ -351,3 +351,15 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Detailed corrections, responsibility mappings, and dispositions are recorded in `UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md`.
 - No code, database, migration, secret, Cloudflare configuration, webhook, or deployment was changed. No PR was merged and no branch was deleted.
 - **Phase 2 remains IN_PROGRESS.** Continue the authorization/migration caller audit and remaining PR/branch reconciliation; do not enter Phase 3.
+
+
+### Phase 2 execution log — legacy PRs #98–#104 and staging migration workflow review (2026-11-26)
+
+- Confirmed legacy PRs #98, #99, #101, #102, #103, and #104 remain OPEN / NOT MERGED.
+- Verified destination Worker source/config/tests and checksum-pinned migration runner provide substantial equivalents for Worker boundary validation and migration allowlisting.
+- Recorded that optional authenticated `/db-check` and `/db-schema` diagnostic endpoints from #102/#103 are not present in destination main.
+- Found a concrete defect in destination `.github/workflows/neon-staging-migrations.yml`: a missing concatenation operator causes a runtime TypeError when the allowlist mismatch diagnostic is constructed. A local isolated Node.js expression check reproduced the TypeError. The old #104 patch adds the operator, but its syntax-only regression test would not catch the runtime failure.
+- Found the destination manual bootstrap workflow does not provide the `STAGING_DATABASE_URL` and `STAGING_OWNER_DATABASE_URL` variables required by the current migration runner, and does not pin the expected Neon hostname. It must not be dispatched until reconciled.
+- Full evidence and disposition are recorded in `UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md`.
+- No workflow was dispatched; no database, migration, secret, Worker, webhook, or deployment was changed.
+- **Phase 2 remains IN_PROGRESS.** Continue the remaining migration/authorization and legacy branch reconciliation; do not enter Phase 3.
