@@ -49,12 +49,12 @@ function createProductEngineRecords({ pool }) {
     const tenant = requireContext(context);
     if (!ACTIVE_PRODUCT_KEYS.includes(productKey)) throw new TypeError('Inactive product engine.');
     if (!KEY.test(recordType || '') || !KEY.test(status || '')) throw new TypeError('Invalid record type or status.');
-    assertInitialStatus(productKey, recordType, status);
     if (idempotencyKey !== null && !IDEMPOTENCY_KEY.test(String(idempotencyKey))) {
       throw new TypeError('Invalid idempotency key.');
     }
     const cleanPayload = cleanObject(payload, 'Record payload');
     const cleanResult = cleanObject(result, 'Record result');
+    assertInitialStatus(productKey, recordType, status);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
