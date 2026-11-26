@@ -21,7 +21,7 @@ const REGISTRY = Object.freeze({
   }, ['authorized', 'authorization_failed']),
 
   'topups:topup_order': freezeLifecycle(['quoting'], {
-    quoting: ['quoted', 'quote_reconciliation_required'],
+    quoting: ['quoted', 'quote_reconciliation_required', 'failed'],
     quote_reconciliation_required: ['quoted', 'failed'],
     quoted: ['submitting'],
     submitting: ['provider_pending', 'fulfilled', 'failed', 'reconciliation_required'],
