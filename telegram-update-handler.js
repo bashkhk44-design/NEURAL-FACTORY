@@ -79,7 +79,7 @@ function createTelegramUpdateHandler({
            AND release_candidate.spec_version = spec.version
            AND release_candidate.status = 'approved'
           JOIN project_deployment_authorizations AS deployment_auth
-            ON deployment_auth.release_id = release.id
+            ON deployment_auth.release_id = release_candidate.id
            AND deployment_auth.status = 'authorized'
           WHERE project.id = bot.project_id
             AND project.client_id = bot.client_id
