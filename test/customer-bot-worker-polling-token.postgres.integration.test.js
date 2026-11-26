@@ -138,7 +138,7 @@ test('polling claims require complete AES-256-GCM token material on isolated Pos
     });
 
     for (const invalidField of ['token_ciphertext', 'token_iv', 'token_auth_tag']) {
-      for (const invalidValue of [null, '', '   ']) {
+      for (const invalidValue of [null, '', '   ', '\t', '\n', '\r']) {
         const label = invalidValue === null ? 'NULL' : JSON.stringify(invalidValue);
         await t.test('does not claim when ' + invalidField + ' is ' + label, async () => {
           const fixture = await seedBot(invalidField, invalidValue);
