@@ -548,3 +548,11 @@ This file is a point-in-time recovery index for Phase 1 of the NEURAL-FACTORY un
 - PR base branches vary. Stacked PRs must be resolved in dependency order and compared to the current destination main.
 - GitHub tag listing could not be confirmed through the connected GitHub read endpoint in this run (the tags/refs endpoint returned 404). Do not infer that no tags exist; verify tags separately before closing Phase 1.
 - No source branch or PR was modified, merged, or deleted during this inventory.
+
+## Tag and branch-protection verification
+
+- Tag refs query for NEURAL-FACTORY returned an empty array: no tags were listed at this snapshot.
+- Tag refs query for BOSS-WHATSAPP-BOT returned an empty array: no tags were listed at this snapshot.
+- NEURAL-FACTORY `main`: branch API reported `protected=false`; required status checks were disabled/empty.
+- BOSS-WHATSAPP-BOT `main`: branch API reported `protected=true`, while the returned protection object showed protection disabled and no required status checks. Treat this as an inconsistent protection signal requiring later settings review; no protection settings were changed.
+- No branches, tags, PRs, commits, database resources, Cloudflare settings, secrets, webhooks, or deployments were modified by the inventory operation.
