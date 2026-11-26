@@ -399,3 +399,15 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Full responsibility mapping and dispositions are recorded in `UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md`.
 - No code, database, migration, secret, webhook, Cloudflare setting, or deployment was changed.
 - **Phase 2 remains IN_PROGRESS.** Continue complete PR/branch inventory and E2E boundary evidence; do not enter Phase 3.
+
+
+### Phase 2 execution log — orphan legacy branch reconciliation (2026-11-26)
+
+- Enumerated all 217 legacy branches and all 186 PRs across states. Found 34 branch names not used as a PR head ref, representing 33 distinct tip SHAs (one duplicate-tip pair; legacy main is the baseline).
+- Compared orphan branch trees against legacy main and destination main. Identified a 50-document Arabic product/commercial governance set on `product-market-foundation` that is absent from destination main; reviewed representative MVP, catalog, acceptance, privacy, terms/SLA, pricing, product-readiness, and go-to-market documents. They are proposals/templates, not approved legal terms, prices, product claims, or evidence of launch. Preserve and review; do not silently drop or publish.
+- Reviewed the old staging schema-verification branch and mapped its platform host, webhook registration, migration workflow, bootstrap test, and notification outbox assets against the new split Cloudflare/Node architecture.
+- Found a concrete customer webhook wiring gap: ingress queues customer `telegram.update` jobs and a leased handler exists, but the only production platform worker handler map contains master/intake update types. The polling customer worker does not drain this webhook queue. The old branch had a customer webhook worker, but it is not directly compatible with the new conversation runtime.
+- Identified repeated validation snapshots and branches with no path-only missing files; semantic comparison of all remaining unique tips/blobs remains incomplete.
+- Full branch counts, source manifests, and dispositions are recorded in `UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md`.
+- No branch was deleted/merged/modified; no workflow, migration, database, secret, webhook, Cloudflare configuration, or deployment was changed.
+- **Phase 2 remains IN_PROGRESS.** Continue semantic review of remaining orphan branch trees and reconcile the customer webhook worker gap before considering Phase 2 complete. Do not enter Phase 3.
