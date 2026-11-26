@@ -162,6 +162,8 @@ jobs:
         run: node --test test/platform-bot-update.integration.test.js
       - name: Exercise customer Telegram webhook AES-GCM claim guards on disposable PostgreSQL
         run: node --test test/telegram-update-handler.postgres.integration.test.js
+      - name: Exercise customer Telegram polling AES-GCM claim guards on isolated PostgreSQL
+        run: node --test test/customer-bot-worker-polling-token.postgres.integration.test.js
       - name: Exercise isolated deployment worker on disposable PostgreSQL
         run: node --test test/deployment-preflight-worker.postgres.integration.test.js
       - name: Exercise deployment worker lease recovery on disposable PostgreSQL
