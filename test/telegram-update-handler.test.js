@@ -53,7 +53,7 @@ test('Telegram update handler claims, dispatches, and marks an update processed'
   assert.match(calls[0].sql, /deployment_auth.status = 'authorized'/);
   assert.match(calls[0].sql, /project.status = 'spec_approved'/);
   assert.match(calls[0].sql, /latest.version/);
-  assert.match(calls[0].sql, /bot.token_ciphertext IS NOT NULL/);
+  assert.match(calls[0].sql, /NULLIF\\(BTRIM\\(bot\\.token_ciphertext\\), ''\\) IS NOT NULL/);\n  assert.match(calls[0].sql, /NULLIF\\(BTRIM\\(bot\\.token_iv\\), ''\\) IS NOT NULL/);\n  assert.match(calls[0].sql, /NULLIF\\(BTRIM\\(bot\\.token_auth_tag\\), ''\\) IS NOT NULL/);
   assert.match(calls[0].sql, /earlier.update_id < inbound.update_id/);
   assert.ok(calls[0].sql.includes('active_job.locked_by = $4'));
   assert.ok(calls[0].sql.includes('locked_by = $4'));
@@ -371,4 +371,49 @@ test('Telegram webhook claim fails closed when current project release authoriza
   assert.match(calls[0], /deployment_auth.status = 'authorized'/);
   assert.match(calls[0], /spec.version = \(/);
   assert.match(calls[0], /project.status = 'spec_approved'/);
+});
+
+
+test('Telegram webhook claim requires all three non-empty AES-256-GCM token fields', async t => {
+  for (const missingField of ['token_ciphertext', 'token_iv', 'token_auth_tag']) {
+    await t.test(`refuses claim when ${missingField} is missing`, async () => {
+      const calls = [];
+      let decryptCalls = 0;
+      let botFactoryCalls = 0;
+      const pool = {
+        async query(sql) {
+          calls.push(sql);
+          if (sql.includes("SET state = 'processing'")) {
+            return { rowCount: 0, rows: [] };
+          }
+          if (sql.includes('SELECT state FROM bot_inbound_updates')) {
+            return { rowCount: 1, rows: [{ state: 'queued' }] };
+          }
+          throw new Error('unexpected SQL');
+        }
+      };
+      const handler = createTelegramUpdateHandler({
+        pool,
+        decryptToken() { decryptCalls += 1; return 'must-not-be-used'; },
+        botFactory() {
+          botFactoryCalls += 1;
+          return { async init() {}, async handleUpdate() {} };
+        }
+      });
+
+      await assert.rejects(
+        handler(
+          { id: 902, locked_by: 'incomplete-token-worker', payload: { botId: 92, updateId: 902 } },
+          { workerId: 'incomplete-token-worker' }
+        ),
+        /unavailable/
+      );
+
+      assert.equal(decryptCalls, 0);
+      assert.equal(botFactoryCalls, 0);
+      assert.match(calls[0], /NULLIF\(BTRIM\(bot\.token_ciphertext\), ''\) IS NOT NULL/);
+      assert.match(calls[0], /NULLIF\(BTRIM\(bot\.token_iv\), ''\) IS NOT NULL/);
+      assert.match(calls[0], /NULLIF\(BTRIM\(bot\.token_auth_tag\), ''\) IS NOT NULL/);
+    });
+  }
 });
