@@ -606,3 +606,17 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Fresh inspection of destination PR #47 confirms it is open, unmerged, based on `main` at `5f6855050bca2f8009ca99d6f469cb875f819071`, with head `8864bf9b1196979851c30a6319232b9860aa285c`. Its description explicitly corrects the earlier audit statement: `worker.js` already registers `telegram.update` with `createTelegramUpdateHandler` and composes platform handlers. Therefore, the prior claim that the production queue consumer composition was absent is superseded; the remaining PR #47 scope is the separate current-release authorization predicate and fail-closed regression test.
 - PR #47 remains open and unmerged. No PR was merged, no branch was deleted, and no code, database, migration, Cloudflare, secret, webhook, or deployment setting was changed by this restart.
 - This is a phase-start record only; it does not satisfy Phase 2's feature-level gap-matrix exit criteria. Continue the comparison and correct all stale findings before Phase 2 can be VERIFIED.
+
+
+### Phase 2 execution log — refreshed destination PR divergence and webhook consumer correction (2026-11-26)
+
+- Re-fetched destination PR metadata and compared each source branch against current `main` using GitHub compare:
+  - PR #10: open/draft/unmerged; 28 commits ahead, 116 behind; 18 changed paths in compare output. It is substantially stale and must not be merged as-is.
+  - PR #11: open/draft/unmerged; 62 commits ahead, 116 behind; 33 changed paths. It overlaps the #10 runtime/worker/migration work and requires feature-level reconciliation, not independent merge.
+  - PR #12: open/draft/unmerged; 96 commits ahead, 116 behind; 127 changed paths. It is a broad product-engine port and overlaps the newer destination implementation; path presence alone is not proof of parity.
+  - PR #44: open/draft/unmerged; 50 commits ahead, 2 behind; 23 changed paths. It contains migration reconciliation, fresh-bootstrap, and customer-journey test work; it remains a separate owner-controlled PR and must not be merged without explicit approval.
+- The comparisons establish branch divergence and changed-path scope, not semantic equivalence. Detailed file/feature-level disposition remains outstanding for all four PRs.
+- PR #47 head `8864bf9b1196979851c30a6319232b9860aa285c` has workflow run `45734909917` completed successfully. All four required jobs passed: `ai-quality (22)`, `ai-quality (24)`, `database-migration`, and `sandbox-integration`. This is test evidence only, not merge approval.
+- PR #47's current-release authorization predicate remains a distinct security gap to review against the live destination implementation and release lifecycle. Its description corrects the prior false statement about the customer queue consumer being absent; `worker.js` already registers `telegram.update` with `createTelegramUpdateHandler` and composes the platform handlers.
+- PR #46 documentation update commit `fc06f59eb034814e941288e6ac79b1daf49e52b0` was read back from GitHub successfully (tracker blob `01fb48b6924f14af8eb66fb33ba3b6797f69381a`). Its workflow run `45745487028` was still in progress at the time of inspection; do not claim its latest CI is green until terminal results are read.
+- No PR was merged, no branch was deleted, and no source code, database, migration, Cloudflare, secret, webhook, or deployment setting was changed. **Phase 2 remains IN_PROGRESS.**
