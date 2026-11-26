@@ -213,5 +213,5 @@ The following are separate lifecycle domains and must remain separate policy mod
 - D1–D12 are resolved conservatively and encoded in the registry.
 - The pure policy module is integrated into the shared records repository on this feature branch.
 - Full unit test suite passed on Node.js 22 and 24; the disposable PostgreSQL integration job remains pending. No claim of a fully green overall workflow is made yet.
-- No database migration, database row, secret, provider setting, deployment, merge, or `main` branch change has been made.
+- No Neon/staging/production database migration or row, secret, provider setting, deployment, merge, or `main` branch change has been made. CI uses only its disposable PostgreSQL service.
 - Before deployment, complete read-only staging inventory and runtime validation; unknown legacy records remain readable but writes to unregistered types/statuses will be rejected.
