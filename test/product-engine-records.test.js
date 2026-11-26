@@ -22,14 +22,21 @@ function fixture({ duplicateRecord = null, lookupRecord = null, failProjectEvent
           if (sql.includes('INSERT INTO product_engine_records')) {
             return duplicateRecord
               ? { rowCount: 0, rows: [] }
-              : { rowCount: 1, rows: [{ id: '31', project_id: '41', client_id: '9', product_key: 'topups', status: 'requested' }] };
+              : { rowCount: 1, rows: [{ id: '31', project_id: '41', client_id: '9', product_key: 'topups', record_type: 'topup_order', status: 'quoting' }] };
           }
           if (sql.includes('FROM product_engine_records') && sql.includes('FOR SHARE')) {
             return duplicateRecord
               ? { rowCount: 1, rows: [duplicateRecord] }
               : { rowCount: 0, rows: [] };
           }
-          if (sql.includes('SELECT record_type, status') && sql.includes('FOR UPDATE')) {\n            const id = String(params[0]);\n            const row = recordStates[id] || (id === '32'\n              ? { record_type: 'store_order', status: 'payment_pending' }\n              : { record_type: 'topup_order', status: 'quoting' });\n            return { rowCount: 1, rows: [row] };\n          }\n          if (sql.includes('INSERT INTO project_events') && failProjectEvent) {
+          if (sql.includes('SELECT record_type, status') && sql.includes('FOR UPDATE')) {
+            const id = String(params[0]);
+            const row = recordStates[id] || (id === '32'
+              ? { record_type: 'store_order', status: 'payment_pending' }
+              : { record_type: 'topup_order', status: 'quoting' });
+            return { rowCount: 1, rows: [row] };
+          }
+          if (sql.includes('INSERT INTO project_events') && failProjectEvent) {
             throw new Error('audit insert failed');
           }
           if (sql.includes('UPDATE product_engine_records')) {
@@ -240,7 +247,10 @@ test('transitionMany rejects duplicate record targets and malformed batches befo
 });
 
 test('transitionMany rolls back the first update when a later record state no longer matches', async () => {
-  const { records, calls } = fixture({ failSecondUpdate: true, recordStates: {\n    '31': { record_type: 'payment', status: 'pending' },\n    '32': { record_type: 'store_order', status: 'payment_pending' }\n  } });
+  const { records, calls } = fixture({ failSecondUpdate: true, recordStates: {
+    '31': { record_type: 'payment', status: 'pending' },
+    '32': { record_type: 'store_order', status: 'payment_pending' }
+  } });
   await assert.rejects(records.transitionMany({
     context,
     transitions: [
