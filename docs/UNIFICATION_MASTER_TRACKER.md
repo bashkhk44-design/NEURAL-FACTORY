@@ -414,3 +414,5 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 
 
 - Inventory correction: the exact 11 path-only absences for `staging/harden-schema-verification` are now listed explicitly in the inventory; the previous duplicated test-path prose is superseded. Count remains 11.
+
+- Inventory correction: `product-market-foundation` contains 49 Markdown documents under `product/` (plus the directory entry), not 50. The 49-path manifest was cross-checked against the source tree.
