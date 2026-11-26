@@ -1166,3 +1166,22 @@ These branches were compared by recursive tree against legacy main and destinati
 This pass establishes the complete orphan-name count and identifies major unique-content clusters. It does **not** complete semantic review of all 33 distinct tip trees or every changed blob. The product-market docs, customer webhook consumer, platform host registration rollback, explicit migration approval workflow, and remaining branch-specific code/test differences remain open Phase 2 items.
 
 No branch was deleted, merged, rebased, or modified. No database, migration, webhook, Cloudflare configuration, secret, or deployment was changed.
+
+
+### Correction — exact 11 missing paths in `staging/harden-schema-verification`
+
+The prior branch summary contained a duplicated test path in its prose list. The exact 11 path-only absences from the branch-tree comparison are:
+
+1. `.github/workflows/neon-staging-explicit-migrations.yml`
+2. `migrations/20261121_project_notification_outbox.sql`
+3. `platform-host.js`
+4. `scripts/postgres-bootstrap-integration.js`
+5. `test/health-server-readiness.test.js`
+6. `test/platform-host.test.js`
+7. `test/platform-worker-validation.test.js`
+8. `test/project-intake-update-atomicity.integration.test.js`
+9. `test/project-intake-update-atomicity.test.js`
+10. `test/project-notification-outbox.test.js`
+11. `test/queue-worker-health.test.js`
+
+This correction supersedes the duplicated/omitted path names in the preceding section; the count remains 11. These are path-name findings only and do not independently establish that every corresponding behavior is missing.
