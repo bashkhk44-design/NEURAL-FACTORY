@@ -53,6 +53,7 @@ const {
 } = runtimeDependencies;
 
 const { getPageWindow } = require('./project-list-pagination');
+const { getEligibleProjectPage } = require('./eligible-projects');
 
 const botFactory = options.createBot || ((botToken) => new Bot(botToken, { client: { timeoutSeconds: 45 } }));
 const CUSTOMER_BOT_WORKER_MODE = env.CUSTOMER_BOT_WORKER_MODE === 'external';
@@ -226,6 +227,28 @@ async function showProjects(ctx, requestedPage = 0) {
   if (ctx.callbackQuery) {
     return ctx.editMessageText(message, { reply_markup: keyboard });
   }
+  return ctx.reply(message, { reply_markup: keyboard });
+}
+
+async function showEligibleProjectSelection(ctx, {
+  requestedPage = 0, title, emptyMessage, projectCallback, pageCallback
+}) {
+  const page = await getEligibleProjectPage(pool, requestedPage, 5);
+  if (!page.total) {
+    if (ctx.callbackQuery) return ctx.editMessageText(emptyMessage, { reply_markup: menu() });
+    return ctx.reply(emptyMessage, { reply_markup: menu() });
+  }
+  const keyboard = new InlineKeyboard();
+  for (const project of page.rows) {
+    keyboard.text((project.name || 'مشروع') + ' #' + project.id, projectCallback(project.id)).row();
+  }
+  if (page.pageCount > 1) {
+    if (page.page > 0) keyboard.text('⬅️ السابق', pageCallback(page.page - 1));
+    if (page.page < page.pageCount - 1) keyboard.text('التالي ➡️', pageCallback(page.page + 1));
+  }
+  const message = title + '\\nالصفحة: ' + (page.page + 1) + '/' + page.pageCount +
+    ' | المشاريع المؤهلة: ' + page.total + '\\n\\nاختر المشروع من القائمة:';
+  if (ctx.callbackQuery) return ctx.editMessageText(message, { reply_markup: keyboard });
   return ctx.reply(message, { reply_markup: keyboard });
 }
 
@@ -1426,43 +1449,6 @@ bot.on('message:text', async (ctx) => {
           });
           const me = await candidate.api.getMe();
 
-          const eligibleProjects = await pool.query(`
-            SELECT p.id, p.name, p.business_type
-            FROM client_projects p
-            WHERE p.status = 'spec_approved'
-              AND EXISTS (
-                SELECT 1 FROM project_specs s
-                WHERE s.project_id = p.id AND s.status = 'approved'
-              )
-              AND EXISTS (
-                SELECT 1
-                FROM project_specs s
-                JOIN project_release_candidates r
-                  ON r.project_id = s.project_id
-                 AND r.spec_version = s.version
-                 AND r.status = 'approved'
-                JOIN project_deployment_authorizations a
-                  ON a.release_id = r.id AND a.status = 'authorized'
-                WHERE s.project_id = p.id
-                  AND s.status = 'approved'
-                  AND s.version = (
-                    SELECT MAX(latest.version)
-                    FROM project_specs latest
-                    WHERE latest.project_id = p.id AND latest.status = 'approved'
-                  )
-              )
-            ORDER BY p.updated_at DESC, p.id DESC
-            LIMIT 50
-          `);
-
-          if (!eligibleProjects.rowCount) {
-            pendingAdds.delete(userId);
-            return ctx.reply(
-              'تم التحقق من Token، لكن لا يوجد مشروع مستوفٍ لشروط التسجيل والتشغيل حالياً. يجب اعتماد المواصفات والإصدار وإصدار تصريح التشغيل أولاً.',
-              { reply_markup: menu() }
-            );
-          }
-
           pendingAdds.set(userId, {
             step: 'project',
             name: pending.name,
@@ -1470,17 +1456,13 @@ bot.on('message:text', async (ctx) => {
             token: newToken
           });
 
-          const projectKeyboard = new InlineKeyboard();
-          for (const project of eligibleProjects.rows) {
-            projectKeyboard
-              .text((project.name || 'مشروع') + ' #' + project.id, 'bot:add-project:' + project.id)
-              .row();
-          }
-
-          return ctx.reply(
-            'تم التحقق من Token بنجاح. اختر المشروع المعتمد الذي سيتبع له هذا البوت. لن يتم حفظ البوت أو تشغيله قبل ربطه بالمشروع.',
-            { reply_markup: projectKeyboard }
-          );
+          return showEligibleProjectSelection(ctx, {
+            requestedPage: 0,
+            title: 'تم التحقق من Token بنجاح. اختر المشروع المعتمد الذي سيتبع له هذا البوت.',
+            emptyMessage: 'تم التحقق من Token، لكن لا يوجد مشروع مستوفٍ لشروط التسجيل والتشغيل حالياً. يجب اعتماد المواصفات والإصدار وإصدار تصريح التشغيل أولاً.',
+            projectCallback: projectId => 'bot:add-project:' + projectId,
+            pageCallback: page => 'bot:add-page:' + page
+          });
 
           let runtimeMessage = '⚠️ تم تسجيله، لكن لم يبدأ التشغيل؛ راجع السعة أو سجل الأخطاء.';
           try {
@@ -1567,6 +1549,23 @@ bot.on('message:text', async (ctx) => {
   });
 });
 
+bot.callbackQuery(/^bot:add-page:(\\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const pending = pendingAdds.get(ctx.from.id);
+  if (!pending || pending.step !== 'project' || !pending.token) {
+    await ctx.answerCallbackQuery({ text: 'انتهت جلسة الإضافة. ابدأ من جديد.' });
+    return ctx.reply('انتهت جلسة إضافة البوت. أعد العملية من قائمة الإدارة.', { reply_markup: menu() });
+  }
+  await ctx.answerCallbackQuery();
+  return showEligibleProjectSelection(ctx, {
+    requestedPage: Number(ctx.match[1]),
+    title: 'اختر المشروع المعتمد الذي سيتبع له هذا البوت.',
+    emptyMessage: 'لا توجد مشاريع مستوفية لشروط التسجيل والتشغيل حالياً.',
+    projectCallback: projectId => 'bot:add-project:' + projectId,
+    pageCallback: page => 'bot:add-page:' + page
+  });
+});
+
 bot.callbackQuery(/^bot:add-project:(\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
   const userId = ctx.from.id;
@@ -1607,48 +1606,31 @@ bot.callbackQuery(/^bot:add-project:(\d+)$/, async (ctx) => {
   }
 });
 
-bot.callbackQuery(/^bot:assign:(\d+)$/, async (ctx) => {
+bot.callbackQuery(/^bot:assign:(\\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
   const botId = Number(ctx.match[1]);
   await ctx.answerCallbackQuery({ text: 'جارٍ تحميل المشاريع المعتمدة...' });
-  const projects = await pool.query(`
-    SELECT p.id, p.name
-    FROM client_projects p
-    WHERE p.status = 'spec_approved'
-      AND EXISTS (
-        SELECT 1 FROM project_specs s
-        WHERE s.project_id = p.id AND s.status = 'approved'
-          AND s.version = (
-            SELECT MAX(latest.version) FROM project_specs latest
-            WHERE latest.project_id = p.id AND latest.status = 'approved'
-          )
-      )
-      AND EXISTS (
-        SELECT 1
-        FROM project_specs s
-        JOIN project_release_candidates r
-          ON r.project_id = p.id AND r.spec_version = s.version AND r.status = 'approved'
-        JOIN project_deployment_authorizations a
-          ON a.release_id = r.id AND a.status = 'authorized'
-        WHERE s.project_id = p.id AND s.status = 'approved'
-          AND s.version = (
-            SELECT MAX(latest.version) FROM project_specs latest
-            WHERE latest.project_id = p.id AND latest.status = 'approved'
-          )
-      )
-    ORDER BY p.updated_at DESC, p.id DESC
-    LIMIT 50
-  `);
-  if (!projects.rowCount) return ctx.reply('لا توجد مشاريع مستوفية لشروط ربط البوت حالياً.');
-  const keyboard = new InlineKeyboard();
-  for (const project of projects.rows) {
-    keyboard.text((project.name || 'مشروع') + ' #' + project.id,
-      'bot:assign-project:' + botId + ':' + project.id).row();
-  }
-  return ctx.reply('اختر المشروع المعتمد لربط البوت #' + botId + '. لا يمكن نقل بوت مرتبط مسبقاً إلى مشروع آخر.',
-    { reply_markup: keyboard });
+  return showEligibleProjectSelection(ctx, {
+    requestedPage: 0,
+    title: 'اختر المشروع المعتمد لربط البوت #' + botId + '. لا يمكن نقل بوت مرتبط مسبقاً إلى مشروع آخر.',
+    emptyMessage: 'لا توجد مشاريع مستوفية لشروط ربط البوت حالياً.',
+    projectCallback: projectId => 'bot:assign-project:' + botId + ':' + projectId,
+    pageCallback: page => 'bot:assign-page:' + botId + ':' + page
+  });
 });
 
+bot.callbackQuery(/^bot:assign-page:(\\d+):(\\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const botId = Number(ctx.match[1]);
+  await ctx.answerCallbackQuery();
+  return showEligibleProjectSelection(ctx, {
+    requestedPage: Number(ctx.match[2]),
+    title: 'اختر المشروع المعتمد لربط البوت #' + botId + '. لا يمكن نقل بوت مرتبط مسبقاً إلى مشروع آخر.',
+    emptyMessage: 'لا توجد مشاريع مستوفية لشروط ربط البوت حالياً.',
+    projectCallback: projectId => 'bot:assign-project:' + botId + ':' + projectId,
+    pageCallback: page => 'bot:assign-page:' + botId + ':' + page
+  });
+});
 bot.callbackQuery(/^bot:assign-project:(\d+):(\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
   await ctx.answerCallbackQuery({ text: 'جارٍ التحقق من الملكية والاعتماد...' });
