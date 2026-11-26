@@ -25,11 +25,11 @@ const REGISTRY = Object.freeze({
     quote_reconciliation_required: ['quoted', 'failed'],
     quoted: ['submitting'],
     submitting: ['provider_pending', 'fulfilled', 'failed', 'reconciliation_required'],
-    provider_pending: ['fulfilled', 'failed'],
+    provider_pending: ['provider_pending', 'fulfilled', 'failed'],
     reconciliation_required: ['provider_pending', 'fulfilled', 'failed'],
     fulfilled: ['refund_requested'],
     refund_requested: ['refund_pending', 'refunded', 'refund_rejected', 'refund_reconciliation_required'],
-    refund_pending: ['refunded', 'refund_rejected'],
+    refund_pending: ['refund_pending', 'refunded', 'refund_rejected'],
     refund_reconciliation_required: ['refund_pending', 'refunded', 'refund_rejected']
   }, ['failed', 'refunded', 'refund_rejected']),
 
@@ -76,8 +76,8 @@ const REGISTRY = Object.freeze({
     quoted: ['submitting'],
     submitting: ['accepted', 'rejected', 'execution_reconciliation_required'],
     execution_reconciliation_required: ['accepted', 'in_progress', 'delivered', 'rejected'],
-    accepted: ['in_progress', 'delivered', 'rejected'],
-    in_progress: ['delivered', 'rejected'],
+    accepted: ['accepted', 'in_progress', 'delivered', 'rejected'],
+    in_progress: ['in_progress', 'delivered', 'rejected'],
     delivered: ['completed']
   }, ['rejected', 'completed']),
 
@@ -94,7 +94,7 @@ const REGISTRY = Object.freeze({
     creating: ['provider_request_pending', 'pending', 'creation_reconciliation_required', 'failed'],
     provider_request_pending: ['pending', 'creation_reconciliation_required', 'succeeded', 'failed'],
     creation_reconciliation_required: ['pending', 'succeeded', 'failed'],
-    pending: ['succeeded', 'failed'],
+    pending: ['pending', 'succeeded', 'failed'],
     reconciliation_required: ['pending', 'succeeded', 'failed']
   }, ['succeeded', 'failed']),
 
@@ -103,7 +103,7 @@ const REGISTRY = Object.freeze({
   }, ['applied']),
 
   'custom:custom_project_request': freezeLifecycle(['collecting_requirements'], {
-    collecting_requirements: ['spec_submitted'],
+    collecting_requirements: ['collecting_requirements', 'spec_submitted'],
     spec_submitted: ['spec_approved']
   }, ['spec_approved'])
 });
