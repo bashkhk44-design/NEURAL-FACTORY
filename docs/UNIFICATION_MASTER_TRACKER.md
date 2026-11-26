@@ -363,3 +363,15 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Full evidence and disposition are recorded in `UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md`.
 - No workflow was dispatched; no database, migration, secret, Worker, webhook, or deployment was changed.
 - **Phase 2 remains IN_PROGRESS.** Continue the remaining migration/authorization and legacy branch reconciliation; do not enter Phase 3.
+
+
+### Phase 2 execution log — migration runner and PostgreSQL TLS PR cluster (2026-11-26)
+
+- Confirmed legacy PRs #131, #132, #133, #149, #150, #177, #182, and #187 remain OPEN / NOT MERGED.
+- Destination main already has a shared PostgreSQL TLS helper, unit tests, and a stricter checksum-pinned, fail-closed migration runner. These are retained; legacy runner snapshots are not candidates for blind import.
+- Found that five direct Neon GitHub workflows still use `rejectUnauthorized: false` and bypass the shared TLS helper. Existing destination TLS tests do not cover those workflow scripts; legacy #149 proposed the missing workflow-level assertion.
+- Reconfirmed that the destination staging bootstrap workflow is not safe to dispatch until its Neon target identity, required `STAGING_*` environment variables, and TLS settings are reconciled.
+- Legacy #132/#133 notification-outbox migration remains a separate pending semantic comparison.
+- Full findings and disposition are recorded in `UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md`.
+- No workflow or migration was dispatched; no database, secret, Cloudflare setting, webhook, or deployment was changed.
+- **Phase 2 remains IN_PROGRESS.** Continue the notification/migration schema comparison and remaining legacy branch reconciliation; do not enter Phase 3.
