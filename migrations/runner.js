@@ -16,7 +16,7 @@ const LOCK_KEY_2 = 1;
 // Reviewed migration inventory for NEURAL-FACTORY. Any SQL change requires
 // explicit review and a matching SHA-256 update in this manifest.
 const APPROVED_MIGRATION_CHECKSUMS = Object.freeze({
-  '000_neural_factory_core_schema.sql': 'dbfbeaf264ae3579e8ac996d1579384e0bed90acfea2b5e8ffec99bb25e6f91d',
+  '000_neural_factory_core_schema.sql': '0df913368b3e72a4e6472c8191809c7f4b4af3f41dfe3db730fba1cb02bcd6fb',
   '001_foundation_database.sql': '5a47542cfbb66e814308072f842a182f837d9b1a9747060b6517788764c8724f',
   '002_distributed_bot_worker_indexes.sql': 'b2d6ca25efa36c9dc74cf78028548fec7ea2f6e1d8f49412c52d244dee46e87e',
   '003_bot_runtime_commands.sql': '4ff5d6a92662018fdb2d0fad1b047df3ccc86095ab5ca8f32aa4783a41224e01',
@@ -169,6 +169,11 @@ async function buildMigrationPreflight({
     const ledger = await client.query(
       'SELECT version, checksum FROM schema_migrations ORDER BY version'
     );
+    const applicationTables = await client.query(
+      "SELECT tablename FROM pg_catalog.pg_tables " +
+      "WHERE schemaname = 'public' AND tablename <> 'schema_migrations' " +
+      "ORDER BY tablename"
+    );
     const byVersion = new Map();
     const blockers = [];
     const verified = [];
@@ -221,6 +226,15 @@ async function buildMigrationPreflight({
       } else {
         verified.push(version);
       }
+    }
+
+    if (pending.some(item => item.filename === '000_neural_factory_core_schema.sql') &&
+        applicationTables.rows.length > 0) {
+      blockers.push(
+        'Core bootstrap refused: public application tables already exist (' +
+        applicationTables.rows.map(row => row.tablename).join(', ') +
+        '); use a reviewed legacy-upgrade path'
+      );
     }
 
     const hasBlockers = blockers.length > 0;
@@ -341,6 +355,21 @@ function createMigrationRunner({
             }
             skipped.push(version);
             continue;
+          }
+
+          if (filename === '000_neural_factory_core_schema.sql') {
+            const applicationTables = await client.query(
+              "SELECT tablename FROM pg_catalog.pg_tables " +
+              "WHERE schemaname = 'public' AND tablename <> 'schema_migrations' " +
+              "ORDER BY tablename"
+            );
+            if (applicationTables.rows.length > 0) {
+              throw new Error(
+                'Core bootstrap refused: public application tables already exist (' +
+                applicationTables.rows.map(row => row.tablename).join(', ') +
+                '); use a reviewed legacy-upgrade path'
+              );
+            }
           }
 
           const body = extractMigrationBody(sql, filename);
