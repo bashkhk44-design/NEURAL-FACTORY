@@ -267,7 +267,7 @@ Update this section immediately after each phase. Never overwrite prior evidence
 | Phase | Status | Started | Completed | Evidence / PR / commit | Remaining blockers |
 |---|---|---|---|---|---|
 | 1. Baseline and protection | VERIFIED | 2026-11-26 | 2026-11-26 | [Recovery inventory](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md); both repo branch/PR refs and tag refs recorded | Legacy branch-protection metadata inconsistent; review later before production hardening |
-| 2. Repository comparison | IN_PROGRESS | 2026-11-26 | — | [Recovery inventory, tree comparison, and PR audit](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md); destination PRs #10/#11/#12 and legacy clarification/webhook chain reviewed; additional 24 legacy PR-specific changed-file lists audited (including engines, AI privacy/skills, customer transport, deployment, ownership, migrations, and platform runtime) | Remaining legacy PR/branch triage; semantic mapping and behavior-level parity for all candidate gaps; compare contents/workflows for same-path overlaps |
+| 2. Repository comparison | IN_PROGRESS | 2026-11-26 | — | [Recovery inventory, tree comparison, and PR audit](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md); destination PRs #10/#11/#12 and legacy clarification/webhook chain reviewed; two additional batches covering 56 legacy PR-specific changed-file lists audited across engines, AI privacy/skills, customer transport, deployment, ownership, migrations, platform runtime, and conversation contracts | Remaining legacy PR/branch triage; semantic mapping and behavior-level parity for all candidate gaps; compare contents/workflows for same-path overlaps |
 | 3. Migration ledger | NOT_STARTED | — | — | — | Depends on Phase 2 |
 | 4. Port missing work | NOT_STARTED | — | — | — | Depends on Phase 3 |
 | 5. Shared kernel | NOT_STARTED | — | — | — | Depends on Phases 3–4 |
@@ -279,6 +279,16 @@ Update this section immediately after each phase. Never overwrite prior evidence
 | 11. Tests/E2E | NOT_STARTED | — | — | — | Depends on implementation |
 | 12. Staging acceptance | NOT_STARTED | — | — | — | Depends on all prior gates |
 | 13. Production release | NOT_STARTED | — | — | — | Explicit release approval required |
+
+
+### Phase 2 progress record — additional legacy PR audits (2026-11-26)
+
+- Audited 56 additional legacy PR-specific changed-file lists across batches 2 and 3; exact per-PR path counts and candidate missing paths are in the recovery inventory.
+- Scope included nine-engine records/runtime, customer Telegram webhook/queue transport, AI privacy/skills/knowledge, deployment targets and secrets, platform worker/notification delivery, conversation contracts/outbox fencing, ownership/authorization, migration/TLS workflows, and staging/Cloudflare checks.
+- Findings are triage evidence only. Same-path presence does not prove content parity; absent paths do not prove a feature is missing until semantic mapping is complete.
+- Candidate workstreams requiring behavior-level review include AI skills/knowledge/consent (#145–#148, #152), customer webhook transport (#128, #176, #178, #194), deployment approval/artifacts (#141, #142), platform runtime/outbox (#129, #130, #134), engine contracts/action boundaries (#183–#186), and migration safety (#98–#104, #131–#133, #149–#151, #177, #182, #187).
+- No application code or shared infrastructure was changed; no PR was merged and no branch was deleted.
+- **Phase 2 remains IN_PROGRESS.** Do not start Phase 3 until all material legacy branches/PRs are triaged, candidate features are mapped to destination behavior/tests, and the Phase 2 exit criteria are met and read-back verified.
 
 ## 5. Required report after every phase
 
@@ -302,7 +312,7 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 
 - Tracker document: being established through a reviewable documentation PR.
 - Phase 1: VERIFIED (read-only repository baseline and recovery inventory saved and read back).
-- Phase 2: IN_PROGRESS. Default-branch tree comparison, selected PR-stack audit, and a second batch of 24 legacy PR-specific changed-file audits are recorded; the full relevant legacy PR/branch inventory and behavior-level equivalence review remain.
+- Phase 2: IN_PROGRESS. Default-branch tree comparison, selected PR-stack audit, and second/third batches covering 56 additional legacy PR-specific changed-file audits are recorded; the full relevant legacy PR/branch inventory and behavior-level equivalence review remain.
 - Phases 3–13: NOT_STARTED.
 - Phase 1 is VERIFIED; Phase 2 is IN_PROGRESS; Phases 3–13 are NOT_STARTED.
 - No application code, database, Cloudflare configuration, secret, webhook, or deployment was changed during tracker creation or the read-only inventory.
