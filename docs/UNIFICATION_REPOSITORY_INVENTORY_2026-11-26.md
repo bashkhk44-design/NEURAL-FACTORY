@@ -1339,3 +1339,28 @@ The independent security finding remains valid: before this correction, `telegra
 PR #47 adds that fail-closed predicate to the atomic inbox-claim statement and adds regression coverage. It is draft pending CI/review; do not enable customer webhook mode or treat the blocker as closed until the PR's complete CI and review gates pass.
 
 No live Telegram registration, shared database write, Cloudflare change, secret change, or deployment was performed by this correction.
+
+
+## Phase 2 semantic review — legacy PR batch #87–#96 (2026-11-26)
+
+### PR status and path reconciliation
+
+- #87 merged; #88 closed / NOT MERGED; #89 merged; #90 merged; #91 closed / NOT MERGED and superseded by #93; #92 merged; #93 merged; #94 OPEN / NOT MERGED; #95 merged; #96 closed / NOT MERGED.
+- #87, #89, #92, and #95 changed paths are present in destination main.
+- #88's alternate Cloudflare ingress branch has three absent documentation/test paths; it was explicitly closed without merge as an alternate implementation. Its core Worker path is represented by the destination's current platform ingress, but its test/docs are not imported.
+- #90's two legacy deployment paths are intentionally absent because they deploy the obsolete `cloudflare-webhook-prep` branch. #91 was superseded by #93, which removed that unverified workflow.
+- #94 is still open and explicitly marked blocked/dirty in the old repository; its changed paths are present in destination main except `test/health-server.test.js`. Its open status is not permission to merge.
+- #96 is closed without merge; its manual bootstrap workflow path exists in destination main but has evolved to separate owner/application credentials and a stricter migration runner.
+
+### Specific findings
+
+1. **#87/#89 — Hyperdrive compatibility and bounded database operations:** destination `test/cloudflare-platform-worker.test.js` verifies `pg >= 8.16.3`, `nodejs_compat`, disabled/non-public example config, placeholder-only Hyperdrive ID, no Hyperdrive binding in bundle test, secret isolation, short-lived client creation/closure, and bounded health/query behavior. Retain destination implementation.
+2. **#88 — alternate Cloudflare ingress (closed, not merged):** source PR body explicitly says it is an alternate ingress implementation and should remain unmerged unless a later architecture review selects it. Destination current Worker/Hyperdrive ingress is the chosen platform Master/Intake path. Do not port the alternate branch wholesale.
+3. **#90/#91/#93 — stale deployment workflow:** #90 restored a workflow pinned to the obsolete `cloudflare-webhook-prep` branch; #93 later removed the unverified workflow. Destination has a new manually confirmed staging deployment workflow. The old deploy path is intentionally retired, not missing functionality.
+4. **#94 — hardened integration tracking PR (open, not merged):** its own description says mergeability is dirty and requires branch reconciliation plus full CI before merge; it also says no live staging test is claimed. Destination code has evolved from this family, but the old `test/health-server.test.js` is absent and the new health-server contract still lacks a direct test. Do not merge #94.
+5. **#95 — staging reconciliation:** destination includes the related Worker, docs, tests, and Hyperdrive provisioning workflow path. This does not prove any new live deployment; the staging Worker remains disabled by default.
+6. **#96 — guarded Neon bootstrap (closed, not merged):** destination `.github/workflows/neon-staging-bootstrap.yml` has a safer owner/application-role split than the old PR, but the current workflow does not pass `STAGING_DATABASE_URL` or `STAGING_OWNER_DATABASE_URL` to the migration runner. The current `migrations/runner.js::validateMigrationTargets()` requires both, plus `DATABASE_URL` for production-target comparison. The workflow's migration step therefore fails closed before migration execution unless those environment values are supplied. The bootstrap workflow also uses direct PostgreSQL pools with `rejectUnauthorized: false`, bypassing the shared TLS helper. These findings reinforce the existing "do not dispatch" blocker; no workflow was run.
+
+**Batch conclusion:** platform Cloudflare ingress and staging guard code are substantially represented, stale deployment workflows are intentionally retired, and alternate/unmerged PRs remain historical evidence only. The manual Neon bootstrap workflow is present but not safe to dispatch until its environment contract and TLS wiring are corrected in a separately authorized task.
+
+No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed.
