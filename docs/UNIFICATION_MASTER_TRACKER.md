@@ -80,12 +80,15 @@ Additional observations:
 Each phase must have its own evidence and completion record in Section 4. Do not start the next phase until the current phase's exit criteria are met and its record is saved and read back.
 
 ### Phase 1 — Protect repositories and establish the source-of-truth snapshot
-**Status: IN_PROGRESS**
+**Status: VERIFIED**
 
-**Latest verification evidence (2026-11-26):**
-- CI run `45740623387` completed successfully on PR #46 head `e03b33d7b7ec570ecffed518886b60506f684c8f`; all four required checks passed.
-- The refreshed inventory file was read back from GitHub. Its tag-ref note was reconciled: direct `git/matching-refs/tags/` reads returned empty arrays for both repositories.
-- The documentation correction is a new commit and therefore requires a fresh CI run against the updated PR head before Phase 1 can be closed.
+**Final verification evidence (2026-11-26):**
+- PR #46 head `3cb676e46c7c79025e9c1fa7c6b5ecd6210aca49` was checked by workflow run `45742121498`; the run completed with conclusion `success`.
+- All four required jobs passed on that exact head: `database-migration`, `ai-quality (22)`, `ai-quality (24)`, and `sandbox-integration`; no failed steps were reported.
+- Destination ruleset `protect-main` ID `28126265` was REST-confirmed Active on `main`, with deletion restriction, non-fast-forward blocking, PR-before-merge, and all four required checks; bypass list empty. The legacy rulesets and their scopes are recorded in the recovery inventory.
+- The recovery inventory was read back from GitHub at the same PR head (blob SHA `20931f8221a74fa56475969ac21b747d9c4c97b5`). It records all 53 destination and 217 legacy branch heads, complete PR totals and all 18 open destination PRs, plus the protection evidence and tag-ref caveat.
+- The tracker was read back from GitHub at the same PR head (blob SHA `0b8b53b1076c935e4821c884d2a97dace7d64a82`). No destructive repository, database, Cloudflare, secret, webhook, or deployment changes were made.
+- The Phase 1 exit criteria are satisfied. PR #46 remains open, draft, and unmerged; CI success does not authorize merging.
 
 
 - Refresh default branch names and SHAs for both repositories.
@@ -273,7 +276,7 @@ Update this section immediately after each phase. Never overwrite prior evidence
 
 | Phase | Status | Started | Completed | Evidence / PR / commit | Remaining blockers |
 |---|---|---|---|---|---|
-| 1. Baseline and protection | IN_PROGRESS | 2026-11-26 | — | [Complete recovery inventory](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md) now records all 53 destination and 217 legacy branch head SHAs, complete PR totals for both repositories, all 18 open destination PRs, and REST read-back of active `protect-main` | Final CI for the latest inventory/tracker commit on PR #46 is still running; after it passes, perform the final read-back and phase-gate audit |
+| 1. Baseline and protection | VERIFIED | 2026-11-26 | 2026-11-26 | [Complete recovery inventory](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md), active destination ruleset read-back, and successful four-job CI run `45742121498` on PR #46 head `3cb676e46c7c79025e9c1fa7c6b5ecd6210aca49` | No Phase 1 blockers remain; PR #46 merge remains a separate owner decision |
 | 2. Repository comparison | BLOCKED | 2026-11-26 | — | Earlier Phase 2 audits are preserved in this tracker; [PR #47](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/47) is open and unmerged, parked pending Phase 1 gate | Resume only after Phase 1 is VERIFIED; then finish feature-level parity and source-branch reconciliation |
 | 3. Migration ledger | NOT_STARTED | — | — | — | Depends on Phase 2 |
 | 4. Port missing work | NOT_STARTED | — | — | — | Depends on Phase 3 |
@@ -328,10 +331,10 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 ## 6. Current execution position
 
 - Tracker document: being established through a reviewable documentation PR.
-- Phase 1: BLOCKED. The inventory is refreshed and read back, but destination repository protection is not verified/configured.
+- Phase 1: VERIFIED. The recovery inventory, destination protection ruleset, and final four-job CI run are verified and read back.
 - Phase 2: BLOCKED by the mandatory phase gate. Earlier comparison/audit records are retained; further Phase 2 work is paused until Phase 1 is VERIFIED.
 - Phases 3–13: NOT_STARTED.
-- Current gate: Phase 1 BLOCKED; Phase 2 BLOCKED; Phases 3–13 NOT_STARTED.
+- Current gate: Phase 1 VERIFIED; Phase 2 remains BLOCKED pending an explicit decision to begin it; Phases 3–13 NOT_STARTED.
 - PR #47 contains a proposed application-code change for webhook release authorization; it is open/unmerged and parked. No database, Cloudflare configuration, secret, live webhook, or deployment was changed during this inventory refresh.
 
 
@@ -585,3 +588,12 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - No PR was merged, no branch was deleted, and no database, Cloudflare, secret, webhook, or deployment setting was changed.
 - **Phase 1 remains IN_PROGRESS pending CI and read-back for this final tracker update. Phase 2 remains BLOCKED.**
 
+
+
+### Phase 1 closure record — 2026-11-26
+
+- Phase 1 exit criteria were satisfied and the phase record was updated after successful CI and GitHub read-back on PR #46 head `3cb676e46c7c79025e9c1fa7c6b5ecd6210aca49`.
+- Workflow run `45742121498`: completed / success; all four required jobs passed.
+- Destination ruleset `protect-main` is active and its required protections were REST-read back. Recovery inventory and tracker contents were read back from the same PR head.
+- Phase 1 is VERIFIED. Phase 2 remains BLOCKED by the phase gate until separately authorized; no Phase 2 work was started by this update.
+- PR #46 remains open, draft, and unmerged. No merge or production-facing change was made.
