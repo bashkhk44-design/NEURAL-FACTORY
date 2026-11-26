@@ -22,7 +22,7 @@ $fresh_database_guard$;
 
 CREATE TABLE IF NOT EXISTS telegram_bots (
   id BIGSERIAL PRIMARY KEY,
-  name TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
   username TEXT,
   active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -59,7 +59,7 @@ ALTER TABLE clients
 CREATE TABLE IF NOT EXISTS client_projects (
   id BIGSERIAL PRIMARY KEY,
   client_id BIGINT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
   business_type TEXT,
   status TEXT NOT NULL DEFAULT 'collecting_requirements',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
