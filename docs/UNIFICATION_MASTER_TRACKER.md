@@ -339,3 +339,15 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Detailed responsibility mapping and safe disposition are recorded in `UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md`.
 - No code, migration, database, secret, Cloudflare configuration, webhook, or deployment was changed. No PR was merged and no branch was deleted.
 - **Phase 2 remains IN_PROGRESS.** Continue with the remaining PR #142 files and the ownership/authorization/migration parity audit. Do not enter Phase 3.
+
+
+### Phase 2 execution log — ownership, AI-job authorization, database bootstrap parity (2026-11-26)
+
+- Corrected the earlier PR #142 secret-storage mapping after deeper inspection: destination `project-db.js` does provide encrypted customer-owned `project_secrets` storage and CRUD/decryption APIs. What remains unproven is the legacy PR's manager-authorized secret lifecycle and approved-release-only deployment secret injection. The inventory now records this correction explicitly.
+- Reviewed legacy PRs #100, #125, and #151; all three are OPEN / NOT MERGED in the old repository.
+- #100: destination `db.js` and admin-only Telegram callbacks provide a stronger source-level bot-to-approved-project assignment path; test parity still needs proof.
+- #125: destination Telegram callbacks are admin-guarded, but `project-ai-jobs.js` lacks the legacy service-level manager identity checks. Internal worker calls require a deliberate trusted-boundary design, not a blind port.
+- #151: normal master startup calls read-only `verifyDatabaseSchema()`, and an allowlisted migration runner exists; a callable schema-mutating `initDatabase()` remains and needs caller/maintenance-boundary review.
+- Detailed corrections, responsibility mappings, and dispositions are recorded in `UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md`.
+- No code, database, migration, secret, Cloudflare configuration, webhook, or deployment was changed. No PR was merged and no branch was deleted.
+- **Phase 2 remains IN_PROGRESS.** Continue the authorization/migration caller audit and remaining PR/branch reconciliation; do not enter Phase 3.
