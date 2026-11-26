@@ -620,3 +620,16 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - PR #47's current-release authorization predicate remains a distinct security gap to review against the live destination implementation and release lifecycle. Its description corrects the prior false statement about the customer queue consumer being absent; `worker.js` already registers `telegram.update` with `createTelegramUpdateHandler` and composes the platform handlers.
 - PR #46 documentation update commit `fc06f59eb034814e941288e6ac79b1daf49e52b0` was read back from GitHub successfully (tracker blob `01fb48b6924f14af8eb66fb33ba3b6797f69381a`). Its workflow run `45745487028` was still in progress at the time of inspection; do not claim its latest CI is green until terminal results are read.
 - No PR was merged, no branch was deleted, and no source code, database, migration, Cloudflare, secret, webhook, or deployment setting was changed. **Phase 2 remains IN_PROGRESS.**
+
+
+### Phase 2 comparison report — first evidence-backed pass (2026-11-26)
+
+- Added [`docs/PHASE2_COMPARISON_REPORT_2026-11-26.md`](./PHASE2_COMPARISON_REPORT_2026-11-26.md), based on live PR metadata, paginated changed-file lists, commit comparisons, recursive branch trees and blob SHA comparisons.
+- PR #10: 28 ahead / 116 behind; 18 PR paths; branch tree has 167 blobs identical to main, 23 differing, zero branch-only paths. Customer-bot ownership/fencing is present in current main; reconcile deltas only.
+- PR #11: 62 ahead / 116 behind; 33 PR paths; 179 identical, 22 differing, zero branch-only paths. Durable AI jobs/retries and persisted intake/clarification flow are present in current main; overlaps PR #10 and must not be merged independently.
+- PR #12: 96 ahead / 116 behind; 127 PR paths; 216 identical, 77 differing, zero branch-only paths. Product-engine kernel and nine active engines are present in current main; Games is disabled. No wholesale port is justified.
+- PR #44: 50 ahead / 2 behind; 23 PR paths; 343 identical, 16 differing and 7 branch-only paths. The unique paths are fresh bootstrap, write-capable migration reconciler/artifact, and customer-journey/reconciliation tests. Main already has a read-only reconciliation planner. Hold PR #44 for a fresh read-only staging ledger/schema revalidation and migration-order review; do not execute its apply path.
+- PR #47: webhook claim lacks the same current-release authorization predicate already checked by polling runtime. Its patch adds approved-spec/release/deployment-authorization checks and a fail-closed test. Treat as a confirmed security gap and patch candidate; do not merge without review.
+- Current `worker.js` source confirms composition of Telegram update handling, platform handlers, project-analysis worker and product-engine Telegram runtime. This corrects any prior suggestion that the queue consumer composition itself was missing.
+- CI run `45745612652` for PR #46 remained in progress at the last read; three jobs were successful and `database-migration` remained in progress. Do not report PR #46 CI as green until the run reaches a terminal success state.
+- Phase 2 remains IN_PROGRESS. The detailed delta review, PR #47 security review, PR #44 staging revalidation and E2E evidence remain outstanding. No PR was merged and no infrastructure or database was changed.
