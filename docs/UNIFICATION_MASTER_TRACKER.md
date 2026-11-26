@@ -434,3 +434,12 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Reviewed `feat/manager-distributed-worker-control`: destination main contains the same integration-test path with expanded nine-scenario PostgreSQL coverage, plus broader unit and runtime-management fencing tests. Classified as substantially covered; no old snapshot import needed.
 - Reviewed `staging-db-check`: its old health-server integration test is absent. Destination health-server semantics now split liveness (`/healthz`, `/livez`) from readiness (`/health`, `/readyz`); no direct health-server test exists in the inspected destination tree. Record as a test gap requiring a later authorized test task.
 - No source or infrastructure changes were made. **Phase 2 remains IN_PROGRESS.**
+
+
+### Phase 2 execution log — legacy PR batch #1–#64
+
+- Reviewed metadata for legacy PRs #1–#64: 62 merged, 2 closed without merge (#11 durable queue foundation and #13 Termux worker test kit).
+- Compared the two unmerged PRs against destination main: every changed path is present; destination queue/worker code has stronger job-type allowlisting, ordering, heartbeat/fencing, shutdown, and recovery; the Termux test guide/script is present with explicit staging-only safeguards.
+- Mapped early PR families for AI intake/pipeline, sandbox/dependency verification, release/deployment safety, queue lifecycle, startup/config hardening, PostgreSQL TLS, and webhook validation to current destination modules/tests.
+- Retained the already documented residual gaps: Cloudflare-specific target/secret lifecycle, direct-workflow TLS bypass, and webhook queue consumer/release authorization.
+- This is a high-level source-level/spot-check pass, not final per-test parity signoff. **Phase 2 remains IN_PROGRESS.**
