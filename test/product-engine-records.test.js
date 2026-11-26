@@ -258,6 +258,22 @@ test('transitionMany rolls back every record transition when any audit write fai
   assert.equal(calls.some(call => call.sql === 'COMMIT'), false);
 });
 
+test('transitionMany rejects a mismatched linked payment outcome before any update', async () => {
+  const { records, calls } = fixture({ recordStates: {
+    '31': { record_type: 'payment', status: 'pending' },
+    '32': { record_type: 'store_order', status: 'payment_pending' }
+  } });
+  await assert.rejects(records.transitionMany({
+    context,
+    transitions: [
+      { productKey: 'payments', recordId: '31', fromStatuses: ['pending'], toStatus: 'succeeded' },
+      { productKey: 'store', recordId: '32', fromStatuses: ['payment_pending'], toStatus: 'payment_failed' }
+    ]
+  }), /atomic pair/);
+  assert.equal(calls.some(call => call.sql.includes('UPDATE product_engine_records')), false);
+  assert.ok(calls.some(call => call.sql === 'ROLLBACK'));
+});
+
 test('transitionMany rejects duplicate record targets and malformed batches before connecting', async () => {
   const { records, calls } = fixture();
   await assert.rejects(records.transitionMany({
