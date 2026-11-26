@@ -422,6 +422,30 @@ test('preflight blocks when the migration ledger table is missing and releases t
   assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE|ALTER|INSERT|UPDATE|DELETE|^BEGIN$|^COMMIT$/i.test(call.sql)), false);
 });
 
+test('preflight refuses populated public tables when the migration ledger is absent', async () => {
+  const mock = makePool({ ledgerExists: false, applicationTables: ['clients', 'client_projects'] });
+  const plan = await buildMigrationPreflight({ pool: mock.pool });
+  assert.equal(plan.canRunMigrations, false);
+  assert.ok(plan.blockers.some(item => item.includes('ledger is missing while public application tables already exist')));
+  assert.equal(mock.calls.filter(call => call.sql).every(call => /^\s*SELECT\b/i.test(call.sql)), true);
+  assert.equal(mock.calls.filter(call => call.released).length, 1);
+});
+
+test('migration runner refuses populated public tables before creating the migration ledger', async () => {
+  const mock = makePool({ ledgerExists: false, applicationTables: ['clients', 'client_projects'] });
+  const runner = createMigrationRunner({
+    pool: mock.pool,
+    migrationsDir: os.tmpdir(),
+    approvedMigrationFiles: [],
+    approvedMigrationChecksums: {},
+    logger: { log() {}, warn() {}, error() {} }
+  });
+  await assert.rejects(runner.run(), /migration ledger is missing while public tables already exist/);
+  assert.equal(mock.calls.some(call => /CREATE TABLE schema_migrations/i.test(call.sql)), false);
+  assert.equal(mock.calls.some(call => call.sql === 'BEGIN'), false);
+  assert.equal(mock.calls.filter(call => call.released).length, 1);
+});
+
 test('preflight blocks when the checksum column is missing and releases the client', async () => {
   const mock = makePool({ checksumColumnExists: false });
   const plan = await buildMigrationPreflight({ pool: mock.pool });
