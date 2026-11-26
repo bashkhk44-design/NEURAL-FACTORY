@@ -63,7 +63,7 @@ const REGISTRY = Object.freeze({
     reserving: ['held', 'slot_unavailable', 'reservation_reconciliation_required'],
     reservation_reconciliation_required: ['held', 'slot_unavailable', 'expired'],
     held: ['confirming', 'cancelling'],
-    confirming: ['confirmed', 'rejected', 'confirmation_reconciliation_required'],
+    confirming: ['confirmed', 'rejected', 'confirmation_reconciliation_required', 'held'],
     confirmation_reconciliation_required: ['confirmed', 'rejected', 'held'],
     confirmed: ['cancelling'],
     cancelling: ['cancelled', 'cancellation_rejected', 'cancellation_reconciliation_required'],
@@ -74,7 +74,7 @@ const REGISTRY = Object.freeze({
     requested: ['quoting'],
     quoting: ['quoted', 'quote_reconciliation_required', 'failed'],
     quoted: ['submitting'],
-    submitting: ['accepted', 'rejected', 'execution_reconciliation_required'],
+    submitting: ['accepted', 'in_progress', 'delivered', 'rejected', 'execution_reconciliation_required'],
     execution_reconciliation_required: ['accepted', 'in_progress', 'delivered', 'rejected'],
     accepted: ['accepted', 'in_progress', 'delivered', 'rejected'],
     in_progress: ['in_progress', 'delivered', 'rejected'],
@@ -91,7 +91,7 @@ const REGISTRY = Object.freeze({
   'support:support_message': freezeLifecycle(['recorded'], {}, ['recorded']),
 
   'payments:payment': freezeLifecycle(['creating'], {
-    creating: ['provider_request_pending', 'pending', 'creation_reconciliation_required', 'failed'],
+    creating: ['provider_request_pending', 'pending', 'creation_reconciliation_required', 'succeeded', 'failed'],
     provider_request_pending: ['pending', 'creation_reconciliation_required', 'succeeded', 'failed'],
     creation_reconciliation_required: ['pending', 'succeeded', 'failed'],
     pending: ['pending', 'succeeded', 'failed'],
