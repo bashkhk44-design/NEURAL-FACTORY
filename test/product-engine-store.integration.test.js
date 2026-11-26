@@ -37,6 +37,28 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
       project: { id: String(projectId) },
       actor: { telegramUserId: String(Number(telegramUserId) + 1) }
     };
+    async function createPayableOrder(idempotencyKey, result) {
+      const created = await records.create({
+        context, productKey: 'store', recordType: 'store_order', status: 'quoting',
+        idempotencyKey, payload: {
+          items: [{ productId: 'ci-product-' + suffix, quantity: 2 }],
+          customerTelegramUserId: telegramUserId
+        }, result
+      });
+      let record = await records.transition({
+        context, productKey: 'store', recordId: String(created.record.id),
+        fromStatuses: ['quoting'], toStatus: 'quoted', result
+      });
+      record = await records.transition({
+        context, productKey: 'store', recordId: String(record.id),
+        fromStatuses: ['quoted'], toStatus: 'reserving_stock', result
+      });
+      record = await records.transition({
+        context, productKey: 'store', recordId: String(record.id),
+        fromStatuses: ['reserving_stock'], toStatus: 'awaiting_payment', result
+      });
+      return record;
+    }
     let quoteCalls = 0;
     let reserveCalls = 0;
     let releaseCalls = 0;
@@ -116,17 +138,30 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
 
     assert.equal(events.rows[0].details.actorTelegramUserId, telegramUserId);
 
-    const atomicOrder = await records.create({
-      context, productKey: 'store', recordType: 'store_order',
-      status: 'awaiting_payment', idempotencyKey: 'ci-atomic-store-' + suffix,
-      payload: { items: [{ productId: 'ci-product-' + suffix, quantity: 2 }], customerTelegramUserId: telegramUserId },
-      result: { quote: { amountMinor: 600, currency: 'TRY' } }
+    const atomicOrder = await createPayableOrder('ci-atomic-store-' + suffix, {
+      quote: { amountMinor: 600, currency: 'TRY' }
     });
     const atomicPayment = await records.create({
       context, productKey: 'payments', recordType: 'payment',
-      status: 'pending', idempotencyKey: 'ci-atomic-payment-' + suffix,
-      payload: { amountMinor: 600, currency: 'TRY', storeOrderId: String(atomicOrder.record.id) },
+      status: 'creating', idempotencyKey: 'ci-atomic-payment-' + suffix,
+      payload: { amountMinor: 600, currency: 'TRY', storeOrderId: String(atomicOrder.id) },
       result: { providerReference: 'ci-payment-' + suffix }
+    });
+    await records.transitionMany({
+      context,
+      transitions: [
+        { productKey: 'payments', recordId: String(atomicPayment.record.id),
+          fromStatuses: ['creating'], toStatus: 'provider_request_pending',
+          result: { storeOrderId: String(atomicOrder.id) } },
+        { productKey: 'store', recordId: String(atomicOrder.id),
+          fromStatuses: ['awaiting_payment'], toStatus: 'payment_pending',
+          result: { quote: { amountMinor: 600, currency: 'TRY' }, paymentId: String(atomicPayment.record.id) } }
+      ]
+    });
+    await records.transition({
+      context, productKey: 'payments', recordId: String(atomicPayment.record.id),
+      fromStatuses: ['provider_request_pending'], toStatus: 'pending',
+      result: { providerReference: 'ci-payment-' + suffix, storeOrderId: String(atomicOrder.id) }
     });
     const atomicEvent = await records.create({
       context, productKey: 'payments', recordType: 'payment_event',
@@ -137,9 +172,9 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
       context,
       transitions: [
         { productKey: 'payments', recordId: String(atomicPayment.record.id),
-          fromStatuses: ['pending'], toStatus: 'succeeded', result: { storeOrderId: String(atomicOrder.record.id) } },
+          fromStatuses: ['pending'], toStatus: 'succeeded', result: { storeOrderId: String(atomicOrder.id) } },
         { productKey: 'store', recordId: String(atomicOrder.record.id),
-          fromStatuses: ['awaiting_payment'], toStatus: 'paid', result: { paymentId: String(atomicPayment.record.id) } },
+          fromStatuses: ['payment_pending'], toStatus: 'paid', result: { paymentId: String(atomicPayment.record.id) } },
         { productKey: 'payments', recordId: String(atomicEvent.record.id),
           fromStatuses: ['received'], toStatus: 'applied', result: { paymentId: String(atomicPayment.record.id) } }
       ]
@@ -162,7 +197,7 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
         { productKey: 'payments', recordId: String(atomicPayment.record.id),
           fromStatuses: ['pending'], toStatus: 'failed', result: {} }
       ]
-    }), /Atomic record transition rejected/);
+    }), /Lifecycle transition is not allowed/);
     const [afterRollbackOrder, afterRollbackPayment] = await Promise.all([
       records.get({ context, productKey: 'store', recordId: String(atomicOrder.record.id) }),
       records.get({ context, productKey: 'payments', recordId: String(atomicPayment.record.id) })
@@ -171,14 +206,9 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
 
     assert.equal(afterRollbackPayment.status, 'succeeded');
 
-    const paymentOrder = await records.create({
-      context, productKey: 'store', recordType: 'store_order',
-      status: 'awaiting_payment', idempotencyKey: 'ci-store-payment-' + suffix,
-      payload: { items: [{ productId: 'ci-product-' + suffix, quantity: 2 }], customerTelegramUserId: telegramUserId },
-      result: {
-        quote: { amountMinor: 600, currency: 'TRY' },
-        reservationReference: 'ci-stock-payment-' + suffix
-      }
+    const paymentOrder = await createPayableOrder('ci-store-payment-' + suffix, {
+      quote: { amountMinor: 600, currency: 'TRY' },
+      reservationReference: 'ci-stock-payment-' + suffix
     });
     let linkedPaymentId = null;
     const providerReference = 'ci-provider-' + suffix;
@@ -207,7 +237,7 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
     const storePaymentWorkflow = createStoreWorkflow({ records, payments });
     const linked = await storePaymentWorkflow.handle({
       action: 'create_payment', context,
-      payload: { orderId: String(paymentOrder.record.id) }
+      payload: { orderId: String(paymentOrder.id) }
     });
     linkedPaymentId = String(linked.payment.id);
     assert.equal(linked.payment.status, 'pending');
