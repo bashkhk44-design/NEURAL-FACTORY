@@ -11,6 +11,7 @@ on:
       - 'store-*'
       - 'payment-*'
       - 'nine-engine-*'
+      - fix/central-product-engine-lifecycle
       - 'real-customer-*'
       - 'restaurant-*'
       - feat/safe-auto-remediation
