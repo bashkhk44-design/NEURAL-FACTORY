@@ -174,15 +174,18 @@ test('manual Payments adapter never fabricates success and atomically settles pa
     });
     let payableOrder = await records.transition({
       context, productKey: 'store', recordId: String(orderCreated.record.id),
-      fromStatuses: ['quoting'], toStatus: 'quoted'
+      fromStatuses: ['quoting'], toStatus: 'quoted',
+      result: orderCreated.record.result
     });
     payableOrder = await records.transition({
       context, productKey: 'store', recordId: String(payableOrder.id),
-      fromStatuses: ['quoted'], toStatus: 'reserving_stock'
+      fromStatuses: ['quoted'], toStatus: 'reserving_stock',
+      result: payableOrder.result
     });
     payableOrder = await records.transition({
       context, productKey: 'store', recordId: String(payableOrder.id),
-      fromStatuses: ['reserving_stock'], toStatus: 'awaiting_payment'
+      fromStatuses: ['reserving_stock'], toStatus: 'awaiting_payment',
+      result: payableOrder.result
     });
     const linked = await workflow.handle({
       action: 'create_payment', context,
