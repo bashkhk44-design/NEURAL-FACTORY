@@ -74,13 +74,13 @@ function createTelegramUpdateHandler({
           JOIN project_specs AS spec
             ON spec.project_id = project.id
            AND spec.status = 'approved'
-          JOIN project_release_candidates AS release
-            ON release.project_id = project.id
-           AND release.spec_version = spec.version
-           AND release.status = 'approved'
-          JOIN project_deployment_authorizations AS authorization
-            ON authorization.release_id = release.id
-           AND authorization.status = 'authorized'
+          JOIN project_release_candidates AS release_candidate
+            ON release_candidate.project_id = project.id
+           AND release_candidate.spec_version = spec.version
+           AND release_candidate.status = 'approved'
+          JOIN project_deployment_authorizations AS deployment_auth
+            ON deployment_auth.release_id = release.id
+           AND deployment_auth.status = 'authorized'
           WHERE project.id = bot.project_id
             AND project.client_id = bot.client_id
             AND project.status = 'spec_approved'
