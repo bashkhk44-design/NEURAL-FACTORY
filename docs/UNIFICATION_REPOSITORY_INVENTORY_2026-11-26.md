@@ -985,3 +985,24 @@ The destination `.github/workflows/neon-staging-bootstrap.yml` is a manual write
 Retain destination `postgres-ssl.js` and the checksum-pinned migration runner; do not replace them with legacy runner snapshots. Record **incomplete TLS integration in direct GitHub workflow scripts** as a security hardening gap. Any eventual fix must route every workflow PostgreSQL Pool through the shared TLS policy and add a workflow-level test covering all direct Pool constructions. Separately reconcile the bootstrap workflow's target identity and runner environment variables before any dispatch. Do not run the workflows or migrations as part of this phase. The #132/#133 notification-outbox migration still requires its own semantic parity audit.
 
 No workflow, database, migration, secret, Cloudflare configuration, webhook, or deployment was changed.
+
+
+## Phase 2 semantic review — legacy PRs #132/#133 project notification outbox (2026-11-26)
+
+**Source status:** PRs #132 and #133 are OPEN / NOT MERGED in the legacy repository.
+
+Legacy #133 adds `migrations/20261121_project_notification_outbox.sql` with two project/intake-specific tables:
+- `project_notification_outbox`: deduplicated pending/processing/sent/dead events, retry attempts, availability time, worker lock metadata, sent timestamp, and last error.
+- `project_intake_update_receipts`: idempotency receipts keyed by `bot_identity` + `update_id`, scoped to Telegram user and project.
+PR #132/#133 also propose a separate explicit Neon STAGING migration workflow.
+
+Destination main has a newer but different product-engine conversation architecture:
+- `product_engine_conversation_sessions` and `product_engine_update_receipts` are tenant-scoped to bot/project/client/Telegram user, with update receipts keyed by bot ID and update ID.
+- `product_engine_conversation_outbox` provides transactional action dispatch with tenant scope and lease fencing.
+- `product_engine_result_notifications` provides a separate result-delivery outbox with bounded retries, lease fencing, tenant-scope foreign keys, and an authorized delivery-target resolver.
+- `product-engine-conversation-outbox-worker.js` composes action dispatch with atomic result-notification persistence; the Telegram runtime composes the outbox worker and result-notification worker/sender.
+- The separate intake path in `intake-bot.js` stores client conversation messages and sends clarification messages directly; the inspected current schema/code does not expose the legacy `project_notification_outbox` table or prove that all project/intake events use the product-engine outbox.
+
+**Disposition:** classify as **partial functional overlap / architecture substitution, with an intake-event delivery gap still to prove**. The new product-engine outbox is materially stronger for customer product actions and result notifications, but it is not automatically equivalent to the legacy project-wide notification outbox. Determine whether all customer intake/project notifications must be durable and retryable; if yes, design a destination-native event contract that composes with the current tenant-scoped outbox without duplicating notification systems. The old `project_intake_update_receipts` semantics also need a direct comparison with the current `client_conversations` update-id dedupe index and product-engine update receipts. Do not port the old migration or dispatch its workflow without an approved schema decision.
+
+The old explicit migration workflow does not replace the destination's migration/target blockers already recorded above. No migration, database, workflow, secret, webhook, or deployment was changed.
