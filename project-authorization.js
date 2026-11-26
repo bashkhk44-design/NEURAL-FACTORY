@@ -13,7 +13,7 @@ function assertAuthorizedManager(telegramUserId) {
   if (!/^\d+$/.test(String(telegramUserId || ''))) {
     throw new Error('معرّف المدير غير صالح.');
   }
-  const managerId = configuredManagerId || process.env.TELEGRAM_ADMIN_ID;
+  const managerId = process.env.TELEGRAM_ADMIN_ID;
   if (!managerId || String(telegramUserId) !== String(managerId)) {
     throw new Error('غير مصرح: هذه العملية متاحة للمدير الرئيسي فقط.');
   }
@@ -27,4 +27,4 @@ function assertTelegramUserId(telegramUserId) {
   return true;
 }
 
-module.exports = { configureManagerIdentity, assertAuthorizedManager, assertTelegramUserId };
+module.exports = { assertAuthorizedManager, assertTelegramUserId };
