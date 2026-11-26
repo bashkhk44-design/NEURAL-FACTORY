@@ -514,3 +514,13 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Reviewed open #176 nine-engine/customer-consumer POC and docs. Nine-engine catalogue and Games retirement match current decisions; all engines remain contract_only. Companion website remains optional; owner dashboard requirement in old docs is superseded by the approved optional-dashboard decision.
 - Customer webhook consumer from #176 remains unmerged and is not wired in destination main.
 - No code, migration, workflow, secret, webhook, Cloudflare setting, or deployment was changed. **Phase 2 remains IN_PROGRESS.**
+
+
+### Phase 2 execution log — legacy PRs #178–#187
+
+- Reviewed #178–#187 source proposals against destination records, product registry, migrations, runtime fencing, and tests. All remain open/unmerged in the legacy repository.
+- Confirmed destination tenant-scoped product records, idempotency, immutable registry migrations, Games deprecation tombstone, and checksum-pinned migration runner are present.
+- Confirmed destination bot runtime lease generations, atomic claim, ownership rechecks, stale-stop fencing, heartbeat failure shutdown, and corresponding tests cover the #179–#181 handoff intent.
+- Reconfirmed the five direct Neon workflows still bypass shared TLS verification; the migration runner itself is strict and has full manifest tests.
+- Customer webhook handler/docs remain absent by path and the production consumer/release-auth gap remains open.
+- No code, migration, workflow, database, secret, webhook, Cloudflare setting, or deployment was changed. **Phase 2 remains IN_PROGRESS.**
