@@ -72,7 +72,7 @@ const REGISTRY = Object.freeze({
 
   'services:service_request': freezeLifecycle(['requested'], {
     requested: ['quoting'],
-    quoting: ['quoted', 'quote_reconciliation_required', 'failed'],
+    quoting: ['quoted', 'quote_reconciliation_required'],
     quoted: ['submitting'],
     submitting: ['accepted', 'in_progress', 'delivered', 'rejected', 'execution_reconciliation_required'],
     execution_reconciliation_required: ['accepted', 'in_progress', 'delivered', 'rejected'],
