@@ -3,14 +3,14 @@
 let configuredManagerId = process.env.TELEGRAM_ADMIN_ID;
 
 function configureManagerIdentity(managerTelegramId) {
-  if (!/^\\d+$/.test(String(managerTelegramId || ''))) {
+  if (!/^\d+$/.test(String(managerTelegramId || ''))) {
     throw new Error('إعداد معرّف المدير الرئيسي غير صالح.');
   }
   configuredManagerId = String(managerTelegramId);
 }
 
 function assertAuthorizedManager(telegramUserId) {
-  if (!/^\\d+$/.test(String(telegramUserId || ''))) {
+  if (!/^\d+$/.test(String(telegramUserId || ''))) {
     throw new Error('معرّف المدير غير صالح.');
   }
   const managerId = configuredManagerId || process.env.TELEGRAM_ADMIN_ID;
@@ -21,7 +21,7 @@ function assertAuthorizedManager(telegramUserId) {
 }
 
 function assertTelegramUserId(telegramUserId) {
-  if (!/^\\d+$/.test(String(telegramUserId || ''))) {
+  if (!/^\d+$/.test(String(telegramUserId || ''))) {
     throw new Error('معرّف Telegram غير صالح.');
   }
   return true;
