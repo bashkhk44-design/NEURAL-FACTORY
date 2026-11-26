@@ -24,7 +24,8 @@ function makePool({
   failLedger = false,
   initialLedger = {},
   ledgerExists = true,
-  checksumColumnExists = true
+  checksumColumnExists = true,
+  applicationTables = []
 } = {}) {
   const applied = new Map(Object.entries(initialLedger));
   const calls = [];
@@ -39,6 +40,9 @@ function makePool({
       }
       if (sql.includes('information_schema.columns') && sql.includes("column_name = 'checksum'")) {
         return { rows: checksumColumnExists ? [{ '?column?': 1 }] : [], rowCount: checksumColumnExists ? 1 : 0 };
+      }
+      if (sql.includes('FROM pg_catalog.pg_tables')) {
+        return { rows: applicationTables.map(tablename => ({ tablename })), rowCount: applicationTables.length };
       }
       if (sql.includes('SELECT version, checksum FROM schema_migrations ORDER BY version')) {
         return {
@@ -487,6 +491,7 @@ test('preflight-only reads migration inventory and ledger without locks or write
   assert.deepEqual(plan.verified, ['001_test_foundation']);
   assert.deepEqual(plan.pending, []);
   assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE TABLE|ALTER TABLE|^BEGIN$|^COMMIT$|^INSERT|^UPDATE|^DELETE/i.test(call.sql)), false);
+  assert.equal(mock.calls.filter(call => call.sql).every(call => /^\\s*SELECT\\b/i.test(call.sql)), true);
 });
 
 test('preflight reports unapplied migrations as pending and never applies them', async (t) => {
@@ -519,6 +524,94 @@ test('preflight reports unapplied migrations as pending and never applies them',
   ].sort());
   assert.equal(mock.applied.has('001_test_foundation'), false);
   assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE TABLE|ALTER TABLE|^BEGIN$|^COMMIT$|^INSERT|^UPDATE|^DELETE/i.test(call.sql)), false);
+});
+
+
+test('preflight refuses the core bootstrap when populated application tables exist', async (t) => {
+  const fixture = createFixture(t, '000_neural_factory_core_schema.sql', 'BEGIN; CREATE TABLE unsafe_bootstrap_probe(id INT); COMMIT;');
+  const legacy = {
+    '000_staging_bootstrap': null,
+    '008_customer_bot_transport_mode': null,
+    '009_customer_inbox_lease_owner': null,
+    '010_customer_webhook_processor': null,
+    '20261122_cloudflare_customer_queue_outbox': null,
+    '20261123_cancel_non_cloudflare_outbox': null
+  };
+  const mock = makePool({ initialLedger: legacy, applicationTables: ['clients', 'client_projects'] });
+  const plan = await buildMigrationPreflight({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) }
+  });
+  assert.equal(plan.canRunMigrations, false);
+  assert.equal(plan.isFullyMigrated, false);
+  assert.ok(plan.blockers.some(item => item.includes('public application tables already exist')));
+  assert.equal(mock.applied.has('000_neural_factory_core_schema'), false);
+  assert.equal(mock.calls.filter(call => call.sql).every(call => /^\\s*SELECT\\b/i.test(call.sql)), true);
+  assert.equal(mock.calls.filter(call => call.released).length, 1);
+});
+
+test('migration runner refuses core bootstrap on a populated schema before BEGIN or DDL', async (t) => {
+  const fixture = createFixture(t, '000_neural_factory_core_schema.sql', 'BEGIN; CREATE TABLE unsafe_bootstrap_probe(id INT); COMMIT;');
+  const legacy = {
+    '000_staging_bootstrap': null,
+    '008_customer_bot_transport_mode': null,
+    '009_customer_inbox_lease_owner': null,
+    '010_customer_webhook_processor': null,
+    '20261122_cloudflare_customer_queue_outbox': null,
+    '20261123_cancel_non_cloudflare_outbox': null
+  };
+  const mock = makePool({ initialLedger: legacy, applicationTables: ['clients', 'client_projects'] });
+  const runner = createMigrationRunner({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+  await assert.rejects(runner.run(), /Core bootstrap refused: public application tables already exist/);
+  assert.equal(mock.applied.has('000_neural_factory_core_schema'), false);
+  assert.equal(mock.calls.some(call => call.sql === 'BEGIN'), false);
+  assert.equal(mock.calls.some(call => /CREATE|ALTER|UPDATE|INSERT|DELETE|DROP|TRUNCATE/i.test(call.sql)), false);
+  assert.equal(mock.calls.filter(call => call.released).length, 1);
+});
+
+test('core bootstrap SQL checks populated public schema before its first DDL statement', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'migrations', '000_neural_factory_core_schema.sql'), 'utf8');
+  const guard = sql.indexOf('DO $fresh_database_guard
+  const fixture = createFixture(t);
+  const mock = makePool({
+    initialLedger: {
+      '001_test_foundation': getMigrationChecksum(fixture.sql),
+      '000_staging_bootstrap': null,
+      '008_customer_bot_transport_mode': null,
+      '009_customer_inbox_lease_owner': null,
+      '010_customer_webhook_processor': null,
+      '20261122_cloudflare_customer_queue_outbox': null,
+      '20261123_cancel_non_cloudflare_outbox': null,
+      'unknown_legacy_version': 'a'.repeat(64)
+    }
+  });
+  const plan = await buildMigrationPreflight({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) }
+  });
+  assert.equal(plan.canRunMigrations, false);
+  assert.equal(plan.hasPendingMigrations, false);
+  assert.equal(plan.isFullyMigrated, false);
+  assert.ok(plan.blockers.some(item => item.includes('unrecognized ledger version')));
+  assert.equal(plan.preservedLegacy.length, 6);
+  assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE TABLE|ALTER TABLE|^BEGIN$|^COMMIT$|^INSERT|^UPDATE|^DELETE/i.test(call.sql)), false);
+});
+);
+  const firstDdl = sql.search(/\\b(?:CREATE|ALTER|UPDATE|INSERT|DELETE)\\s+(?:TABLE|INDEX|OR|INTO|SET)/i);
+  assert.ok(guard >= 0);
+  assert.ok(firstDdl > guard);
+  assert.match(sql.slice(guard, firstDdl), /tablename <> 'schema_migrations'/);
+  assert.match(sql.slice(guard, firstDdl), /RAISE EXCEPTION/);
 });
 
 test('preflight blocks unknown ledger versions and preserves historical rows without replay', async (t) => {
