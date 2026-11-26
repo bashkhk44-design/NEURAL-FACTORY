@@ -1549,7 +1549,7 @@ bot.on('message:text', async (ctx) => {
   });
 });
 
-bot.callbackQuery(/^bot:add-page:(\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^bot:add-page:(\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
   const pending = pendingAdds.get(ctx.from.id);
   if (!pending || pending.step !== 'project' || !pending.token) {
@@ -1606,7 +1606,7 @@ bot.callbackQuery(/^bot:add-project:(\d+)$/, async (ctx) => {
   }
 });
 
-bot.callbackQuery(/^bot:assign:(\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^bot:assign:(\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
   const botId = Number(ctx.match[1]);
   await ctx.answerCallbackQuery({ text: 'جارٍ تحميل المشاريع المعتمدة...' });
@@ -1619,7 +1619,7 @@ bot.callbackQuery(/^bot:assign:(\\d+)$/, async (ctx) => {
   });
 });
 
-bot.callbackQuery(/^bot:assign-page:(\\d+):(\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^bot:assign-page:(\d+):(\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
   const botId = Number(ctx.match[1]);
   await ctx.answerCallbackQuery();
