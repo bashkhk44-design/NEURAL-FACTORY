@@ -3,8 +3,28 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const enabled = Boolean(process.env.DATABASE_URL);
-test('PostgreSQL workers claim different bots concurrently', { skip: !enabled }, async () => {
+const databaseUrl = process.env.DATABASE_URL;
+function isDisposableCiDatabase() {
+  if (process.env.CI !== 'true' || !databaseUrl) return false;
+  try {
+    const url = new URL(databaseUrl);
+    return ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+      && url.pathname === '/neondb';
+  } catch {
+    return false;
+  }
+}
+
+const enabled = isDisposableCiDatabase();
+if (process.env.CI === 'true' && databaseUrl && !enabled) {
+  throw new Error(
+    'Refusing customer-bot-worker integration test: CI DATABASE_URL must target the disposable loopback neondb service.'
+  );
+}
+
+test('PostgreSQL workers claim different bots concurrently', {
+  skip: !enabled && 'requires the disposable loopback neondb PostgreSQL service in CI'
+}, async () => {
   const { claimNextBot } = require('../customer-bot-worker');
   const { pool } = require('../db');
   pool.options.ssl = process.env.DATABASE_SSL === 'disable' ? false : { rejectUnauthorized: false };
