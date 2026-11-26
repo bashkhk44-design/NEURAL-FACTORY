@@ -116,7 +116,29 @@ No source code was merged or changed, no branch was deleted, and no database, mi
 - PR #44 additionally changes `project-release.js` from inline DDL to schema-presence checks; that is directionally consistent with migration-owned schema but must be validated against the current migration manifest and bootstrap path.
 - Disposition: **POTENTIALLY VALUABLE, HIGH-RISK / HOLD FOR READ-ONLY REVALIDATION**. Do not run its reconciler, apply the artifact, or merge this PR based only on its embedded approval fields. First re-fetch the exact staging ledger/schema snapshot read-only and independently verify every checksum and bootstrap dependency.
 
-### PR #47 — current release authorization for customer webhooks
+### PR #44 — read-only Neon Staging revalidation (2026-11-26)
+
+### Live target and ledger
+
+Read-only Neon queries were run against project `red-scene-64315357`, branch `br-royal-credit-be4ws4za`, database `neondb`, role `neondb_owner`. The live branch ID matches the artifact pin.
+
+- Database identity returned `neondb`, `neondb_owner`, and branch ID `br-royal-credit-be4ws4za`.
+- The live migration ledger contains exactly 16 rows, matching the artifact's expected row count.
+- All ten manifest rows listed for checksum adoption already have non-NULL checksums matching the reviewed values. Therefore the artifact's `checksumAdoptions` list currently has zero rows to change; the 2026-11-25 provenance statement that those ten checksums remain NULL is stale.
+- The six historical rows remain present with NULL checksums: `000_staging_bootstrap`, `008_customer_bot_transport_mode`, `009_customer_inbox_lease_owner`, `010_customer_webhook_processor`, `20261122_cloudflare_customer_queue_outbox`, and `20261123_cancel_non_cloudflare_outbox`.
+- The database currently exposes 25 public base tables. The relevant runtime tables `telegram_bots`, `cloudflare_customer_queue_outbox`, `platform_jobs`, and `client_projects` each contain zero rows.
+
+### Reconciler and runner compatibility
+
+- PR #44's `reconcileLedger` validates ledger versions/checksums and the artifact's self-reported `schema_verified` labels, but it does not independently compare the live table/column/constraint/index catalog against the claimed schema evidence. Its own artifact text says the live snapshot must be re-fetched and revalidated before apply.
+- Given the live ledger values, read-only planning would identify no checksum adoptions. Applying the artifact would not resolve the six historical rows; those rows are deliberately preserved.
+- PR #44's branch version of `migrations/runner.js` adds an explicit allowlist for those six preserved historical rows. Current `main` does not yet contain that allowlist and rejects every ledger row outside its current migration manifest. The reconciler and runner policy must therefore be reviewed and integrated as one coherent change; the artifact alone does not unblock current main.
+- PR #44 also introduces `000_neural_factory_core_schema.sql`, described as a fresh-database bootstrap. The runner does not visibly gate this migration on an empty/fresh database before including it in the approved inventory. It must be assessed against the already-populated 25-table Staging schema before any execution.
+- The artifact's embedded approval string is not a substitute for fresh explicit owner authorization in the execution conversation.
+
+**Updated disposition:** PR #44 remains **HIGH-RISK / HOLD**. The live ledger revalidation materially changes the checksum finding: ten checksum adoptions are already complete, and no checksum write is currently indicated. Do not run `reconcileLedger --apply`, do not replay legacy migrations, and do not run the fresh-core bootstrap on Staging. First reconcile the six-row preservation policy with current `main`, validate all relevant live schema invariants read-only, and review the bootstrap/runner interaction. No database rows or schema were changed by this audit.
+
+## PR #47 — current release authorization for customer webhooks
 
 - Status: open, unmerged; 5 commits, 2 changed paths.
 - Its patch adds a current approved-spec / approved-release / deployment-authorization predicate and requires an encrypted token before a webhook update can be claimed. It adds a fail-closed regression test.
