@@ -1289,3 +1289,33 @@ No code, workflow, database, migration, secret, webhook, Cloudflare setting, or 
 **Batch conclusion:** no evidence from #1–#64 requires importing the original PR snapshots wholesale. The two closed/unmerged PRs #11 and #13 have destination equivalents. Keep this batch at **source-level/spot-check parity**, not final Phase 2 VERIFIED, until remaining PR-specific test behavior and all other PR ranges are reconciled.
 
 No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed.
+
+
+## Phase 2 semantic review — legacy PR batch #65–#86 (2026-11-26)
+
+### Inventory and disposition
+
+- PRs #65–#85 are merged; PR #86 is closed / NOT MERGED.
+- Destination main contains every changed path from #65–#84 and #86.
+- PR #85's two paths are intentionally absent: the stale `cloudflare-staging-deploy.yml` workflow and `STAGING_DEPLOYMENT_BLOCKED.md` were tied to the obsolete `cloudflare-webhook-prep` branch. Destination instead has a separate manual `deploy-cloudflare-platform-staging.yml` workflow scoped to the `boss-platform-staging` environment and exact `DEPLOY-BOSS-STAGING` confirmation.
+
+### Security and runtime hardening (#65–#69)
+
+- #65 webhook request framing/timeouts: destination `telegram-webhook-server.js` enforces POST-only routes, JSON content type, declared and streamed body limits, header/request timeouts, secret-token validation before parsing/queueing, and generic error responses; `test/telegram-webhook.test.js` covers the boundary.
+- #66 strict update IDs: destination `platform-queue.js` and its tests validate Telegram update IDs and deduplicate queued updates.
+- #67 intake session ownership: destination retains `test/project-intake-session-ownership.test.js` and project database ownership checks.
+- #68 private-only manager controls: destination has `telegram-admin-auth.js`, `telegram-master.js`, and `test/telegram-admin-auth.test.js`.
+- #69 distributed command lease renewal/fencing: destination retains `customer-bot-worker.js` and the expanded `test/customer-bot-worker-control.integration.test.js`; the later branch review found additional stale-owner and lease-loss scenarios.
+- **Disposition:** these protections are represented by destination code/tests. They remain subject to current CI and E2E acceptance, not just path presence.
+
+### Cloudflare staging/platform webhook architecture (#70–#86)
+
+- #70–#75: staging integration, current-runtime audit, explicit master/intake runtime factories, and import-boundary tests are represented in destination Cloudflare/Node runtime modules and tests.
+- #76–#84: isolated platform inbox migration, master/intake webhook runtimes, durable update dispatch, Node worker wiring, separate webhook ingress, and Cloudflare edge Worker are represented in destination `migrations/007_platform_bot_inbox.sql`, `platform-bot-update-handler.js`, `platform-bot-worker.js`, `platform-webhook.js`, `platform-worker.js`, `telegram-webhook-server.js`, `cloudflare/worker.mjs`, and their tests.
+- #85: the old deployment workflow was intentionally removed because it checked out an obsolete branch. Destination's replacement workflow uses a manual confirmation, staging environment, explicit Hyperdrive ID validation, and a staging Wrangler config. Do not restore the stale workflow.
+- #86 (closed, not merged): proposes CI checks for `nodejs_compat`, Hyperdrive-compatible `pg` version, disabled/non-public example config, placeholder Hyperdrive ID, database-free bundle test, and absence of committed webhook secrets. Destination main has the same worker/config/test paths, and `test/cloudflare-platform-worker.test.js` explicitly checks `pg >= 8.16.3`, `nodejs_compat`, `workers_dev=false`, staging mode disabled, placeholder-only example Hyperdrive ID, no Hyperdrive binding in bundle test, and no committed master/intake secrets.
+- **Important scope boundary:** these PRs establish the Master/Intake platform webhook ingress and worker path. They do not establish a customer-bot `telegram.update` queue consumer; the separate customer webhook gap documented above remains open.
+
+**Batch conclusion:** destination main has the platform-webhook hardening and Cloudflare staging safety contracts from #65–#86, with the stale deployment workflow intentionally retired. PR #86's closed/unmerged validation intent is present in destination tests. No old PR snapshot should be merged wholesale.
+
+No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed.
