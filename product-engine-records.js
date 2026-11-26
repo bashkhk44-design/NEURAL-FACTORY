@@ -44,7 +44,7 @@ function createProductEngineRecords({ pool }) {
     throw new TypeError('A PostgreSQL pool with connect/query is required.');
   }
 
-  async function create({ context, productKey, recordType, status = 'requested',
+  async function create({ context, productKey, recordType, status,
     payload = {}, result = {}, idempotencyKey = null }) {
     const tenant = requireContext(context);
     if (!ACTIVE_PRODUCT_KEYS.includes(productKey)) throw new TypeError('Inactive product engine.');
