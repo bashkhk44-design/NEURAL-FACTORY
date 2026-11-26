@@ -1428,3 +1428,52 @@ No code, workflow, database, migration, secret, webhook, Cloudflare setting, or 
 - Classic branch-protection reads returned HTTP 403 (`Resource not accessible by integration`) for both repositories. This is an access limitation and does not prove classic protection is absent.
 - No branch, PR, database, Cloudflare setting, secret, webhook, or deployment was changed.
 - **Phase 1 remains BLOCKED:** the destination currently has no repository ruleset, and classic branch protection could not be inspected. A protection policy must be reviewed and explicitly approved before Phase 1 can be closed.
+
+
+## Phase 2 semantic review — legacy PRs #137–#144 follow-up and current AI router / deployment guards (2026-11-26)
+
+### #137 — merged project notification dispatcher lease-race fix
+
+- Legacy #137 is MERGED and adds `project-notification-dispatcher.js` plus tests for overlapping dispatch, per-notification unique worker owners, heartbeat renewal, stale-lease fencing, retry only while the lease is owned, and sequential draining.
+- Destination has a strong `product-engine-result-notification-repository.js` / worker and conversation outbox with lease generations, heartbeat, retry bounds, dead-lettering, and atomic result notification persistence.
+- These destination outboxes are specifically tied to customer product-engine actions/results. Destination `intake-bot.js` still calls `notifyAdmin()` directly for project intake and clarification events; it does not use the product-engine result-notification outbox. The legacy general project/admin notification dispatcher and its dedicated tests are absent by path.
+- **Disposition:** customer result notification fencing is preserved by a newer implementation; general project/intake admin event notifications are not proven to have the same durable retry/lease semantics. Record as a separate reliability gap unless the product requirements explicitly retire those alerts.
+
+### #138 — Cloudflare staging branch guard (OPEN / NOT MERGED)
+
+- The proposal restricts staging deployment to the approved unified staging branch and adds a workflow regression test.
+- Destination `.github/workflows/deploy-cloudflare-platform-staging.yml` requires a manual `DEPLOY-BOSS-STAGING` confirmation and the `boss-platform-staging` GitHub Environment, but the workflow itself does **not** check `github.ref` against an approved branch. It checks out the triggering ref and deploys that checkout. The old `test/cloudflare-staging-deploy-workflow.test.js` is absent from destination main.
+- External GitHub Environment branch restrictions were not inspected and cannot be assumed.
+- **Disposition:** staging deployment safety gap. Add an explicit repository-level branch/ref guard and a workflow test in a separately authorized change before treating the workflow as branch-constrained. Do not dispatch the workflow during this audit.
+
+### #141 — approved customer-bot runtime config (OPEN / NOT MERGED)
+
+- The legacy proposal defines a strict declarative `boss-telegram.json` format (bounded commands/text/buttons, reserved command rejection, no executable config) and loads it only from a digest-verified approved release with a valid deployment authorization and matching project/client ownership.
+- Destination customer bots instead use the product-engine conversation runtime and registered action schemas; no equivalent `customer-bot-config.js` or `boss-telegram.json` loader exists. This is a different product runtime architecture, not a merged historical capability.
+- All nine destination engines currently remain `contract_only`; the new customer bot does not yet provide the old proposal's declarative arbitrary command/menu configuration.
+- **Disposition:** product capability decision required: retain a bounded declarative custom-bot configuration as a new capability, or explicitly retire it in favor of engine-only bots. Do not import the old loader blindly; its manager authorization and deployment lifecycle must align with the current release service boundary.
+
+### #143 — AI router credential isolation and request limits (OPEN / NOT MERGED)
+
+Destination `ai-router.js` does not implement the security contract proposed by #143:
+- `providers()` returns provider objects containing raw `key` values and is exported from the module. Any importing caller can obtain/serialize provider credentials; no network endpoint exposure was found in this review, but this violates least-privilege and creates accidental logging/serialization risk.
+- `generateText()` only checks that the system instruction is truthy and input is a string. It does not enforce the proposed system/input size limits or clamp caller-supplied timeout values.
+- Provider failure handling logs and returns truncated raw provider error messages rather than classifying them into safe categories.
+- Destination main has no dedicated `ai-router-security` test file. The legacy #143 test suite for provider metadata secrecy, size limits, timeout clamping, and safe error categories is absent.
+- **Disposition:** high-priority AI credential/request-boundary hardening gap. Keep raw credentials private to a non-exported provider resolver; expose metadata-only provider inventory; enforce bounded inputs/timeouts; classify errors without returning upstream details; add the old PR's negative tests in destination-native form. #143 is open/unmerged, so this is a proposed safeguard, not a shipped old capability.
+
+### #144 — infrastructure/DevOps baseline (OPEN / NOT MERGED)
+
+- The 237-line Arabic/English operations assessment records a read-only infrastructure snapshot, CI limits, Render service observations, TLS exceptions, deployment isolation, health-check semantics, observability, backup/restore, and production-scale acceptance gates.
+- The exact document `docs/INFRASTRUCTURE_DEVOPS_BASELINE_2026-11-21.md` is absent from destination main. Its measurements and Render observations are date-bound and refer to the old BOSS repository/services; they must not be presented as current NEURAL-FACTORY infrastructure state.
+- **Disposition:** preserve as a dated historical assessment and selectively revalidate the durable acceptance gates (TLS, backups/restore, alerting, queue lag, capacity, rollback) in a destination-native operational baseline. Do not copy stale Render service status or imply the checks were performed against the current environment.
+
+### Additional #135–#140 workflow/test gaps
+
+- #135 merged a migration-runner and PostgreSQL bootstrap integration test suite; destination has `test/migration-runner.test.js` but not the old `migrations/runner.test.js` or `scripts/postgres-bootstrap-integration.js`. The bootstrap workflow mismatch already recorded remains.
+- #136 merged a platform-host startup/readiness guard; the monolithic `platform-host.js` was replaced by split Node/Cloudflare workers. The direct health-server regression test remains absent.
+- #137 notification dispatcher behavior is detailed above.
+- #138 branch guard is absent from destination workflow code.
+- #139/#140 Worker name and deploy guard changes are reflected in the current staging config/workflow name `boss-bot-platform-ingress-staging`; no old Worker name should be restored.
+
+No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed.
