@@ -12,7 +12,7 @@
 4. Provider statuses are external vocabulary. They must be normalized to an internal status before calling the record repository.
 5. Reconciliation is source-state-specific. A provider response accepted by one reconciliation operation must not be accepted from every other reconciliation state.
 6. Terminal states are closed by default. Reopening requires an explicit named edge and business rule.
-7. Self-transitions are prohibited by default. The one currently observed intentional self-transition is custom requirement editing; it must be explicitly declared.
+7. Self-transitions are prohibited by default. Explicit idempotent no-op/result-refresh edges are registered only where current provider workflows require them: top-up pending/refund-pending, service accepted/in-progress, payment pending, and custom requirement editing. Support ticket self-transitions remain prohibited.
 8. `transitionMany` must validate every individual edge and any cross-record invariant before applying the transaction.
 9. Unknown product/type pairs, unknown statuses, and undeclared edges fail closed.
 10. This registry applies only to `product_engine_records`; it does not govern project jobs, conversation sessions/outboxes, catalog rows, inventory reservations, native booking slots, or games tables.
@@ -230,5 +230,5 @@ The following are separate lifecycle domains and must remain separate policy mod
 ## 7. Current approval status
 
 - The source inventory is documented in `docs/PRODUCT_ENGINE_LIFECYCLE_AUDIT.md`.
-- The conservative D1–D12 decisions above are adopted for the first implementation pass. The registry remains subject to provider-specific validation and staging data inventory.
+- The conservative D1–D12 decisions above are adopted for the first implementation pass. The registry also explicitly permits only the observed provider-refresh and custom-edit self-edges listed in rule 7; support self-edges remain blocked. The registry remains subject to provider-specific validation and staging data inventory.
 - No code, migration, database row, secret, provider setting, deployment, or `main` branch is changed by this document.
