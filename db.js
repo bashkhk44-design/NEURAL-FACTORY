@@ -272,6 +272,15 @@ async function assignTelegramBotToProject({ botId, projectId }) {
 
     if (bot.rows[0].project_id !== null) {
       if (String(bot.rows[0].project_id) === String(projectId)) {
+        const existingProject = await client.query(
+          'SELECT client_id FROM client_projects WHERE id = $1 FOR UPDATE',
+          [String(projectId)]
+        );
+        if (!existingProject.rowCount ||
+            bot.rows[0].client_id === null ||
+            String(bot.rows[0].client_id) !== String(existingProject.rows[0].client_id)) {
+          throw new Error('Bot and project ownership mismatch; manual data repair is required');
+        }
         await client.query('COMMIT');
         return bot.rows[0];
       }
