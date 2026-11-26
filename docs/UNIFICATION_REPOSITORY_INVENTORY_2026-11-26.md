@@ -1058,3 +1058,111 @@ The old explicit migration workflow does not replace the destination's migration
 The four legacy PRs do not need blind merging. Destination main contains a more evolved action/adapter manifest plus a durable conversational intake and outbox architecture. However, all nine engines remain `contract_only`, and the Telegram webhook host path was not fully proven in this review. These are architecture and test findings, not an authorization to activate providers or deploy engines.
 
 No code, database, migration, secret, webhook, Cloudflare setting, or deployment was changed. No PR was merged and no branch was deleted.
+
+
+## Phase 2 branch-only reconciliation — 34 legacy branches not represented as PR head refs (2026-11-26)
+
+### Inventory result
+
+A fresh read-only enumeration returned:
+- Legacy repository branches: **217**.
+- Legacy pull requests across all states: **186** (62 open, 124 closed, 117 merged).
+- Distinct PR head branch names: **184**.
+- Branch names not present as a PR head ref: **34**.
+- Those 34 names resolve to **33 distinct tip SHAs**; `cloudflare-adapter-contract-validation-final` and `feature/unified-product-engine-adapter-contracts` share one tip. The legacy `main` branch is one of the 34 and is the baseline, not an unreviewed feature branch.
+
+These branches were compared by recursive tree against legacy main and destination `NEURAL-FACTORY/main`. Branches are preserved; no branch was deleted or merged.
+
+### Branch groups and dispositions
+
+1. **Product-market foundation — `product-market-foundation`**
+   - Adds a `product/` directory containing **50 Arabic product/commercial/governance documents**, none of which has a same-path destination-main counterpart; destination main currently has no product/commercial document set.
+   - The reviewed documents include: `BOSS_INTAKE_MVP_SPEC_AR.md`, `BOSS_FUTURE_PRODUCT_PORTFOLIO_AND_BOT_CATALOG_AR.md`, `BOSS_INTAKE_ACCEPTANCE_TEST_MATRIX_AR.md`, `BOSS_INTAKE_CUSTOMER_HANDOVER_GUIDE_AR.md`, `BOSS_CUSTOMER_PRIVACY_AND_DATA_GOVERNANCE_AR.md`, `BOSS_PACKAGES_AND_SUBSCRIPTIONS_ARCHITECTURE_AR.md`, `PRODUCT_CATALOG_V1_AR.md`, `PRODUCT_LAUNCH_GATE_AR.md`, `FIRST_PRODUCT_READINESS_AUDIT_AR.md`, `PRODUCT_RELEASE_READINESS_REGISTER_AR.md`, `CLIENT_JOURNEY_AND_OPERATIONS_AR.md`, `PRODUCT_MARKET_PLAN_AR.md`, `PRICING_AND_UNIT_ECONOMICS_AR.md`, `CUSTOMER_DATA_PRIVACY_RETENTION_AND_RIGHTS_POLICY_AR.md`, `TERMS_OF_SERVICE_AND_PROPOSED_SLA_AR.md`, and `BOSS_INTAKE_GO_TO_MARKET_AND_FIRST_CUSTOMERS_PLAN_AR.md`.
+   - The documents consistently label themselves as proposals, drafts, worksheets, or governance templates; they explicitly do not prove product readiness, legal compliance, approved pricing, live campaigns, customers, or deployed features.
+   - **Disposition:** material product/business work is missing from the new repository and must not be discarded. Preserve the full branch and schedule a dedicated content review/curated transfer into a destination `docs/product/` area only after owner review. Legal/privacy/terms/SLA documents require jurisdiction-specific legal review; pricing and commercial claims require owner approval. Do not publish them as binding policies or active offers.
+
+   Full 50-file source manifest:
+   - `product/BOSS_BRAND_IDENTITY_REPUTATION_AND_PR_AR.md`
+   - `product/BOSS_CUSTOMER_COMMERCIAL_LIFECYCLE_AND_ACCOUNT_OPERATIONS_AR.md`
+   - `product/BOSS_CUSTOMER_EXPERIENCE_LOYALTY_AND_REWARDS_AR.md`
+   - `product/BOSS_CUSTOMER_PRIVACY_AND_DATA_GOVERNANCE_AR.md`
+   - `product/BOSS_CUSTOMER_RETENTION_CANCELLATION_AND_WINBACK_AR.md`
+   - `product/BOSS_CUSTOMER_SUPPORT_COMPLAINTS_AND_DISPUTES_AR.md`
+   - `product/BOSS_FUTURE_PRODUCT_PORTFOLIO_AND_BOT_CATALOG_AR.md`
+   - `product/BOSS_INTAKE_ACCEPTANCE_TEST_MATRIX_AR.md`
+   - `product/BOSS_INTAKE_COMMERCIAL_CLAIMS_REGISTER_AR.md`
+   - `product/BOSS_INTAKE_CUSTOMER_HANDOVER_GUIDE_AR.md`
+   - `product/BOSS_INTAKE_CUSTOMER_SUCCESS_METRICS_AR.md`
+   - `product/BOSS_INTAKE_GO_TO_MARKET_AND_FIRST_CUSTOMERS_PLAN_AR.md`
+   - `product/BOSS_INTAKE_MARKETING_CLAIMS_AUDIT_AR.md`
+   - `product/BOSS_INTAKE_MVP_SPEC_AR.md`
+   - `product/BOSS_INTAKE_PILOT_CUSTOMER_ONBOARDING_AR.md`
+   - `product/BOSS_INTAKE_PILOT_PROGRAM_AR.md`
+   - `product/BOSS_INTAKE_PRICING_WORKSHEET_AR.md`
+   - `product/BOSS_INTAKE_PRODUCT_PAGE_DRAFT_AR.md`
+   - `product/BOSS_INTAKE_STAGED_LAUNCH_ROADMAP_AR.md`
+   - `product/BOSS_INTAKE_UNIT_ECONOMICS_BREAK_EVEN_AND_FINANCIAL_MODEL_AR.md`
+   - `product/BOSS_LEAD_INTAKE_AND_QUALIFICATION_AR.md`
+   - `product/BOSS_MARKETING_CAMPAIGNS_AND_PROMOTIONS_AR.md`
+   - `product/BOSS_MARKET_RESEARCH_COMPETITIVE_ANALYSIS_AND_EXPANSION_AR.md`
+   - `product/BOSS_PACKAGES_AND_SUBSCRIPTIONS_ARCHITECTURE_AR.md`
+   - `product/BOSS_PARTNER_REFERRALS_AND_COMMISSIONS_AR.md`
+   - `product/BOSS_PHASED_COMMERCIAL_LAUNCH_PLAN_AR.md`
+   - `product/BOSS_PRODUCT_IDENTITY_NAMING_AND_VERSIONING_STANDARD_AR.md`
+   - `product/BOSS_PRODUCT_LIFECYCLE_AND_COMMERCIAL_ROADMAP_GOVERNANCE_AR.md`
+   - `product/BOSS_PRODUCT_LIFECYCLE_GROWTH_METRICS_AND_DECISION_FRAMEWORK_AR.md`
+   - `product/BOSS_QUOTES_INVOICES_AND_PAYMENT_RECONCILIATION_AR.md`
+   - `product/CLIENT_JOURNEY_AND_OPERATIONS_AR.md`
+   - `product/COMMERCIAL_WEEKLY_OPERATING_DASHBOARD_AR.md`
+   - `product/CROSS_TEAM_HANDOFF_BOSS_INTAKE_AR.md`
+   - `product/CUSTOMER_DATA_PRIVACY_RETENTION_AND_RIGHTS_POLICY_AR.md`
+   - `product/CUSTOMER_SUPPORT_COMPLAINTS_AND_DISPUTES_POLICY_AR.md`
+   - `product/FIRST_PRODUCT_READINESS_AUDIT_AR.md`
+   - `product/MARKET_VALIDATION_PLAYBOOK_AR.md`
+   - `product/PILOT_PRODUCT_BRIEFS_AR.md`
+   - `product/PRICING_AND_UNIT_ECONOMICS_AR.md`
+   - `product/PRODUCT_CATALOG_V1_AR.md`
+   - `product/PRODUCT_CHANGE_AND_FEATURE_REQUEST_PROCESS_AR.md`
+   - `product/PRODUCT_LAUNCH_GATE_AR.md`
+   - `product/PRODUCT_MARKET_PLAN_AR.md`
+   - `product/PRODUCT_PROMOTIONS_DISCOUNTS_AND_COUPONS_AR.md`
+   - `product/PRODUCT_RELEASE_READINESS_REGISTER_AR.md`
+   - `product/PRODUCT_SUBSCRIPTIONS_AND_BILLING_LIFECYCLE_AR.md`
+   - `product/PRODUCT_VERSIONING_AND_RELEASE_NOTES_STANDARD_AR.md`
+   - `product/STOREFRONT_UX_SPEC_AR.md`
+   - `product/TERMS_OF_SERVICE_AND_PROPOSED_SLA_AR.md`
+
+2. **Staging schema verification — `staging/harden-schema-verification`**
+   - Eleven source paths are absent by name in destination main: `platform-host.js`, `scripts/postgres-bootstrap-integration.js`, `migrations/20261121_project_notification_outbox.sql`, `.github/workflows/neon-staging-explicit-migrations.yml`, `test/platform-host.test.js`, `test/platform-worker-validation.test.js`, `test/project-intake-update-atomicity.integration.test.js`, `test/platform-worker-validation.test.js` (listed once in the source tree), `test/platform-worker-validation.test.js` (duplicate mention removed from path count), `test/project-notification-outbox.test.js`, and `test/queue-worker-health.test.js`. The branch also contains health-server and platform-worker test assets.
+   - New main has architectural replacements/successors: `platform-worker.js`, `platform-webhook.js`, `platform-bot-worker.js`, `telegram-webhook-server.js`, `health-server.js`, Cloudflare platform Worker ingress, current migration runner, and product-engine action/result outboxes.
+   - Not proven equivalent: automatic Telegram setWebhook registration with rollback, full customer intake notification outbox semantics, the exact isolated PostgreSQL bootstrap integration test, and the legacy explicit one-confirmation migration workflow. The new customer webhook queue consumer gap is detailed below.
+   - **Disposition:** architecture substitution, not safe to copy wholesale. Retain as source evidence until the replacement boundaries and remaining gaps are tested.
+
+3. **Customer Telegram webhook variants — `feature/telegram-product-engine-conversation-wiring`, `-v2`, and `-v3`**
+   - Three orphan branches have the same 285-path tree footprint and represent successive wiring snapshots. Their old docs and files include the product-engine Telegram/payload contract documents and legacy `customer-webhook-update-handler.js` / `customer-webhook-worker.js`.
+   - Destination polling customer-bot path is wired through `customer-bot-worker.js` and the product-engine runtime. Destination webhook ingress `telegram-webhook-server.js` queues customer updates, and `telegram-update-handler.js` implements leased customer update handling with runtime injection.
+   - **Critical gap found:** destination `platform-bot-worker.js` registers only `telegram.master.update` and `telegram.intake.update` handlers. The generic queue worker only claims job types in its handler map. No production worker construction for customer `telegram.update` was found; `customer-bot-worker.js` runs customer bots in polling mode and does not drain the webhook queue. Thus customer webhook ingress can enqueue updates, but a production customer webhook consumer is not proven/wired. The old branch's `customer-webhook-worker.js` did register a `telegram.update` queue handler, but it used an older conversation-runtime binding and cannot be imported without adapting it to the current `product-engine-telegram-runtime`, lease fencing, and result-notification lifecycle.
+   - **Disposition:** high-priority functional gap for webhook transport. Keep polling as the proven customer transport path; do not enable customer webhook mode until a destination-native consumer and E2E test are completed.
+
+4. **Cloudflare customer queue / durable-session / outbox validation branches**
+   - Multiple orphan branch names are successive validation snapshots. Their trees contain old Cloudflare queue consumer/outbox POCs, durable session schema snapshots, and tests; many changed blobs differ from destination main because the branch snapshots are older, not because all code is missing.
+   - Destination main contains the current Cloudflare platform Worker, Hyperdrive ingress, PostgreSQL platform queue, durable product-engine conversation sessions, fenced outbox, result notifications, and tests. The old branch files `cloudflare/customer-queue-consumer.mjs` and `cloudflare/customer-queue-outbox.mjs` are not present by name; destination architecture routes customer updates through the Node/PostgreSQL queue path rather than the old Cloudflare consumer prototype.
+   - **Disposition:** architecture substitution candidate; preserve old branches, compare protocol/security boundaries before deciding whether any behavior is missing. The customer webhook consumer gap above remains open.
+
+5. **Cloudflare webhook preparation — `cloudflare-webhook-prep`**
+   - Six old paths are absent by name: `cloudflare/README.md`, `cloudflare/init-staging-db.cjs`, `cloudflare/worker.test.mjs`, `wrangler.toml`, and two early Cloudflare staging workflows.
+   - This branch's README explicitly described a staging-only, not deployed/not production-approved webhook migration. Its Worker handled the old monolithic master/intake/customer bot routes, with early staging DB initialization.
+   - Destination has a split Cloudflare ingress + Node worker architecture and a separate migration runner. The old empty-database initializer and deploy workflow are not safe to port; current staging schema is not empty and the new migration/target guards are stricter.
+   - **Disposition:** historical prototype superseded in architecture; retain as provenance only. Customer webhook consumer gap remains separate.
+
+6. **Other orphan branches**
+   - `feat/manager-distributed-worker-control`: 43 changed paths relative to old main, but zero changed paths are absent from destination main; source-level behavior comparison remains necessary before declaring parity.
+   - `nine-engine-action-contract-unification`: 32 changed paths are absent by name from destination main, primarily older Cloudflare, documentation, and migration paths; destination has newer engine action contracts and tests, but branch semantics are not yet fully reviewed.
+   - `staging-db-check`: one old health-server test path is absent by name; destination has `health-server.js`, but test parity still requires confirmation.
+   - `cloudflare-adapter-contract-validation-final` and `feature/unified-product-engine-adapter-contracts` share the same tip SHA; several other Cloudflare validation branch families are distinct snapshots with highly overlapping tree footprints. They must not be treated as separate features just because branch names differ.
+
+### Current branch-audit status
+
+This pass establishes the complete orphan-name count and identifies major unique-content clusters. It does **not** complete semantic review of all 33 distinct tip trees or every changed blob. The product-market docs, customer webhook consumer, platform host registration rollback, explicit migration approval workflow, and remaining branch-specific code/test differences remain open Phase 2 items.
+
+No branch was deleted, merged, rebased, or modified. No database, migration, webhook, Cloudflare configuration, secret, or deployment was changed.
