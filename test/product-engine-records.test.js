@@ -150,7 +150,7 @@ test('get and list queries always scope by project and tenant owner', async () =
 test('transition is tenant scoped, state constrained, and audited in one transaction', async () => {
   const { records, calls } = fixture();
   const record = await records.transition({ context, productKey: 'topups', recordId: '31', fromStatuses: ['quoting'], toStatus: 'quoted', result: { providerReference: 'ref-1' } });
-  assert.equal(record.status, 'confirmed');
+  assert.equal(record.status, 'quoted');
   assert.ok(calls.some(call => call.sql === 'BEGIN'));
   assert.ok(calls.some(call => call.sql === 'COMMIT'));
   const update = calls.find(call => call.sql.includes('UPDATE product_engine_records'));
@@ -162,6 +162,25 @@ test('transition is tenant scoped, state constrained, and audited in one transac
   const audit = calls.find(call => call.sql.includes('product_engine.record_transitioned'));
   assert.equal(audit.params[4], '777');
   assert.match(audit.sql, /actorTelegramUserId/);
+});
+
+test('repository rejects an invalid edge even when caller supplies a broad current-state list', async () => {
+  const { records, calls } = fixture();
+  await assert.rejects(records.transition({
+    context, productKey: 'topups', recordId: '31',
+    fromStatuses: ['quoting', 'quoted', 'submitting'], toStatus: 'fulfilled'
+  }), /Lifecycle transition is not allowed/);
+  assert.equal(calls.some(call => call.sql.includes('UPDATE product_engine_records')), false);
+  assert.ok(calls.some(call => call.sql === 'ROLLBACK'));
+});
+
+test('repository rejects a wrong initial state before inserting a record', async () => {
+  const { records, calls } = fixture();
+  await assert.rejects(records.create({
+    context, productKey: 'topups', recordType: 'topup_order', status: 'requested',
+    idempotencyKey: 'order-000002', payload: {}
+  }), /Initial status is not allowed/);
+  assert.equal(calls.some(call => call.sql.includes('INSERT INTO product_engine_records')), false);
 });
 
 test('transition rolls back the status update when its audit event cannot be written', async () => {
@@ -189,7 +208,7 @@ test('transition accepts native Date timestamps returned by node-postgres', asyn
   const { records, calls } = fixture();
   const expectedUpdatedAt = new Date('2026-11-23T01:00:00.000Z');
   await records.transition({ context, productKey: 'topups', recordId: '31',
-    fromStatuses: ['requested'], toStatus: 'confirmed', expectedUpdatedAt });
+    fromStatuses: ['quoting'], toStatus: 'quoted', expectedUpdatedAt });
   const update = calls.find(call => call.sql.includes('UPDATE product_engine_records'));
   assert.equal(update.params[9], expectedUpdatedAt);
 });
@@ -197,12 +216,15 @@ test('transition accepts native Date timestamps returned by node-postgres', asyn
 test('transition rejects malformed expected update timestamps before acquiring a connection', async () => {
   const { records, calls } = fixture();
   await assert.rejects(records.transition({ context, productKey: 'topups', recordId: '31',
-    fromStatuses: ['requested'], toStatus: 'confirmed', expectedUpdatedAt: 'not-a-date' }), /Invalid expected record update timestamp/);
+    fromStatuses: ['quoting'], toStatus: 'quoted', expectedUpdatedAt: 'not-a-date' }), /Invalid expected record update timestamp/);
   assert.equal(calls.length, 0);
 });
 
 test('transitionMany updates multiple tenant records and audit events in one transaction', async () => {
-  const { records, calls } = fixture();
+  const { records, calls } = fixture({ recordStates: {
+    '31': { record_type: 'payment', status: 'pending' },
+    '32': { record_type: 'store_order', status: 'payment_pending' }
+  } });
   const updated = await records.transitionMany({
     context,
     transitions: [
@@ -220,7 +242,10 @@ test('transitionMany updates multiple tenant records and audit events in one tra
 });
 
 test('transitionMany rolls back every record transition when any audit write fails', async () => {
-  const { records, calls } = fixture({ failProjectEvent: true });
+  const { records, calls } = fixture({ failProjectEvent: true, recordStates: {
+    '31': { record_type: 'payment', status: 'pending' },
+    '32': { record_type: 'store_order', status: 'payment_pending' }
+  } });
   await assert.rejects(records.transitionMany({
     context,
     transitions: [
@@ -255,7 +280,7 @@ test('transitionMany rolls back the first update when a later record state no lo
     context,
     transitions: [
       { productKey: 'payments', recordId: '31', fromStatuses: ['pending'], toStatus: 'succeeded' },
-      { productKey: 'store', recordId: '32', fromStatuses: ['awaiting_payment'], toStatus: 'paid' }
+      { productKey: 'store', recordId: '32', fromStatuses: ['payment_pending'], toStatus: 'paid' }
     ]
   }), /Atomic record transition rejected/);
   assert.equal(calls.filter(call => call.sql.includes('UPDATE product_engine_records')).length, 2);
