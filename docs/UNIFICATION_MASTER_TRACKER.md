@@ -1,0 +1,276 @@
+# NEURAL-FACTORY — Unification Master Tracker
+
+> **Purpose:** The single durable record for reconciling all work from the legacy `BOSS-WHATSAPP-BOT` repository into `NEURAL-FACTORY`, without losing history, duplicating completed work, or declaring completion without evidence.
+>
+> **Operating rule:** Execute → Verify → Document → Save to GitHub → Read back and verify the save → Only then proceed to the next phase.
+>
+> **Status vocabulary:** `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `VERIFIED`, `ACCEPTED`. A phase is not `VERIFIED` merely because code exists or a PR is mergeable.
+
+## 1. Project identity and repository policy
+
+- **Canonical destination repository:** `bashkhk44-design/NEURAL-FACTORY`
+- **Legacy source repository:** `bashkhk44-design/BOSS-WHATSAPP-BOT`
+- Do not create a third repository.
+- Preserve the legacy repository, branches, tags, PRs, commits, and files as historical recovery sources.
+- Do not force-merge, delete branches, overwrite source history, or bulk-merge unreviewed PRs.
+- Do not treat a file's presence as proof that its feature is integrated or operational.
+- Do not deploy, change production secrets, enable production Telegram webhooks, or apply shared/production database migrations without separate explicit approval.
+- PR #44 requires its own explicit merge approval; approval to merge another PR does not authorize #44.
+
+## 2. Baseline snapshot
+
+Last verified repository baseline when this tracker was bootstrapped:
+
+| Item | Value |
+|---|---|
+| Destination default branch | `main` |
+| Destination baseline commit | `5f6855050bca2f8009ca99d6f469cb875f819071` |
+| Baseline commit | Merge PR #43 |
+| Baseline timestamp | `2026-11-26T00:17:02Z` |
+| Tracker branch | `docs/unification-master-tracker-2026-11-26` |
+| Tracker bootstrap base | `5f6855050bca2f8009ca99d6f469cb875f819071` |
+
+**Important:** This is a point-in-time baseline, not proof that repository reconciliation is complete. Refresh both repositories' default-branch SHAs and all relevant branch/PR heads at the start of Phase 1.
+
+### Known destination PRs requiring renewed inspection
+
+| PR | Known purpose | Known state at last review | Required handling |
+|---|---|---|---|
+| #10 | Factory ownership, AI job fencing, migration integrity, runtime controls | Draft; previously dirty against an older main snapshot | Recompare against current main; inspect changes and dependencies; do not merge as-is |
+| #11 | Durable AI worker and customer clarification lifecycle | Draft; stacked/dependent work | Recompare against current main; inspect overlap with #10 and old-repo work |
+| #12 | Product engine kernel and nine workflow contracts | Draft; large port from legacy repository | Audit file-by-file and feature-by-feature; do not bulk-merge |
+| #43 | Legacy migration safety and nine-engine scope | Merged; merge commit `5f6855050bca2f8009ca99d6f469cb875f819071` | Already part of baseline; verify its delivered scope during audit |
+| #44 | Historical Games migration checksums and reconciliation safeguards | Draft; previously clean after retargeting main | Review separately; do not merge without explicit owner approval |
+
+Known legacy-repository PR workstreams to include in the audit (not an exhaustive list): #194, #195, #196, #197, #198, #199, #201, #202. Discover all other relevant open, closed, merged, and abandoned branches/PRs before concluding the inventory.
+
+## 3. The 13 execution phases
+
+Each phase must have its own evidence and completion record in Section 4. Do not start the next phase until the current phase's exit criteria are met and its record is saved and read back.
+
+### Phase 1 — Protect repositories and establish the source-of-truth snapshot
+**Status: NOT_STARTED**
+
+- Refresh default branch names and SHAs for both repositories.
+- Inventory branches, tags, open/closed/merged PRs, and relevant commits in both repositories.
+- Identify active, stale, divergent, stacked, and unmerged work.
+- Record recovery references for all material source branches and PR heads.
+- Confirm no destructive changes are needed.
+- Do not merge PRs, delete branches, change databases, alter Cloudflare, or deploy.
+
+**Exit criteria:** A dated, reproducible baseline and recovery inventory exists, with exact SHAs and links.
+
+### Phase 2 — Full repository and feature comparison
+**Status: NOT_STARTED**
+
+- Compare complete recursive file trees and blob SHAs.
+- Compare contents where paths match but blob SHAs differ.
+- Audit source branches and PRs, not only the legacy default branch.
+- Inspect factory kernel, registry, contracts, nine engines, AI pipeline, workers, Telegram intake/conversations, database/migrations, security, tests, CI, infrastructure, and deployment.
+- Classify every material feature as: complete in destination; partial in destination; source-only; duplicate/conflicting; or unverified.
+- Link each gap to exact source branch, PR, commit, and file evidence.
+
+**Exit criteria:** A feature-level gap matrix covers all material work discovered in Phase 1. File-name overlap alone is not accepted as feature parity.
+
+### Phase 3 — Build the migration ledger and dependency plan
+**Status: NOT_STARTED**
+
+- Create a durable item-by-item migration ledger.
+- Map each source feature to its destination implementation or required action.
+- Identify dependencies, overlaps, conflicts, and sequencing constraints.
+- Mark work that is already complete and must not be rebuilt.
+- Define safe migration batches and rollback/recovery references.
+- Explicitly assess destination PRs #10, #11, #12, #44 against the current main and legacy source work.
+
+**Exit criteria:** Every material item has a disposition, source evidence, destination location (if present), and next action.
+
+### Phase 4 — Port missing legacy work into the canonical repository
+**Status: NOT_STARTED**
+
+- Port only items proven missing or incomplete by the ledger.
+- Preserve attribution and source commit/PR references.
+- Resolve semantic conflicts instead of blindly copying files.
+- Avoid duplicate implementations.
+- Create reviewable, dependency-ordered PRs.
+- Run focused tests after each migration batch.
+- Keep legacy branches and source repository intact.
+
+**Exit criteria:** All required source work is represented in the destination or explicitly dispositioned with a documented reason; migration PRs have evidence and test results.
+
+### Phase 5 — Unify the factory kernel and shared foundations
+**Status: NOT_STARTED**
+
+- Unify Product Engine Kernel, registry, and shared workflow contracts.
+- Unify project/product lifecycle and tenant/bot ownership.
+- Unify authorization for approval, execution, and deployment.
+- Unify durable jobs, workers, leases, fencing, retries, and recovery.
+- Unify event/result recording and error handling.
+- Remove or justify competing legacy/new paths.
+- Verify all engines consume the same shared contracts.
+
+**Exit criteria:** One coherent, documented foundation is used by the factory; no unexplained parallel or bypass path remains.
+
+### Phase 6 — Bring all nine engines to the same engineering standard
+**Status: NOT_STARTED**
+
+Active engines: Media, Topups, Store, Restaurant, Booking, Services, Support, Payments, Custom.
+
+For each engine verify contracts, registry integration, lifecycle, ownership/authorization, persistence, workers, retries/recovery, errors, unit tests, and integration tests.
+
+Special checks:
+- Topups: fulfilment, settlement, failure recovery, and reconciliation.
+- Store: checkout, payment state, fulfilment, and atomicity.
+- Payments: provider/webhook integration, signature verification, tenant resolution, and settlement-to-fulfilment wiring.
+- Support and Custom: complete customer journeys.
+- Media: complete product creation and runtime workflow.
+
+Games remains retired/not an active engine unless the owner explicitly changes that decision. Historical Games migrations must be preserved safely.
+
+**Exit criteria:** Each of the nine engines has a completed evidence-backed acceptance record against the same standard.
+
+### Phase 7 — Complete the AI pipeline and durable workers
+**Status: NOT_STARTED**
+
+Pipeline: ANALYST → DESIGNER → BUILDER → TESTER → FIXER → DEPLOYER.
+
+- Define and validate input/output contracts for each stage.
+- Connect stage outputs to subsequent stages.
+- Require structured analyst readiness and clarification when requirements are incomplete.
+- Persist jobs and stage state durably.
+- Implement heartbeat, leases, fencing, retry, idempotency, and recovery.
+- Prevent stale workers from overwriting newer results.
+- Record outcomes, failures, and stage history.
+- Keep paid AI providers opt-in; do not assume a paid provider or budget.
+
+**Exit criteria:** The pipeline completes and resumes jobs safely, with tests for stage failures, retries, duplicate delivery, and worker interruption.
+
+### Phase 8 — Complete Telegram customer intake and end-to-end customer journey
+**Status: NOT_STARTED**
+
+- Receive customer requests through Telegram.
+- Ask one question at a time and persist each answer.
+- Support clarification, correction, and resumption.
+- Select the correct product/engine.
+- Produce a structured specification and obtain customer approval before execution.
+- Dispatch approved work to durable jobs and workers.
+- Connect polling/webhook handlers, conversation controller, repository, outbox, and result notifications.
+- Notify the customer of progress and final result.
+- Enforce tenant isolation, token security, idempotency, cancellation, and recovery.
+
+Required lifecycle states: `collecting_requirements`, `spec_approved`, `completed`, `cancelled`.
+
+**Exit criteria:** A real Staging Telegram test proves the complete journey from first customer message through approved build and result notification. Mocks alone do not satisfy this phase.
+
+### Phase 9 — Complete administration and operational management
+**Status: NOT_STARTED**
+
+- Complete bot, project, and customer management.
+- Complete roles, permissions, and ownership checks.
+- Complete status, metrics, logs, and error visibility.
+- Support pause/resume/retry/recovery operations.
+- Complete factory settings and operational controls.
+- Keep the admin dashboard optional as previously agreed; backend APIs and a dashboard are distinct deliverables.
+
+**Exit criteria:** Authorized owner/operator workflows manage projects and bots through real services, not placeholder UI.
+
+### Phase 10 — Security and database integrity review
+**Status: NOT_STARTED**
+
+- Review migration ordering, historical checksums, ownership, and schema compatibility.
+- Review tenant isolation and data access controls.
+- Review bot-token/secret encryption and secret handling.
+- Review webhook authentication, request limits, idempotency, SQL safety, and database role privileges.
+- Review database-target guards and prohibit unsafe fallback.
+- Run local/read-only checks without contacting shared Neon from local tests.
+- Do not execute shared or production migrations in this phase.
+
+**Exit criteria:** Security/database findings are documented, critical findings are fixed, and any shared database write has a separate reviewed plan and explicit approval.
+
+### Phase 11 — Full automated test and E2E gate
+**Status: NOT_STARTED**
+
+- Run `node --check`, `npm test`, contract tests, integration tests, worker/recovery tests, engine tests, and security tests.
+- Test duplicate delivery, stale workers, interruption, retries, and resumption.
+- Test all nine engines.
+- Test the complete customer journey.
+- Verify required GitHub Actions checks are green.
+- Fix root causes; do not hide failures by weakening or disabling tests.
+- Keep local tests isolated from Neon unless separately authorized.
+
+**Exit criteria:** Required CI is green and E2E evidence demonstrates the complete factory workflow; report pass/fail/skipped counts and remaining limitations.
+
+### Phase 12 — Staging acceptance
+**Status: NOT_STARTED**
+
+- Review the exact candidate commit and environment configuration.
+- Verify Cloudflare Worker, Hyperdrive, Neon connectivity, secrets configuration, and Telegram mode.
+- Test actual Telegram traffic on Staging.
+- Test intake, approval, job dispatch, engine execution, result delivery, recovery, and operational logs.
+- Record evidence for each acceptance test.
+
+Do not enable production webhooks, change production secrets, deploy production, or apply shared migrations.
+
+**Exit criteria:** Staging acceptance is passed with real end-to-end evidence, not only a health endpoint.
+
+### Phase 13 — Production release and operational handover
+**Status: NOT_STARTED**
+
+Start only after Phases 1–12 are accepted.
+
+- Freeze and identify the release commit.
+- Review all release changes and required CI.
+- Prepare and verify rollback procedure.
+- Review production infrastructure, secrets, database migration plan, and permissions.
+- Obtain separate explicit approval for production migrations and Telegram activation.
+- Deploy in a controlled sequence.
+- Verify real Telegram customer request-to-delivery workflow.
+- Monitor workers, errors, jobs, and customer outcomes.
+- Record operational URLs, maintenance, recovery, and ownership procedures.
+
+**Exit criteria:** Production operation is verified with a successful real customer workflow, monitoring, and a tested/available rollback path.
+
+## 4. Phase execution log
+
+Update this section immediately after each phase. Never overwrite prior evidence; append dated entries.
+
+| Phase | Status | Started | Completed | Evidence / PR / commit | Remaining blockers |
+|---|---|---|---|---|---|
+| 1. Baseline and protection | NOT_STARTED | — | — | — | Full inventory required |
+| 2. Repository comparison | NOT_STARTED | — | — | — | Depends on Phase 1 |
+| 3. Migration ledger | NOT_STARTED | — | — | — | Depends on Phase 2 |
+| 4. Port missing work | NOT_STARTED | — | — | — | Depends on Phase 3 |
+| 5. Shared kernel | NOT_STARTED | — | — | — | Depends on Phases 3–4 |
+| 6. Nine engines | NOT_STARTED | — | — | — | Depends on shared contracts |
+| 7. AI pipeline/workers | NOT_STARTED | — | — | — | Depends on kernel/contracts |
+| 8. Telegram customer journey | NOT_STARTED | — | — | — | Depends on workers and engines |
+| 9. Administration | NOT_STARTED | — | — | — | Depends on core lifecycle |
+| 10. Security/database | NOT_STARTED | — | — | — | No shared writes without approval |
+| 11. Tests/E2E | NOT_STARTED | — | — | — | Depends on implementation |
+| 12. Staging acceptance | NOT_STARTED | — | — | — | Depends on all prior gates |
+| 13. Production release | NOT_STARTED | — | — | — | Explicit release approval required |
+
+## 5. Required report after every phase
+
+Every phase completion report must include:
+
+1. Phase number, scope, and final status.
+2. Exact repository and branch used.
+3. Starting and ending commit SHAs.
+4. Files/features reviewed or changed.
+5. Source branches/PRs/commits referenced.
+6. Changes made and why they were necessary.
+7. Tests executed and exact pass/fail/skipped counts.
+8. CI links and outcomes, where applicable.
+9. Items not completed and why.
+10. Risks, blockers, and approvals still required.
+11. The next phase and its precise entry conditions.
+
+The report must be committed to GitHub and then read back from GitHub to verify persistence before proceeding. If saving or read-back verification fails, stop and report the failure; do not mark the phase complete or start the next phase.
+
+## 6. Current execution position
+
+- Tracker document: being established through a reviewable documentation PR.
+- Phase 1: NOT_STARTED.
+- Phases 2–13: NOT_STARTED.
+- No phase is marked complete by this tracker bootstrap.
+- No repository code, database, Cloudflare configuration, secret, webhook, or deployment was changed as part of defining this plan.
