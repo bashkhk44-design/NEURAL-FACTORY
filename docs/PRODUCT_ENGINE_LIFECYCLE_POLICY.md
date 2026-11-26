@@ -37,7 +37,7 @@ The edges below reflect current workflow behavior. Where a source path is unsafe
 - Refund: `fulfilled -> refund_requested`; `refund_requested -> refund_pending | refunded | refund_rejected | refund_reconciliation_required`; `refund_pending -> refund_pending | refunded | refund_rejected`; `refund_reconciliation_required -> refund_pending | refunded | refund_rejected`.
 - Terminal: `failed`, `refunded`, `refund_rejected`. `fulfilled` is terminal for fulfillment but may enter the separate refund sub-lifecycle.
 - Reopen: no general reopening.
-- Note: a no-change provider `pending` response should return the existing record without writing a self-transition; if the implementation persists repeated pending checks, that self-edge must be explicitly approved.
+- Explicit idempotent self-edges: `provider_pending -> provider_pending` and `refund_pending -> refund_pending` support provider refreshes without changing lifecycle phase.
 
 ### 2.3 `store / store_order`
 
@@ -55,12 +55,11 @@ The edges below reflect current workflow behavior. Where a source path is unsafe
 
 - Initial: `quoting`.
 - Quote: `quoting -> quoted | quote_reconciliation_required`; `quote_reconciliation_required -> quoted | failed`.
-- Submit: `quoted -> submitting`; `submitting -> accepted | rejected | status_reconciliation_required`.
-- Order progression: `accepted -> preparing -> ready -> completed` is the expected monotonic progression when those provider states are exposed; direct skips may be needed for providers that only report the latest state and must be explicitly allowed as forward-only edges.
+- Submit/reconcile: `quoted -> submitting`; from `submitting`, explicit provider results may move to `accepted | preparing | ready | completed | rejected | cancelled | cancellation_rejected | status_reconciliation_required`.
+- Order progression is monotonic: `accepted -> preparing | ready | completed`; `preparing -> ready | completed`; `ready -> completed`. Backward edges are forbidden.
 - Cancellation: `quoted | accepted -> cancelling`; `cancelling -> cancelled | cancellation_rejected | cancellation_reconciliation_required`.
-- **HOLD:** current `track_order` accepts one broad provider status list from `submitting`, `status_reconciliation_required`, and `cancellation_reconciliation_required`, then writes the returned provider status directly. Do not encode that broad behavior as an unrestricted transition set.
-- **HOLD:** determine which order progression states can be reached directly from submit/reconciliation and what should happen if cancellation reconciliation reports `accepted`, `preparing`, or `ready`.
-- Candidate terminal states: `completed`, `rejected`, `cancelled`, `cancellation_rejected`, `failed`. Confirm whether `cancellation_rejected` returns the order to a live state or is terminal.
+- Cancellation reconciliation may resolve to `cancelled | cancellation_rejected | accepted | preparing | ready | completed`; live states restore only the provider-confirmed forward order state.
+- Terminal: `completed`, `rejected`, `cancelled`, `cancellation_rejected`, `failed`. `cancellation_rejected` is terminal in this release because no explicit retry/restoration action exists.
 
 ### 2.5 `booking / booking_reservation`
 
@@ -68,12 +67,9 @@ The edges below reflect current workflow behavior. Where a source path is unsafe
 - Reserve: `reserving -> held | slot_unavailable | reservation_reconciliation_required`.
 - Confirm: `held -> confirming`; `confirming -> confirmed | rejected | confirmation_reconciliation_required`.
 - Cancel: `held | confirmed -> cancelling`; `cancelling -> cancelled | cancellation_rejected | cancellation_reconciliation_required`.
-- **HOLD:** current reconciliation accepts all of `held`, `confirmed`, `cancelled`, `expired`, `slot_unavailable` from all six reserve/confirm/cancel source states. This must be split into three source-specific maps:
-  - reserve reconciliation: `held`, `slot_unavailable`, `expired`;
-  - confirmation reconciliation: `confirmed`, `rejected` (and possibly `held` if provider explicitly confirms that confirmation did not occur);
-  - cancellation reconciliation: `cancelled`, `cancellation_rejected` or a documented return to `held/confirmed`.
-- Candidate terminal states: `slot_unavailable`, `expired`, `rejected`, `cancelled`, subject to the confirmation/cancellation decisions above.
-- Do not allow a cancellation reconciliation result to jump directly to `slot_unavailable`, or a reserve reconciliation result to jump to `confirmed`, without a business rule.
+- Reconciliation is operation-specific: reserve source states may resolve to `held | slot_unavailable | expired`; confirmation source states may resolve to `confirmed | rejected | held` (held means confirmation did not occur); cancellation source states may resolve to `cancelled | held | confirmed | expired` (held/confirmed mean cancellation did not occur; expired means the hold expired independently).
+- Cross-operation outcomes are rejected; e.g. cancellation reconciliation cannot become `slot_unavailable`, and reserve reconciliation cannot become `confirmed`.
+- Terminal: `slot_unavailable`, `expired`, `rejected`, `cancelled`, `cancellation_rejected`. `cancellation_rejected` is only produced by an explicit provider rejection of the cancel request.
 
 ### 2.6 `services / service_request`
 
@@ -82,21 +78,22 @@ The edges below reflect current workflow behavior. Where a source path is unsafe
 - Submit: `quoted -> submitting`; `submitting -> accepted | rejected | execution_reconciliation_required`.
 - Execution: `accepted -> in_progress | delivered | rejected`; `in_progress -> delivered | rejected`; provider `completed` is normalized to internal `delivered`.
 - Acceptance: `delivered -> completed`.
-- **HOLD:** `delivery_reconciliation_required` is accepted as a source by tracking but no producer was found in the inspected workflow. Do not register it as reachable until a producer is found or the state is deliberately deprecated.
-- Candidate terminal: `rejected`, `completed`. Whether a provider `rejected` after `accepted/in_progress` is final must be confirmed.
+- `delivery_reconciliation_required` is legacy/unreachable: readable but not a registered writable state until a producer is found.
+- Explicit provider-refresh self-edges: `accepted -> accepted` and `in_progress -> in_progress`.
+- Terminal: `rejected`, `completed`.
 
 ### 2.7 `support / support_ticket`
 
 - Initial: `open`.
 - Initial-message failure recovery: `open -> message_write_failed -> open`.
-- Active statuses currently accepted by workflow: `open`, `waiting_for_staff`, `answered`, `escalated`.
+- Writable active statuses: `open`, `answered`, `escalated`. `waiting_for_staff` is legacy/unreachable and is readable but not writable.
 - Customer reply: any active status -> `open`.
 - Staff reply: any active status -> `answered`.
 - Escalation: any active status -> `escalated`.
 - Customer close: any active status -> `closed`.
-- **HOLD:** `waiting_for_staff` is accepted as active but no transition that produces it was found. Identify its producer or remove it from the active set.
+- `waiting_for_staff` has no identified producer and is excluded from new writes; legacy rows remain readable.
 - Terminal: `closed`. `message_write_failed` is recoverable, not terminal.
-- Self-transition: reply while already `open`, staff reply while already `answered`, or escalation while already `escalated` can produce same-status writes through the current broad active set. Prefer a no-op result update or explicitly approve only those self-edges; do not allow arbitrary self-transition.
+- Same-status ticket writes are skipped. Message rows are the durable record of repeated replies; no support ticket self-edge is registered.
 
 ### 2.8 `payments / payment`
 
@@ -106,8 +103,8 @@ The edges below reflect current workflow behavior. Where a source path is unsafe
 - Reconciliation: `creating | provider_request_pending | creation_reconciliation_required | pending | reconciliation_required -> pending | succeeded | failed`, with `not_found` meaning no transition. This broad source/result combination must be narrowed by source where provider semantics require it.
 - Webhook settlement: `pending | provider_request_pending | reconciliation_required -> succeeded | failed`.
 - Terminal: `succeeded`, `failed`.
-- **HOLD:** `creation_reconciliation_required` and `reconciliation_required` are distinct strings and must remain distinct until their producers and intended webhook/reconciliation semantics are documented. Do not merge them.
-- **HOLD:** when a payment is linked to a store order, settlement must atomically pair `payment -> succeeded/failed` with `store_order: payment_pending -> paid/payment_failed`, unless the pair is already consistently settled.
+- `creation_reconciliation_required` and `reconciliation_required` remain distinct: the former records uncertain provider creation; the latter records later settlement uncertainty.
+- Linked payment settlement must atomically pair payment success/failure with store order `payment_pending -> paid/payment_failed`; mismatched outcomes are rejected.
 
 ### 2.9 `payments / payment_event`
 
