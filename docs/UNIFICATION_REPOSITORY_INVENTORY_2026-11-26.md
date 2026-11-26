@@ -2069,3 +2069,13 @@ GitHub ruleset `protect-main` (ID `28126265`) was read back from the REST API:
 - The GitHub branch API also reports `main.protected=true`.
 
 This supersedes the earlier limitation note: all branch head SHAs and complete PR totals are now available and recorded in this section.
+
+
+### Legacy repository protection read-back — 2026-11-26
+
+The legacy repository remains preserved as a historical recovery source; no rules were changed.
+
+- Legacy ruleset `protect-main` (ID `27788860`) is Active and targets `~DEFAULT_BRANCH` (the repository's current default branch is `main`). It blocks deletion and non-fast-forward updates, requires PRs, requires one approving review, requires Code Owner review, requires conversation resolution, and requires the four CI checks. It enforces strict up-to-date checks. Bypass list is empty.
+- Legacy ruleset `protect-staging` (ID `27789430`) is Active and targets `refs/heads/staging/unified-platform-tls-migrations`. It blocks deletion and non-fast-forward updates, requires PRs, requires conversation resolution and the four CI checks, and enforces strict up-to-date checks. It has zero required approving reviews and an empty bypass list.
+- Both repositories report `main` as the default branch and are not archived. Destination `main` is explicitly protected by the new destination ruleset; legacy `main` is covered by its active default-branch ruleset.
+- The GitHub Fetch allowlist rejected the `/tags` collection endpoints in this pass. Earlier repository inventory recorded no tag refs for either repository; tag emptiness is therefore retained as a prior snapshot observation, not re-asserted as a fresh verification here.
