@@ -40,3 +40,12 @@ test('release candidate reads enforce role and customer ownership in SQL', () =>
   assert.match(release, /c\.telegram_user_id = \$3/);
   assert.match(release, /role === 'customer'\) assertTelegramUserId\(telegramUserId\)/);
 });
+
+
+test('pipeline and preflight status callers pass manager identity to guarded services', () => {
+  const pipeline = fs.readFileSync(path.join(__dirname, '..', 'project-pipeline.js'), 'utf8');
+  const telegram = fs.readFileSync(path.join(__dirname, '..', 'telegram-master.js'), 'utf8');
+
+  assert.match(pipeline, /getProjectApprovalState\(\{[\s\S]*?designJobId: designJob\.id,[\s\S]*?adminTelegramId\s*\n\s*\}\)/);
+  assert.match(telegram, /project:deploy:preflight-status:[\s\S]*?getReleaseCandidate\(ctx\.match\[1\], \{[\s\S]*?role: 'manager', telegramUserId: ctx\.from\.id/);
+});
