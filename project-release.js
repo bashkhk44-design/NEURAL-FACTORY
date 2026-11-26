@@ -351,7 +351,10 @@ async function createReleaseCandidate({ project, designJobId, adminTelegramId, r
   }
 }
 
-async function getReleaseCandidate(releaseId) {
+async function getReleaseCandidate(releaseId, { role = 'manager', telegramUserId } = {}) {
+  if (role === 'manager') assertAuthorizedManager(telegramUserId);
+  else if (role === 'customer') assertTelegramUserId(telegramUserId);
+  else throw new Error('صفة الوصول إلى الإصدار غير صالحة.');
   if (!/^\d+$/.test(String(releaseId || ''))) throw new Error('رقم الإصدار غير صالح.');
   const result = await getPool().query(`
     SELECT r.*, p.name AS project_name,
