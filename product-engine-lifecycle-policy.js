@@ -50,7 +50,7 @@ const REGISTRY = Object.freeze({
     quoting: ['quoted', 'quote_reconciliation_required', 'failed'],
     quote_reconciliation_required: ['quoted', 'failed'],
     quoted: ['submitting', 'cancelling'],
-    submitting: ['accepted', 'rejected', 'status_reconciliation_required'],
+    submitting: ['accepted', 'preparing', 'ready', 'completed', 'rejected', 'cancelled', 'cancellation_rejected', 'status_reconciliation_required'],
     status_reconciliation_required: ['accepted', 'preparing', 'ready', 'completed', 'rejected', 'cancelled', 'cancellation_rejected'],
     accepted: ['preparing', 'ready', 'completed', 'cancelling'],
     preparing: ['ready', 'completed'],
@@ -60,7 +60,7 @@ const REGISTRY = Object.freeze({
   }, ['completed', 'rejected', 'cancelled', 'cancellation_rejected', 'failed']),
 
   'booking:booking_reservation': freezeLifecycle(['reserving'], {
-    reserving: ['held', 'slot_unavailable', 'reservation_reconciliation_required'],
+    reserving: ['held', 'slot_unavailable', 'expired', 'reservation_reconciliation_required'],
     reservation_reconciliation_required: ['held', 'slot_unavailable', 'expired'],
     held: ['confirming', 'cancelling'],
     confirming: ['confirmed', 'rejected', 'confirmation_reconciliation_required', 'held'],
