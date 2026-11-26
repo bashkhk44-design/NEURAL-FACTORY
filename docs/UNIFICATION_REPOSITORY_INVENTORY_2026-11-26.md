@@ -1190,3 +1190,28 @@ This correction supersedes the duplicated/omitted path names in the preceding se
 ### Correction — exact product-market document count
 
 The source tree contains **49 Markdown files** under `product/`, plus the directory entry itself. The prior prose saying "50 documents" is corrected to **49 product documents**. The full manifest above was cross-checked against the source branch tree: 49 unique paths, no missing or extra manifest entries.
+
+
+## Phase 2 security parity deepening — customer webhook worker and release authorization (2026-11-26)
+
+A second source-level pass compared the legacy orphan branch's `customer-webhook-update-handler.js` / `customer-webhook-worker.js` with destination `telegram-webhook-server.js`, `telegram-update-handler.js`, `platform-bot-worker.js`, `queue-worker.js`, `customer-bot-worker.js`, and `db.js`.
+
+### Queue consumer wiring is absent
+
+- Destination `telegram-webhook-server.js` accepts customer webhook routes and enqueues customer updates through `enqueueTelegramUpdate()` as `telegram.update` jobs.
+- Destination `telegram-update-handler.js` implements a leased handler that initializes the customer bot, injects the optional product-engine runtime, calls `bot.handleUpdate()`, and marks the inbox update processed or retryable.
+- Destination `platform-bot-worker.js` registers only `telegram.master.update` and `telegram.intake.update`. The generic `queue-worker.js` claims only job types present in its handler map.
+- Destination `customer-bot-worker.js` starts `createBotRuntime()` for polling customer bots and supervises the product-engine conversation/result workers; it does not create a queue worker for `telegram.update`.
+- No destination production factory/entrypoint wiring `telegram.update` to `telegram-update-handler.js` was found in the inspected source tree. The handler and its unit tests exist, but the production customer webhook queue consumer is not established.
+
+### Release-authorization predicate is weaker in the inspected webhook handler
+
+- The legacy `customer-webhook-update-handler.js` selects the bot only when the project is `spec_approved`, the latest specification is approved, the corresponding release candidate is approved, and its deployment authorization is `authorized`.
+- The destination `telegram-update-handler.js` claim query checks the bot is active, `update_transport = 'webhook'`, update ordering, and the active queue-job lease. It does not repeat the project/latest-spec/release/deployment-authorization predicate.
+- Destination polling `bot-runtime.js` periodically calls the database authorization check and stops running bots when release authorization is no longer valid. That polling guard is not invoked by the inspected webhook update handler.
+- The product-engine runtime independently checks tenant ownership, approved spec, approved capability profile, active product catalog, and bot/project binding; that is not the same as verifying the current project release and deployment authorization.
+- Existing `test/telegram-update-handler.test.js` asserts bot-active/transport/lease behavior and runtime injection, but the inspected tests do not assert rejection after release authorization is revoked.
+
+**Disposition:** this is a **security-sensitive parity gap / fail-closed blocker for customer webhook activation**, in addition to the missing queue consumer. Before webhook transport can be enabled, a destination-native worker must consume `telegram.update` and revalidate the current approved release + deployment authorization at the webhook processing boundary (or prove an equivalent atomic active-bot revocation mechanism), with tests for revoked authorization, stale specification, wrong project/bot binding, duplicate updates, ordering, lease loss, and retry. The old worker cannot be copied as-is because it uses the old conversation runtime and old lease integration.
+
+Polling customer bots retain a separate periodic authorization check; this finding is specifically about the customer webhook path. No code or infrastructure was changed.
