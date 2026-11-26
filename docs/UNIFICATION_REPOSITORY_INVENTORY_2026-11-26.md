@@ -758,3 +758,58 @@ This batch inspected the PR-specific changed-file lists (not whole stacked branc
 - The batch exposed multiple candidate gaps and architecture substitutions; no source feature was declared lost solely because its path was absent.
 - No source PR was merged, no branch was deleted, and no application, database, Cloudflare, secret, webhook, or deployment state was changed.
 - Phase 2 remains **IN_PROGRESS**. Remaining legacy open PRs and material closed/merged branch work still require triage, followed by content/behavior-level comparisons for all candidate gaps above.
+
+
+## Phase 2 additional legacy PR audit — batch 3 (2026-11-26)
+
+A third batch inspected the PR-specific changed-file lists for 32 additional legacy open PRs and compared changed paths against destination `main` at baseline `5f6855050bca2f8009ca99d6f469cb875f819071` (359 tracked files; recursive tree response not truncated).
+
+| Legacy PR | Changed paths | Same paths in destination | Changed paths absent by same name | Initial disposition |
+|---|---:|---:|---:|---|
+| #200 AI analyst JSON extraction test | 1 | 0 | 1 | Test path absent; compare current analyst extraction/contract tests |
+| #198 AI intake quality test | 1 | 0 | 1 | Test path absent; compare current intake quality coverage |
+| #196 supervise conversation outbox | 3 | 3 | 0 | Path coverage complete; verify supervisor lifecycle and runtime wiring |
+| #195 compose durable conversations into Telegram runtime | 2 | 2 | 0 | Path coverage complete; compare composition behavior |
+| #194 wire conversations into polling/webhook | 8 | 4 | 4 | Customer webhook worker and legacy conversation runtime/Telegram modules absent by name; map to current worker/controller/outbox |
+| #192 validated conversation payload schemas | 2 | 2 | 0 | Path coverage complete; compare schema constraints |
+| #191 lease-aware conversation outbox worker | 2 | 2 | 0 | Path coverage complete; compare fencing/retry semantics |
+| #190 fence conversation outbox delivery | 5 | 5 | 0 | Path coverage complete; compare lease-generation and stale-worker rejection |
+| #187 migration checksum/TLS integration | 4 | 4 | 0 | Path coverage complete; compare actual runner/workflow changes |
+| #186 nine-engine conversational payload contract | 1 | 0 | 1 | Contract document absent by name; compare current conversation schemas/contracts |
+| #185 canonical Telegram engine integration contract | 1 | 0 | 1 | Contract document absent by name; compare current adapter/runtime contracts |
+| #184 engine runtime readiness adapter contracts | 10 | 9 | 1 | Adapter contract document absent by name; compare readiness and adapter implementation |
+| #183 customer/privileged/internal action boundaries | 19 | 18 | 1 | Action-boundary document absent by name; compare current authorizers/action-contract tests |
+| #182 migration checksum/atomic ledger/TLS | 5 | 4 | 1 | Runner-specific test path absent; compare current reconciliation tests and migration runner |
+| #181 fail-closed lease heartbeat errors | 3 | 3 | 0 | Path coverage complete; compare runtime failure behavior |
+| #180 serialize per-bot lease handoffs | 2 | 2 | 0 | Path coverage complete; compare lock/fencing semantics |
+| #179 preserve lease fencing across generation handoff | 4 | 4 | 0 | Path coverage complete; compare current lease-generation implementation |
+| #168 chunked webhook body size security test | 1 | 0 | 1 | Dedicated streaming-security test absent by name; compare current ingress size-limit tests |
+| #166 central team control matrix | 1 | 0 | 1 | Governance document absent; assess whether still required for factory operations |
+| #165 repository ownership map | 1 | 0 | 1 | Governance document absent; assess whether still required and current ownership model |
+| #164 health liveness/readiness test | 1 | 0 | 1 | Test path absent; compare current health/readiness test coverage |
+| #161 50-team central command charter | 2 | 0 | 2 | Historical governance/charter docs absent; determine whether obsolete or whether any operational requirements remain |
+| #151 keep schema changes out of runtime startup | 4 | 1 | 3 | Bootstrap doc/script/tests absent; compare current migration runner and startup guards |
+| #144 infrastructure/DevOps baseline | 1 | 0 | 1 | Baseline document absent; verify current operational evidence elsewhere |
+| #138 restrict staging deploy branch | 2 | 1 | 1 | Dedicated workflow test absent; inspect current workflow branch restrictions |
+| #133 guarded Neon staging migration workflow | 5 | 3 | 2 | Legacy explicit workflow and notification-outbox migration absent by name; compare current guarded workflow and result-notification schema |
+| #132 explicit Neon staging migration workflow | 1 | 0 | 1 | Workflow absent by name; compare current guarded migration workflow |
+| #127 Cloudflare preview support | 4 | 2 | 2 | Preview-specific docs absent; inspect current wrangler config/workflow behavior and known build issue separately |
+| #104 Neon staging preflight syntax | 2 | 1 | 1 | Dedicated workflow test absent; compare current preflight/workflow checks |
+| #103 authenticated read-only staging schema check | 6 | 5 | 1 | Old staging deploy workflow absent; compare current authenticated read-only audit workflows |
+| #102 isolated Hyperdrive DB check | 4 | 3 | 1 | Trigger documentation absent; compare current isolated staging/Hyperdrive checks |
+| #101 separately gated Neon migration apply | 1 | 0 | 1 | Old apply workflow absent by name; compare current migration approval gates and confirm no unintended apply capability |
+
+### Batch 3 semantic priorities
+
+1. **Conversation delivery chain:** #194–#196 and #190–#192. Path coverage is high for the durable controller, schemas, outbox worker, and supervisor; #194's customer webhook/Telegram composition paths differ. Confirm current runtime composition and transport mode coverage end-to-end.
+2. **Engine contracts and action boundaries:** #183–#186. Several legacy contract documents are absent by name while destination has conversation schemas, adapter contracts, readiness, authorizers, and action-contract tests. Verify every contract invariant is represented in code/tests or explicitly retired.
+3. **Migration safety:** #151, #182, #187, #133, #132, #104, #103, #102, #101. Destination has newer guarded migration workflows and reconciliation artifacts; compare actual authorization, database-target guard, allowlist, TLS, and read-only/apply separation.
+4. **Webhook and Cloudflare deployment security:** #168, #138, #127. Compare streaming body-size defenses, branch restrictions, preview configuration, and workflow tests.
+5. **AI quality and operations governance:** #198, #200, #144, #161, #165, #166, #164. Determine whether absent test/documentation paths indicate missing quality/operational controls or obsolete naming/content.
+
+### Batch 3 conclusion
+
+- 32 additional PR-specific changed-file lists were inspected.
+- This batch increases the reviewed legacy PR-specific set; it does not close Phase 2 because PR-specific file presence is not behavioral proof and material closed/merged branch work has not yet been exhaustively reconciled.
+- No source PR was merged, no branch was deleted, and no application, database, Cloudflare, secret, webhook, or deployment state was changed.
+- Phase 2 remains **IN_PROGRESS**.
