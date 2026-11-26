@@ -35,7 +35,7 @@ test('Telegram webhook claims require complete AES-256-GCM token material on rea
   });
 
   try {
-    await pool.query(String.raw\`
+    await pool.query(String.raw`
       CREATE TABLE client_projects (
         id BIGINT PRIMARY KEY,
         client_id BIGINT NOT NULL,
@@ -88,7 +88,7 @@ test('Telegram webhook claims require complete AES-256-GCM token material on rea
         locked_at TIMESTAMPTZ NOT NULL,
         idempotency_key TEXT
       );
-    \`);
+    `);
 
     let nextId = 1;
     async function seedUpdate(missingField = null) {
@@ -105,40 +105,40 @@ test('Telegram webhook claims require complete AES-256-GCM token material on rea
       if (missingField) token[missingField] = null;
 
       await pool.query(
-        \`INSERT INTO client_projects (id, client_id, status)
-         VALUES ($1, $2, 'spec_approved')\`,
+        `INSERT INTO client_projects (id, client_id, status)
+         VALUES ($1, $2, 'spec_approved')`,
         [id, id]
       );
       await pool.query(
-        \`INSERT INTO project_specs (project_id, version, status)
-         VALUES ($1, 1, 'approved')\`,
+        `INSERT INTO project_specs (project_id, version, status)
+         VALUES ($1, 1, 'approved')`,
         [id]
       );
       await pool.query(
-        \`INSERT INTO project_release_candidates (id, project_id, spec_version, status)
-         VALUES ($1, $2, 1, 'approved')\`,
+        `INSERT INTO project_release_candidates (id, project_id, spec_version, status)
+         VALUES ($1, $2, 1, 'approved')`,
         [id, id]
       );
       await pool.query(
-        \`INSERT INTO project_deployment_authorizations (release_id, status)
-         VALUES ($1, 'authorized')\`,
+        `INSERT INTO project_deployment_authorizations (release_id, status)
+         VALUES ($1, 'authorized')`,
         [id]
       );
       await pool.query(
-        \`INSERT INTO telegram_bots
+        `INSERT INTO telegram_bots
           (id, client_id, project_id, name, active, update_transport,
            token_ciphertext, token_iv, token_auth_tag)
-         VALUES ($1, $2, $3, 'Integration bot', TRUE, 'webhook', $4, $5, $6)\`,
+         VALUES ($1, $2, $3, 'Integration bot', TRUE, 'webhook', $4, $5, $6)`,
         [botId, id, id, token.token_ciphertext, token.token_iv, token.token_auth_tag]
       );
       await pool.query(
-        \`INSERT INTO bot_inbound_updates (bot_id, update_id, payload, state)
-         VALUES ($1, $2, $3::jsonb, 'queued')\`,
+        `INSERT INTO bot_inbound_updates (bot_id, update_id, payload, state)
+         VALUES ($1, $2, $3::jsonb, 'queued')`,
         [botId, updateId, JSON.stringify({ update_id: updateId })]
       );
       await pool.query(
-        \`INSERT INTO platform_jobs (id, job_type, status, locked_by, locked_at, idempotency_key)
-         VALUES ($1, 'telegram.update', 'processing', $2, NOW(), $3)\`,
+        `INSERT INTO platform_jobs (id, job_type, status, locked_by, locked_at, idempotency_key)
+         VALUES ($1, 'telegram.update', 'processing', $2, NOW(), $3)`,
         [jobId, workerId, 'telegram.update:' + botId + ':' + updateId]
       );
       return { botId, updateId, jobId, workerId, token };
