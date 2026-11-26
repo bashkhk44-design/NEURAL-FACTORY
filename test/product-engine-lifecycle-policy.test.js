@@ -27,8 +27,12 @@ test('allowed lifecycle edges succeed and invalid/backward/self edges fail close
   assert.equal(assertTransition('booking', 'booking_reservation', 'confirming', 'confirmed'), true);
   assert.throws(() => assertTransition('store', 'store_order', 'paid', 'awaiting_payment'), /not allowed/);
   assert.throws(() => assertTransition('support', 'support_ticket', 'open', 'open'), /not allowed/);
+  assertTransition('topups', 'topup_order', 'provider_pending', 'provider_pending');
+  assertTransition('services', 'service_request', 'in_progress', 'in_progress');
+  assertTransition('custom', 'custom_project_request', 'collecting_requirements', 'collecting_requirements');
   assert.throws(() => assertTransition('services', 'service_request', 'delivery_reconciliation_required', 'delivered'), /not allowed/);
-  assert.throws(() => assertTransition('booking', 'booking_reservation', 'cancellation_reconciliation_required', 'confirmed'), /not allowed/);
+  assertTransition('booking', 'booking_reservation', 'cancellation_reconciliation_required', 'confirmed');
+  assert.throws(() => assertTransition('booking', 'booking_reservation', 'cancellation_reconciliation_required', 'slot_unavailable'), /not allowed/);
 });
 
 test('booking reconciliation outcomes remain operation-specific', () => {
