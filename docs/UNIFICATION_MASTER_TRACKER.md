@@ -453,3 +453,13 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Confirmed the old stale Cloudflare deploy workflow was intentionally retired; destination uses a separate manually confirmed staging-only deployment workflow. PR #86's compatibility/config safeguards are covered by current tests.
 - Explicitly retained the scope boundary: this platform-bot worker does not consume customer `telegram.update` jobs; the separate customer webhook consumer/release-authorization blocker remains open.
 - No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed. **Phase 2 remains IN_PROGRESS.**
+
+
+### Phase 2 execution log — legacy PR batch #87–#96
+
+- Reviewed status and changed-path parity for legacy PRs #87–#96. #88/#91/#94/#96 are not merged (with #91 superseded by #93); #94 remains open and explicitly blocked/dirty.
+- Confirmed destination Cloudflare compatibility tests cover the unmerged #86/#87/#89 guard intent; #88 was an explicitly alternate ingress proposal and was not selected.
+- Confirmed obsolete deployment workflow removal (#93) is preserved and replaced by a manual staging-only deployment workflow.
+- Rechecked the current manual Neon bootstrap workflow against `migrations/runner.js`: required `STAGING_DATABASE_URL` and `STAGING_OWNER_DATABASE_URL` are not provided, and direct pools bypass the shared TLS helper. Keep it undispatched.
+- Recorded the missing direct health-server regression test and current endpoint semantic distinction.
+- No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed. **Phase 2 remains IN_PROGRESS.**
