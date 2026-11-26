@@ -440,6 +440,7 @@ async function authorizeDeployment({ releaseId, telegramUserId }) {
       !/^\d+$/.test(String(telegramUserId || ''))) {
     throw new Error('بيانات تصريح النشر غير صالحة.');
   }
+  assertAuthorizedManager(telegramUserId);
 
   const client = await getPool().connect();
   try {
