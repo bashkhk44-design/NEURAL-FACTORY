@@ -94,7 +94,7 @@ test('idempotency returns the original request and rejects key reuse with differ
   assert.equal(replay.record.id, '31');
   assert.equal(calls.some(call => call.sql.includes('INSERT INTO project_events')), false);
   await assert.rejects(records.create({
-    context, productKey: 'topups', recordType: 'topup_order',
+    context, productKey: 'topups', recordType: 'topup_order', status: 'quoting',
     idempotencyKey: 'order-000001',
     payload: { region: 'TR', offerId: 'pubg-600' }
   }), /already used for a different request/);
@@ -103,8 +103,8 @@ test('idempotency returns the original request and rejects key reuse with differ
 test('create rejects missing trusted tenant identity and malformed payloads', async () => {
   const { records } = fixture();
   await assert.rejects(records.create({ context: { project: { id: '41' }, tenant: { clientId: '9' } }, productKey: 'store', recordType: 'order' }), /Verified project and tenant context/);
-  await assert.rejects(records.create({ context, productKey: 'store', recordType: 'order', payload: ['not-object'] }), /plain JSON object/);
-  await assert.rejects(records.create({ context, productKey: 'store', recordType: 'order', idempotencyKey: 'bad' }), /Invalid idempotency key/);
+  await assert.rejects(records.create({ context, productKey: 'store', recordType: 'store_order', status: 'quoting', payload: ['not-object'] }), /plain JSON object/);
+  await assert.rejects(records.create({ context, productKey: 'store', recordType: 'store_order', status: 'quoting', idempotencyKey: 'bad' }), /Invalid idempotency key/);
 });
 
 test('create requires an explicit lifecycle initial state', async () => {
