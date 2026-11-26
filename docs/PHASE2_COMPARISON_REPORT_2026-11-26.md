@@ -201,3 +201,31 @@ Read-only Neon queries were run against project `red-scene-64315357`, branch `br
 - No source code was modified in this comparison pass.
 - No database, migration, Cloudflare, secret, webhook, or deployment setting was changed.
 - PR #46 remains the documentation PR for this tracker and is still open/Draft/unmerged.
+
+
+## Follow-up verification — PR #44 bootstrap ordering and PR #46 CI (2026-11-26)
+
+### PR #44 — confirmed fresh-bootstrap execution hazard
+
+A second read-only pass compared the live Staging migration ledger with the exact PR #44 runner and bootstrap SQL:
+
+- The live ledger contains 16 versions. It includes `001_foundation_database` through `007_platform_bot_inbox` and the later runtime/transport versions, but it does **not** contain `000_neural_factory_core_schema`.
+- The same live database already has 25 public application tables and 348 catalog entries across public constraints and indexes (the earlier catalog query was capped at 100 displayed rows; a separate grouped query returned complete per-table counts).
+- PR #44's approved migration inventory includes `000_neural_factory_core_schema.sql`. The runner sorts/applies approved files and only creates a new ledger when no ledger table exists. When an existing ledger is present, it checks for the checksum column; it does not require the database to be empty before applying an unrecorded `000_` migration.
+- The bootstrap SQL is not a harmless empty-database-only create script: it also issues `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, alters existing project/AI tables, creates indexes and triggers, and runs `UPDATE project_ai_jobs SET started_at = created_at WHERE status = 'running' AND started_at IS NULL`.
+- Consequently, if the PR #44 runner were run against the currently observed Staging ledger, the absent `000_neural_factory_core_schema` version is eligible for execution against an already-populated schema. Its description as a fresh-database bootstrap is not enforced by a runtime guard.
+
+**Updated disposition:** This is a concrete migration-ordering / target-safety blocker, not merely an item for general compatibility review. Do not run the PR #44 runner or bootstrap on the existing Staging branch. Before reconsideration, require an explicit fresh-database precondition enforced in code (not comments), plus isolated fresh-database tests and a populated-Staging refusal test. The live ledger and schema were only read; no migration was executed.
+
+### PR #47 — latest status confirmation
+
+- PR #47 remains open and unmerged at head `8864bf9b1196979851c30a6319232b9860aa285c`.
+- Its workflow run #853 (`45734909917`) is completed successfully. The reviewed patch still lacks a PostgreSQL-backed test of the authorization predicate; the added stub test does not close that gap.
+
+### PR #46 — documentation CI confirmation
+
+- PR #46 remains open, Draft, and unmerged at head `1b66d21508af9b6ccba6109dd7f31b681e2c310d`.
+- Workflow run #888 (`45749080656`) is associated with that exact head and completed successfully.
+- The run's four jobs passed: `database-migration`, `ai-quality (22)`, `ai-quality (24)`, and `sandbox-integration`.
+- This verifies the documentation PR's current CI head; it does not approve merging it or establish production readiness.
+
