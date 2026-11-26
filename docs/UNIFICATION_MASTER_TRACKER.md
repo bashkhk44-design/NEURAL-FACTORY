@@ -101,9 +101,9 @@ Each phase must have its own evidence and completion record in Section 4. Do not
 **Exit criteria:** A dated, reproducible baseline and recovery inventory exists, with exact SHAs and links.
 
 ### Phase 2 — Full repository and feature comparison
-**Status: BLOCKED — phase gate**
+**Status: IN_PROGRESS — owner authorized 2026-11-26**
 
-- Do not continue Phase 2 work until Phase 1 is VERIFIED. Earlier Phase 2 audit records and PR #47 are preserved as pending work; no additional Phase 2 work or merge is authorized by this tracker until the Phase 1 gate is cleared.
+- Phase 1 is VERIFIED and the owner explicitly authorized Phase 2 on 2026-11-26. Resume the preserved Phase 2 audit records below; do not merge PRs or change infrastructure as part of this authorization.
 - Compare complete recursive file trees and blob SHAs.
 - Compare contents where paths match but blob SHAs differ.
 - Audit source branches and PRs, not only the legacy default branch.
@@ -597,3 +597,12 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Destination ruleset `protect-main` is active and its required protections were REST-read back. Recovery inventory and tracker contents were read back from the same PR head.
 - Phase 1 is VERIFIED. Phase 2 remains BLOCKED by the phase gate until separately authorized; no Phase 2 work was started by this update.
 - PR #46 remains open, draft, and unmerged. No merge or production-facing change was made.
+
+
+### Phase 2 restart record — owner authorization (2026-11-26)
+
+- The owner explicitly authorized starting Phase 2 after Phase 1 was VERIFIED.
+- Re-opened the full repository/feature comparison using the Phase 1 recovery inventory and the preserved Phase 2 audit trail; Phase 2 is now IN_PROGRESS.
+- Fresh inspection of destination PR #47 confirms it is open, unmerged, based on `main` at `5f6855050bca2f8009ca99d6f469cb875f819071`, with head `8864bf9b1196979851c30a6319232b9860aa285c`. Its description explicitly corrects the earlier audit statement: `worker.js` already registers `telegram.update` with `createTelegramUpdateHandler` and composes platform handlers. Therefore, the prior claim that the production queue consumer composition was absent is superseded; the remaining PR #47 scope is the separate current-release authorization predicate and fail-closed regression test.
+- PR #47 remains open and unmerged. No PR was merged, no branch was deleted, and no code, database, migration, Cloudflare, secret, webhook, or deployment setting was changed by this restart.
+- This is a phase-start record only; it does not satisfy Phase 2's feature-level gap-matrix exit criteria. Continue the comparison and correct all stale findings before Phase 2 can be VERIFIED.
