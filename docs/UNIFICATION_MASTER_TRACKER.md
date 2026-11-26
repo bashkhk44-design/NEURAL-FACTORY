@@ -82,6 +82,12 @@ Each phase must have its own evidence and completion record in Section 4. Do not
 ### Phase 1 — Protect repositories and establish the source-of-truth snapshot
 **Status: IN_PROGRESS**
 
+**Latest verification evidence (2026-11-26):**
+- CI run `45740623387` completed successfully on PR #46 head `e03b33d7b7ec570ecffed518886b60506f684c8f`; all four required checks passed.
+- The refreshed inventory file was read back from GitHub. Its tag-ref note was reconciled: direct `git/matching-refs/tags/` reads returned empty arrays for both repositories.
+- The documentation correction is a new commit and therefore requires a fresh CI run against the updated PR head before Phase 1 can be closed.
+
+
 - Refresh default branch names and SHAs for both repositories.
 - Inventory branches, tags, open/closed/merged PRs, and relevant commits in both repositories.
 - Identify active, stale, divergent, stacked, and unmerged work.
