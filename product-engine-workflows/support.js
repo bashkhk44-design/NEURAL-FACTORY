@@ -37,6 +37,9 @@ function createSupportWorkflow({ records, authorizeStaff = null }) {
     return { created: created.created, message: created.record };
   }
   async function move(context, ticket, from, to, result) {
+    // A repeated reply/escalation may leave the ticket in the same state.
+    // The message record is the durable write; do not emit a forbidden status self-transition.
+    if (ticket.status === to) return ticket;
     return records.transition({ context, productKey: PRODUCT_KEY, recordId: String(ticket.id),
       fromStatuses: from, toStatus: to, result });
   }
