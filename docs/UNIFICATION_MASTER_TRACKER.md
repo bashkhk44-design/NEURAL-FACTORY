@@ -255,7 +255,7 @@ Update this section immediately after each phase. Never overwrite prior evidence
 | Phase | Status | Started | Completed | Evidence / PR / commit | Remaining blockers |
 |---|---|---|---|---|---|
 | 1. Baseline and protection | VERIFIED | 2026-11-26 | 2026-11-26 | [Recovery inventory](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md); both repo branch/PR refs and tag refs recorded | Legacy branch-protection metadata inconsistent; review later before production hardening |
-| 2. Repository comparison | NOT_STARTED | — | — | — | Depends on Phase 1 |
+| 2. Repository comparison | IN_PROGRESS | 2026-11-26 | — | [Recovery inventory and tree comparison](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md): 359 vs 187 files; 122 identical same-path blobs; 55 differing same-path blobs; 10 legacy-only paths | Map legacy-only paths and audit semantic differences/PR heads |
 | 3. Migration ledger | NOT_STARTED | — | — | — | Depends on Phase 2 |
 | 4. Port missing work | NOT_STARTED | — | — | — | Depends on Phase 3 |
 | 5. Shared kernel | NOT_STARTED | — | — | — | Depends on Phases 3–4 |
@@ -290,7 +290,7 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 
 - Tracker document: being established through a reviewable documentation PR.
 - Phase 1: VERIFIED (read-only repository baseline and recovery inventory saved and read back).
-- Phase 2: IN_PROGRESS (begin full tree and feature comparison).
+- Phase 2: IN_PROGRESS. Initial recursive default-branch tree comparison recorded; semantic mapping and PR-head audit remain.
 - Phases 3–13: NOT_STARTED.
 - No phase is marked complete yet.
 - No application code, database, Cloudflare configuration, secret, webhook, or deployment was changed during tracker creation or the read-only inventory.
