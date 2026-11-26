@@ -1,0 +1,111 @@
+# Phase 2 — Repository and Feature Comparison (2026-11-26)
+
+## Scope and method
+
+This is an evidence-based comparison of the preserved destination PRs #10, #11, #12, #44 and #47 against the current `main` tree. It uses live GitHub PR metadata, paginated changed-file lists, commit comparisons, and recursive Git tree/blob SHA comparisons. A matching path is not treated as proof of feature equivalence; identical blob SHAs establish exact file identity, while differing blobs require semantic review.
+
+No source code was merged or changed, no branch was deleted, and no database, migration, Cloudflare, secret, webhook, or deployment setting was modified.
+
+## Current destination baseline
+
+- Repository: `bashkhk44-design/NEURAL-FACTORY`
+- `main` baseline observed in the PR comparisons: `5f6855050bca2f8009ca99d6f469cb875f819071`
+- Current `main` tree: 369 paths; recursive tree response was not truncated.
+- Current main contains the core runtime composition in `worker.js`: `telegram.update` is registered with `createTelegramUpdateHandler`, the product-engine Telegram runtime is injected, platform handlers are composed, and the project-analysis worker is imported.
+- Current main's `bot-runtime.js` includes pre-acquired fencing leases, lease-generation checks, claimed-bot startup, and periodic current-release authorization checks for polling bots.
+- Current main's intake runtime contains persisted intake sessions, AI-driven turns, review/approval callbacks, and webhook runtime support.
+- Current main's product registry contains nine active engines (media, topups, store, restaurant, booking, services, support, payments, custom); Games is explicitly disabled and retained only as compatibility material.
+- Current main includes the read-only migration reconciliation planner. Its documented contract never writes the ledger and keeps legacy rows blocked; the migration runner does not silently adopt unknown or checksum-less legacy ledger entries.
+
+## PR-by-PR disposition
+
+### PR #10 — customer bot ownership, runtime fencing, controls
+
+- Status: open, Draft, unmerged. Branch: `factory-unification-2026-11-24`.
+- Compare against main: 28 commits ahead / 116 behind; 18 PR changed paths.
+- Recursive branch tree: 190 files; 167 blobs identical to main, 23 blobs differ, zero branch-only paths.
+- Relevant overlapping paths include `bot-runtime.js`, `customer-bot-worker.js`, `telegram-master.js`, `telegram-update-handler.js`, `worker.js`, migration runner and related tests.
+- Current main already has the fencing and customer ownership mechanisms, including lease-generation enforcement and claimed startup. The branch's changed files are therefore not missing-by-path features. The 23 content differences must be reviewed against current main; do not merge the branch wholesale.
+- Disposition: **SUPERSEDED / RECONCILE SELECTED DELTAS ONLY**. No evidence supports a direct merge.
+
+### PR #11 — durable AI worker and customer clarification lifecycle
+
+- Status: open, Draft, unmerged. Branch: `durable-project-ai-worker-unification-2026-11-24`.
+- Compare against main: 62 commits ahead / 116 behind; 33 PR changed paths.
+- Recursive branch tree: 201 files; 179 blobs identical to main, 22 blobs differ, zero branch-only paths.
+- Its changed paths overlap PR #10 and current main in `worker.js`, `intake-bot.js`, `project-ai-worker.js`, `project-ai-jobs.js`, `project-spec-clarifications.js`, migration runner and tests.
+- Current main already contains the durable project-analysis worker, retry-cycle handling, persisted clarification/session flow, and worker composition. PR #11 is not an independent missing subsystem; its overlapping edits must be reconciled with current main.
+- Disposition: **SUPERSEDED / RECONCILE SELECTED DELTAS ONLY**. Do not merge the branch wholesale or merge it independently of PR #10.
+
+### PR #12 — product engine kernel and nine workflow contracts
+
+- Status: open, Draft, unmerged. Branch: `product-engine-kernel-unification-2026-11-24`.
+- Compare against main: 96 commits ahead / 116 behind; 127 PR changed paths.
+- Recursive branch tree: 293 files; 216 blobs identical to main, 77 blobs differ, zero branch-only paths.
+- Current main already contains the product-engine runtime, conversation controller/repository, durable outbox and result-notification workers, Telegram authorization/runtime modules, workflow handlers, and the nine active engine modules. Main also contains later Games retirement and immutable registry migration work.
+- The 77 differing blobs show that this old branch is not byte-identical to main, but none of its paths is unique to the branch. This is a strong reason to compare behavior and contracts, not to re-import the entire kernel.
+- Disposition: **FEATURE PATHS PRESENT; BRANCH CONTENT DIVERGED**. Reconcile only a demonstrable missing behavior or test; no wholesale merge.
+
+### PR #44 — migration reconciliation and customer-journey tests
+
+- Status: open, Draft, unmerged. Branch: `engineering-hardening-followup-2026-11-25`.
+- Compare against main: 50 commits ahead / 2 behind; 23 PR changed paths.
+- Recursive branch tree: 366 files; 343 blobs identical to main, 16 blobs differ, and 7 paths exist only on the branch.
+- The seven branch-only paths are:
+  - `migrations/000_neural_factory_core_schema.sql`
+  - `migrations/reconcile-ledger.js`
+  - `migrations/reconciliation-artifact.json`
+  - `test/intake-bot-customer-journey.postgres.integration.test.js`
+  - `test/intake-bot-customer-journey.test.js`
+  - `test/reconcile-ledger.postgres.integration.test.js`
+  - `test/reconcile-ledger.test.js`
+- Main already has the read-only `migrations/reconciliation-plan.js` and documents that the live migration runner remains blocked until legacy ledger evidence is resolved. PR #44 adds a write-capable checksum reconciler and a pinned artifact that declares approval. That artifact is not proof that the current live Neon staging ledger/schema still matches the recorded snapshot. The branch's fresh-bootstrap migration also needs independent compatibility review before adoption.
+- PR #44 additionally changes `project-release.js` from inline DDL to schema-presence checks; that is directionally consistent with migration-owned schema but must be validated against the current migration manifest and bootstrap path.
+- Disposition: **POTENTIALLY VALUABLE, HIGH-RISK / HOLD FOR READ-ONLY REVALIDATION**. Do not run its reconciler, apply the artifact, or merge this PR based only on its embedded approval fields. First re-fetch the exact staging ledger/schema snapshot read-only and independently verify every checksum and bootstrap dependency.
+
+### PR #47 — current release authorization for customer webhooks
+
+- Status: open, unmerged; 5 commits, 2 changed paths.
+- Its patch adds a current approved-spec / approved-release / deployment-authorization predicate and requires an encrypted token before a webhook update can be claimed. It adds a fail-closed regression test.
+- Current main already performs periodic release-authorization checks for polling customer bots, but the current webhook claim predicate does not contain the same release authorization check. This is a concrete transport-parity/security gap.
+- PR #47's recorded workflow run `45734909917` completed successfully with all four required jobs passing.
+- Disposition: **CONFIRMED SECURITY GAP; PATCH CANDIDATE**. Keep PR #47 open and review its SQL predicate against the current release schema and webhook lifecycle before any merge. Passing CI is not merge approval.
+
+## Cross-PR findings
+
+1. PRs #10 and #11 overlap substantially in runtime, customer-bot worker, intake, AI-job, migration and test files. Treat them as one reconciliation cluster, not two sequential merges.
+2. PR #12 overlaps the same worker/customer-bot/migration foundation and a broad set of product-engine files. Current main has all its paths, but 77 branch-tree blobs differ; path parity must not be confused with behavioral parity.
+3. PR #44 is the only compared branch with seven branch-only paths. Those paths are migration reconciliation, fresh bootstrap, and customer-journey/reconciliation tests; they need targeted review rather than an automatic merge.
+4. PR #47 identifies a specific missing release-authorization predicate on the webhook transport while polling has an authorization check. This is the clearest actionable code gap found in this pass.
+5. No conclusion is made that customer Telegram E2E is fully operational. Static code presence and unit/CI results do not prove a live Telegram customer journey.
+
+## Phase 2 gap matrix — current evidence
+
+| Area | Current main evidence | Finding | Disposition |
+|---|---|---|---|
+| Worker composition | `worker.js` composes queue, Telegram update, project AI and product-engine runtime | Present | Verified by source inspection |
+| Customer bot ownership / fencing | `bot-runtime.js`, `customer-bot-worker.js` | Present in current main; old branch content diverged | Reconcile selected deltas only |
+| Durable AI jobs / retries | `project-ai-worker.js`, `project-ai-jobs.js` | Present in current main | Reconcile selected deltas only |
+| Customer intake / approval | `intake-bot.js`, project DB/clarification modules | Present in code; live Telegram E2E remains unproven | Requires E2E proof |
+| Product engine catalog | registry + engine/workflow modules | Nine active engines; Games disabled | Present; verify contracts through tests |
+| Webhook release authorization | `telegram-update-handler.js` current claim predicate | Missing parity with polling authorization | PR #47 candidate |
+| Migration reconciliation | read-only planner and fail-closed runner | Write-capable reconciler is branch-only | Hold for live read-only evidence |
+| Fresh database bootstrap | no `000_neural_factory_core_schema.sql` on main | Branch-only candidate | Review migration ordering and fresh-install path |
+| Customer-journey integration test | no PR #44 journey test on main | Branch-only candidate | Review and run in isolated CI only |
+
+## Phase 2 remaining exit criteria
+
+- Review the exact behavioral deltas in the overlapping PR #10/#11/#12 files and record a per-feature disposition.
+- Review PR #47's release authorization SQL and its relationship to both webhook and polling transports.
+- Revalidate PR #44's staging assumptions using a fresh read-only Neon snapshot; do not execute its apply path.
+- Review the seven PR #44 branch-only files for migration ordering, checksum manifest impact, and isolated test coverage.
+- Produce a final gap matrix that distinguishes code presence, unit/integration evidence, and live E2E evidence.
+- Keep Phase 2 IN_PROGRESS until all items above have explicit evidence and no unresolved critical conflict.
+
+## Safety and merge state
+
+- No PR was merged.
+- No branch was deleted.
+- No source code was modified in this comparison pass.
+- No database, migration, Cloudflare, secret, webhook, or deployment setting was changed.
+- PR #46 remains the documentation PR for this tracker and is still open/Draft/unmerged.
