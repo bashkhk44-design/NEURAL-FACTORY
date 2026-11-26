@@ -62,6 +62,21 @@ test('linked payment creation and settlement require matching store-order atomic
   ]), /atomic pair/);
 });
 
+test('webhook batches cannot settle creation-uncertain payments', () => {
+  assert.throws(() => assertTransitionBatch([
+    { productKey: 'payments', recordType: 'payment', recordId: '1',
+      fromStatus: 'creation_reconciliation_required', toStatus: 'succeeded' },
+    { productKey: 'payments', recordType: 'payment_event', recordId: '3',
+      fromStatus: 'received', toStatus: 'applied' }
+  ]), /webhook cannot settle/);
+  assert.equal(assertTransitionBatch([
+    { productKey: 'payments', recordType: 'payment', recordId: '1',
+      fromStatus: 'reconciliation_required', toStatus: 'succeeded' },
+    { productKey: 'payments', recordType: 'payment_event', recordId: '3',
+      fromStatus: 'received', toStatus: 'applied' }
+  ]), true);
+});
+
 test('batch rejects duplicate record targets and invalid individual edges', () => {
   assert.throws(() => assertTransitionBatch([
     { productKey: 'payments', recordType: 'payment', recordId: '1', fromStatus: 'creating', toStatus: 'pending' },
