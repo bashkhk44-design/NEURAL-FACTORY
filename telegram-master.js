@@ -252,7 +252,7 @@ async function showAddProjectChoices(ctx, requestedPage = 0) {
     if (pageWindow.page > 0) keyboard.text('⬅️ السابق', 'bot:add-project-page:' + (pageWindow.page - 1));
     if (pageWindow.page < pageWindow.pageCount - 1) keyboard.text('التالي ➡️', 'bot:add-project-page:' + (pageWindow.page + 1));
   }
-  return ctx.reply('تم التحقق من Token بنجاح. اختر المشروع المعتمد الذي سيتبع له هذا البوت. لن يتم حفظ البوت أو تشغيله قبل ربطه بالمشروع.\\nصفحة ' +
+  return ctx.reply('تم التحقق من Token بنجاح. اختر المشروع المعتمد الذي سيتبع له هذا البوت. لن يتم حفظ البوت أو تشغيله قبل ربطه بالمشروع.\nصفحة ' +
     (pageWindow.page + 1) + '/' + pageWindow.pageCount + ' | الإجمالي: ' + pageWindow.total, { reply_markup: keyboard });
 }
 
@@ -266,7 +266,7 @@ async function showAssignProjectChoices(ctx, botId, requestedPage = 0) {
     if (pageWindow.page > 0) keyboard.text('⬅️ السابق', 'bot:assign-page:' + botId + ':' + (pageWindow.page - 1));
     if (pageWindow.page < pageWindow.pageCount - 1) keyboard.text('التالي ➡️', 'bot:assign-page:' + botId + ':' + (pageWindow.page + 1));
   }
-  return ctx.reply('اختر المشروع المعتمد لربط البوت #' + botId + '. لا يمكن نقل بوت مرتبط مسبقاً إلى مشروع آخر.\\nصفحة ' +
+  return ctx.reply('اختر المشروع المعتمد لربط البوت #' + botId + '. لا يمكن نقل بوت مرتبط مسبقاً إلى مشروع آخر.\nصفحة ' +
     (pageWindow.page + 1) + '/' + pageWindow.pageCount + ' | الإجمالي: ' + pageWindow.total, { reply_markup: keyboard });
 }
 
@@ -1554,7 +1554,7 @@ bot.on('message:text', async (ctx) => {
   });
 });
 
-bot.callbackQuery(/^bot:add-project-page:(\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^bot:add-project-page:(\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
   const pending = pendingAdds.get(ctx.from.id);
   if (!pending || pending.step !== 'project' || !pending.token) {
@@ -1565,7 +1565,7 @@ bot.callbackQuery(/^bot:add-project-page:(\\d+)$/, async (ctx) => {
   return showAddProjectChoices(ctx, Number(ctx.match[1]));
 });
 
-bot.callbackQuery(/^bot:assign-page:(\\d+):(\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^bot:assign-page:(\d+):(\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
   await ctx.answerCallbackQuery();
   return showAssignProjectChoices(ctx, Number(ctx.match[1]), Number(ctx.match[2]));
