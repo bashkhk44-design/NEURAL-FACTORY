@@ -71,16 +71,16 @@ Additional observations:
 - The legacy repository has 62 open PRs, including 47 drafts; its open work is not represented by its `main` branch alone.
 - Legacy `main` was at `5c7ed85639cd37fcb6e1a317643efaafc265f502` (commit dated 2026-11-22), while repository metadata showed a later push on 2026-11-25. Therefore, relevant work exists on branches beyond legacy `main`.
 - Branch and PR names/SHAs and all PR head/base relationships are preserved in the recovery inventory file.
-- Tag enumeration remains unverified: the connected GitHub read endpoint returned 404 for the tag refs namespace. This is not treated as proof that no tags exist.
+- Refreshed `git/matching-refs/tags/` checks returned empty arrays for both repositories. The refreshed ruleset check found zero destination rulesets and two active legacy rulesets (`protect-main`, `protect-staging`); classic branch-protection reads returned HTTP 403 for both repositories.
 
-**Phase 1 status: VERIFIED (read-only baseline).** Both repositories' branch and PR inventories were enumerated and saved; tag refs returned empty arrays for both repositories; main-branch protection metadata was captured. The legacy main protection signal is internally inconsistent and is flagged for follow-up; no protection settings were changed.
+**Phase 1 status: BLOCKED pending protection verification.** The refreshed destination inventory has 53 branches and 47 PRs (18 open, 29 closed, 25 merged; 17 open drafts); legacy remains at 217 branches and 186 PRs (62 open, 124 closed, 117 merged; 47 open drafts). Both repositories returned no tag refs. Legacy exposes active `protect-main` and `protect-staging` rulesets; destination exposes zero repository rulesets. Classic branch-protection reads return HTTP 403 for both repositories, so classic protection cannot be confirmed. No protection settings were changed.
 
 ## 3. The 13 execution phases
 
 Each phase must have its own evidence and completion record in Section 4. Do not start the next phase until the current phase's exit criteria are met and its record is saved and read back.
 
 ### Phase 1 — Protect repositories and establish the source-of-truth snapshot
-**Status: VERIFIED**
+**Status: BLOCKED**
 
 - Refresh default branch names and SHAs for both repositories.
 - Inventory branches, tags, open/closed/merged PRs, and relevant commits in both repositories.
@@ -92,8 +92,9 @@ Each phase must have its own evidence and completion record in Section 4. Do not
 **Exit criteria:** A dated, reproducible baseline and recovery inventory exists, with exact SHAs and links.
 
 ### Phase 2 — Full repository and feature comparison
-**Status: NOT_STARTED**
+**Status: BLOCKED — phase gate**
 
+- Do not continue Phase 2 work until Phase 1 is VERIFIED. Earlier Phase 2 audit records and PR #47 are preserved as pending work; no additional Phase 2 work or merge is authorized by this tracker until the Phase 1 gate is cleared.
 - Compare complete recursive file trees and blob SHAs.
 - Compare contents where paths match but blob SHAs differ.
 - Audit source branches and PRs, not only the legacy default branch.
@@ -266,8 +267,8 @@ Update this section immediately after each phase. Never overwrite prior evidence
 
 | Phase | Status | Started | Completed | Evidence / PR / commit | Remaining blockers |
 |---|---|---|---|---|---|
-| 1. Baseline and protection | VERIFIED | 2026-11-26 | 2026-11-26 | [Recovery inventory](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md); both repo branch/PR refs and tag refs recorded | Legacy branch-protection metadata inconsistent; review later before production hardening |
-| 2. Repository comparison | IN_PROGRESS | 2026-11-26 | — | [Recovery inventory, tree comparison, and PR audit](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md); destination PRs #10/#11/#12 and legacy clarification/webhook chain reviewed; two additional batches covering 56 legacy PR-specific changed-file lists audited across engines, AI privacy/skills, customer transport, deployment, ownership, migrations, platform runtime, and conversation contracts | Remaining legacy PR/branch triage; semantic mapping and behavior-level parity for all candidate gaps; compare contents/workflows for same-path overlaps |
+| 1. Baseline and protection | BLOCKED | 2026-11-26 | — | [Refreshed recovery inventory](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md); current branch/PR counts, default SHAs, tag refs, and ruleset evidence saved | Destination has zero repository rulesets; classic branch-protection reads are blocked by GitHub integration HTTP 403; protection policy requires owner review/approval |
+| 2. Repository comparison | BLOCKED | 2026-11-26 | — | Earlier Phase 2 audits are preserved in this tracker; [PR #47](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/47) is open and unmerged, parked pending Phase 1 gate | Resume only after Phase 1 is VERIFIED; then finish feature-level parity and source-branch reconciliation |
 | 3. Migration ledger | NOT_STARTED | — | — | — | Depends on Phase 2 |
 | 4. Port missing work | NOT_STARTED | — | — | — | Depends on Phase 3 |
 | 5. Shared kernel | NOT_STARTED | — | — | — | Depends on Phases 3–4 |
@@ -321,11 +322,11 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 ## 6. Current execution position
 
 - Tracker document: being established through a reviewable documentation PR.
-- Phase 1: VERIFIED (read-only repository baseline and recovery inventory saved and read back).
-- Phase 2: IN_PROGRESS. Default-branch tree comparison, selected PR-stack audit, and second/third batches covering 56 additional legacy PR-specific changed-file audits are recorded; the full relevant legacy PR/branch inventory and behavior-level equivalence review remain.
+- Phase 1: BLOCKED. The inventory is refreshed and read back, but destination repository protection is not verified/configured.
+- Phase 2: BLOCKED by the mandatory phase gate. Earlier comparison/audit records are retained; further Phase 2 work is paused until Phase 1 is VERIFIED.
 - Phases 3–13: NOT_STARTED.
-- Phase 1 is VERIFIED; Phase 2 is IN_PROGRESS; Phases 3–13 are NOT_STARTED.
-- No application code, database, Cloudflare configuration, secret, webhook, or deployment was changed during tracker creation or the read-only inventory.
+- Current gate: Phase 1 BLOCKED; Phase 2 BLOCKED; Phases 3–13 NOT_STARTED.
+- PR #47 contains a proposed application-code change for webhook release authorization; it is open/unmerged and parked. No database, Cloudflare configuration, secret, live webhook, or deployment was changed during this inventory refresh.
 
 
 ### Phase 2 execution log — PR #142 Cloudflare target and secret lifecycle review (2026-11-26)
@@ -482,3 +483,14 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Reconfirmed open #128 directly proposes the customer webhook consumer that destination main still lacks; its old worker cannot be assumed shipped.
 - Classified open #129/#130 as Render-specific singleton/wake-up proposals superseded in part by destination queue leases, while keeping worker availability and queue-age monitoring as operational acceptance requirements.
 - No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed. **Phase 2 remains IN_PROGRESS.**
+
+
+### Phase 1 refresh execution record — 2026-11-26
+
+- Refreshed the exact default-branch SHAs for both repositories; both remain unchanged from the initial baseline.
+- Re-enumerated all branch and PR pages. Destination: 53 branches, 47 PRs, 18 open, 29 closed, 25 merged, 17 open drafts. Legacy: 217 branches, 186 PRs, 62 open, 124 closed, 117 merged, 47 open drafts.
+- Updated the recovery inventory with destination PR #47, its branch/head SHA, and the current PR #46 tracker branch SHA; read-back verification is required after this tracker update.
+- Confirmed no tag refs returned for either repository. Legacy has active `protect-main` and `protect-staging` repository rulesets; destination has no repository rulesets.
+- Classic branch-protection API reads returned HTTP 403 for both repositories because the GitHub integration lacks access. This does not prove classic protection is absent.
+- **Phase 1 remains BLOCKED.** The destination protection state is incomplete at the ruleset layer and classic protection cannot be inspected. Do not modify protection settings without an owner-approved policy.
+- **Phase 2 is paused by the mandatory gate.** Prior audit notes and PR #47 remain preserved; PR #47 is open/unmerged and no further work or merge is performed until Phase 1 is VERIFIED.
