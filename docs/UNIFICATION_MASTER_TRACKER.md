@@ -411,3 +411,6 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Full branch counts, source manifests, and dispositions are recorded in `UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md`.
 - No branch was deleted/merged/modified; no workflow, migration, database, secret, webhook, Cloudflare configuration, or deployment was changed.
 - **Phase 2 remains IN_PROGRESS.** Continue semantic review of remaining orphan branch trees and reconcile the customer webhook worker gap before considering Phase 2 complete. Do not enter Phase 3.
+
+
+- Inventory correction: the exact 11 path-only absences for `staging/harden-schema-verification` are now listed explicitly in the inventory; the previous duplicated test-path prose is superseded. Count remains 11.
