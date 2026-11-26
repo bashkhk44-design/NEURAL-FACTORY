@@ -67,6 +67,30 @@ function createTelegramUpdateHandler({
         AND bot.id = inbound.bot_id
         AND bot.active = TRUE
         AND bot.update_transport = 'webhook'
+        AND bot.token_ciphertext IS NOT NULL
+        AND EXISTS (
+          SELECT 1
+          FROM client_projects AS project
+          JOIN project_specs AS spec
+            ON spec.project_id = project.id
+           AND spec.status = 'approved'
+          JOIN project_release_candidates AS release
+            ON release.project_id = project.id
+           AND release.spec_version = spec.version
+           AND release.status = 'approved'
+          JOIN project_deployment_authorizations AS authorization
+            ON authorization.release_id = release.id
+           AND authorization.status = 'authorized'
+          WHERE project.id = bot.project_id
+            AND project.client_id = bot.client_id
+            AND project.status = 'spec_approved'
+            AND spec.version = (
+              SELECT MAX(latest.version)
+              FROM project_specs AS latest
+              WHERE latest.project_id = project.id
+                AND latest.status = 'approved'
+            )
+        )
         AND (
           inbound.state IN ('queued', 'failed')
           OR (
