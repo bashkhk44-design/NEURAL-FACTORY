@@ -229,3 +229,48 @@ A second read-only pass compared the live Staging migration ledger with the exac
 - The run's four jobs passed: `database-migration`, `ai-quality (22)`, `ai-quality (24)`, and `sandbox-integration`.
 - This verifies the documentation PR's current CI head; it does not approve merging it or establish production readiness.
 
+
+
+## Follow-up verification — Phase 2 focused audit and fresh Staging read-only snapshot (2026-11-26)
+
+### Destination PRs #10, #11, and #12 — behavioral disposition
+
+- Refreshed GitHub metadata: #10, #11, and #12 remain open, Draft, and unmerged on their previously reviewed branches; #10 has 18 changed paths, #11 has 33, and #12 has 127. Their prior ahead/behind and recursive-tree evidence remains the comparison baseline against main SHA 5f6855050bca2f8009ca99d6f469cb875f819071.
+- #10 (factory-unification-2026-11-24): current main already owns bot/client/project authorization, monotonic lease-generation claims, worker/generation/heartbeat-fenced status writes, serialized per-bot operations, manager-stop fencing, and AI job/attempt stale-result protection. No branch-only paths were found. Disposition remains **SUPERSEDED / RECONCILE SELECTED DELTAS ONLY**. The remaining proof gap is multi-process PostgreSQL race coverage for claim-vs-claim, stale-generation writes, stop-vs-reclaim, and AI completion-vs-recovery; do not import its older migration runner or manifest.
+- #11 (durable-project-ai-worker-unification-2026-11-24): current main already wires the durable ANALYST/DESIGNER worker, bounded retry cycles, heartbeat/recovery, current-spec checks, persisted clarification answers, update-id idempotency, and re-analysis. The actual behavioral gaps remain failed clarification delivery recovery (the row becomes delivery_failed, while customer lookup selects only pending) and best-effort admin notifications that have no durable retry/outbox. No branch-only paths were found. Disposition remains **SUPERSEDED / RECONCILE SELECTED DELTAS ONLY**; the missing delivery/outbox behaviors should be specified and tested separately rather than merging the branch.
+- #12 (product-engine-kernel-unification-2026-11-24): current main has the kernel, registry, conversations, PostgreSQL outbox/result-notification workers, Telegram authorizers/runtime, workflow handlers, capability registry, and all nine active engine definitions. Games remains disabled. All nine engine definitions still report implementationStatus: contract_only; the readiness predicate requires implemented status, acceptance evidence, zero unresolved integrations, and ready adapters. Disposition remains **FEATURE PATHS PRESENT / RECONCILE ONLY DEMONSTRATED MISSING BEHAVIOR**. Contract/workflow presence is not production acceptance.
+
+### PR #47 authorization gap — superseding evidence from PR #51
+
+- PR #47's two-file patch adds the current approved-spec / approved-release / deployment-authorization predicate to webhook claiming, but its original regression test only used a stub pool.
+- PR #51 now carries the webhook predicate together with complete AES-256-GCM token-field guards and PostgreSQL-backed webhook and polling integration tests. Its webhook PostgreSQL test exercises valid authorization, missing authorization, ownership mismatch, stale approved spec, non-approved release, non-approved project, tampered authentication tag, and incomplete token material using a per-test schema on the disposable CI PostgreSQL service.
+- PR #51 head 94bdf8096ea3ef40d83fff55af23243ada5ff7f6 was rechecked: Push run 45769404112 and PR run 45769410571 both completed successfully; all four required jobs passed in both runs. PR #51 remains open, Draft, and unmerged. This closes the previously identified test-evidence gap for the authorization predicate on that PR branch, not the mainline integration gap; no merge is authorized.
+- The production authorization table is immutable and currently permits only authorized; the integration fixture's synthetic revoked value verifies fail-closed predicate behavior but does not establish a production revocation workflow.
+
+### PR #44 — fresh read-only Staging revalidation and seven-file review
+
+- Reconnected read-only to Neon project red-scene-64315357, Staging branch br-royal-credit-be4ws4za, database neondb, as neondb_owner. Database identity matched the pinned target.
+- Live schema_migrations contains exactly 16 rows. All ten manifest rows named in the artifact already have the exact reviewed SHA-256 checksums; no checksum adoption is indicated by the current snapshot. The six preserved historical rows remain present with NULL checksums: 000_staging_bootstrap, 008_customer_bot_transport_mode, 009_customer_inbox_lease_owner, 010_customer_webhook_processor, 20261122_cloudflare_customer_queue_outbox, and 20261123_cancel_non_cloudflare_outbox.
+- The live database currently has 25 public base tables. Relevant runtime tables and release/authorization columns are present. These observations were obtained using SELECT/catalog reads only; no row, schema, role, or migration was changed.
+- Reviewed all seven PR #44 branch-only files: the fresh-core bootstrap SQL, checksum reconciler, pinned artifact, two reconciliation tests, and two customer-journey tests. The reconciler validates ledger versions/checksums and self-reported artifact evidence but does not independently verify the live table/column/constraint/index catalog against the artifact's schema_verified labels.
+- **Confirmed blocker:** PR #44's runner includes 000_neural_factory_core_schema.sql in its approved migration inventory and has no runtime guard requiring an empty database before executing it. That SQL does more than create missing tables: it alters existing tables and updates existing project_ai_jobs rows. The current Staging branch already has an existing 16-row ledger and 25 application tables, while the 000_neural_factory_core_schema ledger version is absent. Therefore this migration is eligible to execute against the populated Staging schema if the PR runner is invoked there. **Do not run the PR #44 runner, reconciler apply mode, or bootstrap against this Staging branch.**
+- The PR #44 CI workflow does use two disposable local PostgreSQL services for fresh and populated-schema tests. However, the reconciliation integration test itself drops public.schema_migrations in teardown and trusts RECONCILIATION_TEST_DATABASE_URL; retain a hard target guard in the test so accidental invocation against a shared database is refused, not merely a CI convention.
+- Required disposition before reconsidering #44: enforce a fresh-database precondition in executable code before any bootstrap DDL; add a populated-Staging refusal test; independently validate live schema invariants rather than trusting artifact labels; preserve all six historical rows without replay; and hard-guard destructive integration-test targets.
+
+### Updated Phase 2 gap matrix
+
+| Area | Evidence now available | Disposition |
+|---|---|---|
+| #10 ownership/runtime | Mainline mechanisms present; no branch-only paths; cross-process PostgreSQL race proof remains | Reconcile selected tests/deltas only; no wholesale merge |
+| #11 durable AI/intake | Mainline worker and persisted clarification lifecycle present; failed-delivery recovery and durable admin notification outbox absent | Record as concrete behavioral gaps |
+| #12 engines/kernel | Kernel and nine contracts present; all nine remain contract_only; Games disabled | No wholesale port; engine acceptance remains open |
+| Webhook release authorization | PR #51 contains SQL guard plus PostgreSQL integration coverage; CI green on exact head | Candidate branch evidence only; not in main |
+| PR #44 ledger | 16 rows; ten checksums already match; six NULL historical rows preserved | No checksum write currently indicated |
+| PR #44 bootstrap | Missing 000_neural_factory_core_schema row on a populated 25-table database; runner lacks empty-target guard | **HIGH RISK / HOLD** |
+| Customer Telegram journey | PostgreSQL-backed simulated journey exists; actual live Telegram customer E2E not demonstrated | Live Staging E2E still required |
+| Engine production readiness | Nine active engine contracts all contract_only | Not production-ready |
+
+### Phase 2 status and safety
+
+- The focused comparisons and fresh read-only Staging revalidation above are now recorded. Phase 2 remains **IN_PROGRESS** because the consolidated feature-level inventory still has unresolved behavioral/security/reliability gaps that require explicit dispositions and a complete final read-back before the phase gate can close.
+- No PR was merged, no source-code branch was modified, no database writes or migrations were performed, and no Cloudflare, secret, webhook, or deployment settings were changed.
