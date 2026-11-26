@@ -1545,3 +1545,37 @@ This 82-file draft is a broad staging POC, not a merged release. Its source incl
 **Disposition:** retain the POC as historical architecture and requirements evidence; selectively migrate the still-valid product factory, nine-engine, optional website, and governance specifications into destination docs only after reconciliation with current decisions. Do not import the Games engine, the old Cloudflare customer-consumer prototype, or its migrations wholesale. The open PR #176 is not authorization to merge or activate customer webhooks.
 
 No code, migration, workflow, secret, webhook, Cloudflare setting, or deployment was changed.
+
+
+## Phase 2 semantic review — legacy PRs #178–#187 follow-up: records, lease fencing, and migration integration (2026-11-26)
+
+**Source status:** PRs #178–#187 are OPEN / NOT MERGED in the legacy repository. Their source branches are not merge authorization.
+
+### #178 — tenant-scoped records and nine-engine foundation
+
+- Destination has the same `migrations/20261123_product_engine_records.sql`, `migrations/20261123_bot_runtime_lease_fencing.sql`, and `migrations/20261126_immutable_registry_definitions.sql` paths/content, plus the newer immutable-registry protections.
+- Destination `product-engine-records.js` enforces verified project/tenant/actor context, the nine active product keys, bounded JSON objects, idempotency keys, tenant-scoped insert/read/update, and transaction boundaries. Its migration enforces composite project/client ownership, idempotency uniqueness, and indexed status queries.
+- Destination migration runner checksum manifest includes the records, capability registry, deprecate-Games, and immutable-registry migrations. Its tests assert exact migration inventory/checksums and that only nine product engines are active while Games remains a deprecated tombstone.
+- Missing same-path assets from #178 include the old customer webhook handler, old product-engine plan/runtime-kernel docs, and one intake catalogue test. The newer customer-bot/action-schema tests cover parts of the catalogue, but the customer webhook gap remains open.
+- The old `20261123_disable_games_catalog.sql` path is not present in destination main; the destination instead has `20261125_deprecate_games_product.sql` and excludes Games from `product-engine-registry.js`. This is a newer deprecation/tombstone approach, not a reason to restore Games.
+
+**Disposition:** tenant-scoped records and immutable capability registry are present and more mature in destination main. Preserve current implementation; keep the intake catalogue regression test as a candidate test gap and keep Games retired.
+
+### #179–#181 — lease-generation handoff and heartbeat fencing
+
+- These legacy PRs are OPEN / NOT MERGED, but their central runtime behavior is present in destination main.
+- Destination `customer-bot-worker.js::claimNextBot()` claims with `FOR UPDATE SKIP LOCKED` and increments `lease_generation` transactionally.
+- Destination `bot-runtime.js` requires a pre-acquired fencing generation, checks worker ID/generation/heartbeat before installing a bot, persists status only while the same generation remains valid, stops a runtime on ownership transfer or heartbeat persistence failure, and fences stale stop operations.
+- Destination `test/bot-runtime-management.test.js` covers stale generations, expired leases, stale stop after handoff, overlapping generation handoffs, authorization revocation, and heartbeat database failure. Customer worker integration tests also cover stale manager command ownership and stop rejection.
+- **Disposition:** lease-generation and heartbeat behavior is substantially represented by destination-native code/tests; retain it. Do not import older handoff snapshots.
+
+### #182 / #187 — unified migration runner and PostgreSQL TLS
+
+- Both legacy PRs remain OPEN / NOT MERGED. Destination has the same runner/TLS code paths and a more complete approved checksum manifest.
+- Destination `migrations/runner.js` uses a checksum-pinned exact file inventory, verifies the source SQL and database ledger checksums, takes an advisory lock, applies each migration transactionally, and fails closed on unknown/legacy checksum-less ledger rows.
+- `test/migration-runner.test.js` covers the full manifest, dependency ordering, immutable registry finalization, target separation, owner role, TLS verification, and failure paths.
+- The five direct Neon GitHub workflows still bypass the shared TLS helper; that previously recorded workflow-level TLS gap is not closed by the runner's strict policy.
+
+**Overall conclusion:** destination main contains the shared tenant-scoped records, nine-engine registry, immutable definitions, runtime lease fencing, and migration/TLS foundation represented by #178–#187. Customer webhook transport, customer intake delivery, service-layer authorization, and direct-workflow TLS remain distinct open gaps. No PR from this batch was merged or copied.
+
+No code, migration, workflow, database, secret, webhook, Cloudflare setting, or deployment was changed.
