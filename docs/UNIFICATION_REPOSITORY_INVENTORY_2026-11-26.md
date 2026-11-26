@@ -1702,3 +1702,33 @@ Legacy PR #97 (MERGED) added the original manual Neon staging bootstrap workflow
 Destination main retains the workflow path but has materially changed it to a 33-file checksum-pinned migration runner and separate owner/application credentials. The current workflow does not pass the runner's required `STAGING_DATABASE_URL` and `STAGING_OWNER_DATABASE_URL`, does not pin the expected Neon hostname, bypasses shared TLS verification in direct Pool connections, and does not repeat the migration command as the old workflow did. The runner itself has idempotency/checksum tests, but the workflow's end-to-end double-run contract is not proven.
 
 **Disposition:** #97's manual, confirmed staging-only bootstrap intent is retained, but workflow parity is incomplete and the current workflow remains BLOCKED from dispatch. Reconcile its environment/host/TLS contract and add a workflow-level idempotency test before considering it equivalent. No workflow was run.
+
+
+## Phase 1 refresh delta — 2026-11-26 (after protection setup)
+
+This delta supplements the point-in-time inventory above; it does not erase the original snapshot.
+
+### Refreshed repository counts and refs
+
+- Destination branch-name enumeration completed: **53 branches** (single complete page).
+- Destination PR search: **18 open PRs**. The prior saved inventory records 47 total PRs, 29 closed, and 25 merged; the non-open totals have not been independently re-enumerated in this delta.
+- Legacy branch-name enumeration completed across three pages: **217 branches**.
+- Legacy PR search: **62 open PRs**. The prior saved inventory records 186 total PRs, 124 closed, and 117 merged; the non-open totals have not been independently re-enumerated in this delta.
+- Destination `main` is still recorded at `5f6855050bca2f8009ca99d6f469cb875f819071` from the current PR base references. Legacy `main` remains recorded at `5c7ed85639cd37fcb6e1a317643efaafc265f502` from the previous snapshot. A direct live ref/SHA read for both default branches is still outstanding.
+- Branch search returned names only, not head SHAs. The per-branch SHA table above remains a dated recovery snapshot and must not be represented as a freshly verified head for every branch.
+
+### Current destination PR head/status corrections
+
+| PR | State | Draft | Head branch | Current head SHA | Base |
+|---|---|---|---|---|---|
+| #47 | open | no | `fix/customer-webhook-release-authorization-2026-11-26` | `8864bf9b1196979851c30a6319232b9860aa285c` | `main` |
+| #46 | open | yes | `docs/unification-master-tracker-2026-11-26` | `174bf2a8504cdd0b5bb6bfa8c4e2b38ceeb1691a` | `main` |
+| #45 | open | yes | `engineering-hardening-preflight-2026-11-26` | `610024516e8725fcabfd12aa3815b0ef4d43e868` | PR #44 branch |
+| #44 | open | yes | `engineering-hardening-followup-2026-11-25` | `1c275b9b6ceafe22b3e1a366116a40452d5806b3` | `main` |
+| #43 | merged | no | `reconcile-nine-engine-migration-safety-2026-11-25` | `6cb3d5aa36d1e7693e292718888d7d9d0b8fc4de` | `main` |
+| #42 | merged | no | `nine-engine-practical-acceptance-2026-11-25` | `cae858b2a8fd67b6e129660b6c41866d6492fbf6` | `main` |
+
+- PR #46 tracker branch advanced to `174bf2a8504cdd0b5bb6bfa8c4e2b38ceeb1691a` after the Phase 1 protection follow-up was committed. This corrects the older #46 head SHA recorded in the original table.
+- PR #46, #47, and #44 each had all four required jobs pass on the heads inspected before the latest #46 documentation-only commit. The new #46 head has a fresh workflow run in progress; do not treat the new head as green until all four required jobs complete successfully.
+- The destination GitHub ruleset `protect-main` is now Active, targets `main` only, has an empty bypass list, and enforces deletion restriction, PR requirement, the four named required checks, and force-push blocking. This supersedes the earlier note that the destination had zero rulesets.
+- The old repository open-PR search returned 62 open PRs. The full closed/merged split and exact current head SHAs across all 217 legacy branches remain to be refreshed.
