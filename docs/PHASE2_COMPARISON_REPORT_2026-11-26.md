@@ -28,7 +28,24 @@ No source code was merged or changed, no branch was deleted, and no database, mi
 - Current main already has the fencing and customer ownership mechanisms, including lease-generation enforcement and claimed startup. The branch's changed files are therefore not missing-by-path features. The 23 content differences must be reviewed against current main; do not merge the branch wholesale.
 - Disposition: **SUPERSEDED / RECONCILE SELECTED DELTAS ONLY**. No evidence supports a direct merge.
 
-### PR #11 — durable AI worker and customer clarification lifecycle
+### PR #10 — focused ownership/runtime and AI-attempt review (2026-11-26)
+
+### Mainline reconciliation
+
+- Re-read the current `main` implementations of `bot-runtime.js`, `customer-bot-worker.js`, and `project-ai-jobs.js`. Main already contains pre-acquired monotonic `lease_generation` claims, worker/generation/heartbeat-scoped status writes, startup ownership rechecks, serialized per-bot local operations, lease-fenced manager stop, current release authorization checks, and job/attempt row-lock ordering for completion and failure.
+- Main also contains the project/client ownership binding and approved-release gate for customer-bot registration, plus retry-cycle identity and stale-attempt rejection. These are not missing wholesale features to port from PR #10.
+- PR #10 remains 28 commits ahead and 116 behind `main`, with 18 changed paths and no branch-only paths in the prior tree inventory. The comparison is structurally divergent; its patch is not a safe merge unit.
+
+### Residual review notes
+
+- Static inspection confirms the principal fencing predicates are present in main, but does not establish cross-process race correctness under concurrent PostgreSQL transactions. Existing integration tests and CI provide useful evidence, but no fresh test execution was performed during this focused source review.
+- The runtime status writer permits updates only while the database status is `starting`, `running`, or `retrying`. Terminal transitions can therefore produce a later duplicate persistence attempt that affects no row; this should be checked against log noise and shutdown behavior, but the inspected path does not establish that a newer lease can be overwritten.
+- PR #10's migration-runner changes include a fixed approved migration inventory and checksum checks. Main has its own evolved reconciliation and guard logic; do not transplant the older runner or its manifest without comparing every currently approved migration and ledger state.
+- The PR's manager-command changes are also not to be assumed superior solely because they are fenced: verify stop/start/restart behavior across separate worker processes and generation changes with PostgreSQL-backed concurrency tests before selecting any delta.
+
+**Disposition after focused review:** Keep PR #10 **SUPERSEDED / RECONCILE SELECTED DELTAS ONLY**. No wholesale merge. The next useful proof is a dedicated multi-worker PostgreSQL race suite for claim-vs-claim, stale-generation status writes, manager stop-vs-reclaim, and AI attempt completion-vs-recovery.
+
+## PR #11 — durable AI worker and customer clarification lifecycle
 
 - Status: open, Draft, unmerged. Branch: `durable-project-ai-worker-unification-2026-11-24`.
 - Compare against main: 62 commits ahead / 116 behind; 33 PR changed paths.
