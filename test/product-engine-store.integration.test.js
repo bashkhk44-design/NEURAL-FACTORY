@@ -173,7 +173,7 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
       transitions: [
         { productKey: 'payments', recordId: String(atomicPayment.record.id),
           fromStatuses: ['pending'], toStatus: 'succeeded', result: { storeOrderId: String(atomicOrder.id) } },
-        { productKey: 'store', recordId: String(atomicOrder.record.id),
+        { productKey: 'store', recordId: String(atomicOrder.id),
           fromStatuses: ['payment_pending'], toStatus: 'paid', result: { paymentId: String(atomicPayment.record.id) } },
         { productKey: 'payments', recordId: String(atomicEvent.record.id),
           fromStatuses: ['received'], toStatus: 'applied', result: { paymentId: String(atomicPayment.record.id) } }
@@ -181,7 +181,7 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
     });
     assert.equal(settled.length, 3);
     const [settledOrder, settledPayment, settledEvent] = await Promise.all([
-      records.get({ context, productKey: 'store', recordId: String(atomicOrder.record.id) }),
+      records.get({ context, productKey: 'store', recordId: String(atomicOrder.id) }),
       records.get({ context, productKey: 'payments', recordId: String(atomicPayment.record.id) }),
       records.get({ context, productKey: 'payments', recordId: String(atomicEvent.record.id) })
     ]);
@@ -192,14 +192,14 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
     await assert.rejects(records.transitionMany({
       context,
       transitions: [
-        { productKey: 'store', recordId: String(atomicOrder.record.id),
+        { productKey: 'store', recordId: String(atomicOrder.id),
           fromStatuses: ['paid'], toStatus: 'fulfilled', result: {} },
         { productKey: 'payments', recordId: String(atomicPayment.record.id),
           fromStatuses: ['pending'], toStatus: 'failed', result: {} }
       ]
-    }), /Lifecycle transition is not allowed/);
+    }), /Atomic record transition rejected/);
     const [afterRollbackOrder, afterRollbackPayment] = await Promise.all([
-      records.get({ context, productKey: 'store', recordId: String(atomicOrder.record.id) }),
+      records.get({ context, productKey: 'store', recordId: String(atomicOrder.id) }),
       records.get({ context, productKey: 'payments', recordId: String(atomicPayment.record.id) })
     ]);
     assert.equal(afterRollbackOrder.status, 'paid');
@@ -242,7 +242,7 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
     linkedPaymentId = String(linked.payment.id);
     assert.equal(linked.payment.status, 'pending');
     const orderDuringPayment = await records.get({
-      context, productKey: 'store', recordId: String(paymentOrder.record.id)
+      context, productKey: 'store', recordId: String(paymentOrder.id)
     });
     assert.equal(orderDuringPayment.status, 'payment_pending');
     assert.equal(orderDuringPayment.result.paymentId, linkedPaymentId);
@@ -251,7 +251,7 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
     });
     assert.equal(webhookResult.payment.status, 'succeeded');
     const [paidOrder, paidPayment] = await Promise.all([
-      records.get({ context, productKey: 'store', recordId: String(paymentOrder.record.id) }),
+      records.get({ context, productKey: 'store', recordId: String(paymentOrder.id) }),
       records.get({ context, productKey: 'payments', recordId: linkedPaymentId })
     ]);
     assert.equal(paidOrder.status, 'paid');
