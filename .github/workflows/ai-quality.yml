@@ -10,6 +10,7 @@ on:
       - 'factory-*'
       - 'store-*'
       - 'payment-*'
+      - fix/central-product-engine-lifecycle
       - 'nine-engine-*'
       - 'real-customer-*'
       - 'restaurant-*'
