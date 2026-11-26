@@ -1477,3 +1477,71 @@ Destination `ai-router.js` does not implement the security contract proposed by 
 - #139/#140 Worker name and deploy guard changes are reflected in the current staging config/workflow name `boss-bot-platform-ingress-staging`; no old Worker name should be restored.
 
 No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed.
+
+
+## Phase 2 semantic review — legacy PRs #161–#176: 50-team governance, webhook tests, status transitions, and product factory POC (2026-11-26)
+
+### #161 / #165 / #166 — 50-team governance documents (OPEN / NOT MERGED)
+
+The old repository contains three substantive governance documents absent from destination main:
+- `docs/BOSS-50-TEAM-CHARTER.md`: defines 50 named responsibility teams across governance, engineering, product/commercial, AI, infrastructure/security, QA/compliance, customer support, and integrations.
+- `docs/BOSS-REPOSITORY-OWNERSHIP-MAP.md`: proposes ownership by runtime, service boundary, code family, workflow, and test area.
+- `docs/BOSS-CONTROL-MATRIX.md`: defines the central register, status vocabulary, evidence rules, owner/supporting teams, and no-duplicate-work/change-control rules.
+- `docs/BOSS-INITIAL-REPOSITORY-INVENTORY.md`: dated 2026-11-21 inventory of the old repository; useful as historical evidence only, not current inventory.
+
+The charter explicitly states that the 50 teams are **organized responsibility/workstream units, not 50 independent autonomous AI agents running in parallel**. Completion requires evidence such as a commit, PR, test, or report; planning alone is not completion. These docs are OPEN / NOT MERGED and are not active governance just because they exist on an old PR branch.
+
+**Disposition:** preserve these documents as important prior work and prepare a destination-native governance set after revalidation. Keep the current user's approved decisions authoritative: admin dashboard is OPTIONAL (the older owner-dashboard document in #176 calls it core, so that statement is superseded); hybrid hosting remains the approved hosting direction. Do not represent the 50-team structure as 50 live agents or claim the teams are staffed/automated.
+
+### #164 / #173 — health readiness/liveness tests
+
+- #164 is OPEN / NOT MERGED and proposes `test/health-server.test.js`; #173 merged a correction to use `/livez`.
+- Destination `health-server.js` separates liveness (`/healthz`, `/livez`, always 200) from readiness (`/health`, `/readyz`, 503 until ready or while stopping). This is a deliberate contract change from the old test's expectation that `/healthz` becomes 503 while stopping.
+- Destination main has no direct `health-server` test.
+- **Disposition:** add destination-native coverage for all four endpoints and ready/stopping states in a later authorized test task; do not restore the stale old expectation.
+
+### #168 — chunked webhook body-size regression test (OPEN / NOT MERGED)
+
+- The old test specifically sends an oversized chunked request without `Content-Length`.
+- Destination webhook implementation counts streamed bytes and rejects bodies above the configured limit, but `test/telegram-webhook.test.js` currently tests oversized bodies using a request helper that supplies `Content-Length`; it does not prove the chunked/no-length case.
+- **Disposition:** code appears to enforce the stream limit; retain a missing negative-path regression test for chunked transfer without `Content-Length`.
+
+### #169 / #175 — PostgreSQL TLS and URL-option normalization (MERGED)
+
+- Destination `postgres-ssl.js`, `db.js`, and `migrations/runner.js` use the shared strict TLS policy and strip connection-string TLS options before applying the explicit policy.
+- This covers runtime/migration-runner intent, but does not close the separate bypass in five direct Neon workflow scripts documented above.
+
+### #170 — privileged callback guard audit (MERGED)
+
+- The old test path `test/telegram-master-callback-authorization.test.js` is absent from destination main; current `test/telegram-admin-auth.test.js` tests the predicate but not every callback registration.
+- A read-only source audit of destination `telegram-master.js` found 23 `bot.callbackQuery` handlers; all 22 privileged handlers contain `isAdmin(ctx)` before their first detected side effect. The one customer release-decision callback is separately handled as a customer-authorized path.
+- **Disposition:** current source guards passed this static spot-check, but retain a missing regression test that audits all privileged callbacks and guard ordering.
+
+### #174 — customer project status allowlist (MERGED): confirmed logic gap
+
+- The old merged PR #174 adds a strict client status allowlist, rejects internal workflow states before database access, prevents generic spec saving from setting `approved`, and allows cancellation only from active states.
+- Destination `project-db.js::updateClientProjectStatus({telegramUserId, projectId, status})` currently interpolates the caller-supplied status as SQL parameter `$3` without validating an allowed customer status or constraining the prior project status. The old `test/project-client-status-allowlist.test.js` is absent.
+- Destination `intake-bot.js` currently calls this helper for `cancelled`, but the exported service function itself does not enforce the state-machine invariant.
+- **Disposition:** **high-priority business-logic/security parity gap**. Restore a strict customer transition allowlist and current-state predicate in the service/SQL boundary, with tests proving internal states (e.g. `spec_approved`, `approved`, `building`, `released`) are rejected before DB access and cancellation only occurs from permitted states. Do not rely on the current caller passing only `cancelled`.
+
+### #176 — draft Cloudflare customer-consumer / nine-engine POC (OPEN / NOT MERGED)
+
+This 82-file draft is a broad staging POC, not a merged release. Its source includes:
+- Cloudflare customer queue consumer/outbox prototypes and customer webhook worker/migrations #008–#010.
+- Product engine records/capability registry and a nine-engine architecture plan.
+- Product factory docs: `docs/TELEGRAM_PRODUCT_FACTORY_ARCHITECTURE.md`, `docs/PRODUCT_ENGINE_IMPLEMENTATION_PLAN.md`, `docs/PRODUCT_ENGINE_RUNTIME_KERNEL.md`, `docs/NINE_ENGINE_PARALLEL_DELIVERY_PLAN.md`.
+- Companion website policy and owner Telegram dashboard specification.
+- Games authoring/implementation documents and code.
+
+**Semantic comparison and decisions:**
+- The product catalogue of nine active engines (Media, Top-ups, Store, Restaurant, Booking, Services, Support, Payments, Custom) matches destination's nine-engine registry. The draft explicitly keeps Games disabled; this matches the current retirement decision. Do not restore Games.
+- The draft's product-engine implementation plan and runtime-kernel document explicitly say all nine engines are `contract_only`, not customer-enabled. This matches current destination engine definitions and confirms that contract/action presence is not runtime completion.
+- The product factory architecture's one-question-at-a-time intake, explicit specification approval, capability registry, immutable release, and deployment gates remain useful architecture reference; destination has implemented parts of this architecture in newer modules.
+- The companion website policy treats a website as optional and as part of one coordinated project when requested. Preserve as a product-scope candidate; do not assume every customer receives a website.
+- The owner Telegram dashboard document says the dashboard is a core product requirement. This conflicts with the current approved decision that the admin dashboard is OPTIONAL; the current decision takes precedence.
+- The Games engine authoring/implementation files and `migrations/20261123_disable_games_catalog.sql` reflect a staged Games experiment. Games is retired in the current product catalogue; do not port or reactivate it.
+- The old Cloudflare customer queue consumer and webhook processor are not present in destination main by path. Destination has a different Node/PostgreSQL queue and fenced product-engine outbox, but the customer webhook queue consumer and current release authorization checks remain unproven as documented above.
+
+**Disposition:** retain the POC as historical architecture and requirements evidence; selectively migrate the still-valid product factory, nine-engine, optional website, and governance specifications into destination docs only after reconciliation with current decisions. Do not import the Games engine, the old Cloudflare customer-consumer prototype, or its migrations wholesale. The open PR #176 is not authorization to merge or activate customer webhooks.
+
+No code, migration, workflow, secret, webhook, Cloudflare setting, or deployment was changed.
