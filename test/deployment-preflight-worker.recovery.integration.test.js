@@ -33,8 +33,8 @@ test('deployment preflight worker recovers expired leases after restart without 
     );
     clientId = client.rows[0].id;
     const project = await pool.query(
-      'INSERT INTO client_projects (client_id) VALUES ($1) RETURNING id',
-      [clientId]
+      'INSERT INTO client_projects (client_id, name) VALUES ($1, $2) RETURNING id',
+      [clientId, 'deployment recovery integration fixture']
     );
     projectId = project.rows[0].id;
 

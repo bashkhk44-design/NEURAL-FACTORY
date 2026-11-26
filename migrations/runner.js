@@ -16,7 +16,7 @@ const LOCK_KEY_2 = 1;
 // Reviewed migration inventory for NEURAL-FACTORY. Any SQL change requires
 // explicit review and a matching SHA-256 update in this manifest.
 const APPROVED_MIGRATION_CHECKSUMS = Object.freeze({
-  '000_neural_factory_core_schema.sql': 'dbfbeaf264ae3579e8ac996d1579384e0bed90acfea2b5e8ffec99bb25e6f91d',
+  '000_neural_factory_core_schema.sql': 'aca0cbf76c92ef96e957c7f58d1e93910fc69cc83d5c22bf52ef7991c71cdbf4',
   '001_foundation_database.sql': '5a47542cfbb66e814308072f842a182f837d9b1a9747060b6517788764c8724f',
   '002_distributed_bot_worker_indexes.sql': 'b2d6ca25efa36c9dc74cf78028548fec7ea2f6e1d8f49412c52d244dee46e87e',
   '003_bot_runtime_commands.sql': '4ff5d6a92662018fdb2d0fad1b047df3ccc86095ab5ca8f32aa4783a41224e01',
@@ -124,6 +124,146 @@ function extractMigrationBody(sql, filename) {
   return body;
 }
 
+async function buildMigrationPreflight({
+  pool,
+  migrationsDir = __dirname,
+  fsApi = fs,
+  approvedMigrationFiles = APPROVED_MIGRATION_FILES,
+  approvedMigrationChecksums = APPROVED_MIGRATION_CHECKSUMS
+}) {
+  if (!pool || typeof pool.connect !== 'function') {
+    throw new TypeError('A PostgreSQL pool is required');
+  }
+
+  const client = await pool.connect();
+  try {
+    // This path deliberately performs SELECT statements only. It does not
+    // acquire advisory locks, create the ledger, or execute migration SQL.
+    const ledgerTable = await client.query(
+      "SELECT to_regclass('public.schema_migrations') AS table_name"
+    );
+    if (!ledgerTable.rows[0]?.table_name) {
+      const applicationTables = await client.query(
+        "SELECT tablename FROM pg_catalog.pg_tables " +
+        "WHERE schemaname = 'public' AND tablename <> 'schema_migrations' " +
+        "ORDER BY tablename"
+      );
+      const blockers = applicationTables.rows.length
+        ? ['schema_migrations ledger is missing while public application tables already exist (' +
+          applicationTables.rows.map(row => row.tablename).join(', ') +
+          '); refuse bootstrap and require a reviewed legacy-upgrade path']
+        : ['schema_migrations ledger does not exist'];
+      return {
+        mode: 'preflight_only', readOnly: true,
+        canRunMigrations: false, hasPendingMigrations: false, isFullyMigrated: false,
+        blockers, pending: [], verified: [], preservedLegacy: []
+      };
+    }
+
+    const checksumColumn = await client.query(
+      "SELECT 1 FROM information_schema.columns " +
+      "WHERE table_schema = 'public' AND table_name = 'schema_migrations' " +
+      "AND column_name = 'checksum'"
+    );
+    if (checksumColumn.rowCount !== 1) {
+      return {
+        mode: 'preflight_only', readOnly: true,
+        canRunMigrations: false, hasPendingMigrations: false, isFullyMigrated: false,
+        blockers: ['schema_migrations.checksum column is missing'], pending: [],
+        verified: [], preservedLegacy: []
+      };
+    }
+
+    const files = listMigrationFiles(migrationsDir, fsApi, approvedMigrationFiles);
+    const ledger = await client.query(
+      'SELECT version, checksum FROM schema_migrations ORDER BY version'
+    );
+    const applicationTables = await client.query(
+      "SELECT tablename FROM pg_catalog.pg_tables " +
+      "WHERE schemaname = 'public' AND tablename <> 'schema_migrations' " +
+      "ORDER BY tablename"
+    );
+    const byVersion = new Map();
+    const blockers = [];
+    const verified = [];
+    const pending = [];
+    const preservedLegacy = [];
+
+    for (const row of ledger.rows) {
+      if (!row || typeof row.version !== 'string' || !row.version.trim()) {
+        blockers.push('ledger contains a malformed version row');
+        continue;
+      }
+      if (byVersion.has(row.version)) {
+        blockers.push('duplicate ledger version: ' + row.version);
+        continue;
+      }
+      byVersion.set(row.version, row.checksum);
+    }
+
+    for (const [version, checksum] of byVersion) {
+      if (PRESERVED_LEGACY_MIGRATION_SET.has(version)) {
+        if (checksum !== null) blockers.push('preserved historical row has a checksum: ' + version);
+        else preservedLegacy.push(version);
+      } else if (!files.some(filename => filename.replace(/\.sql$/i, '') === version)) {
+        blockers.push('unrecognized ledger version: ' + version);
+      }
+    }
+
+    for (const version of PRESERVED_LEGACY_MIGRATION_VERSIONS) {
+      if (!byVersion.has(version)) blockers.push('expected preserved historical row is missing: ' + version);
+    }
+
+    for (const filename of files) {
+      const version = filename.replace(/\.sql$/i, '');
+      const sql = fsApi.readFileSync(path.join(migrationsDir, filename), 'utf8');
+      let checksum;
+      try {
+        checksum = assertApprovedMigrationChecksum(filename, sql, approvedMigrationChecksums);
+        extractMigrationBody(sql, filename);
+      } catch (error) {
+        blockers.push(filename + ': ' + error.message);
+        continue;
+      }
+
+      if (!byVersion.has(version)) {
+        pending.push({ version, filename, checksum });
+      } else if (byVersion.get(version) === null) {
+        blockers.push('manifest ledger row has no checksum: ' + version);
+      } else if (byVersion.get(version) !== checksum) {
+        blockers.push('ledger checksum mismatch: ' + version);
+      } else {
+        verified.push(version);
+      }
+    }
+
+    if (pending.some(item => item.filename === '000_neural_factory_core_schema.sql') &&
+        applicationTables.rows.length > 0) {
+      blockers.push(
+        'Core bootstrap refused: public application tables already exist (' +
+        applicationTables.rows.map(row => row.tablename).join(', ') +
+        '); use a reviewed legacy-upgrade path'
+      );
+    }
+
+    const hasBlockers = blockers.length > 0;
+    const hasPendingMigrations = pending.length > 0;
+
+    return {
+      mode: 'preflight_only',
+      readOnly: true,
+      canRunMigrations: !hasBlockers,
+      hasPendingMigrations,
+      isFullyMigrated: !hasBlockers && !hasPendingMigrations,
+      inventoryCount: files.length,
+      ledgerCount: ledger.rows.length,
+      blockers, verified, pending, preservedLegacy
+    };
+  } finally {
+    client.release();
+  }
+}
+
 function createMigrationRunner({
   pool,
   migrationsDir = __dirname,
@@ -156,6 +296,19 @@ function createMigrationRunner({
           "SELECT to_regclass('public.schema_migrations') AS table_name"
         );
         if (!ledgerTable.rows[0]?.table_name) {
+          // Do not even create the migration ledger on top of a populated
+          // application schema. Legacy upgrades require a separate reviewed path.
+          const applicationTables = await client.query(
+            "SELECT tablename FROM pg_catalog.pg_tables " +
+            "WHERE schemaname = 'public' ORDER BY tablename"
+          );
+          if (applicationTables.rows.length > 0) {
+            throw new Error(
+              'Core bootstrap refused: migration ledger is missing while public tables already exist (' +
+              applicationTables.rows.map(row => row.tablename).join(', ') +
+              '); use a reviewed legacy-upgrade path'
+            );
+          }
           // A genuinely fresh database has no history to reconcile. Create the
           // ledger with checksum support before applying the first migration.
           await client.query(
@@ -224,6 +377,21 @@ function createMigrationRunner({
             }
             skipped.push(version);
             continue;
+          }
+
+          if (filename === '000_neural_factory_core_schema.sql') {
+            const applicationTables = await client.query(
+              "SELECT tablename FROM pg_catalog.pg_tables " +
+              "WHERE schemaname = 'public' AND tablename <> 'schema_migrations' " +
+              "ORDER BY tablename"
+            );
+            if (applicationTables.rows.length > 0) {
+              throw new Error(
+                'Core bootstrap refused: public application tables already exist (' +
+                applicationTables.rows.map(row => row.tablename).join(', ') +
+                '); use a reviewed legacy-upgrade path'
+              );
+            }
           }
 
           const body = extractMigrationBody(sql, filename);
@@ -327,6 +495,12 @@ async function main() {
       throw new Error('Refusing migration: expected neondb and neondb_owner.');
     }
     console.log('Verified staging database and owner role.');
+    if (process.argv.includes('--preflight-only')) {
+      const plan = await buildMigrationPreflight({ pool });
+      console.log('Migration preflight (read-only):', JSON.stringify(plan, null, 2));
+      if (!plan.canRunMigrations) process.exitCode = 2;
+      return;
+    }
     const result = await createMigrationRunner({ pool }).run();
     console.log('Database migrations complete:', JSON.stringify(result));
   } finally {
@@ -346,6 +520,7 @@ module.exports = {
   APPROVED_MIGRATION_CHECKSUMS,
   PRESERVED_LEGACY_MIGRATION_VERSIONS,
   assertApprovedMigrationChecksum,
+  buildMigrationPreflight,
   createMigrationPoolOptions,
   createMigrationRunner,
   extractMigrationBody,

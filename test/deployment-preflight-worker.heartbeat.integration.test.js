@@ -29,8 +29,8 @@ test('a running deployment preflight renews its PostgreSQL lease before recovery
     );
     clientId = client.rows[0].id;
     const project = await pool.query(
-      'INSERT INTO client_projects (client_id) VALUES ($1) RETURNING id',
-      [clientId]
+      'INSERT INTO client_projects (client_id, name) VALUES ($1, $2) RETURNING id',
+      [clientId, 'deployment heartbeat integration fixture']
     );
     projectId = project.rows[0].id;
 
