@@ -43,7 +43,7 @@ const REGISTRY = Object.freeze({
     payment_pending: ['paid', 'payment_failed'],
     payment_failed: ['cancellation_requested'],
     cancellation_requested: ['cancelled', 'cancellation_reconciliation_required'],
-    cancellation_reconciliation_required: ['cancelled']
+    cancellation_reconciliation_required: ['cancelled', 'held', 'confirmed']
   }, ['failed', 'paid', 'cancelled']),
 
   'restaurant:restaurant_order': freezeLifecycle(['quoting'], {
@@ -160,7 +160,7 @@ function assertTransitionBatch(transitions) {
       storeOrder.fromStatus === 'awaiting_payment' &&
       storeOrder.toStatus === 'payment_pending';
     const settlementPair = ['succeeded', 'failed'].includes(payment.toStatus) &&
-      ['pending', 'provider_request_pending', 'reconciliation_required'].includes(payment.fromStatus) &&
+      ['pending', 'provider_request_pending', 'creation_reconciliation_required', 'reconciliation_required'].includes(payment.fromStatus) &&
       storeOrder.fromStatus === 'payment_pending' &&
       storeOrder.toStatus === (payment.toStatus === 'succeeded' ? 'paid' : 'payment_failed');
     if (!creationPair && !settlementPair) {
