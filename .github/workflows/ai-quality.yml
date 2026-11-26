@@ -406,7 +406,7 @@ jobs:
                OR NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'capability_definitions_version_immutable' AND NOT tgisinternal) THEN
               RAISE EXCEPTION 'Immutable product/capability definition guards were not installed';
             END IF;
-            IF migration_count <> 1 OR bot_count <> 1 OR table_count <> 5
+            IF migration_count <> 1 OR bot_count <> 0 OR table_count <> 5
                OR ownership_constraint_count <> 4 OR command_table_count <> 1
                OR command_migration_count <> 1 THEN
               RAISE EXCEPTION 'Migration verification failed: migrations %, bots %, tables %, ownership checks %',
