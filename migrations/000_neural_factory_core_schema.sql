@@ -4,6 +4,22 @@
 -- Existing rows are preserved; all table creation is idempotent.
 BEGIN;
 
+-- This bootstrap is only valid for a genuinely empty application schema.
+-- The migration ledger is created by the runner and is the sole allowed table.
+DO $fresh_database_guard$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_tables
+    WHERE schemaname = 'public'
+      AND tablename <> 'schema_migrations'
+  ) THEN
+    RAISE EXCEPTION
+      'Core bootstrap refused: public application tables already exist; use a reviewed legacy-upgrade path';
+  END IF;
+END;
+$fresh_database_guard$;
+
 CREATE TABLE IF NOT EXISTS telegram_bots (
   id BIGSERIAL PRIMARY KEY,
   name TEXT NOT NULL,
