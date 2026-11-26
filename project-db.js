@@ -391,6 +391,13 @@ async function setProjectBusinessType({ telegramUserId, projectId, businessType 
 }
 
 async function updateClientProjectStatus({ telegramUserId, projectId, status }) {
+  // Customer-facing status changes are deliberately narrow: a customer may
+  // cancel only an active intake. Approval and completion are controlled by
+  // their dedicated, authorized workflows.
+  if (status !== 'cancelled') {
+    throw new Error('حالة المشروع المطلوبة غير مسموح بها من مسار العميل');
+  }
+
   const result = await pool.query(`
     UPDATE client_projects p
     SET status = $3, updated_at = NOW()
@@ -398,11 +405,13 @@ async function updateClientProjectStatus({ telegramUserId, projectId, status }) 
     WHERE p.client_id = c.id
       AND p.id = $1
       AND c.telegram_user_id = $2
+      AND p.status = 'collecting_requirements'
+      AND $3 = 'cancelled'
     RETURNING p.*
   `, [projectId, String(telegramUserId), status]);
 
   if (!result.rowCount) {
-    throw new Error('المشروع غير موجود أو لا يخص هذا العميل');
+    throw new Error('المشروع غير موجود أو لا يخص هذا العميل أو لم يعد قيد استقبال المتطلبات');
   }
 
   return result.rows[0];
@@ -439,6 +448,12 @@ async function saveProjectSpec({
   spec,
   status = 'draft'
 }) {
+  // This API is for saving an unapproved draft only. Approval must go through
+  // approveProjectSpec so its transaction, event, and project-state updates run.
+  if (status !== 'draft') {
+    throw new Error('حفظ المواصفات عبر هذا المسار يسمح بحالة draft فقط؛ استخدم مسار الاعتماد المخصص');
+  }
+
   const client = await pool.connect();
 
   try {
