@@ -427,3 +427,10 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - No code, database, migration, secret, webhook, Cloudflare configuration, or deployment was changed. **Phase 2 remains IN_PROGRESS.**
 
 - Additional evidence: `PLATFORM_BOT_WORKER.md` and `cloudflare/PLATFORM_BOT_WEBHOOK_DESIGN.md` claim a customer `telegram.update` worker path, but inspected production wiring does not substantiate it. Treat this documentation as unverified/stale until the consumer is wired and tested.
+
+
+### Phase 2 execution log — manager control and health endpoint orphan branches
+
+- Reviewed `feat/manager-distributed-worker-control`: destination main contains the same integration-test path with expanded nine-scenario PostgreSQL coverage, plus broader unit and runtime-management fencing tests. Classified as substantially covered; no old snapshot import needed.
+- Reviewed `staging-db-check`: its old health-server integration test is absent. Destination health-server semantics now split liveness (`/healthz`, `/livez`) from readiness (`/health`, `/readyz`); no direct health-server test exists in the inspected destination tree. Record as a test gap requiring a later authorized test task.
+- No source or infrastructure changes were made. **Phase 2 remains IN_PROGRESS.**
