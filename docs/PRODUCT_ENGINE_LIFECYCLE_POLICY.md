@@ -75,6 +75,7 @@ The edges below reflect current workflow behavior. Where a source path is unsafe
 
 - Initial: `requested`.
 - Quote: `requested -> quoting`; `quoting -> quoted | quote_reconciliation_required`.
+- Operational gap: `quote_reconciliation_required` has no recovery action in the inspected workflow. It remains readable and writable only as the error destination from `quoting`; no outgoing edge is enabled until a dedicated quote reconciliation action is implemented.
 - Submit: `quoted -> submitting`; `submitting -> accepted | rejected | execution_reconciliation_required`.
 - Execution: `accepted -> in_progress | delivered | rejected`; `in_progress -> delivered | rejected`; provider `completed` is normalized to internal `delivered`.
 - Acceptance: `delivered -> completed`.
