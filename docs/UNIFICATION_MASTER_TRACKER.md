@@ -73,7 +73,7 @@ Additional observations:
 - Branch and PR names/SHAs and all PR head/base relationships are preserved in the recovery inventory file.
 - Refreshed `git/matching-refs/tags/` checks returned empty arrays for both repositories. The refreshed ruleset check found zero destination rulesets and two active legacy rulesets (`protect-main`, `protect-staging`); classic branch-protection reads returned HTTP 403 for both repositories.
 
-**Phase 1 status: BLOCKED pending protection verification.** The refreshed destination inventory has 53 branches and 47 PRs (18 open, 29 closed, 25 merged; 17 open drafts); legacy remains at 217 branches and 186 PRs (62 open, 124 closed, 117 merged; 47 open drafts). Both repositories returned no tag refs. Legacy exposes active `protect-main` and `protect-staging` rulesets; destination exposes zero repository rulesets. Classic branch-protection reads return HTTP 403 for both repositories, so classic protection cannot be confirmed. No protection settings were changed.
+**Historical Phase 1 snapshot (before ruleset creation): BLOCKED pending protection verification.** This state is superseded by the verified protection follow-up and complete REST inventory snapshot recorded below. The refreshed destination inventory has 53 branches and 47 PRs (18 open, 29 closed, 25 merged; 17 open drafts); legacy remains at 217 branches and 186 PRs (62 open, 124 closed, 117 merged; 47 open drafts). Both repositories returned no tag refs. Legacy exposes active `protect-main` and `protect-staging` rulesets; destination exposes zero repository rulesets. Classic branch-protection reads return HTTP 403 for both repositories, so classic protection cannot be confirmed. No protection settings were changed.
 
 ## 3. The 13 execution phases
 
@@ -267,7 +267,7 @@ Update this section immediately after each phase. Never overwrite prior evidence
 
 | Phase | Status | Started | Completed | Evidence / PR / commit | Remaining blockers |
 |---|---|---|---|---|---|
-| 1. Baseline and protection | IN_PROGRESS | 2026-11-26 | — | [Recovery inventory](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md); destination branch/PR counts refreshed; `protect-main` is now Active on `main` with the agreed four protections and no bypass; see the appended protection follow-up | Exact current head SHAs for every branch and a fully refreshed legacy PR/branch inventory still require evidence before Phase 1 can be VERIFIED |
+| 1. Baseline and protection | IN_PROGRESS | 2026-11-26 | — | [Complete recovery inventory](UNIFICATION_REPOSITORY_INVENTORY_2026-11-26.md) now records all 53 destination and 217 legacy branch head SHAs, complete PR totals for both repositories, all 18 open destination PRs, and REST read-back of active `protect-main` | Final CI for the latest inventory/tracker commit on PR #46 is still running; after it passes, perform the final read-back and phase-gate audit |
 | 2. Repository comparison | BLOCKED | 2026-11-26 | — | Earlier Phase 2 audits are preserved in this tracker; [PR #47](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/47) is open and unmerged, parked pending Phase 1 gate | Resume only after Phase 1 is VERIFIED; then finish feature-level parity and source-branch reconciliation |
 | 3. Migration ledger | NOT_STARTED | — | — | — | Depends on Phase 2 |
 | 4. Port missing work | NOT_STARTED | — | — | — | Depends on Phase 3 |
@@ -558,3 +558,13 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - The GitHub branch-search connector returns branch names but not branch head SHAs. Therefore the complete exact-head-SHA refresh across all 53 destination and 217 legacy branches has not yet been established from this pass. The current default-branch SHA is still recorded in the inventory as `5f6855050bca2f8009ca99d6f469cb875f819071`, but a fresh direct ref read is still required.
 - No PR was merged, no branch was deleted, and no Neon, Cloudflare, secret, webhook, or deployment setting was changed.
 - **Phase 1 remains IN_PROGRESS, not VERIFIED. Phase 2 remains BLOCKED by the mandatory phase gate.**
+
+
+### Phase 1 complete-inventory refresh — 2026-11-26
+
+- GitHub REST `branches` API returned all **53/53** destination branch heads with SHAs in one page, and all **217/217** legacy branch heads with SHAs across three pages (100 + 100 + 17). Both default-branch refs were independently verified: destination `main` = `5f6855050bca2f8009ca99d6f469cb875f819071`; legacy `main` = `5c7ed85639cd37fcb6e1a317643efaafc265f502`.
+- GitHub REST `pulls?state=all` returned the complete PR collections: destination **47 total (18 open, 29 closed, 25 merged, 4 closed unmerged)**; legacy **186 total (62 open, 124 closed, 117 merged, 7 closed unmerged)**.
+- The recovery inventory now contains the exact current head SHA for every branch in both repositories, the full PR counts, the list of all 18 open destination PRs with their current head/base refs, and the protection ruleset REST read-back. The inventory was saved and read back successfully.
+- Destination ruleset `protect-main` ID `28126265` is REST-confirmed Active, includes only `refs/heads/main`, has no bypass actors, and enforces deletion restriction, non-fast-forward blocking, PR-before-merge, and the four required status checks. It has zero required approving reviews and does not require strict up-to-date branches, as approved.
+- The newest documentation/inventory commit is `afc95e5ff5c93a5e4d1e9fa18c1c578a6ae5c8e9` on PR #46. Its fresh CI run `45739050954` was still in progress at the time of this read-back; all four jobs had started but had not yet produced final conclusions.
+- Therefore, the original blockers concerning branch head SHA coverage and complete PR totals are closed. **Phase 1 remains IN_PROGRESS solely pending final CI success on the latest PR #46 head and the final phase-gate read-back. Phase 2 remains BLOCKED.**
