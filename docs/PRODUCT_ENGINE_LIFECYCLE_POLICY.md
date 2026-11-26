@@ -148,7 +148,26 @@ A mismatched outcome (payment succeeded + order payment_failed, or payment faile
 
 The `payment_event` edge `received -> applied` must be in the same transaction as any settlement transitions caused by that event. Duplicate already-applied events are idempotent reads, not new lifecycle transitions.
 
-## 4. Decisions required before enabling strict enforcement
+## 4. Resolved conservative decisions (owner instruction: execute next step)
+
+The following decisions resolve D1–D12 using fail-closed behavior. They are engineering defaults for the first enforcement rollout, not claims that every provider supports every edge. Unknown legacy rows remain readable but cannot be newly created or transitioned until explicitly registered.
+
+| ID | Adopted decision |
+|---|---|
+| D1 | Restaurant progression is monotonic. Forward skips are allowed from `accepted` to `ready/completed` and from `preparing` to `completed`; backward transitions are forbidden. |
+| D2 | Cancellation reconciliation may resolve to `cancelled`, `cancellation_rejected`, or a provider-confirmed live progression state (`accepted/preparing/ready/completed`) through explicit edges only. |
+| D3 | `cancellation_rejected` is terminal in the first release because the current workflow exposes no safe restoration/retry operation. |
+| D4 | Booking reconciliation is operation-specific: reserve can resolve to `held/slot_unavailable/expired`; confirm can resolve to `confirmed/rejected` (or `held` only as an explicit “confirmation did not occur” result); cancel can resolve to `cancelled`. Cross-operation outcomes are rejected. |
+| D5 | `delivery_reconciliation_required` is treated as legacy/unreachable; it is readable but no new transition into or out of it is registered. |
+| D6 | `waiting_for_staff` is treated as legacy/unreachable; it is readable but cannot be created or used as a new transition target/source. |
+| D7 | Support status self-transitions are prohibited. Repeated messages may update message records, but do not write a same-status ticket transition. |
+| D8 | `creation_reconciliation_required` remains a creation uncertainty state; `reconciliation_required` remains a later payment settlement uncertainty state. Both can resolve to `pending/succeeded/failed` only through payment reconciliation; verified settlement webhooks may settle only `pending/provider_request_pending/reconciliation_required`. |
+| D9 | Payment `failed` is terminal. A retry requires a new payment record and idempotency key. |
+| D10 | Store `payment_failed` can only proceed to `cancellation_requested` in this release; no retry edge is introduced. |
+| D11 | Top-up `fulfilled` can only enter the refund sub-lifecycle through `refund_requested`; it cannot return to submission or fulfillment. |
+| D12 | No database-wide legacy inventory is claimed. Before enabling repository enforcement in a deployed environment, run a read-only staging inventory grouped by product key, record type, and status. Existing unknown rows remain readable; unknown writes fail closed. |
+
+## 5. Implementation contract
 
 These are not cosmetic. The policy registry should not be marked final until each is answered by code evidence or an explicit product decision.
 
@@ -211,5 +230,5 @@ The following are separate lifecycle domains and must remain separate policy mod
 ## 7. Current approval status
 
 - The source inventory is documented in `docs/PRODUCT_ENGINE_LIFECYCLE_AUDIT.md`.
-- This proposed registry is ready for review, not yet approved as an executable contract.
+- The conservative D1–D12 decisions above are adopted for the first implementation pass. The registry remains subject to provider-specific validation and staging data inventory.
 - No code, migration, database row, secret, provider setting, deployment, or `main` branch is changed by this document.
