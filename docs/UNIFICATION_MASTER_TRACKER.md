@@ -533,3 +533,11 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Customer webhook consumer/release authorization remains blocked; the handler is not wired to a production `telegram.update` queue worker.
 - Identified direct Gemini analyst JSON-extraction tests and selected bootstrap/release-routing E2E tests as remaining gaps. Clarification delivery failures are marked but not automatically retried by a durable dispatcher.
 - No code, database, migration, secret, webhook, Cloudflare setting, or deployment was changed. **Phase 2 remains IN_PROGRESS.**
+
+
+### Phase 2 control update — consolidated gap register
+
+- Added a prioritized register of 25 unresolved findings spanning service authorization, status transitions, AI credential exposure, customer webhook activation, staging branch guards, Neon bootstrap/TLS/migration safety, reliability tests, engine readiness, product governance, and optional product scope.
+- Priority A/B findings remain blockers to Phase 2 VERIFIED until corrected or explicitly accepted/retired with evidence and owner decision.
+- All nine engines remain `contract_only`; do not equate action schemas or workflow code with customer-ready engines.
+- **Phase 2 remains IN_PROGRESS.** No code or infrastructure changes were made.
