@@ -471,3 +471,14 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Destination retains Telegram callback-level `isAdmin` checks but the inspected service functions accept numeric `adminTelegramId` / `telegramUserId` values without verifying the configured manager. The current product-engine owner/staff authorizer is a different boundary.
 - Current release/approval tests do not prove rejection of a different numeric manager identity. Mark this as a high-priority security parity gap; design an immutable injected service authorizer rather than copying the old mutable global identity module.
 - This is distinct from and broader than the open legacy PR #125 AI-job authorization proposal. **Phase 2 remains IN_PROGRESS.**
+
+
+### Phase 2 execution log — legacy PR batch #105–#130
+
+- Reviewed the #105–#130 feature family and changed-path parity. Most staging, queue, inbox ordering/atomicity, worker cleanup, and ownership modules have destination equivalents.
+- Recorded the current Neon bootstrap workflow mismatch and missing dedicated workflow regression test; do not dispatch the workflow.
+- Confirmed merged PR #124's service-layer manager authorization is not preserved by callback-level `isAdmin` alone; this is a high-priority security parity gap. Open #125 is a separate AI-job authorization proposal.
+- Recorded open #122's schema-column readiness proposal against destination `verifyDatabaseSchema()`, which currently checks table existence but not ownership columns.
+- Reconfirmed open #128 directly proposes the customer webhook consumer that destination main still lacks; its old worker cannot be assumed shipped.
+- Classified open #129/#130 as Render-specific singleton/wake-up proposals superseded in part by destination queue leases, while keeping worker availability and queue-age monitoring as operational acceptance requirements.
+- No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed. **Phase 2 remains IN_PROGRESS.**
