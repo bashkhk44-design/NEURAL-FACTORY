@@ -173,7 +173,7 @@ test('manual Payments adapter never fabricates success and atomically settles pa
       }
     });
     let payableOrder = await records.transition({
-      context, productKey: 'store', recordId: String(payableOrder.id),
+      context, productKey: 'store', recordId: String(orderCreated.record.id),
       fromStatuses: ['quoting'], toStatus: 'quoted'
     });
     payableOrder = await records.transition({
