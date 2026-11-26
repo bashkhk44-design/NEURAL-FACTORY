@@ -1722,7 +1722,7 @@ This delta supplements the point-in-time inventory above; it does not erase the 
 | PR | State | Draft | Head branch | Current head SHA | Base |
 |---|---|---|---|---|---|
 | #47 | open | no | `fix/customer-webhook-release-authorization-2026-11-26` | `8864bf9b1196979851c30a6319232b9860aa285c` | `main` |
-| #46 | open | yes | `docs/unification-master-tracker-2026-11-26` | `174bf2a8504cdd0b5bb6bfa8c4e2b38ceeb1691a` | `main` |
+| #46 | open | yes | `docs/unification-master-tracker-2026-11-26` | live PR head (self-updating documentation branch) | `main` |
 | #45 | open | yes | `engineering-hardening-preflight-2026-11-26` | `610024516e8725fcabfd12aa3815b0ef4d43e868` | PR #44 branch |
 | #44 | open | yes | `engineering-hardening-followup-2026-11-25` | `1c275b9b6ceafe22b3e1a366116a40452d5806b3` | `main` |
 | #43 | merged | no | `reconcile-nine-engine-migration-safety-2026-11-25` | `6cb3d5aa36d1e7693e292718888d7d9d0b8fc4de` | `main` |
@@ -1732,3 +1732,5 @@ This delta supplements the point-in-time inventory above; it does not erase the 
 - PR #46, #47, and #44 each had all four required jobs pass on the heads inspected before the latest #46 documentation-only commit. The new #46 head has a fresh workflow run in progress; do not treat the new head as green until all four required jobs complete successfully.
 - The destination GitHub ruleset `protect-main` is now Active, targets `main` only, has an empty bypass list, and enforces deletion restriction, PR requirement, the four named required checks, and force-push blocking. This supersedes the earlier note that the destination had zero rulesets.
 - The old repository open-PR search returned 62 open PRs. The full closed/merged split and exact current head SHAs across all 217 legacy branches remain to be refreshed.
+
+- Inventory note: PR #46's head SHA is intentionally resolved from the live PR record because edits to the tracker and inventory are committed on that same branch; a frozen SHA inside the branch's own inventory would become stale with each documentation commit.
