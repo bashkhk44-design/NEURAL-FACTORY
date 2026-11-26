@@ -304,5 +304,5 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Phase 1: VERIFIED (read-only repository baseline and recovery inventory saved and read back).
 - Phase 2: IN_PROGRESS. Default-branch tree comparison, selected PR-stack audit, and a second batch of 24 legacy PR-specific changed-file audits are recorded; the full relevant legacy PR/branch inventory and behavior-level equivalence review remain.
 - Phases 3–13: NOT_STARTED.
-- No phase is marked complete yet.
+- Phase 1 is VERIFIED; Phase 2 is IN_PROGRESS; Phases 3–13 are NOT_STARTED.
 - No application code, database, Cloudflare configuration, secret, webhook, or deployment was changed during tracker creation or the read-only inventory.
