@@ -1364,3 +1364,21 @@ No live Telegram registration, shared database write, Cloudflare change, secret 
 **Batch conclusion:** platform Cloudflare ingress and staging guard code are substantially represented, stale deployment workflows are intentionally retired, and alternate/unmerged PRs remain historical evidence only. The manual Neon bootstrap workflow is present but not safe to dispatch until its environment contract and TLS wiring are corrected in a separately authorized task.
 
 No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed.
+
+
+## Phase 2 security parity finding — merged legacy PR #124 service-layer manager authorization (2026-11-26)
+
+Legacy PR #124 was **MERGED** in the old repository. It added `project-authorization.js` and applied `assertAuthorizedManager()` at the service boundary for AI-job creation/reads, project approval state and approval writes, release candidate creation/manager reads/manager decisions, and deployment authorization. It also scoped release reads for customers and validated Telegram identities. The old module and its tests are absent by path in destination main.
+
+Destination currently has `telegram-admin-auth.js` and `isAdmin(ctx)` checks in Telegram master callbacks. It also has `product-engine-telegram-authorizers.js`, but that module authorizes product-engine owner/staff actions; it is not the project-manager authorization boundary from #124. The service functions inspected do not call either authorizer:
+- `project-ai-jobs.js` accepts `adminTelegramId` as metadata but does not compare it to the configured manager.
+- `project-approvals.js::approveProjectMilestone()` validates that `adminTelegramId` is numeric but not that it is the configured manager; `getProjectApprovalState()` has no actor identity parameter.
+- `project-release.js::createReleaseCandidate()`, `decideRelease({role:'manager'})`, and `authorizeDeployment()` validate numeric IDs and release state but do not verify that the manager identity matches the configured administrator.
+- `project-release.js::getReleaseCandidate(releaseId)` no longer requires a role/Telegram identity and returns the release record to any caller that can invoke the module.
+- Telegram master callback handlers do check `isAdmin(ctx)` before calling these functions, but that is callback-layer protection, not the service-layer invariant that merged #124 explicitly established.
+
+Current `test/project-release.integration.test.js` tests the customer-then-manager release state machine with a numeric fixture manager ID; the inspected test does not prove rejection of a different numeric manager. `test/project-approvals.test.js` only tests construction-point derivation, not manager authorization. No destination `project-authorization` test equivalent was found.
+
+**Disposition:** **high-priority security-sensitive parity gap**. Preserve the callback-level `isAdmin` checks, but restore a destination-native service authorization boundary (trusted actor context or explicit injected authorizer) for manager-only project operations, with negative tests proving a different numeric Telegram ID is rejected before database access. Do not blindly copy the old global mutable `configureManagerIdentity` implementation; design an immutable, explicit dependency suitable for worker and test contexts. This finding is broader than PR #125's AI-job-specific check and supersedes any assumption that the current Telegram authorizer module fully covers #124.
+
+No code or tests were changed.
