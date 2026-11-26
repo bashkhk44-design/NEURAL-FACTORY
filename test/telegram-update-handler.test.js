@@ -53,7 +53,9 @@ test('Telegram update handler claims, dispatches, and marks an update processed'
   assert.match(calls[0].sql, /deployment_auth.status = 'authorized'/);
   assert.match(calls[0].sql, /project.status = 'spec_approved'/);
   assert.match(calls[0].sql, /latest.version/);
-  assert.match(calls[0].sql, /NULLIF\\(BTRIM\\(bot\\.token_ciphertext\\), ''\\) IS NOT NULL/);\n  assert.match(calls[0].sql, /NULLIF\\(BTRIM\\(bot\\.token_iv\\), ''\\) IS NOT NULL/);\n  assert.match(calls[0].sql, /NULLIF\\(BTRIM\\(bot\\.token_auth_tag\\), ''\\) IS NOT NULL/);
+  assert.match(calls[0].sql, /NULLIF\(BTRIM\(bot\.token_ciphertext\), ''\) IS NOT NULL/);
+  assert.match(calls[0].sql, /NULLIF\(BTRIM\(bot\.token_iv\), ''\) IS NOT NULL/);
+  assert.match(calls[0].sql, /NULLIF\(BTRIM\(bot\.token_auth_tag\), ''\) IS NOT NULL/);
   assert.match(calls[0].sql, /earlier.update_id < inbound.update_id/);
   assert.ok(calls[0].sql.includes('active_job.locked_by = $4'));
   assert.ok(calls[0].sql.includes('locked_by = $4'));
