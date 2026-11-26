@@ -27,17 +27,17 @@ test('sensitive project services enforce manager authorization before database a
   const approvals = fs.readFileSync(path.join(__dirname, '..', 'project-approvals.js'), 'utf8');
   const jobs = fs.readFileSync(path.join(__dirname, '..', 'project-ai-jobs.js'), 'utf8');
 
-  assert.match(release, /async function createReleaseCandidate[\\s\\S]*?assertAuthorizedManager\\(adminTelegramId\\)/);
-  assert.match(release, /async function authorizeDeployment[\\s\\S]*?assertAuthorizedManager\\(telegramUserId\\)/);
-  assert.match(release, /role === 'manager'\\) assertAuthorizedManager\\(telegramUserId\\)/);
-  assert.match(approvals, /async function getProjectApprovalState[\\s\\S]*?assertAuthorizedManager\\(adminTelegramId\\)/);
-  assert.match(approvals, /async function approveProjectMilestone[\\s\\S]*?assertAuthorizedManager\\(adminTelegramId\\)/);
-  assert.match(jobs, /async function createProjectAiJob[\\s\\S]*?assertAuthorizedManager\\(adminTelegramId\\)/);
+  assert.match(release, /async function createReleaseCandidate[\s\S]*?assertAuthorizedManager\(adminTelegramId\)/);
+  assert.match(release, /async function authorizeDeployment[\s\S]*?assertAuthorizedManager\(telegramUserId\)/);
+  assert.match(release, /role === 'manager'\) assertAuthorizedManager\(telegramUserId\)/);
+  assert.match(approvals, /async function getProjectApprovalState[\s\S]*?assertAuthorizedManager\(adminTelegramId\)/);
+  assert.match(approvals, /async function approveProjectMilestone[\s\S]*?assertAuthorizedManager\(adminTelegramId\)/);
+  assert.match(jobs, /async function createProjectAiJob[\s\S]*?assertAuthorizedManager\(adminTelegramId\)/);
 });
 
 test('release candidate reads enforce role and customer ownership in SQL', () => {
   const release = fs.readFileSync(path.join(__dirname, '..', 'project-release.js'), 'utf8');
-  assert.match(release, /async function getReleaseCandidate\\(releaseId, \\{ role = 'manager', telegramUserId \\} = \\)/);
-  assert.match(release, /c\\.telegram_user_id = \\$3/);
-  assert.match(release, /role === 'customer'\\) assertTelegramUserId\\(telegramUserId\\)/);
+  assert.match(release, /async function getReleaseCandidate\(releaseId, \{ role = 'manager', telegramUserId \} = \{\}\)/);
+  assert.match(release, /c\.telegram_user_id = \$3/);
+  assert.match(release, /role === 'customer'\) assertTelegramUserId\(telegramUserId\)/);
 });
