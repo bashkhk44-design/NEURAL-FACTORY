@@ -153,7 +153,12 @@ function assertTransitionBatch(transitions) {
   }
 
   const payment = normalized.find(item => item.productKey === 'payments' && item.recordType === 'payment');
+  const paymentEvent = normalized.find(item => item.productKey === 'payments' && item.recordType === 'payment_event');
   const storeOrder = normalized.find(item => item.productKey === 'store' && item.recordType === 'store_order');
+  if (payment && paymentEvent && ['succeeded', 'failed'].includes(payment.toStatus) &&
+      !['pending', 'provider_request_pending', 'reconciliation_required'].includes(payment.fromStatus)) {
+    throw new TypeError('Verified payment webhook cannot settle this payment source state.');
+  }
   if (payment && storeOrder) {
     const creationPair = payment.fromStatus === 'creating' &&
       payment.toStatus === 'provider_request_pending' &&
