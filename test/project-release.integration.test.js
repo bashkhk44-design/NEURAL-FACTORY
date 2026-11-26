@@ -10,6 +10,7 @@ test('PostgreSQL release handoff enforces customer then manager approval and imm
   let projectId;
   const customerTelegramId = String(900000000 + Math.floor(Math.random() * 90000000));
   const managerTelegramId = '10001';
+  process.env.TELEGRAM_ADMIN_ID = managerTelegramId;
 
   try {
     pool = require('../db').pool;
