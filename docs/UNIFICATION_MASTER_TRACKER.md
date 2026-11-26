@@ -443,3 +443,13 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Mapped early PR families for AI intake/pipeline, sandbox/dependency verification, release/deployment safety, queue lifecycle, startup/config hardening, PostgreSQL TLS, and webhook validation to current destination modules/tests.
 - Retained the already documented residual gaps: Cloudflare-specific target/secret lifecycle, direct-workflow TLS bypass, and webhook queue consumer/release authorization.
 - This is a high-level source-level/spot-check pass, not final per-test parity signoff. **Phase 2 remains IN_PROGRESS.**
+
+
+### Phase 2 execution log — legacy PR batch #65–#86
+
+- Reviewed legacy PRs #65–#86: #65–#85 merged; #86 closed without merge.
+- Verified destination webhook request validation, strict update IDs, intake session ownership, private-only admin auth, and distributed command lease/fencing code/tests.
+- Verified destination Master/Intake platform webhook architecture, isolated inbox migration, Node worker wiring, Cloudflare edge Worker, staging config and CI assertions.
+- Confirmed the old stale Cloudflare deploy workflow was intentionally retired; destination uses a separate manually confirmed staging-only deployment workflow. PR #86's compatibility/config safeguards are covered by current tests.
+- Explicitly retained the scope boundary: this platform-bot worker does not consume customer `telegram.update` jobs; the separate customer webhook consumer/release-authorization blocker remains open.
+- No code, workflow, database, migration, secret, webhook, Cloudflare setting, or deployment was changed. **Phase 2 remains IN_PROGRESS.**
