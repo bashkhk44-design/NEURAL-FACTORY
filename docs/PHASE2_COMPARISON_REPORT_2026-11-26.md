@@ -81,7 +81,25 @@ No source code was merged or changed, no branch was deleted, and no database, mi
 - The 77 differing blobs show that this old branch is not byte-identical to main, but none of its paths is unique to the branch. This is a strong reason to compare behavior and contracts, not to re-import the entire kernel.
 - Disposition: **FEATURE PATHS PRESENT; BRANCH CONTENT DIVERGED**. Reconcile only a demonstrable missing behavior or test; no wholesale merge.
 
-### PR #44 — migration reconciliation and customer-journey tests
+### PR #12 — focused product-engine kernel and readiness review (2026-11-26)
+
+### Mainline reconciliation
+
+- The current `main` contains the product-engine registry, service/runtime, conversation controller and repository, persisted sessions, PostgreSQL outbox, result-notification repository/worker, Telegram runtime/authorizers, workflow handlers, capability registry, and the nine active engine modules.
+- The active registry contains media, topups, store, restaurant, booking, services, support, payments, and custom. Games is intentionally excluded from the active registry; compatibility/runtime files remain but do not make Games an active engine.
+- Current `product-engine-readiness.js` requires `implementationStatus === 'implemented'`, acceptance evidence, no unresolved integrations, and ready adapters. A direct read of all nine active `product-engines/*.js` definitions shows `implementationStatus: 'contract_only'` for every one. Therefore, the presence of workflow/service code and passing workflow tests must not be represented as production-ready customer engines.
+- The current capability registry validates configuration schemas, rejects secret material, and fingerprints canonical configuration. The current migration `20261126_immutable_registry_definitions.sql` adds immutability guards for versioned catalog/capability definitions and mappings; its SQL is not proof that the migration has been applied to the live Neon ledger.
+
+### Residual readiness and integration gaps
+
+- Nine active engine contracts exist, but all nine remain `contract_only`; the readiness predicate correctly keeps them unready until implementation status, acceptance evidence, adapter readiness, and unresolved-integration checks are satisfied.
+- A green CI integration run demonstrates the scenarios exercised by the suite; it does not prove all real customer provider integrations, operational fulfilment, webhook lifecycle, or tenant onboarding are live.
+- Games is retired/compatibility-only and must not be counted as a tenth active engine.
+- PR #12 is 96 commits ahead and 116 behind `main`, with 127 changed paths in the prior inventory and no branch-only paths. It is a large, divergent historical feature branch, not a safe merge unit.
+
+**Disposition after focused review:** Keep PR #12 **FEATURE PATHS PRESENT / RECONCILE ONLY DEMONSTRATED MISSING BEHAVIOR AND TESTS**. Do not merge wholesale. The factory still needs engine-by-engine implementation/acceptance evidence and real provider/owner fulfilment validation before any engine can be marked ready.
+
+## PR #44 — migration reconciliation and customer-journey tests
 
 - Status: open, Draft, unmerged. Branch: `engineering-hardening-followup-2026-11-25`.
 - Compare against main: 50 commits ahead / 2 behind; 23 PR changed paths.
