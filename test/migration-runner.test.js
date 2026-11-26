@@ -491,7 +491,7 @@ test('preflight-only reads migration inventory and ledger without locks or write
   assert.deepEqual(plan.verified, ['001_test_foundation']);
   assert.deepEqual(plan.pending, []);
   assert.equal(mock.calls.some(call => /pg_try_advisory_lock|CREATE TABLE|ALTER TABLE|^BEGIN$|^COMMIT$|^INSERT|^UPDATE|^DELETE/i.test(call.sql)), false);
-  assert.equal(mock.calls.filter(call => call.sql).every(call => /^\\s*SELECT\\b/i.test(call.sql)), true);
+  assert.equal(mock.calls.filter(call => call.sql).every(call => /^\s*SELECT\b/i.test(call.sql)), true);
 });
 
 test('preflight reports unapplied migrations as pending and never applies them', async (t) => {
@@ -548,7 +548,7 @@ test('preflight refuses the core bootstrap when populated application tables exi
   assert.equal(plan.isFullyMigrated, false);
   assert.ok(plan.blockers.some(item => item.includes('public application tables already exist')));
   assert.equal(mock.applied.has('000_neural_factory_core_schema'), false);
-  assert.equal(mock.calls.filter(call => call.sql).every(call => /^\\s*SELECT\\b/i.test(call.sql)), true);
+  assert.equal(mock.calls.filter(call => call.sql).every(call => /^\s*SELECT\b/i.test(call.sql)), true);
   assert.equal(mock.calls.filter(call => call.released).length, 1);
 });
 
