@@ -71,6 +71,23 @@ No source code was merged or changed, no branch was deleted, and no database, mi
 - PR #47's recorded workflow run `45734909917` completed successfully with all four required jobs passing.
 - Disposition: **CONFIRMED SECURITY GAP; PATCH CANDIDATE**. Keep PR #47 open and review its SQL predicate against the current release schema and webhook lifecycle before any merge. Passing CI is not merge approval.
 
+## PR #47 — deeper release-authorization review (2026-11-26)
+
+### Predicate-to-lifecycle consistency
+
+- The added `project.status = 'spec_approved'` condition matches the current release-candidate creation gate in `project-release.js`, which locks the project row and requires that same status before creating a release candidate.
+- The current authorization path in `project-release.js` only inserts a deployment authorization after the release candidate reaches `approved` (customer and manager decisions). The PR's join to an approved release candidate and an `authorized` deployment-authorization row is consistent with that lifecycle.
+- The `spec.version = MAX(approved spec version)` check binds the bot to the latest approved specification rather than accepting an authorization for an older approved spec. This is fail-closed if a newer approved spec supersedes the release.
+- The current `ai-deployer.js` explicitly keeps actual deployment disabled (`deployProject()` throws); the inspected current release-creation path retains `spec_approved`. Therefore, the feared transition to a different deployed project status is not demonstrated by the current implementation. Keep this as a lifecycle regression test requirement if deployment states are later introduced.
+
+### Remaining evidence gap
+
+- PR #47 head `8864bf9b1196979851c30a6319232b9860aa285c` has workflow run `45734909917` (run #853) completed successfully; the four required jobs passed in the previously inspected run record.
+- The added regression test verifies SQL fragments and simulates a zero-row claim with a stub pool. It does not execute the new predicate against PostgreSQL or prove concurrent release/spec changes and webhook claim behavior under real database constraints.
+- The current authorization table defines only `status = 'authorized'` and an immutability trigger; there is no ordinary revocation state or update path in the inspected schema. The predicate enforces the existing immutable-authorization model, not revocation semantics.
+
+**Disposition after deeper review:** The project-status and latest-approved-spec conditions are consistent with the current release-candidate lifecycle; no evidence currently supports rejecting the patch for requiring `spec_approved`. PR #47 remains a strong security patch candidate, but require a PostgreSQL-backed integration test covering: no authorization, mismatched client/project ownership, stale spec/release, missing encrypted token, and a valid authorized webhook claim. Do not merge without that evidence and explicit owner approval.
+
 ## Cross-PR findings
 
 1. PRs #10 and #11 overlap substantially in runtime, customer-bot worker, intake, AI-job, migration and test files. Treat them as one reconciliation cluster, not two sequential merges.
