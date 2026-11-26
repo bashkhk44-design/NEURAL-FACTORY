@@ -1185,3 +1185,8 @@ The prior branch summary contained a duplicated test path in its prose list. The
 11. `test/queue-worker-health.test.js`
 
 This correction supersedes the duplicated/omitted path names in the preceding section; the count remains 11. These are path-name findings only and do not independently establish that every corresponding behavior is missing.
+
+
+### Correction — exact product-market document count
+
+The source tree contains **49 Markdown files** under `product/`, plus the directory entry itself. The prior prose saying "50 documents" is corrected to **49 product documents**. The full manifest above was cross-checked against the source branch tree: 49 unique paths, no missing or extra manifest entries.
