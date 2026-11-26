@@ -1,0 +1,550 @@
+# Repository Recovery Inventory — 2026-11-26
+
+This file is a point-in-time recovery index for Phase 1 of the NEURAL-FACTORY unification. It preserves branch names and SHAs plus pull-request source/target references. It does **not** claim feature parity or merge completion.
+
+## bashkhk44-design/NEURAL-FACTORY
+
+- Default branch: `main`
+- Default branch SHA: `5f6855050bca2f8009ca99d6f469cb875f819071`
+- Branches enumerated: **52**
+- Pull requests enumerated (all states, API pages): **46**
+- Open: **17**; closed: **29**; merged: **25**; open drafts: **17**
+- Repository pushed_at: `2026-11-26T00:30:40Z`; updated_at: `2026-11-20T17:54:11Z`
+
+### Branches and exact head SHAs
+
+| Branch | Head SHA |
+|---|---|
+| `audit/2026-11-21-deep-review` | `5de50d66c3859388b44d016fb30ed9f6450107f3` |
+| `booking-native-slots-unification-2026-11-24` | `bc20c8f857b8c44392b595c01b657434f4ad277c` |
+| `docs/unification-master-tracker-2026-11-26` | `2898bcebd461735ddb9f8c9df05c0bab200911cd` |
+| `durable-project-ai-worker-unification-2026-11-24` | `15d833cc91c6bac8dec53b276bff9a2c1a8ab964` |
+| `engineering-hardening-followup-2026-11-25` | `1c275b9b6ceafe22b3e1a366116a40452d5806b3` |
+| `engineering-hardening-preflight-2026-11-26` | `610024516e8725fcabfd12aa3815b0ef4d43e868` |
+| `factory-migration-integrity-2026-11-24` | `f7471096b52acfe41b3cd5f28f8ee0f7d020e63e` |
+| `factory-unification-2026-11-24` | `f473f601cc04595bea8041a358bbd70a441a41da` |
+| `feat/hybrid-hosting-optional-admin-architecture` | `573dfd3c3d680c0245ede3444f848031b7519937` |
+| `feat/project-hosting-admin-decisions-contract` | `d7975bfa9637fb8ec56714f1200c6f7aab038c22` |
+| `fix/platform-telegram-order-dead-letter` | `feca6829e4f86419dce60c314f64dd4e0138c2cf` |
+| `fix/platform-webhook-content-encoding` | `cb612e05ac72f95b5e9ebcb84c81a8eb873a4cbc` |
+| `fix/support-media-idempotency-replay-2026-11-24` | `b7bfb495ff4ab37624ba61a9a46ad162c2103231` |
+| `fix/telegram-intake-conversation-dedupe` | `39938e92678fe9bb02d4a39e8266ac582923ee5e` |
+| `free-first-manual-ops-telegram-2026-11-24` | `047bf9b3240913e4ff6751f9bd90e3ed478a3fcb` |
+| `main` | `5f6855050bca2f8009ca99d6f469cb875f819071` |
+| `nine-engine-booking-expiry-guard-2026-11-24` | `30b3edc38f6d4f333659c9d5362218190f396ac4` |
+| `nine-engine-payment-idempotency-2026-11-24` | `cb770e32c1bec7e2823823a85fc76c17ee77d737` |
+| `nine-engine-practical-acceptance-2026-11-25` | `cae858b2a8fd67b6e129660b6c41866d6492fbf6` |
+| `nine-engine-restaurant-cancel-reference-guard-2026-11-24` | `8a9bd33fb9c2a0c61ac6458542a5b95c1523fcc8` |
+| `nine-engine-runtime-acceptance-parity-2026-11-24` | `12b7b5e10e1ba6ff6a1dd48dadcd5f9f6d179904` |
+| `nine-engine-runtime-lifecycle-2026-11-24` | `e095fec501268a8f4ce0b60c126ac667a509e26d` |
+| `nine-engine-service-idempotency-2026-11-24` | `03c5717741b4487d76ad456ca8eee4281bb669bd` |
+| `nine-engine-store-release-reference-guard-2026-11-24` | `5efbbca993e5780a2ea41cb279050d53c536510f` |
+| `nine-engine-store-reservation-integrity-2026-11-24` | `63fb5c491e66e01fe25b9cb4cf2b119e99f22d01` |
+| `nine-engine-support-media-idempotency-2026-11-24` | `fdd7fddd6d56edac093b698d388425e906cc0d6a` |
+| `nine-engine-telegram-postgres-conversation-outbox-acceptance-2026-11-24` | `a750b2cab2f5b3c6e435a803a582edc602de879f` |
+| `nine-engine-topups-quote-integrity-2026-11-24` | `0da8aefd3cf40124514435587063b7770daa5c86` |
+| `nine-engine-unified-acceptance-2026-11-24` | `ea3a3790a4bdb14eea7c094d3d1e738f91d43904` |
+| `payment-internal-webhook-dispatch-2026-11-24-v2` | `01f6e00c216ba0b1ccbf15ca681f2d65c2b2d3f3` |
+| `payment-internal-webhook-dispatch-2026-11-24` | `1f3214117db0129128e2fb3d1298d595476d19ce` |
+| `payment-settlement-atomicity-2026-11-24` | `29b0a72fdc3d06df89505bb3cccfdeba4d47def8` |
+| `payment-store-order-bridge-2026-11-24` | `8ec33e253480217cd1a5c632850ef94f6a0c0c9f` |
+| `payment-webhook-http-ingress-2026-11-24` | `bb15ed0ecf3dc9c08b530b94f732bf37b15d20d3` |
+| `payments-internal-webhook-dispatch-2026-11-24` | `1f3214117db0129128e2fb3d1298d595476d19ce` |
+| `product-engine-kernel-base-2026-11-24` | `0eb84933201913db2141b36daa4d4663a3cc68f7` |
+| `product-engine-kernel-unification-2026-11-24` | `458c32a5fb1fda530323ea34c227cfad5fc09773` |
+| `real-customer-handler-postgres-gate-2026-11-24` | `bb2ec0033c788170cb7cf1ce39ce531c17d0a94c` |
+| `reconcile-nine-engine-migration-safety-2026-11-25` | `6cb3d5aa36d1e7693e292718888d7d9d0b8fc4de` |
+| `restaurant-native-menu-unification-2026-11-24` | `97f8f4f0f37dda11f41e23f21812f3d1472137dc` |
+| `store-customer-order-ownership-2026-11-24` | `b3c0ae1b510ae57d7cdb23e4641f9a3cbc8c9472` |
+| `store-dashboard-one-time-auth-2026-11-24` | `95561ed374e51e1c41e0f5ca6e0fa86f1556949c` |
+| `store-native-catalog-unification-2026-11-24` | `ec67ea2423d2284fa5fc325b7542d028132dc5a2` |
+| `store-owner-authorization-dashboard-foundation-2026-11-24` | `95561ed374e51e1c41e0f5ca6e0fa86f1556949c` |
+| `store-persistent-cart-2026-11-24` | `107c0e93232fa61b9c1359845d7d929a67fb1218` |
+| `store-telegram-contextual-payment-flow-2026-11-24` | `2b22e062ec3ad22656fb08f9fa177b92cb861544` |
+| `telegram-postgres-conversation-outbox-acceptance-2026-11-24` | `c84326376073c628770fca0d18024cbece544791` |
+| `test/platform-telegram-crash-recovery` | `51907d5c845946574262c3594792c1f80677e363` |
+| `test/platform-update-lease-loss-fencing` | `b988c22a9bf30bb59b0ec162164c3796618d8853` |
+| `test/platform-webhook-database-failure` | `131920c60b01be65f6523650dea3d4589531c914` |
+| `test/project-pipeline-acceptance-gates` | `6f97b76eb58f49cdfbfa86cbee197f5c5b7a954d` |
+| `topups-quote-integrity-2026-11-24` | `01b92e7ad74844db9ce2fce56aab4779ad2a02c6` |
+
+### Pull requests (all returned records)
+
+| PR | State | Draft | Title | Head branch @ SHA | Base | Merged at |
+|---|---|---|---|---|---|---|
+| [#46](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/46) | open | yes | docs: add master tracker for full repository unification | `docs/unification-master-tracker-2026-11-26` @ `2898bcebd461735ddb9f8c9df05c0bab200911cd` | `main` | — |
+| [#45](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/45) | open | yes | [WIP] Add read-only migration preflight mode | `engineering-hardening-preflight-2026-11-26` @ `610024516e8725fcabfd12aa3815b0ef4d43e868` | `engineering-hardening-followup-2026-11-25` | — |
+| [#44](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/44) | open | yes | [WIP] Preserve historical migration checksums during Games retirement | `engineering-hardening-followup-2026-11-25` @ `1c275b9b6ceafe22b3e1a366116a40452d5806b3` | `main` | — |
+| [#43](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/43) | closed | no | [WIP] Reconcile legacy migration safety and enforce nine-engine scope | `reconcile-nine-engine-migration-safety-2026-11-25` @ `6cb3d5aa36d1e7693e292718888d7d9d0b8fc4de` | `main` | 2026-11-26T00:17:02Z |
+| [#42](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/42) | closed | no | test: enforce nine-engine Telegram customer action parity | `nine-engine-practical-acceptance-2026-11-25` @ `cae858b2a8fd67b6e129660b6c41866d6492fbf6` | `main` | 2026-11-26T00:11:41Z |
+| [#41](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/41) | closed | no | Integrate unified nine-engine factory and Telegram runtime | `nine-engine-unified-acceptance-2026-11-24` @ `ea3a3790a4bdb14eea7c094d3d1e738f91d43904` | `main` | 2026-11-24T20:59:37Z |
+| [#40](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/40) | closed | no | Wire product-engine Telegram runtime and supervise outbox workers | `nine-engine-runtime-lifecycle-2026-11-24` @ `e095fec501268a8f4ce0b60c126ac667a509e26d` | `nine-engine-unified-acceptance-2026-11-24` | 2026-11-24T20:29:58Z |
+| [#39](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/39) | closed | no | Harden support and media idempotent replays | `nine-engine-support-media-idempotency-2026-11-24` @ `fdd7fddd6d56edac093b698d388425e906cc0d6a` | `nine-engine-unified-acceptance-2026-11-24` | 2026-11-24T20:21:41Z |
+| [#38](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/38) | closed | yes | Harden support and media idempotent replays | `fix/support-media-idempotency-replay-2026-11-24` @ `b7bfb495ff4ab37624ba61a9a46ad162c2103231` | `nine-engine-unified-acceptance-2026-11-24` | — |
+| [#37](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/37) | closed | no | Validate restaurant order reference before cancellation | `nine-engine-restaurant-cancel-reference-guard-2026-11-24` @ `8a9bd33fb9c2a0c61ac6458542a5b95c1523fcc8` | `nine-engine-unified-acceptance-2026-11-24` | 2026-11-24T20:21:25Z |
+| [#36](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/36) | closed | no | Verify stock reservation reference on release retries | `nine-engine-store-release-reference-guard-2026-11-24` @ `5efbbca993e5780a2ea41cb279050d53c536510f` | `nine-engine-unified-acceptance-2026-11-24` | 2026-11-24T20:21:03Z |
+| [#35](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/35) | closed | no | Verify stored stock reservation before replay | `nine-engine-store-reservation-integrity-2026-11-24` @ `63fb5c491e66e01fe25b9cb4cf2b119e99f22d01` | `nine-engine-unified-acceptance-2026-11-24` | 2026-11-24T20:20:40Z |
+| [#34](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/34) | closed | no | Reject booking holds after the slot starts | `nine-engine-booking-expiry-guard-2026-11-24` @ `30b3edc38f6d4f333659c9d5362218190f396ac4` | `nine-engine-unified-acceptance-2026-11-24` | 2026-11-24T20:20:03Z |
+| [#33](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/33) | closed | no | Reject conflicting service work item retries | `nine-engine-service-idempotency-2026-11-24` @ `03c5717741b4487d76ad456ca8eee4281bb669bd` | `nine-engine-unified-acceptance-2026-11-24` | 2026-11-24T20:19:39Z |
+| [#32](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/32) | closed | no | Reject conflicting manual payment idempotency keys | `nine-engine-payment-idempotency-2026-11-24` @ `cb770e32c1bec7e2823823a85fc76c17ee77d737` | `nine-engine-unified-acceptance-2026-11-24` | 2026-11-24T20:19:19Z |
+| [#31](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/31) | closed | no | Validate complete top-up quote before manual submission | `nine-engine-topups-quote-integrity-2026-11-24` @ `0da8aefd3cf40124514435587063b7770daa5c86` | `nine-engine-unified-acceptance-2026-11-24` | 2026-11-24T20:18:53Z |
+| [#30](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/30) | closed | yes | Validate complete top-up quote before manual submission | `topups-quote-integrity-2026-11-24` @ `01b92e7ad74844db9ce2fce56aab4779ad2a02c6` | `nine-engine-unified-acceptance-2026-11-24` | — |
+| [#29](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/29) | closed | no | Exercise real Telegram conversation intake and fail-closed outbox dispatch | `nine-engine-telegram-postgres-conversation-outbox-acceptance-2026-11-24` @ `a750b2cab2f5b3c6e435a803a582edc602de879f` | `nine-engine-unified-acceptance-2026-11-24` | 2026-11-24T20:17:46Z |
+| [#28](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/28) | closed | no | Add unified nine-engine runtime acceptance parity gate | `nine-engine-runtime-acceptance-parity-2026-11-24` @ `12b7b5e10e1ba6ff6a1dd48dadcd5f9f6d179904` | `nine-engine-unified-acceptance-2026-11-24` | 2026-11-24T20:08:33Z |
+| [#27](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/27) | closed | no | Add PostgreSQL-backed customer Telegram readiness gate test | `real-customer-handler-postgres-gate-2026-11-24` @ `bb2ec0033c788170cb7cf1ce39ce531c17d0a94c` | `nine-engine-unified-acceptance-2026-11-24` | 2026-11-24T20:07:50Z |
+| [#26](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/26) | closed | no | Complete integrated nine-engine implementation and acceptance | `nine-engine-unified-acceptance-2026-11-24` @ `7c7d580a822edfb5b7ab6742f5718f837e67eab8` | `main` | 2026-11-24T20:06:07Z |
+| [#25](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/25) | open | yes | [WIP] Complete unified nine-engine execution and acceptance | `nine-engine-unified-acceptance-2026-11-24` @ `ea3a3790a4bdb14eea7c094d3d1e738f91d43904` | `store-owner-authorization-dashboard-foundation-2026-11-24` | — |
+| [#24](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/24) | open | yes | [WIP] Add per-client Store owner authorization and dashboard service | `store-owner-authorization-dashboard-foundation-2026-11-24` @ `95561ed374e51e1c41e0f5ca6e0fa86f1556949c` | `store-customer-order-ownership-2026-11-24` | — |
+| [#23](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/23) | open | yes | [WIP] Bind Store orders to shoppers and complete Telegram confirmation path | `store-customer-order-ownership-2026-11-24` @ `b3c0ae1b510ae57d7cdb23e4641f9a3cbc8c9472` | `store-persistent-cart-2026-11-24` | — |
+| [#22](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/22) | open | yes | [WIP] Add persistent Telegram customer carts to Store | `store-persistent-cart-2026-11-24` @ `107c0e93232fa61b9c1359845d7d929a67fb1218` | `payment-webhook-http-ingress-2026-11-24` | — |
+| [#21](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/21) | open | yes | [WIP] Add bounded HTTP ingress for payment webhooks | `payment-webhook-http-ingress-2026-11-24` @ `bb15ed0ecf3dc9c08b530b94f732bf37b15d20d3` | `payment-internal-webhook-dispatch-2026-11-24-v2` | — |
+| [#20](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/20) | open | yes | [WIP] Add isolated internal dispatch for payment webhooks | `payment-internal-webhook-dispatch-2026-11-24-v2` @ `01f6e00c216ba0b1ccbf15ca681f2d65c2b2d3f3` | `store-telegram-contextual-payment-flow-2026-11-24` | — |
+| [#19](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/19) | closed | yes | [WIP] Add isolated internal dispatch for payment webhooks | `payment-internal-webhook-dispatch-2026-11-24` @ `1f3214117db0129128e2fb3d1298d595476d19ce` | `store-telegram-contextual-payment-flow-2026-11-24` | — |
+| [#18](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/18) | closed | yes | [WIP] Add isolated internal dispatch for payment webhooks | `payments-internal-webhook-dispatch-2026-11-24` @ `1f3214117db0129128e2fb3d1298d595476d19ce` | `store-telegram-contextual-payment-flow-2026-11-24` | — |
+| [#17](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/17) | open | yes | [WIP] Complete Store Telegram payment continuation | `store-telegram-contextual-payment-flow-2026-11-24` @ `2b22e062ec3ad22656fb08f9fa177b92cb861544` | `payment-store-order-bridge-2026-11-24` | — |
+| [#16](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/16) | open | yes | Connect Store orders to verified payment settlement | `payment-store-order-bridge-2026-11-24` @ `8ec33e253480217cd1a5c632850ef94f6a0c0c9f` | `payment-settlement-atomicity-2026-11-24` | — |
+| [#15](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/15) | open | yes | Add atomic multi-record transitions for payment webhooks | `payment-settlement-atomicity-2026-11-24` @ `29b0a72fdc3d06df89505bb3cccfdeba4d47def8` | `store-native-catalog-unification-2026-11-24` | — |
+| [#14](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/14) | open | yes | Add native restaurant menu and internal order lifecycle | `restaurant-native-menu-unification-2026-11-24` @ `97f8f4f0f37dda11f41e23f21812f3d1472137dc` | `store-native-catalog-unification-2026-11-24` | — |
+| [#13](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/13) | open | yes | Add native tenant-scoped store catalog and inventory | `store-native-catalog-unification-2026-11-24` @ `ec67ea2423d2284fa5fc325b7542d028132dc5a2` | `product-engine-kernel-base-2026-11-24` | — |
+| [#12](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/12) | open | yes | Port product engine kernel and nine workflow contracts | `product-engine-kernel-unification-2026-11-24` @ `458c32a5fb1fda530323ea34c227cfad5fc09773` | `main` | — |
+| [#11](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/11) | open | yes | Add durable AI worker and customer clarification lifecycle | `durable-project-ai-worker-unification-2026-11-24` @ `15d833cc91c6bac8dec53b276bff9a2c1a8ab964` | `main` | — |
+| [#10](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/10) | open | yes | Unify customer bot ownership, AI job fencing, migration integrity, and runtime controls | `factory-unification-2026-11-24` @ `f473f601cc04595bea8041a358bbd70a441a41da` | `main` | — |
+| [#9](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/9) | closed | no | Add fail-closed project hosting and admin decision contract | `feat/project-hosting-admin-decisions-contract` @ `d7975bfa9637fb8ec56714f1200c6f7aab038c22` | `main` | 2026-11-20T22:09:22Z |
+| [#8](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/8) | closed | no | Adopt hybrid hosting and optional admin architecture | `feat/hybrid-hosting-optional-admin-architecture` @ `573dfd3c3d680c0245ede3444f848031b7519937` | `main` | 2026-11-20T20:16:09Z |
+| [#7](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/7) | closed | no | Add project pipeline acceptance-gate tests | `test/project-pipeline-acceptance-gates` @ `6f97b76eb58f49cdfbfa86cbee197f5c5b7a954d` | `main` | 2026-11-20T20:09:31Z |
+| [#6](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/6) | closed | no | Deduplicate Telegram intake conversation writes | `fix/telegram-intake-conversation-dedupe` @ `39938e92678fe9bb02d4a39e8266ac582923ee5e` | `main` | 2026-11-20T20:02:55Z |
+| [#5](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/5) | closed | no | Test Telegram update lease-loss fencing | `test/platform-update-lease-loss-fencing` @ `b988c22a9bf30bb59b0ec162164c3796618d8853` | `main` | 2026-11-20T19:53:50Z |
+| [#4](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/4) | closed | no | Test platform webhook database failure handling | `test/platform-webhook-database-failure` @ `131920c60b01be65f6523650dea3d4589531c914` | `main` | 2026-11-20T19:51:15Z |
+| [#3](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/3) | closed | no | Reject encoded platform webhook request bodies | `fix/platform-webhook-content-encoding` @ `cb612e05ac72f95b5e9ebcb84c81a8eb873a4cbc` | `main` | 2026-11-20T19:48:32Z |
+| [#2](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/2) | closed | no | Test platform Telegram recovery after worker crash | `test/platform-telegram-crash-recovery` @ `51907d5c845946574262c3594792c1f80677e363` | `main` | 2026-11-20T19:43:27Z |
+| [#1](https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/1) | closed | no | Fix platform Telegram update ordering and dead-letter recovery | `fix/platform-telegram-order-dead-letter` @ `feca6829e4f86419dce60c314f64dd4e0138c2cf` | `main` | 2026-11-20T19:40:40Z |
+
+## bashkhk44-design/BOSS-WHATSAPP-BOT
+
+- Default branch: `main`
+- Default branch SHA: `5c7ed85639cd37fcb6e1a317643efaafc265f502`
+- Branches enumerated: **217**
+- Pull requests enumerated (all states, API pages): **186**
+- Open: **62**; closed: **124**; merged: **117**; open drafts: **47**
+- Repository pushed_at: `2026-11-25T05:28:18Z`; updated_at: `2026-11-15T01:58:43Z`
+
+### Branches and exact head SHAs
+
+| Branch | Head SHA |
+|---|---|
+| `admin-clarification-versioned-spec` | `0403c25e71de785257dd98990d7f560ef0125956` |
+| `ai-intake-quality-contracts` | `64362d8361f768dc3fd50d985dc824355e68a6d5` |
+| `analyst-json-extraction-tests` | `8ec92008a3935617184d126e543e26e355472861` |
+| `audit-hardening` | `6151cc63f04d09524ff5bdc4154ad075d9b87343` |
+| `ci/audit-hardening-push-checks` | `6ce46cfd9c94ba84b8dc6b5e29a72b726bd156ae` |
+| `cloudflare-adapter-contract-validation` | `9e5dcd4a44688cdde4366a3a6ebc5de003f31adb` |
+| `cloudflare-adapter-contract-validation2` | `bc577f5767e0affc047b758be45dfbfcdd1d8fe5` |
+| `cloudflare-adapter-contract-validation-final` | `4130009d0fb9c10af56db392240f2a8f6e15331b` |
+| `cloudflare-adapter-contracts-parity-check` | `356741387369d34af9e3c3e2575e0083ef183c22` |
+| `cloudflare-ci-staging-branch` | `37421d5cadf2ac5be443895825bcc8c54798fc32` |
+| `cloudflare-conversation-outbox-dispatch-validation` | `2327ae6c45089e0c3d6fddfadcdaa33ffcf1696d` |
+| `cloudflare-conversation-outbox-dispatch-validation-2` | `5b3b4d43b70eb61493bf3a8d3ad210a92a7eebf8` |
+| `cloudflare-conversation-schemas-validation` | `54891fef698ab0d5b5f7d20e48a77ca5e3d8016f` |
+| `cloudflare-conversation-schemas-validation-2` | `75e72b82e4dee755470146bfcf69876ce0624d13` |
+| `cloudflare-conversation-schemas-validation-3` | `ad2afef2e686a77abc12cc26e9f728d75a872ea7` |
+| `cloudflare-conversation-schemas-validation-4` | `c52b5f1e7d49459c0d0205b7e16667918a48da4c` |
+| `cloudflare-current-runtime-audit` | `e7edee9626b72d411d7514c68ecd63a6ceca1b29` |
+| `cloudflare-customer-consumer-consumer-ci` | `18cd6f50a444dad7230fad8b7753f92372c7925d` |
+| `cloudflare-customer-consumer-poc-ci` | `72a6a94aea02cbebcc9ecd3770b2746dfcf7ccd8` |
+| `cloudflare-customer-consumer-poc-validate` | `ceefdca93410dbaf410c87b6798e4e258353c24c` |
+| `cloudflare-customer-outbox-ci` | `83bfbb6f1baabb2384619c2accf04d32ee393a00` |
+| `cloudflare-customer-outbox-ci-2` | `94b6b6e23de89342474cc2203ebd52b015d6990e` |
+| `cloudflare-db-check-staging` | `1405d373485be662182291285c8fb428f727da6a` |
+| `cloudflare-db-schema-staging` | `2338550d9f52fa0bf15917e7f56fa33b20f9deca` |
+| `cloudflare-durable-session-validation` | `83426d2784224e5637856605111f9daef81d834f` |
+| `cloudflare-durable-session-validation-2` | `83426d2784224e5637856605111f9daef81d834f` |
+| `cloudflare-durable-session-validation-4` | `9315d43306d8ee99130f1f26d340ec1853f63035` |
+| `cloudflare-durable-session-validation-5` | `a4ca51399f4c8e29c86633843dbde6def243af68` |
+| `cloudflare-fenced-conversation-outbox-validation` | `0e56bbcf32fa527341c5476336918dcf8cb4899a` |
+| `cloudflare-fix-generation-handoff-test-race-20261123` | `79ecf9b39f48f06276921f365050e53986377740` |
+| `cloudflare-fix-nine-engine-runtime-fencing-20261123` | `697a94cc2fcd307ac4cffc3b2a3c8ca5d2be0f50` |
+| `cloudflare-intake-runtime-factory` | `ff4afa11d1527760c6e42723f923b1fee2bc8c8b` |
+| `cloudflare-master-runtime-factory` | `8ebf48559d88fbee5578c1459318ab2c2844b94b` |
+| `cloudflare-nine-engine-action-contract-unification` | `e76534c192e1a8756ecc98dfd367c6e6a4a701ce` |
+| `cloudflare-platform-bot-webhook-design` | `d853dbefed901488838f38aae7b4588dd0dee25e` |
+| `cloudflare-platform-edge-worker` | `dcca5cafe18ff9fcbcc8bf99ad6260424db7a5ec` |
+| `cloudflare-staging-compatibility-guards` | `04e7451ed051f7062ac4e45d66553c683d3121f2` |
+| `cloudflare-staging-gate-status` | `13a1b7cf31d19930887cf2161d1815d80cb90714` |
+| `cloudflare-staging-integration` | `41bf926f7411899568cb5426c6bb690558309169` |
+| `cloudflare-staging-migration-runner-hardening-20261122` | `356079164c1b53e85c265f82707985967fd32333` |
+| `cloudflare-telegram-conversation-validation` | `3edabaa33ec9ddadf698eb1c95b672c84212ce9e` |
+| `cloudflare-unified-factory-integration-validation` | `b04095a5be184b36c5f088af722db41eb030d76a` |
+| `cloudflare-unified-lease-fencing-validation` | `63d3d58326294f28a9729decaf29bfc7b559039b` |
+| `cloudflare-unified-lease-fencing-validation-2` | `97e7fb1fb8193d71dcc09cac550c1056440be000` |
+| `cloudflare-unified-migration-runner` | `e9fa686478e3fbbc3140045e8eeddec1f6c582da` |
+| `cloudflare-unified-platform-integration-validation` | `0099206af69356ebcffee7717e3d02cae3910df6` |
+| `cloudflare-webhook-prep` | `282d79af227ed5114a0a994734afdc2b2d048ac5` |
+| `cloudflare-worker-bounded-db-io` | `769e67167c8af1f8e759b867d97ef257bb656207` |
+| `cloudflare-worker-staging-ingress` | `eb1b5bf3286138a0ed328619feccd1dc180e94d1` |
+| `customer-facing-analyst-clarifications` | `161fe69b94e1c0b5288dd94194955b7abfac214a` |
+| `disable-legacy-cloudflare-deploy-v2` | `9b9a655ea65f9be84d15a87cd7dc06b3e8014cd3` |
+| `disable-stale-cloudflare-deploy` | `0d7cd17071df0966bfdcab732ba37620c50950df` |
+| `disable-unverified-cloudflare-staging-deploy` | `c6ce3af2c128d5d6f19193b2656d12e8512959af` |
+| `docs/boss-50-team-charter` | `ffc0433d7850b6a55f06ce33be6d09c385f45f80` |
+| `docs/boss-control-matrix` | `bac0a81a4915f8d6373f583771e5a58442c6fba4` |
+| `docs/boss-repository-ownership-map` | `72e8cc758c2f419200fab983a00dd764e7da3b55` |
+| `feat/ai-builder-design-contract` | `2b52e72670be85f0ea312f5f254ed76570e4e40c` |
+| `feat/ai-external-processing-consent-v1` | `0f7033cd552e4fe9afedc6472135919143e20285` |
+| `feat/ai-memory-context-v1` | `bd506c5303ccedbbe44cbde8879153245e2eea26` |
+| `feat/ai-project-knowledge-adapter-v1` | `94d1bd418feb7986c512e96c7e13374b4d7b6a4b` |
+| `feat/ai-router-safety-v1` | `7d4af25176eef1e51256103c7973b9e87e3960e3` |
+| `feat/ai-skill-registry-v1` | `892152dc4a64590d086a818cacfb85d79e57370d` |
+| `feat/ai-skill-runtime-v1` | `e1fe99cc96cb21b1e9d73e916adedc4ce20aec47` |
+| `feat/analyst-deterministic-readiness` | `d82f768bf858538e9190a92aea660e92adf7a3d9` |
+| `feat/controlled-dependency-preparation` | `091d5f98a2aabc4e8130bbd39107042f7c855291` |
+| `feat/deployment-preflight-worker-postgres-integration` | `d6595723c15bd8c8448b503b8c33bdd16c2345d0` |
+| `feat/deployment-preflight-worker-recovery-integration` | `d4a7e1ee87bcf121a468a81425bf5e00243afa95` |
+| `feat/deployment-preflight-worker-v1` | `0f832760ce42979b65f508fe9e68f273d66f7bd9` |
+| `feat/deployment-readiness-contract` | `b615ccebd1fffe4dfc7448334b515f3eb7801d41` |
+| `feat/deployment-target-approval-v1` | `e3a42ed2214d4eb62da60ab2a50304194d9927e0` |
+| `feat/distinguish-test-failures-from-sandbox-errors` | `78a227e659a8265ee92132cac675ef20407b97d4` |
+| `feat/distributed-customer-bot-workers` | `ccb755a63aedf5a478a3b6e24359d28d994d7ef4` |
+| `feat/enforce-dependency-preflight` | `98ae83d799520c4bf20a95ea95846d25004b9eb3` |
+| `feat/execute-approved-acceptance-tests` | `2c964c80a36a31c1ec400b73fb2bbccb080236e5` |
+| `feat/explicit-deployment-authorization` | `3a1bbe5cf868f8d3afa46e498a8bda5747a05cf4` |
+| `feat/isolated-deployment-preflight` | `b923150c8f1e2388f1fd531025d4d09a65d129c5` |
+| `feat/isolated-project-runtime-tests` | `b7b60b50e374c0758960be6e31ab803a6701dc5e` |
+| `feat/manager-distributed-worker-control` | `131394e28ba239bff781bd92b3085c5bc55fcdf1` |
+| `feat/nine-engine-records-hardening` | `52997657d5968ef6e194a7bb0f83465a47b515bc` |
+| `feat/postgres-worker-heartbeat-integration` | `19b951b4ccc8e37ba049ea9fbdfe02f202926d50` |
+| `feat/queue-worker-database-reconnect` | `d5aab6f959bb1e1c2b33a9dbabcfb22480ccd24a` |
+| `feat/queue-worker-drain-active-job` | `39f47368888f66c113b1ba24e088dff92d496e97` |
+| `feat/queue-worker-interruptible-shutdown` | `265777a2250c27a8a1f31419ecc289d73b28e08b` |
+| `feat/queue-worker-lease-heartbeat` | `68cb8e607ef5f1a688a96926619d775384a2a1bb` |
+| `feat/release-approval-handoff` | `dfad97dc1dcee0925ed7c4082d6a69cebc3139ed` |
+| `feat/reproducible-offline-dependency-runtime` | `8ba44b808a9b984966d41a16b57169920060faee` |
+| `feat/runtime-health-monitor` | `3b3e6f09f3eecc9bd7e4ace8c0bf74ab1423ba8c` |
+| `feat/safe-auto-remediation` | `8a9c30fdeb2f0852205764c600c04f9baca2476c` |
+| `feat/safe-offline-dependency-unpacking` | `3edc2db4e7d7dc080ea4a81e23e09c6544db268b` |
+| `feat/sandbox-verified-dependency-runtime` | `792220564a92ae78390222a8811b4c7442e3c706` |
+| `feat/secure-dependency-preflight` | `6cd30d36a19678ac5d5b914a080c198726d68b6d` |
+| `feat/telegram-deployment-readiness-review` | `4fd084f47525b568ad270cbee37cd2beec55349e` |
+| `feat/termux-safe-worker-test-kit` | `0823f1eaea29d190e50ca462ee6633f40982be9a` |
+| `feat/verified-dependency-artifacts` | `991f83f65f970d54a2b79bc4cf008c441800d73e` |
+| `feat/verified-offline-dependency-artifacts` | `71df45912d88f18cc79b663abf082e7834c4acba` |
+| `feat/versioned-traceable-ai-design` | `573ad24cf387c3523cb2b4adbd91cef4bd495268` |
+| `feature/ai-suite-hardening` | `b09b8947a61f5857c00a1496716d7aea7d3cae09` |
+| `feature/bot-client-project-assignment` | `abf35004e52d979640d319a3aebfcb8c52108236` |
+| `feature/bot-client-project-assignment-main` | `a469413b8486e85bb562bb8e6c76666dbba48ff1` |
+| `feature/conversation-outbox-dispatcher` | `5b3b4d43b70eb61493bf3a8d3ad210a92a7eebf8` |
+| `feature/durable-product-engine-conversation-controller` | `8f9ab7867269c59674971cfbafae320c481329f3` |
+| `feature/durable-product-engine-sessions` | `a4ca51399f4c8e29c86633843dbde6def243af68` |
+| `feature/fenced-conversation-outbox` | `0e56bbcf32fa527341c5476336918dcf8cb4899a` |
+| `feature/interactive-ai-intake` | `0f8cc4a2ffd125a0ab026d8e377272422c049d2a` |
+| `feature/product-engine-conversation-payload-contracts` | `581b0228a614c65a75ad8f708c9ad2393ad3e4de` |
+| `feature/product-engine-conversation-schemas` | `c52b5f1e7d49459c0d0205b7e16667918a48da4c` |
+| `feature/product-engine-telegram-wiring-contract` | `8f784897e1f6caa37ba91d3038946ced54c0802b` |
+| `feature/telegram-product-engine-conversation-wiring` | `fa29c604c24cfdb5c87222ae653250dc7250fd0e` |
+| `feature/telegram-product-engine-conversation-wiring-v2` | `a06d0a4d744537c6330a4b6c8835801177e29058` |
+| `feature/telegram-product-engine-conversation-wiring-v3` | `ab575a682c7e1089c4bb067fb603e6d3cd3927de` |
+| `feature/telegram-product-engine-conversation-wiring-v4` | `746fd64e22c638812388e95249bb462d9ca20aaf` |
+| `feature/unified-product-engine-adapter-contracts` | `4130009d0fb9c10af56db392240f2a8f6e15331b` |
+| `fix/ai-intake-completion-guard` | `36f1cb135fe2e4cc7cb0ff023dc2002e7138e433` |
+| `fix/approved-customer-bot-runtime-v1` | `49710c157494f5b4c4e8102175aebb17efcb7a1f` |
+| `fix/bot-assignment-schema-compatibility` | `855ed50732e0f649a4655aa18bb3adbde02b27a0` |
+| `fix/bot-assignment-schema-search-path` | `a82d87fef3a890142ce65d70e84d9b4ef8320485` |
+| `fix/canonical-cloudflare-staging-preview-config` | `f0af8423070fd4708d1c2e31dce0cf9357ae768c` |
+| `fix/client-project-status-allowlist` | `b991e0e72aacc6602234819de130405cfe903fc2` |
+| `fix/cloudflare-staging-preview-config` | `c64511f9f68148b60db32a0abbcc15fea99709a9` |
+| `fix/cloudflare-staging-worker-name` | `e089b58d3569736313b871fb0e5473e36155933a` |
+| `fix/customer-bot-management-v1` | `bedebce25c558463e0e1886367be75af0dc05b0e` |
+| `fix/customer-webhook-bot-init` | `770bf2cf144fa3c4d5c9e94644304e86f53d24e8` |
+| `fix/deployment-authorization-telegram-handler` | `e28650b20489a69a6e9846d6f8882da7b74dc07f` |
+| `fix/explicit-database-bootstrap-order` | `54486ca505a1d737e8594a227782ebe62a6bf296` |
+| `fix/gemini-model-config-consistency` | `8d252d7b5cf72255da01a08d71ba976355af4df8` |
+| `fix/gemini-settings-model-source` | `336aa30669dd4012007e2f9c57e7d6439508e763` |
+| `fix/intake-quota-fallback` | `fc4b8e8d6a78c98e419054dc7edf1510b7ea07a2` |
+| `fix/isolated-staging-schema-bootstrap` | `8c8defb289729321b925881007a9f1e901ad3c3f` |
+| `fix/liveness-test-endpoint-contract` | `3b1c0db9f00ba873066a86e02cacc46fccdf1aa6` |
+| `fix/migration-runner-tls-verification-20261121` | `66172fc6ae558ad016417f3440c8097fbf6ffc48` |
+| `fix/neon-preflight-syntax-current-main-20261120` | `76ce1a9c4a967e3b6b892af352e6a813715fe53a` |
+| `fix/neon-staging-preflight-js-syntax-20261119` | `13b2081dc00ebb5d368c0ac286e51ac327ca1a02` |
+| `fix/platform-bot-update-ordering` | `1c16c154979e62de75e8c127b58d3aab9818895e` |
+| `fix/platform-inbox-queue-atomicity` | `8179d0703b8dbf03c986530cda9dfc75e055ddaa` |
+| `fix/platform-webhook-runtime-lock` | `ed7387d0326407f242f3981ebf76e8114cc4ce2d` |
+| `fix/platform-webhook-runtime-lock-health` | `5395b4a1b1a95b826341980f2f30d611361624d9` |
+| `fix/platform-worker-resource-cleanup` | `fddfe6a775043107ff093f19b8233d8209f254b5` |
+| `fix/production-migration-tls-verification` | `eb9626cc1250928a50b4e950395c52a0d2bcfd37` |
+| `fix/project-ai-job-service-authorization` | `4d70663be2d2134cf0d5a68ba3295bc5edc3890e` |
+| `fix/project-specific-build-approvals` | `38ab001c2110311d77c2e3bb6a6ef60ef9c0139f` |
+| `fix/queue-worker-stop-before-next-claim` | `bf0fda3c91ca1aaf59022c45d8b03c8d525b0b2f` |
+| `fix/recover-stuck-manager-commands` | `32f88f64de2a501cbb2fc28f0da410c6cc843cbe` |
+| `fix/review-five-runtime-safety` | `21cc2b8398fc457e3e525388b35d373bbe205a46` |
+| `fix/reviewed-migration-allowlist` | `9951b0034023a4cc78d9db1959b5c56932103368` |
+| `fix/reviewed-migration-allowlist-main` | `5f598c90dabd26b77c497dc0798bd995f5eae943` |
+| `fix/runtime-lock-recovery` | `4dda877861625282c9356a0a6c8aeb2e94a3109c` |
+| `fix/runtime-postgres-tls-url-options` | `3cc21f64ee1bf86754c32bc43ca590ed148750cd` |
+| `fix/service-layer-project-authorization` | `8e5209a30531e71efe272ff8b129235fe45d3ae7` |
+| `fix/shared-customer-bot-handlers` | `0ebddc2b2d9a750acb3c26e3ad7ce41be4b8127c` |
+| `fix/staging-cloudflare-workflow-ref-guard` | `d7f4bc648faf0f433fd903d6976dd895a2edac33` |
+| `fix/staging-neon-readonly-audit` | `5c0610fffeb3e5037212a99e2c11eb9e728c1f22` |
+| `fix/staging-outbox-leases-and-neon-workflows` | `e8d4acea56274124157d1a14bf22338518a60e65` |
+| `fix/staging-worker-name-guard-v2` | `6f9ccfe128a713f5e290bfc8126a22d77b6fd9e1` |
+| `fix/termux-launcher-root-path` | `87b27989fcd7d607d37339ab74a7270e958a508c` |
+| `fix/validate-inbox-heartbeat-before-claim` | `862ed8a26f387d7941369d00e424364f5eb923a2` |
+| `fix/webhook-startup-environment-validation` | `513c51c6ae280ad66db01519594952eaea4bd695` |
+| `fix/worker-database-ssl-config-validation` | `0d0648e9eec70fc878cd649532910c5d2e2c11a7` |
+| `fix/worker-env-config-preflight` | `a6333dcd380a63a279a4be87da5392349bd235e2` |
+| `fix/worker-startup-secret-validation` | `ca3e487af46e4fe1b42a1b0daaffa96e189f08e5` |
+| `foundation/database-v1` | `111988da2b87cd934834d3637a6a2095d0d06b4e` |
+| `foundation/durable-queue-workers-v1` | `45c9cdf72837b6d786cdd2fae4d3d024c06db879` |
+| `hardening/telegram-runtime-recovery` | `d969d45ee97e6990b6334eee8568188dba3f6903` |
+| `intake-import-boundary-tests` | `7a848681fc617239e11ba53522793b13cff8bc09` |
+| `intake-webhook-handler-factory` | `60feef72863e084ff13f7247bb05b5caf8bf468e` |
+| `integration/cloudflare-staging-reconcile` | `e211d50da1f96580716872770c767994f16714e6` |
+| `integration/product-engine-conversation-runtime-composition` | `d73d24a84e807d799d92a3e41afcdddaa8ad2c22` |
+| `integration/product-engine-customer-conversation-handlers` | `06b4006f1a69789ce707a6c10e0da12b873d29e7` |
+| `integration/product-engine-outbox-supervision` | `bd527056c153faaf157e52a2f77077af45a5b1ab` |
+| `integration/unified-factory-migrations-and-engines` | `2269c139ab42c9f9c0d605fd0f952ce43289831e` |
+| `integration/unified-lease-fencing-heartbeat-20261123` | `bc9085ba9cc389d6593555f87267653430539a5a` |
+| `main` | `5c7ed85639cd37fcb6e1a317643efaafc265f502` |
+| `master-webhook-runtime-factory` | `6b38b1d08f80f23ddf14128bcec6eff2b750e70a` |
+| `nine-engine-action-contract-unification` | `535ec08fc9cdc15112943b5244efa3ffb0109ca1` |
+| `ops/cloudflare-staging-isolation` | `47c466c283d67b30ab5278c7de74ca04df1f3893` |
+| `ops/explicit-database-bootstrap-20261121` | `4503c5feaa2760e3c1d1798681a858efb8e7c21d` |
+| `ops/infrastructure-baseline-20261121` | `e823925f4510ca03b6cee84523e06ee0507c0d56` |
+| `ops/migration-runner-verified-tls-20261121` | `0f51fdbe7f178434ce7dd8904750641d4291a787` |
+| `ops/neon-staging-bootstrap` | `30c20f0bb98fce8d444e5d58c191f73831fd9fbf` |
+| `ops/neon-staging-bootstrap-main` | `dfbdc258321a784c57e5b12ce459d360231251b9` |
+| `ops/neon-staging-migration-apply` | `ba29afd4bd97363577b488c8980bcc66cb21dc92` |
+| `ops/neon-staging-migration-runner` | `a3a58e84402078dd8da42c9ac6ccaa286fbeb902` |
+| `ops/neon-staging-migration-workflow-only` | `55256a664b753eca83d8262557daf0e6ce543581` |
+| `ops/verified-neon-tls-workflows-20261121` | `f915b2cbd422d96f555908d6b657ff62dfbfd610` |
+| `platform-bot-inbox-migration` | `6d75b465d7069c9bd2e730f2a7023c84a55369cd` |
+| `platform-bot-update-dispatch` | `6de5750932971ccec36880b680efc9f8a9cc77c9` |
+| `platform-bot-worker-wiring` | `f069902abda4bfa980a74da2e80a43daa033f479` |
+| `platform-telegram-webhook-ingress` | `5096e2d33d0296269707ee04a71369dac366978d` |
+| `platform-worker-wiring` | `a56c1bd4d06d6a6c8abe36a2d722d279804e362b` |
+| `prep/cloudflare-staging-deploy` | `383210312be0df1528a07ea3962c10dac9f76503` |
+| `product-market-foundation` | `ba0fc21d6834ad728528df0245d3410fa71f16f2` |
+| `restore-approved-cloudflare-staging` | `1eab09119218f1aa645f924d29ab450fa155d581` |
+| `security/cloudflare-staging-hyperdrive-guard` | `624a9c6475bdcd2897345875c57a0e1f2647ca18` |
+| `security/fence-runtime-command-leases` | `fd39578d10f668ba009b7ee5d4cd59bbb2a1aa15` |
+| `security/harden-telegram-webhook-payload-validation` | `2c9d20a170365c42abc3f3c136c54a8b557c7191` |
+| `security/harden-webhook-request-framing-and-timeouts` | `b315dab4310751d60cf70a1dc1ec5933b7bd682f` |
+| `security/private-only-admin-controls` | `c62c35cf67c2577f12c7a98a7d53030c4461ea86` |
+| `security/strict-telegram-queue-update-ids` | `30fbb6d6e71068ce738584104bd6089369c0a8f4` |
+| `security/verify-all-postgres-tls-certificates` | `e0ac099f71d1c3e8e0588f60a5998617b8ec0010` |
+| `security/verify-intake-session-ownership` | `5723bedd52a22e2bba96f9f4856ce9941cb85017` |
+| `security/verify-webhook-postgres-tls-certificates` | `b2f4a3d6ec812d544b6f161307d4074cdffa8608` |
+| `security/verify-worker-postgres-tls-certificates` | `5463fd0c0ea03bfb44007b3cb53d758caac7c1a9` |
+| `setup/termux-free-worker-test` | `c400cbc5b1901dde082c2a7ef70fd3a0f2b0cf46` |
+| `staging/cloudflare-customer-consumer-poc` | `3ef7152c1cbeee5185596191ffb08c80be5acd6c` |
+| `staging/customer-webhook-transport` | `5b478e87f90c98ba10b29ead49b040bf211b17d0` |
+| `staging/fix-neon-staging-migrations` | `4fdd9f617285a5a815e4e5560b008562044bb236` |
+| `staging/harden-schema-verification` | `cb0478b782ecd1a7a2c12f5f90f5073677960d43` |
+| `staging/unified-platform-tls-migrations` | `af5adcc479f91b120e2aaa02733aed3f7622456c` |
+| `staging-db-check` | `c6acbb6ad615261446017ca862bd29d3d77a9f0a` |
+| `structured-analyst-readiness-gate` | `1f5d07233f7ed6b81d63ba2170911168d6b04e82` |
+| `test/health-readiness-contract` | `ecd40ae99ce46b619651e8b92eac521c53ddf90b` |
+| `test/platform-bot-update-ordering-integration` | `0be328f1c249664983fbba885b4a673466136853` |
+| `test/queue-worker-drains-failed-active-job` | `0ed15eeaaf582fb0113d1e87cb2dc219989e7856` |
+| `test/queue-worker-failure-heartbeat-ordering` | `dfcf61df672114f71c430c1a05e6f042c7a61836` |
+| `test/queue-worker-heartbeat-error-fails-closed` | `845870bfddb801d013163b8b43b4d45914323c4f` |
+| `test/queue-worker-lease-ownership-regressions` | `d2350353b1128e346e72cc7e7865ce44de66accf` |
+| `test/queue-worker-waits-for-inflight-heartbeat` | `91cd616008f919c304ee1e0b8a9a10791cb3a39b` |
+| `test/webhook-chunked-body-limit` | `9791a5f6aff689491c9d3d0233e990ffa6cd0e97` |
+
+### Pull requests (all returned records)
+
+| PR | State | Draft | Title | Head branch @ SHA | Base | Merged at |
+|---|---|---|---|---|---|---|
+| [#202](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/202) | open | yes | feat: ask customers analyst clarification questions on Telegram | `customer-facing-analyst-clarifications` @ `161fe69b94e1c0b5288dd94194955b7abfac214a` | `admin-clarification-versioned-spec` | — |
+| [#201](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/201) | open | yes | feat: add versioned analyst clarification workflow | `admin-clarification-versioned-spec` @ `0403c25e71de785257dd98990d7f560ef0125956` | `structured-analyst-readiness-gate` | — |
+| [#200](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/200) | open | yes | test: cover AI analyst JSON extraction | `analyst-json-extraction-tests` @ `8ec92008a3935617184d126e543e26e355472861` | `structured-analyst-readiness-gate` | — |
+| [#199](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/199) | open | yes | feat: enforce structured AI analyst readiness before design | `structured-analyst-readiness-gate` @ `1f5d07233f7ed6b81d63ba2170911168d6b04e82` | `integration/product-engine-customer-conversation-handlers` | — |
+| [#198](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/198) | open | yes | test: cover AI intake quality and fallback contracts | `ai-intake-quality-contracts` @ `64362d8361f768dc3fd50d985dc824355e68a6d5` | `integration/product-engine-customer-conversation-handlers` | — |
+| [#197](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/197) | open | yes | Wire durable conversations into customer Telegram polling and webhook handlers | `integration/product-engine-customer-conversation-handlers` @ `06b4006f1a69789ce707a6c10e0da12b873d29e7` | `integration/product-engine-outbox-supervision` | — |
+| [#196](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/196) | open | yes | Supervise fenced product-engine conversation outbox in customer worker | `integration/product-engine-outbox-supervision` @ `bd527056c153faaf157e52a2f77077af45a5b1ab` | `integration/product-engine-conversation-runtime-composition` | — |
+| [#195](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/195) | open | yes | Compose durable product-engine conversations into Telegram runtime | `integration/product-engine-conversation-runtime-composition` @ `d73d24a84e807d799d92a3e41afcdddaa8ad2c22` | `feature/durable-product-engine-conversation-controller` | — |
+| [#194](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/194) | open | yes | Wire durable product-engine conversations into Telegram polling and webhook | `feature/telegram-product-engine-conversation-wiring-v4` @ `746fd64e22c638812388e95249bb462d9ca20aaf` | `feature/durable-product-engine-conversation-controller` | — |
+| [#193](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/193) | open | yes | Implement durable one-question-at-a-time product-engine conversations | `feature/durable-product-engine-conversation-controller` @ `8f9ab7867269c59674971cfbafae320c481329f3` | `feature/product-engine-conversation-schemas` | — |
+| [#192](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/192) | open | yes | define validated conversation payload schemas for product engines | `feature/product-engine-conversation-schemas` @ `c52b5f1e7d49459c0d0205b7e16667918a48da4c` | `feature/conversation-outbox-dispatcher` | — |
+| [#191](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/191) | open | yes | add lease-aware product engine conversation outbox worker | `feature/conversation-outbox-dispatcher` @ `5b3b4d43b70eb61493bf3a8d3ad210a92a7eebf8` | `feature/fenced-conversation-outbox` | — |
+| [#190](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/190) | open | yes | fence durable product engine conversation outbox delivery | `feature/fenced-conversation-outbox` @ `0e56bbcf32fa527341c5476336918dcf8cb4899a` | `feature/durable-product-engine-sessions` | — |
+| [#189](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/189) | closed | yes | validation only: unified factory integration and durable sessions | `cloudflare-durable-session-validation` @ `83426d2784224e5637856605111f9daef81d834f` | `main` | — |
+| [#188](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/188) | open | yes | add durable tenant-scoped product engine conversation sessions | `feature/durable-product-engine-sessions` @ `a4ca51399f4c8e29c86633843dbde6def243af68` | `integration/unified-factory-migrations-and-engines` | — |
+| [#187](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/187) | open | yes | integrate reviewed migration checksums and PostgreSQL TLS into factory stack | `integration/unified-factory-migrations-and-engines` @ `2269c139ab42c9f9c0d605fd0f952ce43289831e` | `feature/product-engine-conversation-payload-contracts` | — |
+| [#186](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/186) | open | yes | Specify safe conversational payloads for all nine product engines | `feature/product-engine-conversation-payload-contracts` @ `581b0228a614c65a75ad8f708c9ad2393ad3e4de` | `feature/product-engine-telegram-wiring-contract` | — |
+| [#185](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/185) | open | yes | Define canonical Telegram integration contract for product engines | `feature/product-engine-telegram-wiring-contract` @ `8f784897e1f6caa37ba91d3038946ced54c0802b` | `feature/unified-product-engine-adapter-contracts` | — |
+| [#184](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/184) | open | yes | feat(engines): gate runtime readiness on canonical adapter contracts | `cloudflare-adapter-contracts-parity-check` @ `356741387369d34af9e3c3e2575e0083ef183c22` | `cloudflare-unified-factory-integration-validation` | — |
+| [#183](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/183) | open | yes | fix(engines): unify customer, privileged, and internal action contracts | `cloudflare-nine-engine-action-contract-unification` @ `e76534c192e1a8756ecc98dfd367c6e6a4a701ce` | `feat/nine-engine-records-hardening` | — |
+| [#182](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/182) | open | yes | fix(db): unify migration checksums, atomic ledger, and PostgreSQL TLS | `cloudflare-unified-migration-runner` @ `e9fa686478e3fbbc3140045e8eeddec1f6c582da` | `feat/nine-engine-records-hardening` | — |
+| [#181](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/181) | open | yes | fix(runtime): unify lease fencing and fail closed on heartbeat errors | `integration/unified-lease-fencing-heartbeat-20261123` @ `bc9085ba9cc389d6593555f87267653430539a5a` | `cloudflare-unified-migration-runner` | — |
+| [#180](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/180) | open | yes | fix(runtime): serialize per-bot lease generation handoffs | `cloudflare-fix-generation-handoff-test-race-20261123` @ `79ecf9b39f48f06276921f365050e53986377740` | `cloudflare-fix-nine-engine-runtime-fencing-20261123` | — |
+| [#179](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/179) | open | yes | fix(runtime): preserve lease fencing across generation handoff | `cloudflare-fix-nine-engine-runtime-fencing-20261123` @ `697a94cc2fcd307ac4cffc3b2a3c8ca5d2be0f50` | `feat/nine-engine-records-hardening` | — |
+| [#178](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/178) | open | no | Add shared tenant-scoped records foundation for nine engines | `feat/nine-engine-records-hardening` @ `52997657d5968ef6e194a7bb0f83465a47b515bc` | `staging/cloudflare-customer-consumer-poc` | — |
+| [#177](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/177) | open | no | fix(staging): harden migration allowlist, atomic ledger, and PostgreSQL TLS | `cloudflare-staging-migration-runner-hardening-20261122` @ `356079164c1b53e85c265f82707985967fd32333` | `staging/cloudflare-customer-consumer-poc` | — |
+| [#176](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/176) | open | yes | [DRAFT][STAGING] Telegram customer webhook queue integration | `staging/cloudflare-customer-consumer-poc` @ `3ef7152c1cbeee5185596191ffb08c80be5acd6c` | `staging/customer-webhook-transport` | — |
+| [#175](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/175) | closed | no | Normalize PostgreSQL TLS URL options for runtime pools | `fix/runtime-postgres-tls-url-options` @ `3cc21f64ee1bf86754c32bc43ca590ed148750cd` | `audit-hardening` | 2026-11-21T21:11:32Z |
+| [#174](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/174) | closed | no | fix: restrict client project status transitions | `fix/client-project-status-allowlist` @ `b991e0e72aacc6602234819de130405cfe903fc2` | `main` | 2026-11-22T02:31:31Z |
+| [#173](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/173) | closed | no | Fix liveness test to use /livez | `fix/liveness-test-endpoint-contract` @ `3b1c0db9f00ba873066a86e02cacc46fccdf1aa6` | `audit-hardening` | 2026-11-21T20:40:48Z |
+| [#170](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/170) | closed | no | test: audit admin guards across Telegram callbacks | `test/admin-callback-guard-audit` @ `b961d6ea5acba411dc72a8295d47cbcb22c28b3e` | `main` | 2026-11-22T03:20:05Z |
+| [#169](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/169) | closed | no | Harden production migration PostgreSQL TLS verification | `fix/production-migration-tls-verification` @ `eb9626cc1250928a50b4e950395c52a0d2bcfd37` | `audit-hardening` | 2026-11-21T20:46:00Z |
+| [#168](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/168) | open | no | test: cover chunked webhook body size limit | `test/webhook-chunked-body-limit` @ `9791a5f6aff689491c9d3d0233e990ffa6cd0e97` | `main` | — |
+| [#166](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/166) | open | no | docs: add central BOSS team control matrix | `docs/boss-control-matrix` @ `bac0a81a4915f8d6373f583771e5a58442c6fba4` | `main` | — |
+| [#165](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/165) | open | no | docs: map repository ownership across BOSS teams | `docs/boss-repository-ownership-map` @ `72e8cc758c2f419200fab983a00dd764e7da3b55` | `main` | — |
+| [#164](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/164) | open | no | test: cover health liveness and readiness contract | `test/health-readiness-contract` @ `ecd40ae99ce46b619651e8b92eac521c53ddf90b` | `main` | — |
+| [#161](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/161) | open | no | docs: establish BOSS 50-team central command | `docs/boss-50-team-charter` @ `ffc0433d7850b6a55f06ce33be6d09c385f45f80` | `main` | — |
+| [#152](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/152) | open | yes | [STAGING] Gate external AI processing on explicit per-user consent | `feat/ai-external-processing-consent-v1` @ `0f7033cd552e4fe9afedc6472135919143e20285` | `main` | — |
+| [#151](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/151) | open | yes | fix(db): keep schema changes out of runtime startup | `ops/explicit-database-bootstrap-20261121` @ `4503c5feaa2760e3c1d1798681a858efb8e7c21d` | `main` | — |
+| [#150](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/150) | open | yes | fix(db): enforce verified TLS in migration runner | `ops/migration-runner-verified-tls-20261121` @ `0f51fdbe7f178434ce7dd8904750641d4291a787` | `main` | — |
+| [#149](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/149) | open | yes | fix(devops): enforce verified TLS in Neon workflows | `ops/verified-neon-tls-workflows-20261121` @ `f915b2cbd422d96f555908d6b657ff62dfbfd610` | `main` | — |
+| [#148](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/148) | open | yes | [STAGING] Add bot-scoped project knowledge adapter | `feat/ai-project-knowledge-adapter-v1` @ `94d1bd418feb7986c512e96c7e13374b4d7b6a4b` | `main` | — |
+| [#147](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/147) | open | yes | [STAGING] Add fail-closed AI skill execution runtime | `feat/ai-skill-runtime-v1` @ `e1fe99cc96cb21b1e9d73e916adedc4ce20aec47` | `main` | — |
+| [#146](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/146) | open | yes | [STAGING] Add capability-gated AI skills registry | `feat/ai-skill-registry-v1` @ `892152dc4a64590d086a818cacfb85d79e57370d` | `main` | — |
+| [#145](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/145) | open | yes | [STAGING] Add privacy-first AI conversation memory context engine | `feat/ai-memory-context-v1` @ `bd506c5303ccedbbe44cbde8879153245e2eea26` | `main` | — |
+| [#144](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/144) | open | yes | [DEVOPS] Record verified infrastructure baseline and operational gates | `ops/infrastructure-baseline-20261121` @ `e823925f4510ca03b6cee84523e06ee0507c0d56` | `main` | — |
+| [#143](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/143) | open | yes | [STAGING] Harden AI router credential isolation and request limits | `feat/ai-router-safety-v1` @ `7d4af25176eef1e51256103c7973b9e87e3960e3` | `main` | — |
+| [#142](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/142) | open | yes | [STAGING] Add Cloudflare Workers target approval and dry-run model | `feat/deployment-target-approval-v1` @ `e3a42ed2214d4eb62da60ab2a50304194d9927e0` | `main` | — |
+| [#141](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/141) | open | yes | [STAGING] Run customer Telegram bots from approved release config | `fix/approved-customer-bot-runtime-v1` @ `49710c157494f5b4c4e8102175aebb17efcb7a1f` | `main` | — |
+| [#140](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/140) | closed | no | [STAGING] Align Cloudflare deploy guard with renamed Worker | `fix/staging-worker-name-guard-v2` @ `6f9ccfe128a713f5e290bfc8126a22d77b6fd9e1` | `staging/unified-platform-tls-migrations` | 2026-11-21T11:21:32Z |
+| [#139](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/139) | closed | no | Fix/cloudflare staging worker name | `fix/cloudflare-staging-worker-name` @ `e089b58d3569736313b871fb0e5473e36155933a` | `staging/unified-platform-tls-migrations` | 2026-11-21T11:08:43Z |
+| [#138](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/138) | open | yes | [STAGING] Restrict Cloudflare staging deploy to unified staging branch | `fix/staging-cloudflare-workflow-ref-guard` @ `d7f4bc648faf0f433fd903d6976dd895a2edac33` | `staging/unified-platform-tls-migrations` | — |
+| [#137](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/137) | closed | no | [STAGING] Fix notification lease races and unify Neon migration entrypoint | `fix/staging-outbox-leases-and-neon-workflows` @ `e8d4acea56274124157d1a14bf22338518a60e65` | `staging/unified-platform-tls-migrations` | 2026-11-21T08:51:05Z |
+| [#136](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/136) | closed | no | [DRAFT] Abort platform startup when health ingress is unavailable | `fix/review-five-runtime-safety` @ `21cc2b8398fc457e3e525388b35d373bbe205a46` | `staging/unified-platform-tls-migrations` | 2026-11-21T08:31:41Z |
+| [#135](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/135) | closed | no | [DRAFT] Safe Neon Staging Bootstrap and Migrations | `staging/fix-neon-staging-migrations` @ `4fdd9f617285a5a815e4e5560b008562044bb236` | `staging/unified-platform-tls-migrations` | 2026-11-21T08:21:47Z |
+| [#134](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/134) | open | yes | [STAGING] Unify platform runtime, verified TLS, and guarded migrations | `staging/unified-platform-tls-migrations` @ `af5adcc479f91b120e2aaa02733aed3f7622456c` | `main` | — |
+| [#133](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/133) | open | yes | Add guarded Neon STAGING migration workflow | `ops/neon-staging-migration-workflow-only` @ `55256a664b753eca83d8262557daf0e6ce543581` | `main` | — |
+| [#132](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/132) | open | yes | Add explicit Neon STAGING migration workflow | `ops/neon-staging-migration-runner` @ `a3a58e84402078dd8da42c9ac6ccaa286fbeb902` | `fix/platform-webhook-runtime-lock-health` | — |
+| [#131](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/131) | open | no | Harden PostgreSQL TLS verification in migration runner | `fix/migration-runner-tls-verification-20261121` @ `66172fc6ae558ad016417f3440c8097fbf6ffc48` | `main` | — |
+| [#130](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/130) | open | yes | [STAGING] Fix Telegram master webhook runtime lock ownership | `fix/platform-webhook-runtime-lock-health` @ `5395b4a1b1a95b826341980f2f30d611361624d9` | `main` | — |
+| [#129](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/129) | open | yes | [STAGING] Lock-safe Telegram platform worker with Render wake-up | `fix/platform-webhook-runtime-lock` @ `ed7387d0326407f242f3981ebf76e8114cc4ce2d` | `main` | — |
+| [#128](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/128) | open | yes | [STAGING] Add isolated customer Telegram webhook transport | `staging/customer-webhook-transport` @ `5b478e87f90c98ba10b29ead49b040bf211b17d0` | `audit-hardening` | — |
+| [#127](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/127) | open | no | Fix preview support in canonical Cloudflare staging config | `fix/canonical-cloudflare-staging-preview-config` @ `f0af8423070fd4708d1c2e31dce0cf9357ae768c` | `main` | — |
+| [#126](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/126) | closed | no | Add Wrangler preview configuration for staging | `fix/cloudflare-staging-preview-config` @ `c64511f9f68148b60db32a0abbcc15fea99709a9` | `main` | 2026-11-20T21:53:35Z |
+| [#125](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/125) | open | no | Require manager authorization for AI job service operations | `fix/project-ai-job-service-authorization` @ `4d70663be2d2134cf0d5a68ba3295bc5edc3890e` | `main` | — |
+| [#124](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/124) | closed | no | Enforce project ownership and manager authorization in service layer | `fix/service-layer-project-authorization` @ `8e5209a30531e71efe272ff8b129235fe45d3ae7` | `main` | 2026-11-20T21:43:32Z |
+| [#122](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/122) | open | no | Detect bot assignment schema through the active PostgreSQL search path | `fix/bot-assignment-schema-search-path` @ `a82d87fef3a890142ce65d70e84d9b4ef8320485` | `main` | — |
+| [#121](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/121) | closed | no | Make platform Telegram inbox and queue ingestion atomic | `fix/platform-inbox-queue-atomicity` @ `8179d0703b8dbf03c986530cda9dfc75e055ddaa` | `main` | 2026-11-20T21:22:27Z |
+| [#119](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/119) | closed | no | Close platform Telegram worker resources on startup failure and shutdown | `fix/platform-worker-resource-cleanup` @ `fddfe6a775043107ff093f19b8233d8209f254b5` | `main` | 2026-11-20T21:11:36Z |
+| [#118](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/118) | closed | no | Validate platform inbox heartbeat settings before claiming updates | `fix/validate-inbox-heartbeat-before-claim` @ `862ed8a26f387d7941369d00e424364f5eb923a2` | `main` | 2026-11-20T21:06:29Z |
+| [#117](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/117) | closed | no | Test platform bot update ordering against PostgreSQL | `test/platform-bot-update-ordering-integration` @ `0be328f1c249664983fbba885b4a673466136853` | `main` | 2026-11-20T21:04:24Z |
+| [#116](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/116) | closed | no | Preserve per-bot ordering for platform Telegram updates | `fix/platform-bot-update-ordering` @ `1c16c154979e62de75e8c127b58d3aab9818895e` | `main` | 2026-11-20T21:01:45Z |
+| [#115](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/115) | closed | no | Add explicit database bootstrap in safe prerequisite order | `fix/explicit-database-bootstrap-order` @ `54486ca505a1d737e8594a227782ebe62a6bf296` | `main` | 2026-11-20T20:59:10Z |
+| [#113](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/113) | closed | no | Keep bot management available before ownership migration | `fix/bot-assignment-schema-compatibility` @ `855ed50732e0f649a4655aa18bb3adbde02b27a0` | `main` | 2026-11-20T20:54:41Z |
+| [#112](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/112) | closed | no | Add safe Telegram bot-to-client project assignment | `feature/bot-client-project-assignment-main` @ `a469413b8486e85bb562bb8e6c76666dbba48ff1` | `main` | 2026-11-20T20:47:23Z |
+| [#111](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/111) | closed | no | Restrict database migrations to a reviewed allowlist | `fix/reviewed-migration-allowlist-main` @ `5f598c90dabd26b77c497dc0798bd995f5eae943` | `main` | 2026-11-20T20:37:33Z |
+| [#110](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/110) | closed | no | Rebase Neon preflight syntax fix on current main | `fix/neon-preflight-syntax-current-main-20261120` @ `76ce1a9c4a967e3b6b892af352e6a813715fe53a` | `main` | 2026-11-20T20:32:36Z |
+| [#109](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/109) | closed | no | Initialize customer bots before webhook update handling | `fix/customer-webhook-bot-init` @ `770bf2cf144fa3c4d5c9e94644304e86f53d24e8` | `main` | 2026-11-19T11:45:16Z |
+| [#108](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/108) | closed | no | Prepare isolated Cloudflare staging Worker deployment | `prep/cloudflare-staging-deploy` @ `383210312be0df1528a07ea3962c10dac9f76503` | `main` | 2026-11-19T10:33:37Z |
+| [#107](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/107) | closed | no | Add guarded bootstrap for isolated Cloudflare staging database | `fix/isolated-staging-schema-bootstrap` @ `8c8defb289729321b925881007a9f1e901ad3c3f` | `main` | 2026-11-19T08:30:29Z |
+| [#106](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/106) | closed | no | Add read-only audit for isolated Neon staging | `fix/staging-neon-readonly-audit` @ `5c0610fffeb3e5037212a99e2c11eb9e728c1f22` | `main` | 2026-11-19T08:19:34Z |
+| [#105](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/105) | closed | no | Harden staging Hyperdrive provisioning (create-only) | `security/cloudflare-staging-hyperdrive-guard` @ `624a9c6475bdcd2897345875c57a0e1f2647ca18` | `main` | 2026-11-19T07:15:35Z |
+| [#104](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/104) | open | no | Fix Neon staging preflight script syntax | `fix/neon-staging-preflight-js-syntax-20261119` @ `13b2081dc00ebb5d368c0ac286e51ac327ca1a02` | `main` | — |
+| [#103](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/103) | open | no | Add authenticated read-only database schema check for staging | `cloudflare-db-schema-staging` @ `2338550d9f52fa0bf15917e7f56fa33b20f9deca` | `cloudflare-db-check-staging` | — |
+| [#102](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/102) | open | yes | Add authenticated read-only Hyperdrive DB check for staging | `cloudflare-db-check-staging` @ `1405d373485be662182291285c8fb428f727da6a` | `audit-hardening` | — |
+| [#101](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/101) | open | yes | [STAGING] Add separately gated Neon migration apply workflow | `ops/neon-staging-migration-apply` @ `ba29afd4bd97363577b488c8980bcc66cb21dc92` | `ops/cloudflare-staging-isolation` | — |
+| [#100](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/100) | open | yes | Add admin flow to assign Telegram bots to client projects | `feature/bot-client-project-assignment` @ `abf35004e52d979640d319a3aebfcb8c52108236` | `main` | — |
+| [#99](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/99) | open | no | Harden database migrations with an explicit reviewed allowlist | `fix/reviewed-migration-allowlist` @ `9951b0034023a4cc78d9db1959b5c56932103368` | `main` | — |
+| [#98](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/98) | open | yes | [STAGING] Validate Cloudflare Worker bundle without deployment | `ops/cloudflare-staging-isolation` @ `47c466c283d67b30ab5278c7de74ca04df1f3893` | `main` | — |
+| [#97](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/97) | closed | no | Add guarded manual Neon staging bootstrap | `ops/neon-staging-bootstrap-main` @ `dfbdc258321a784c57e5b12ce459d360231251b9` | `main` | 2026-11-18T03:41:25Z |
+| [#96](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/96) | closed | yes | Add guarded manual Neon staging bootstrap | `ops/neon-staging-bootstrap` @ `30c20f0bb98fce8d444e5d58c191f73831fd9fbf` | `main` | — |
+| [#95](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/95) | closed | no | Reconcile hardened Telegram and Cloudflare staging integration | `integration/cloudflare-staging-reconcile` @ `e211d50da1f96580716872770c767994f16714e6` | `main` | 2026-11-19T07:09:05Z |
+| [#94](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/94) | open | no | Integrate hardened Telegram platform and Cloudflare staging preparation | `audit-hardening` @ `6151cc63f04d09524ff5bdc4154ad075d9b87343` | `main` | — |
+| [#93](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/93) | closed | no | Disable unverified legacy Cloudflare staging deployment | `disable-legacy-cloudflare-deploy-v2` @ `9b9a655ea65f9be84d15a87cd7dc06b3e8014cd3` | `main` | 2026-11-18T01:07:14Z |
+| [#92](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/92) | closed | no | Document verified Cloudflare bundle and staging gates | `cloudflare-staging-gate-status` @ `13a1b7cf31d19930887cf2161d1815d80cb90714` | `audit-hardening` | 2026-11-18T01:08:25Z |
+| [#91](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/91) | closed | no | Disable unverified legacy Cloudflare staging deployment | `disable-unverified-cloudflare-staging-deploy` @ `c6ce3af2c128d5d6f19193b2656d12e8512959af` | `main` | — |
+| [#90](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/90) | closed | no | Restore the approved isolated Cloudflare staging deployment | `restore-approved-cloudflare-staging` @ `1eab09119218f1aa645f924d29ab450fa155d581` | `main` | 2026-11-18T00:52:52Z |
+| [#89](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/89) | closed | no | Bound Cloudflare webhook database operations | `cloudflare-worker-bounded-db-io` @ `769e67167c8af1f8e759b867d97ef257bb656207` | `audit-hardening` | 2026-11-18T00:52:05Z |
+| [#88](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/88) | closed | no | Add Cloudflare Hyperdrive webhook ingress for Telegram staging | `cloudflare-worker-staging-ingress` @ `eb1b5bf3286138a0ed328619feccd1dc180e94d1` | `main` | — |
+| [#87](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/87) | closed | no | Guard Cloudflare staging configuration and Hyperdrive compatibility | `cloudflare-staging-compatibility-guards` @ `04e7451ed051f7062ac4e45d66553c683d3121f2` | `audit-hardening` | 2026-11-18T00:50:16Z |
+| [#86](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/86) | closed | no | Guard Cloudflare staging configuration and Hyperdrive compatibility | `cloudflare-platform-edge-worker` @ `dcca5cafe18ff9fcbcc8bf99ad6260424db7a5ec` | `audit-hardening` | — |
+| [#85](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/85) | closed | no | Disable stale Cloudflare deployment workflow until current runtime is ported | `disable-stale-cloudflare-deploy` @ `0d7cd17071df0966bfdcab732ba37620c50950df` | `main` | 2026-11-18T00:47:27Z |
+| [#84](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/84) | closed | no | Add Cloudflare edge Worker for platform Telegram webhooks | `cloudflare-platform-edge-worker` @ `f807079fb2f46e7b4f58f49d688cbdb538654178` | `audit-hardening` | 2026-11-18T00:46:17Z |
+| [#83](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/83) | closed | no | Add separate master and intake Telegram webhook routes | `platform-telegram-webhook-ingress` @ `5096e2d33d0296269707ee04a71369dac366978d` | `audit-hardening` | 2026-11-18T00:41:32Z |
+| [#82](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/82) | closed | no | Wire dedicated master and intake Telegram worker and webhook ingress | `platform-worker-wiring` @ `a56c1bd4d06d6a6c8abe36a2d722d279804e362b` | `audit-hardening` | 2026-11-18T00:43:05Z |
+| [#81](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/81) | closed | no | Wire platform bot webhook runtimes into the opt-in Node worker | `platform-bot-worker-wiring` @ `f069902abda4bfa980a74da2e80a43daa033f479` | `audit-hardening` | 2026-11-18T00:38:07Z |
+| [#80](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/80) | closed | no | Add durable master and intake Telegram update dispatch | `platform-bot-update-dispatch` @ `6de5750932971ccec36880b680efc9f8a9cc77c9` | `audit-hardening` | 2026-11-18T00:33:23Z |
+| [#79](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/79) | closed | no | Add injectable master Telegram webhook runtime | `master-webhook-runtime-factory` @ `6b38b1d08f80f23ddf14128bcec6eff2b750e70a` | `audit-hardening` | 2026-11-18T00:27:50Z |
+| [#78](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/78) | closed | no | Extract intake bot webhook runtime without polling | `intake-webhook-handler-factory` @ `60feef72863e084ff13f7247bb05b5caf8bf468e` | `audit-hardening` | 2026-11-18T00:24:30Z |
+| [#77](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/77) | closed | no | Add isolated durable inbox for master and intake Telegram bots | `platform-bot-inbox-migration` @ `6d75b465d7069c9bd2e730f2a7023c84a55369cd` | `audit-hardening` | 2026-11-18T00:20:52Z |
+| [#76](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/76) | closed | no | Document safe master and intake webhook architecture | `cloudflare-platform-bot-webhook-design` @ `d853dbefed901488838f38aae7b4588dd0dee25e` | `audit-hardening` | 2026-11-18T00:18:26Z |
+| [#75](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/75) | closed | no | Strengthen intake runtime import boundary tests | `intake-import-boundary-tests` @ `7a848681fc617239e11ba53522793b13cff8bc09` | `audit-hardening` | 2026-11-17T23:46:47Z |
+| [#74](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/74) | closed | no | Make client intake bot runtime lazy and explicit | `cloudflare-intake-runtime-factory` @ `ff4afa11d1527760c6e42723f923b1fee2bc8c8b` | `audit-hardening` | 2026-11-17T23:40:10Z |
+| [#73](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/73) | closed | no | Make master Telegram runtime an explicit Node factory | `cloudflare-master-runtime-factory` @ `8ebf48559d88fbee5578c1459318ab2c2844b94b` | `audit-hardening` | 2026-11-17T23:34:02Z |
+| [#72](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/72) | closed | no | Audit current runtime blockers before Cloudflare webhook port | `cloudflare-current-runtime-audit` @ `e7edee9626b72d411d7514c68ecd63a6ceca1b29` | `audit-hardening` | 2026-11-17T23:19:23Z |
+| [#71](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/71) | closed | no | Run full CI automatically on Cloudflare staging integration | `cloudflare-ci-staging-branch` @ `37421d5cadf2ac5be443895825bcc8c54798fc32` | `audit-hardening` | 2026-11-17T22:03:49Z |
+| [#70](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/70) | closed | no | Prepare safe Cloudflare staging integration from current head | `cloudflare-staging-integration` @ `41bf926f7411899568cb5426c6bb690558309169` | `audit-hardening` | 2026-11-17T22:00:10Z |
+| [#69](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/69) | closed | no | Renew and fence distributed bot command leases | `security/fence-runtime-command-leases` @ `fd39578d10f668ba009b7ee5d4cd59bbb2a1aa15` | `audit-hardening` | 2026-11-17T21:49:49Z |
+| [#68](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/68) | closed | no | Restrict manager controls to private Telegram chats | `security/private-only-admin-controls` @ `c62c35cf67c2577f12c7a98a7d53030c4461ea86` | `audit-hardening` | 2026-11-17T21:17:04Z |
+| [#67](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/67) | closed | no | Verify ownership before reusing Telegram intake sessions | `security/verify-intake-session-ownership` @ `5723bedd52a22e2bba96f9f4856ce9941cb85017` | `audit-hardening` | 2026-11-17T20:48:34Z |
+| [#66](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/66) | closed | no | Require strict Telegram update IDs in queue ingestion | `security/strict-telegram-queue-update-ids` @ `30fbb6d6e71068ce738584104bd6089369c0a8f4` | `audit-hardening` | 2026-11-17T20:30:39Z |
+| [#65](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/65) | closed | no | Harden webhook request framing and timeouts | `security/harden-webhook-request-framing-and-timeouts` @ `b315dab4310751d60cf70a1dc1ec5933b7bd682f` | `audit-hardening` | 2026-11-17T19:16:38Z |
+| [#64](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/64) | closed | no | Harden Telegram webhook payload validation | `security/harden-telegram-webhook-payload-validation` @ `2c9d20a170365c42abc3f3c136c54a8b557c7191` | `audit-hardening` | 2026-11-17T18:37:51Z |
+| [#63](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/63) | closed | no | Verify PostgreSQL TLS certificates across all runtime pools | `security/verify-all-postgres-tls-certificates` @ `e0ac099f71d1c3e8e0588f60a5998617b8ec0010` | `audit-hardening` | 2026-11-17T18:25:08Z |
+| [#62](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/62) | closed | no | Verify PostgreSQL TLS certificates in Telegram webhook ingress | `security/verify-webhook-postgres-tls-certificates` @ `b2f4a3d6ec812d544b6f161307d4074cdffa8608` | `audit-hardening` | 2026-11-17T18:22:44Z |
+| [#61](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/61) | closed | no | Verify PostgreSQL TLS certificates in queue worker | `security/verify-worker-postgres-tls-certificates` @ `5463fd0c0ea03bfb44007b3cb53d758caac7c1a9` | `audit-hardening` | 2026-11-17T17:05:49Z |
+| [#60](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/60) | closed | no | Validate worker database SSL configuration | `fix/worker-database-ssl-config-validation` @ `0d0648e9eec70fc878cd649532910c5d2e2c11a7` | `audit-hardening` | 2026-11-17T16:59:23Z |
+| [#59](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/59) | closed | no | Validate queue worker resource limits before database startup | `fix/worker-env-config-preflight` @ `a6333dcd380a63a279a4be87da5392349bd235e2` | `audit-hardening` | 2026-11-17T16:54:55Z |
+| [#58](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/58) | closed | no | Fix Termux worker launcher project-root resolution | `fix/termux-launcher-root-path` @ `87b27989fcd7d607d37339ab74a7270e958a508c` | `audit-hardening` | 2026-11-17T16:31:36Z |
+| [#57](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/57) | closed | no | Add guarded Termux test launcher for the queue worker | `feat/termux-safe-worker-test-kit` @ `0823f1eaea29d190e50ca462ee6633f40982be9a` | `audit-hardening` | 2026-11-17T16:29:32Z |
+| [#56](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/56) | closed | no | Fail closed on invalid Telegram webhook startup configuration | `fix/webhook-startup-environment-validation` @ `513c51c6ae280ad66db01519594952eaea4bd695` | `audit-hardening` | 2026-11-17T16:26:22Z |
+| [#55](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/55) | closed | no | Fail closed on invalid worker database and encryption configuration | `fix/worker-startup-secret-validation` @ `ca3e487af46e4fe1b42a1b0daaffa96e189f08e5` | `audit-hardening` | 2026-11-17T16:11:51Z |
+| [#54](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/54) | closed | no | Verify queue worker failure handling respects lease heartbeats | `test/queue-worker-failure-heartbeat-ordering` @ `dfcf61df672114f71c430c1a05e6f042c7a61836` | `audit-hardening` | 2026-11-17T15:55:41Z |
+| [#53](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/53) | closed | no | Cover queue worker lease ownership edge cases | `test/queue-worker-lease-ownership-regressions` @ `d2350353b1128e346e72cc7e7865ce44de66accf` | `audit-hardening` | 2026-11-17T15:42:32Z |
+| [#52](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/52) | closed | no | Verify queue worker fails closed after heartbeat errors | `test/queue-worker-heartbeat-error-fails-closed` @ `845870bfddb801d013163b8b43b4d45914323c4f` | `audit-hardening` | 2026-11-17T15:40:10Z |
+| [#51](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/51) | closed | no | Verify queue worker waits for in-flight lease heartbeat | `test/queue-worker-waits-for-inflight-heartbeat` @ `91cd616008f919c304ee1e0b8a9a10791cb3a39b` | `audit-hardening` | 2026-11-17T15:28:31Z |
+| [#50](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/50) | closed | no | Verify graceful shutdown persists active job failures | `test/queue-worker-drains-failed-active-job` @ `0ed15eeaaf582fb0113d1e87cb2dc219989e7856` | `audit-hardening` | 2026-11-17T15:05:04Z |
+| [#49](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/49) | closed | no | Prevent new queue claims after graceful shutdown begins | `fix/queue-worker-stop-before-next-claim` @ `bf0fda3c91ca1aaf59022c45d8b03c8d525b0b2f` | `audit-hardening` | 2026-11-17T15:03:15Z |
+| [#48](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/48) | closed | no | Verify graceful shutdown drains active queue jobs | `feat/queue-worker-drain-active-job` @ `39f47368888f66c113b1ba24e088dff92d496e97` | `audit-hardening` | 2026-11-17T15:00:37Z |
+| [#47](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/47) | closed | no | Interrupt queue worker sleeps during graceful shutdown | `feat/queue-worker-interruptible-shutdown` @ `265777a2250c27a8a1f31419ecc289d73b28e08b` | `audit-hardening` | 2026-11-17T14:58:00Z |
+| [#46](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/46) | closed | no | Keep queue workers alive across transient database failures | `feat/queue-worker-database-reconnect` @ `d5aab6f959bb1e1c2b33a9dbabcfb22480ccd24a` | `audit-hardening` | 2026-11-17T14:55:35Z |
+| [#45](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/45) | closed | no | Verify deployment worker heartbeats against disposable PostgreSQL | `feat/postgres-worker-heartbeat-integration` @ `19b951b4ccc8e37ba049ea9fbdfe02f202926d50` | `audit-hardening` | 2026-11-17T14:51:23Z |
+| [#44](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/44) | closed | no | Renew queue worker leases during long-running jobs | `feat/queue-worker-lease-heartbeat` @ `68cb8e607ef5f1a688a96926619d775384a2a1bb` | `audit-hardening` | 2026-11-17T12:15:14Z |
+| [#43](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/43) | closed | no | Test deployment preflight worker lease recovery and restart | `feat/deployment-preflight-worker-recovery-integration` @ `d4a7e1ee87bcf121a468a81425bf5e00243afa95` | `audit-hardening` | 2026-11-17T12:11:14Z |
+| [#42](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/42) | closed | no | Test isolated deployment worker against disposable PostgreSQL | `feat/deployment-preflight-worker-postgres-integration` @ `d6595723c15bd8c8448b503b8c33bdd16c2345d0` | `audit-hardening` | 2026-11-17T12:07:15Z |
+| [#41](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/41) | closed | no | Add isolated deployment preflight worker | `feat/deployment-preflight-worker-v1` @ `0f832760ce42979b65f508fe9e68f273d66f7bd9` | `audit-hardening` | 2026-11-17T11:55:48Z |
+| [#40](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/40) | closed | no | PR40: Telegram deployment readiness review | `feat/telegram-deployment-readiness-review` @ `4fd084f47525b568ad270cbee37cd2beec55349e` | `audit-hardening` | 2026-11-17T11:26:36Z |
+| [#39](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/39) | closed | no | Add isolated deployment preflight and health probe | `feat/isolated-deployment-preflight` @ `b923150c8f1e2388f1fd531025d4d09a65d129c5` | `audit-hardening` | 2026-11-17T11:03:21Z |
+| [#38](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/38) | closed | no | Add fail-closed deployment readiness contract | `feat/deployment-readiness-contract` @ `b615ccebd1fffe4dfc7448334b515f3eb7801d41` | `audit-hardening` | 2026-11-17T10:51:47Z |
+| [#37](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/37) | closed | no | Fix Telegram deployment authorization callback | `fix/deployment-authorization-telegram-handler` @ `e28650b20489a69a6e9846d6f8882da7b74dc07f` | `audit-hardening` | 2026-11-17T10:34:27Z |
+| [#36](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/36) | closed | no | Require separate explicit authorization before deployment | `feat/explicit-deployment-authorization` @ `3a1bbe5cf868f8d3afa46e498a8bda5747a05cf4` | `audit-hardening` | 2026-11-17T10:20:37Z |
+| [#35](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/35) | closed | no | Add immutable release approval and Telegram handoff workflow | `feat/release-approval-handoff` @ `dfad97dc1dcee0925ed7c4082d6a69cebc3139ed` | `audit-hardening` | 2026-11-17T10:14:27Z |
+| [#34](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/34) | closed | no | Separate sandbox execution failures from repairable test failures | `feat/distinguish-test-failures-from-sandbox-errors` @ `78a227e659a8265ee92132cac675ef20407b97d4` | `audit-hardening` | 2026-11-17T09:56:29Z |
+| [#33](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/33) | closed | no | Execute approved acceptance tests inside the isolated sandbox | `feat/execute-approved-acceptance-tests` @ `2c964c80a36a31c1ec400b73fb2bbccb080236e5` | `audit-hardening` | 2026-11-17T09:49:22Z |
+| [#32](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/32) | closed | no | Make AI Builder enforce the approved design contract | `feat/ai-builder-design-contract` @ `2b52e72670be85f0ea312f5f254ed76570e4e40c` | `audit-hardening` | 2026-11-17T09:39:22Z |
+| [#31](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/31) | closed | no | Make AI Designer outputs versioned and traceable to approved requirements | `feat/versioned-traceable-ai-design` @ `573ad24cf387c3523cb2b4adbd91cef4bd495268` | `audit-hardening` | 2026-11-17T09:35:05Z |
+| [#30](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/30) | closed | no | Make AI Analyst intake completion deterministic | `feat/analyst-deterministic-readiness` @ `d82f768bf858538e9190a92aea660e92adf7a3d9` | `audit-hardening` | 2026-11-17T09:30:38Z |
+| [#29](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/29) | closed | no | Verify reproducible dependency trees and executable wrappers in sandbox | `feat/reproducible-offline-dependency-runtime` @ `8ba44b808a9b984966d41a16b57169920060faee` | `audit-hardening` | 2026-11-17T09:21:59Z |
+| [#28](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/28) | closed | no | Mount verified offline dependencies in isolated project tests | `feat/sandbox-verified-dependency-runtime` @ `792220564a92ae78390222a8811b4c7442e3c706` | `audit-hardening` | 2026-11-17T09:13:14Z |
+| [#27](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/27) | closed | no | Safely unpack verified dependency artifacts offline | `feat/safe-offline-dependency-unpacking` @ `3edc2db4e7d7dc080ea4a81e23e09c6544db268b` | `audit-hardening` | 2026-11-17T08:57:21Z |
+| [#26](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/26) | closed | no | Build verified offline dependency artifacts | `feat/verified-offline-dependency-artifacts` @ `71df45912d88f18cc79b663abf082e7834c4acba` | `audit-hardening` | 2026-11-17T08:52:09Z |
+| [#25](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/25) | closed | no | Verify dependency tarballs before artifact assembly | `feat/verified-dependency-artifacts` @ `991f83f65f970d54a2b79bc4cf008c441800d73e` | `audit-hardening` | 2026-11-17T08:32:21Z |
+| [#24](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/24) | closed | no | Add controlled npm dependency preparation | `feat/controlled-dependency-preparation` @ `091d5f98a2aabc4e8130bbd39107042f7c855291` | `audit-hardening` | 2026-11-17T08:18:10Z |
+| [#23](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/23) | closed | no | Enforce dependency preflight before project acceptance | `feat/enforce-dependency-preflight` @ `98ae83d799520c4bf20a95ea95846d25004b9eb3` | `audit-hardening` | 2026-11-17T08:03:20Z |
+| [#22](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/22) | closed | no | Add secure dependency preflight policy | `feat/secure-dependency-preflight` @ `6cd30d36a19678ac5d5b914a080c198726d68b6d` | `audit-hardening` | 2026-11-17T07:53:17Z |
+| [#21](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/21) | closed | no | Add opt-in isolated runtime test sandbox | `feat/isolated-project-runtime-tests` @ `b7b60b50e374c0758960be6e31ab803a6701dc5e` | `audit-hardening` | 2026-11-17T07:39:39Z |
+| [#20](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/20) | closed | no | Use each client's approved requirements for build approval | `fix/project-specific-build-approvals` @ `38ab001c2110311d77c2e3bb6a6ef60ef9c0139f` | `audit-hardening` | 2026-11-17T07:29:10Z |
+| [#19](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/19) | closed | no | Run CI checks on audit-hardening pushes | `ci/audit-hardening-push-checks` @ `6ce46cfd9c94ba84b8dc6b5e29a72b726bd156ae` | `audit-hardening` | 2026-11-17T07:21:29Z |
+| [#18](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/18) | closed | no | Add safe auto-remediation policy | `feat/safe-auto-remediation` @ `8a9c30fdeb2f0852205764c600c04f9baca2476c` | `audit-hardening` | 2026-11-17T07:16:14Z |
+| [#17](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/17) | closed | no | Add automatic read-only bot and worker health monitoring | `feat/runtime-health-monitor` @ `3b3e6f09f3eecc9bd7e4ace8c0bf74ab1423ba8c` | `audit-hardening` | 2026-11-17T07:15:52Z |
+| [#16](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/16) | closed | yes | Recover manager bot commands after worker crashes | `fix/recover-stuck-manager-commands` @ `32f88f64de2a501cbb2fc28f0da410c6cc843cbe` | `audit-hardening` | 2026-11-17T07:15:54Z |
+| [#15](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/15) | closed | no | Add lease-based distributed customer bot workers | `feat/distributed-customer-bot-workers` @ `ccb755a63aedf5a478a3b6e24359d28d994d7ef4` | `audit-hardening` | 2026-11-17T06:37:48Z |
+| [#14](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/14) | closed | no | Add independent customer bot management controls | `fix/customer-bot-management-v1` @ `bedebce25c558463e0e1886367be75af0dc05b0e` | `audit-hardening` | 2026-11-17T06:22:23Z |
+| [#13](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/13) | closed | no | Prepare safe free Termux worker test setup | `setup/termux-free-worker-test` @ `c400cbc5b1901dde082c2a7ef70fd3a0f2b0cf46` | `audit-hardening` | — |
+| [#12](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/12) | closed | no | Share customer bot handlers between polling and webhook worker | `fix/shared-customer-bot-handlers` @ `0ebddc2b2d9a750acb3c26e3ad7ce41be4b8127c` | `audit-hardening` | 2026-11-17T06:07:03Z |
+| [#11](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/11) | closed | no | Add durable queue and isolated worker foundation | `foundation/durable-queue-workers-v1` @ `45c9cdf72837b6d786cdd2fae4d3d024c06db879` | `audit-hardening` | — |
+| [#10](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/10) | closed | no | Build additive database foundation for multi-bot scale | `foundation/database-v1` @ `111988da2b87cd934834d3637a6a2095d0d06b4e` | `audit-hardening` | 2026-11-17T04:53:55Z |
+| [#9](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/9) | closed | no | Harden Telegram runtime recovery | `hardening/telegram-runtime-recovery` @ `d969d45ee97e6990b6334eee8568188dba3f6903` | `audit-hardening` | 2026-11-17T03:53:37Z |
+| [#8](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/8) | closed | no | Keep client intake moving when Gemini quota is exhausted | `fix/intake-quota-fallback` @ `fc4b8e8d6a78c98e419054dc7edf1510b7ea07a2` | `audit-hardening` | 2026-11-17T03:11:38Z |
+| [#7](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/7) | closed | no | Recover Telegram runtime after transient database lock loss | `fix/runtime-lock-recovery` @ `4dda877861625282c9356a0a6c8aeb2e94a3109c` | `audit-hardening` | 2026-11-17T02:33:51Z |
+| [#6](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/6) | closed | no | Harden interactive intake completion checks | `fix/ai-intake-completion-guard` @ `36f1cb135fe2e4cc7cb0ff023dc2002e7138e433` | `audit-hardening` | 2026-11-17T02:07:39Z |
+| [#5](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/5) | closed | no | Add interactive AI Analyst to client intake | `feature/interactive-ai-intake` @ `0f8cc4a2ffd125a0ab026d8e377272422c049d2a` | `audit-hardening` | 2026-11-17T02:06:40Z |
+| [#4](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/4) | closed | no | Fix Gemini settings test model selection | `fix/gemini-settings-model-source` @ `336aa30669dd4012007e2f9c57e7d6439508e763` | `audit-hardening` | 2026-11-17T02:03:00Z |
+| [#3](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/3) | closed | no | Fix Gemini model configuration consistency | `fix/gemini-model-config-consistency` @ `8d252d7b5cf72255da01a08d71ba976355af4df8` | `audit-hardening` | 2026-11-17T02:00:23Z |
+| [#2](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/2) | closed | no | Harden AI suite and add quality tests | `feature/ai-suite-hardening` @ `b09b8947a61f5857c00a1496716d7aea7d3cae09` | `audit-hardening` | 2026-11-17T01:51:35Z |
+| [#1](https://github.com/bashkhk44-design/BOSS-WHATSAPP-BOT/pull/1) | closed | no | Remove WhatsApp and harden Telegram platform | `audit-hardening` @ `a8b4d06d7317b4ed9758e8a8084f46be23d81d0f` | `main` | 2026-11-18T00:44:46Z |
+
+## Snapshot cautions
+
+- GitHub branch and pull-request inventories are point-in-time snapshots; refresh them before any merge, branch deletion, or migration.
+- A branch head SHA is a recovery reference, not proof that its changes are absent from or present in the destination default branch.
+- PR base branches vary. Stacked PRs must be resolved in dependency order and compared to the current destination main.
+- GitHub tag listing could not be confirmed through the connected GitHub read endpoint in this run (the tags/refs endpoint returned 404). Do not infer that no tags exist; verify tags separately before closing Phase 1.
+- No source branch or PR was modified, merged, or deleted during this inventory.
