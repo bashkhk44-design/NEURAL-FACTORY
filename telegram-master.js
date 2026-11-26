@@ -205,10 +205,10 @@ async function showProjects(ctx, requestedPage = 0) {
     const status = labels[p.status] || p.status;
     lines.push(
       '📁 مشروع رقم ' + p.id +
-      '\\nالاسم: ' + p.name +
-      '\\nالعميل: ' + client +
-      '\\nالنشاط: ' + (p.business_type || 'غير محدد') +
-      '\\nالحالة: ' + status
+      '\nالاسم: ' + p.name +
+      '\nالعميل: ' + client +
+      '\nالنشاط: ' + (p.business_type || 'غير محدد') +
+      '\nالحالة: ' + status
     );
 
     if (p.status === 'spec_approved') {
@@ -222,7 +222,7 @@ async function showProjects(ctx, requestedPage = 0) {
     if (pageWindow.page < pageWindow.pageCount - 1) keyboard.text('التالي ➡️', 'projects:page:' + (pageWindow.page + 1));
   }
 
-  const message = lines.join('\\n\\n');
+  const message = lines.join('\n\n');
   if (ctx.callbackQuery) {
     return ctx.editMessageText(message, { reply_markup: keyboard });
   }
@@ -411,7 +411,7 @@ bot.callbackQuery(/^bots:page:(\d+)$/, async (ctx) => {
   return showBots(ctx, Number(ctx.match[1]));
 });
 
-bot.callbackQuery(/^projects:page:(\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^projects:page:(\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
   await ctx.answerCallbackQuery();
   return showProjects(ctx, Number(ctx.match[1]));
