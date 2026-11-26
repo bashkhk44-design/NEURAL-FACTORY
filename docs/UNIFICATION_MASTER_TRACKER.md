@@ -524,3 +524,12 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Reconfirmed the five direct Neon workflows still bypass shared TLS verification; the migration runner itself is strict and has full manifest tests.
 - Customer webhook handler/docs remain absent by path and the production consumer/release-auth gap remains open.
 - No code, migration, workflow, database, secret, webhook, Cloudflare setting, or deployment was changed. **Phase 2 remains IN_PROGRESS.**
+
+
+### Phase 2 execution log — legacy PRs #188–#202
+
+- Confirmed destination has tenant-scoped durable conversation sessions, 42 action schemas, one-question controller, fenced action/result outboxes, and customer polling runtime composition.
+- Confirmed structured analyst readiness and versioned customer clarification are implemented with unit/PostgreSQL tests; stale specs, duplicate updates, and stale AI attempts are rejected.
+- Customer webhook consumer/release authorization remains blocked; the handler is not wired to a production `telegram.update` queue worker.
+- Identified direct Gemini analyst JSON-extraction tests and selected bootstrap/release-routing E2E tests as remaining gaps. Clarification delivery failures are marked but not automatically retried by a durable dispatcher.
+- No code, database, migration, secret, webhook, Cloudflare setting, or deployment was changed. **Phase 2 remains IN_PROGRESS.**
