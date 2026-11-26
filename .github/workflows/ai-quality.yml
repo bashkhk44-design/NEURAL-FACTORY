@@ -187,18 +187,39 @@ jobs:
           INSERT INTO client_projects (client_id) VALUES (1);
           INSERT INTO telegram_bots (name, username) VALUES ('fixture bot', 'fixture_bot');
           SQL
-      - name: Apply migrations over pre-existing legacy schema
+      - name: Verify populated legacy schema is refused before any DDL
         env:
           STAGING_DATABASE_URL: postgresql://boss:boss_test_password@localhost:5432/neondb
           STAGING_OWNER_DATABASE_URL: postgresql://neondb_owner:ci_owner_password@localhost:5432/neondb
-          DATABASE_URL: postgresql://boss:boss_test_password@localhost:5432/production_guard
-        run: npm run db:migrate
-      - name: Verify migration is idempotent
+          DATABASE_URL: postgresql://boss:boss_test_password@localhost:5433/production_guard
+        run: |
+          if npm run db:migrate; then
+            echo "Unsafe result: migration runner accepted a populated legacy schema."
+            exit 1
+          else
+            echo "Expected refusal: populated legacy schema was rejected."
+          fi
+          psql "postgresql://boss:boss_test_password@localhost:5432/neondb" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          BEGIN
+            IF to_regclass('public.schema_migrations') IS NOT NULL THEN
+              RAISE EXCEPTION 'Refusal was not clean: schema_migrations was created';
+            END IF;
+            IF (SELECT COUNT(*) FROM clients) <> 1
+               OR (SELECT COUNT(*) FROM client_projects) <> 1
+               OR (SELECT COUNT(*) FROM telegram_bots) <> 1 THEN
+              RAISE EXCEPTION 'Refusal changed or removed existing fixture rows';
+            END IF;
+          END $;
+          SQL
+      - name: Verify migration is idempotent on the isolated fresh database
         env:
-          STAGING_DATABASE_URL: postgresql://boss:boss_test_password@localhost:5432/neondb
-          STAGING_OWNER_DATABASE_URL: postgresql://neondb_owner:ci_owner_password@localhost:5432/neondb
+          STAGING_DATABASE_URL: postgresql://boss:boss_test_password@localhost:5433/neondb
+          STAGING_OWNER_DATABASE_URL: postgresql://neondb_owner:ci_owner_password@localhost:5433/neondb
           DATABASE_URL: postgresql://boss:boss_test_password@localhost:5432/production_guard
-        run: npm run db:migrate
+        run: |
+          npm run db:migrate
+          echo "DATABASE_URL=postgresql://boss:boss_test_password@localhost:5433/neondb" >> "$GITHUB_ENV"
       - name: Verify Cloudflare staging ingress least-privilege grants
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
