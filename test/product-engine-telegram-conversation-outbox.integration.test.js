@@ -202,7 +202,7 @@ test('real Telegram customer messages persist a PostgreSQL conversation and enqu
     assert.equal(retried.rowCount, 1);
     assert.equal(retried.rows[0].status, 'pending');
     assert.equal(Number(retried.rows[0].attempts), 1);
-    assert.match(retried.rows[0].last_error, /not enabled for runtime execution/);
+    assert.equal(retried.rows[0].last_error, 'Outbox delivery failed');
 
     const notifications = await pool.query(
       'SELECT id FROM product_engine_result_notifications WHERE bot_id = $1',
