@@ -1,5 +1,7 @@
 'use strict';
 
+const { safeErrorSummary } = require('./lib/safe-error-summary');
+
 function safeText(value, max = 180) {
   return String(value ?? '').replace(/[\r\n\t\u0000-\u001f]/g, ' ').trim().slice(0, max);
 }
@@ -50,7 +52,7 @@ function createProductEngineCustomApprovalTelegram({ pool, dispatcher, isAdmin, 
         );
       }
     } catch (error) {
-      logger.error('CUSTOM APPROVAL QUEUE FAILED:', error.message);
+      logger.error('CUSTOM APPROVAL QUEUE FAILED:', safeErrorSummary(error, 'Custom approval queue failed'));
       return ctx.reply('تعذر تحميل طلبات الموافقة. لم يتم تغيير أي مشروع.');
     }
   }
@@ -80,7 +82,7 @@ function createProductEngineCustomApprovalTelegram({ pool, dispatcher, isAdmin, 
         ' وإنشاء مهمة ANALYST رقم #' + safeText(result.result?.analystJobId || result.analystJobId, 30) + '.';
       return ctx.reply(message);
     } catch (error) {
-      logger.error('CUSTOM SPECIFICATION APPROVAL FAILED:', error.message);
+      logger.error('CUSTOM SPECIFICATION APPROVAL FAILED:', safeErrorSummary(error, 'Custom specification approval failed'));
       return ctx.reply('تعذر اعتماد المواصفات. لم يتم تجاوز التحقق أو تسجيل اعتماد غير مكتمل.');
     }
   }

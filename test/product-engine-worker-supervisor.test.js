@@ -51,6 +51,7 @@ test('supervisor runs both durable product-engine workers and awaits them on shu
 test('supervisor retries a failed worker without terminating its sibling', async () => {
   let conversationAttempts = 0;
   let notificationAttempts = 0;
+  const logs = [];
   const supervisor = createProductEngineWorkerSupervisor({
     runtime: {
       createConversationOutboxWorker: () => ({
@@ -70,11 +71,13 @@ test('supervisor retries a failed worker without terminating its sibling', async
     workerId: 'retry-worker',
     pollIntervalMs: 10,
     errorRetryMs: 10,
-    logger: { error() {} }
+    logger: { error(...args) { logs.push(args); } }
   });
   await supervisor.start();
   await new Promise(resolve => setTimeout(resolve, 45));
   await supervisor.stop();
   assert.ok(conversationAttempts >= 2);
   assert.ok(notificationAttempts >= 2);
+  assert.doesNotMatch(JSON.stringify(logs), /transient database failure/);
+  assert.match(JSON.stringify(logs), /Product engine worker failed/);
 });

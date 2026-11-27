@@ -1,5 +1,7 @@
 'use strict';
 
+const { safeErrorSummary } = require('./lib/safe-error-summary');
+
 function createProductEngineWorkerSupervisor({
   runtime,
   workerId,
@@ -51,7 +53,7 @@ function createProductEngineWorkerSupervisor({
           await wait(pollIntervalMs);
         }
       } catch (error) {
-        logger.error('PRODUCT ENGINE ' + name + ' WORKER FAILED:', error?.message || error);
+        logger.error('PRODUCT ENGINE ' + name + ' WORKER FAILED:', safeErrorSummary(error, 'Product engine worker failed'));
         await wait(errorRetryMs);
       }
     }

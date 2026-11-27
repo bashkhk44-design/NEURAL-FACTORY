@@ -37,3 +37,10 @@ test('customer bot worker supervises conversation dispatch and result notificati
   assert.match(worker, /resultNotificationWorker\.processBatch\(\)/);
   assert.match(worker, /productEngineTelegramRuntime,/);
 });
+
+
+test('health server process error handler uses a fixed safe summary', () => {
+  const host = read('host.js');
+  assert.match(host, /safeErrorSummary\(err, 'Health server failed'\)/);
+  assert.doesNotMatch(host, /HEALTH SERVER ERROR:[^\\n]*err\.message/);
+});

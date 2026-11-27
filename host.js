@@ -1,6 +1,7 @@
 'use strict';
 
 const { createHealthServer } = require('./health-server');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 
 const PORT = Number(process.env.PORT || 8080);
 
@@ -26,7 +27,7 @@ server.listen(PORT, '0.0.0.0', () => {
 });
 
 server.on('error', (err) => {
-  console.error('HEALTH SERVER ERROR:', err.message);
+  console.error('HEALTH SERVER ERROR:', safeErrorSummary(err, 'Health server failed'));
   process.exitCode = 1;
 });
 

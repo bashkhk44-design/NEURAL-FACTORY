@@ -1,5 +1,7 @@
 'use strict';
 
+const { safeErrorSummary } = require('./lib/safe-error-summary');
+
 function safeCell(value, max = 120) {
   return String(value ?? '').replace(/[\r\n\t\u0000-\u001f]/g, ' ').trim().slice(0, max);
 }
@@ -132,7 +134,7 @@ function createProductEngineManualOperationsTelegram({ pool, service, isAdmin, l
       lines.push('', 'لا تستخدم أمر الإكمال إلا بعد تنفيذ العملية فعلياً والتحقق من مرجعها.');
       return ctx.reply(lines.join('\n').slice(0, 3900));
     } catch (error) {
-      logger.error('MANUAL OPERATIONS LIST FAILED:', error.message);
+      logger.error('MANUAL OPERATIONS LIST FAILED:', safeErrorSummary(error, 'Manual operations list failed'));
       return ctx.reply('تعذر تحميل العمليات اليدوية. لم يتم تغيير أي عملية.');
     }
   }
@@ -183,7 +185,7 @@ function createProductEngineManualOperationsTelegram({ pool, service, isAdmin, l
         kind === 'topup_refund' ? '💸 تم تحديث استرداد الشحن #' : '💳 تم تحديث الدفعة #';
       return ctx.reply(operationLabel + parsed.recordId + ' إلى الحالة ' + status + '.');
     } catch (error) {
-      logger.error('MANUAL OPERATION TRANSITION FAILED:', kind, error.message);
+      logger.error('MANUAL OPERATION TRANSITION FAILED:', kind, safeErrorSummary(error, 'Manual operation transition failed'));
       return ctx.reply('تعذر تحديث العملية. لم يتم تجاوز التحقق أو تسجيل نجاح بلا دليل.');
     }
   }
