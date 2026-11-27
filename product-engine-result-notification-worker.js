@@ -1,5 +1,7 @@
 'use strict';
 
+const { safeErrorSummary } = require('./lib/safe-error-summary');
+
 const SECRET_FIELD = /(?:token|secret|password|api[_-]?key|authorization|private[_-]?key|credential)/i;
 
 function assertSafeNotificationPayload(value, depth = 0) {
@@ -105,7 +107,7 @@ function createProductEngineResultNotificationWorker({
         } catch (error) {
           lost = true;
           logger.error('RESULT NOTIFICATION LEASE RENEWAL FAILED id=' + id + ': ' +
-            String(error?.message || error));
+            safeErrorSummary(error, 'Result notification lease renewal failed'));
         } finally {
           heartbeatBusy = false;
         }

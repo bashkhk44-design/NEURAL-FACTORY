@@ -184,3 +184,24 @@ test('worker does not acknowledge after its lease is fenced by another worker', 
   assert.equal(calls.some(([name]) => name === 'complete'), false);
   assert.equal(calls.some(([name]) => name === 'fail'), false);
 });
+
+
+test('worker redacts secret-bearing lease renewal errors', async () => {
+  const messages = [];
+  const { repository } = fixture(makeRecord(), {
+    async renewNotificationLease() {
+      throw new Error('bot token SECRET_VALUE Authorization: Bearer abc123');
+    }
+  });
+  const worker = createProductEngineResultNotificationWorker({
+    repository, workerId: 'notify-worker-safe-heartbeat', leaseSeconds: 10,
+    heartbeatIntervalMs: 1000,
+    logger: { error(message) { messages.push(String(message)); } },
+    deliver: async () => new Promise(resolve => setTimeout(resolve, 1200))
+  });
+  const result = await worker.processBatch();
+  assert.equal(result.leaseLost, 1);
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /Result notification lease renewal failed/);
+  assert.doesNotMatch(messages[0], /SECRET_VALUE|abc123/);
+});
