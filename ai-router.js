@@ -150,7 +150,7 @@ async function generateText({
       console.log('AI ROUTER: stage=' + stage + ' completed by ' + provider.id);
       return { ...result, provider: provider.id, stage };
     } catch (error) {
-      const detail = safeErrorSummary(error, provider.id + ' request failed');
+      const detail = safeErrorSummary(error, provider.id.toUpperCase() + ' request failed');
       failures.push(provider.id + ': ' + detail);
       console.error('AI ROUTER: ' + provider.id + ' failed: ' + detail);
     }
