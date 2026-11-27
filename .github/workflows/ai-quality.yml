@@ -20,12 +20,14 @@ on:
       - cloudflare-ci-staging-branch
       - 'cloudflare-*'
       - 'factory-*'
+      - 'phase0/**'
   pull_request:
     branches:
       - main
       - audit-hardening
       - feat/runtime-health-monitor
       - 'nine-engine-*'
+      - 'phase0/**'
 
 permissions:
   contents: read
