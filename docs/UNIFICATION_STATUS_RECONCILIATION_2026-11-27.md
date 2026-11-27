@@ -150,3 +150,42 @@ This matrix maps the nine Phase 0 acceptance items in `docs/NINE_ENGINE_PRODUCTI
 - **Phase 0 remains NOT FORMALLY CLOSED.** Do not promote engine statuses, start the first engine implementation, or repeat the successful #68 suite merely to refresh its green status.
 - Next safe action: inspect existing logging/notification and correlation/metrics paths read-only; if equivalent tests already exist, cite them. Only if a concrete gap remains, propose a narrowly scoped test/documentation change on this PR branch and run the relevant new test plus CI.
 
+
+
+## Execution update — 2026-11-27 (after PR #71 and PR #68)
+
+This section supersedes the earlier statement that PR #68 remained open and the earlier open-PR count. It records only confirmed GitHub results.
+
+### Completed merges
+
+- **PR #71** (shared worker error redaction) was marked ready and squash-merged as `0c170256f22aea676f269961e1249a9062ed1de0`.
+  - Exact head checked: `92bc4118068ac675f6677aa867580f6da8a8a4de`.
+  - Workflow run [46012061189](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46012061189): all four jobs succeeded.
+  - The disposable PostgreSQL job completed all 54 numbered steps, including the nine engine Telegram intake paths, atomic payment-to-Store settlement, tenant authorization, owner approval and actual Telegram callback path, top-up record checks, and final schema/constraint/preserved-row verification.
+  - Code scope: shared fixed error summaries, worker/outbox redaction, and regression tests. Retry behavior, leases, schema, and tenant scoping were preserved. This does not close Phase 0.
+- **PR #68** (Phase 0 evidence refresh) was marked ready and squash-merged as `d6457d53fd708cb896f6771b39bd08dc677ec9a7`.
+  - Exact head checked: `3de711ab07e365eb171183aadfd888ab21b0b0e1`.
+  - Workflow run [46001786808](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46001786808): all four jobs succeeded, including all 54 numbered disposable-PostgreSQL integration steps.
+  - The document is historical evidence, not an engine readiness promotion.
+
+### Current Phase 0 status after PR #71
+
+- Shared queue/outbox worker logs and durable failure summaries now use fixed safe summaries.
+- The broader Phase 0 secret-redaction gate is still open. A source read-back found additional untrusted error sinks outside PR #71's scope:
+  - `customer-bot.js` logs `err.message` in the customer bot error handler.
+  - `telegram-update-handler.js` writes `String(error.message || error)` into `bot_inbound_updates.last_error`.
+- These are concrete follow-up hardening targets; no live secret exposure is asserted. They require a separate narrow PR with tests proving token-like/provider-controlled values are not logged or persisted.
+- Correlation-ID propagation and shared success/failure metrics are still not evidenced end-to-end. Phase 0 remains **NOT FORMALLY CLOSED**.
+
+### PR inventory correction
+
+At the latest open-PR listing after the two merges, 25 PRs remained open. PR #68 and #71 are merged and must not be counted as open work. The remaining triage remains:
+
+- #69: update this reconciliation against post-merge main, then rerun its PR CI before merge.
+- #54: only confirmed selected-delta candidate among the reviewed feature branches; port pagination helper/tests selectively to a fresh main-based branch, because the historical branch is 8 commits ahead and 68 behind.
+- #47/#49/#50/#51: do not merge wholesale. The current main already contains the release-authorization predicates, complete AES-GCM webhook/polling guards, and the corresponding PostgreSQL integration tests.
+- #62: core bot identity behavior is already represented in current main; do not merge the stale branch wholesale. Only consider a demonstrated semantic gap.
+- #10–#25 and #20–#24: historical stacked work, not a merge queue. Compare each feature against current main and recover only missing behavior; PR #25 remains unsuitable for wholesale merge.
+- #44/#45: migration-ledger stack remains on hold pending a separate read-only safety audit. No shared staging or production migration is authorized by this tracker.
+
+No engine status is promoted by these updates. All nine engines remain `contract_only`, `acceptanceEvidence=[]`, and `ready=false`.
