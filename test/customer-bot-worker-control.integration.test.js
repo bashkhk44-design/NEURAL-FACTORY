@@ -85,8 +85,8 @@ async function createAuthorizedBotFixture(pool, name, username) {
     );
     const bot = await pool.query(
       `INSERT INTO telegram_bots
-        (name, username, active, token_ciphertext, project_id, client_id)
-       VALUES ($1, $2, TRUE, 'test-ciphertext', $3, $4)
+        (name, username, active, token_ciphertext, token_iv, token_auth_tag, project_id, client_id)
+       VALUES ($1, $2, TRUE, 'test-ciphertext', 'test-iv', 'test-auth-tag', $3, $4)
        RETURNING id`,
       [name, username, projectId, clientId]
     );
