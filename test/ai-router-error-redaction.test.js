@@ -35,7 +35,7 @@ test('AI provider response bodies are not exposed in logs or aggregate errors', 
     await assert.rejects(
       generateText({ systemInstruction: 'system', input: 'hello', stage: 'redaction-test' }),
       error => {
-        assert.match(error.message, /groq request failed/);
+        assert.match(error.message, /groq request failed/i);
         assert.doesNotMatch(error.message, /leaked-provider-secret|customer-private-data|test-provider-key/);
         return true;
       }
