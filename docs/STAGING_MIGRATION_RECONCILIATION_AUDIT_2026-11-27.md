@@ -91,3 +91,14 @@ Unresolved items before a staging write:
 - `migrations/reconciliation-plan.js`
 - `migrations/LEGACY_SOURCE_PROVENANCE.md`
 - `docs/NINE_ENGINE_PRODUCTION_READINESS_PLAN.md`
+
+## Disposable rehearsal verification — 2026-11-27
+
+On child branch `neural-factory-reconciliation-rehearsal-2026-11-27` (parent: `staging`), the exact effects of the two already-approved migrations were exercised independently, without running the migration runner or changing the ledger:
+
+- `20261124_project_ai_job_retry_cycles.sql`: both retry-cycle columns, both positive-value constraints, and `project_ai_job_attempts_cycle_idx` were created and verified. Both AI job tables contained zero rows, so no existing job data was rewritten.
+- `20261125_platform_ingress_role_grants.sql`: all seven required column privileges and sequence USAGE were granted to the actual Cloudflare staging Hyperdrive database user, `boss_cf_queue_staging`, and verified.
+- The rehearsal ledger remained at 16 rows, including all six historical NULL-checksum rows. No checksum was invented and no historical SQL was replayed.
+- The parent `staging` branch was not modified; it still lacks the retry-cycle fields and the ingress role grants. These rehearsal changes are not a staging deployment or migration-runner acceptance.
+
+The full 25-migration sequence remains gated on CI and a complete ordered rehearsal.
