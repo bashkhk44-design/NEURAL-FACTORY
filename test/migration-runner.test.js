@@ -9,6 +9,7 @@ const path = require('node:path');
 const {
   APPROVED_MIGRATION_FILES,
   APPROVED_MIGRATION_CHECKSUMS,
+  LEGACY_LEDGER_SCHEMA_CHECKS,
   assertApprovedMigrationChecksum,
   createMigrationPoolOptions,
   createMigrationRunner,
@@ -239,6 +240,22 @@ test('legacy ledger rows without checksums block migrations until schema reconci
   await assert.rejects(runner.run(), /requires schema reconciliation before continuing/);
   assert.equal(mock.applied.get('001_test_foundation'), null);
   assert.equal(mock.calls.filter(call => call.sql === 'BEGIN').length, 0);
+});
+
+test('legacy reconciliation checks are explicit, version-scoped, and read-only', () => {
+  const expected = [
+    '000_staging_bootstrap',
+    '008_customer_bot_transport_mode',
+    '009_customer_inbox_lease_owner',
+    '010_customer_webhook_processor',
+    '20261122_cloudflare_customer_queue_outbox',
+    '20261123_cancel_non_cloudflare_outbox'
+  ];
+  assert.deepEqual(Object.keys(LEGACY_LEDGER_SCHEMA_CHECKS), expected);
+  for (const [version, sql] of Object.entries(LEGACY_LEDGER_SCHEMA_CHECKS)) {
+    assert.match(sql, /^SELECT\s*\(/i, version + ' must be a read-only boolean verifier');
+    assert.doesNotMatch(sql, /\b(?:INSERT|UPDATE|DELETE|ALTER|DROP|CREATE|TRUNCATE)\b/i);
+  }
 });
 
 test('known legacy rows are schema-verified and skipped without checksum adoption or SQL replay', async (t) => {
