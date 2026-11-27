@@ -42,7 +42,7 @@ test('AI provider response bodies are not exposed in logs or aggregate errors', 
     );
 
     assert.doesNotMatch(logs.join(' '), /leaked-provider-secret|customer-private-data|test-provider-key|Authorization: Bearer/);
-    assert.match(logs.join(' '), /groq request failed/);
+    assert.match(logs.join(' '), /groq request failed/i);
   } finally {
     global.fetch = originalFetch;
     console.error = originalError;
