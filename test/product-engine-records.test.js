@@ -68,7 +68,18 @@ test('create persists record and audit event atomically with verified tenant con
   assert.ok(createAudit.sql.includes("'actorTelegramUserId', $7::text"));
   assert.equal(createAudit.params[6], '777');
   const insert = calls.find(call => call.sql.includes('INSERT INTO product_engine_records'));
-  assert.deepEqual(insert.params.slice(0, 8), ['41', '9', '7001', 'topups', 'topup_order', 'requested', 'order-000001', '777']);
+  assert.deepEqual(insert.params.slice(0, 9), [null, '41', '9', '7001', 'topups', 'topup_order', 'requested', 'order-000001', '777']);
+});
+
+test('create persists the originating bot when the verified runtime context is bot-bound', async () => {
+  const { records, calls } = fixture();
+  await records.create({ context: { ...context, botId: '501' }, productKey: 'media', recordType: 'media_access', idempotencyKey: 'media-000001', payload: { itemId: 'item-1' } });
+  const insert = calls.find(call => call.sql.includes('INSERT INTO product_engine_records'));
+  assert.match(insert.sql, /\(bot_id, project_id, client_id/);
+  assert.equal(insert.params[0], '501');
+  const audit = calls.find(call => call.sql.includes('product_engine.record_created'));
+  assert.match(audit.sql, /'botId', \$8::text/);
+  assert.equal(audit.params[7], '501');
 });
 
 test('idempotency returns the original request and rejects key reuse with different content', async () => {
@@ -95,6 +106,7 @@ test('idempotency returns the original request and rejects key reuse with differ
 
 test('create rejects missing trusted tenant identity and malformed payloads', async () => {
   const { records } = fixture();
+  await assert.rejects(records.create({ context: { ...context, botId: 'not-a-number' }, productKey: 'store', recordType: 'order' }), /Verified project and tenant context/);
   await assert.rejects(records.create({ context: { project: { id: '41' }, tenant: { clientId: '9' } }, productKey: 'store', recordType: 'order' }), /Verified project and tenant context/);
   await assert.rejects(records.create({ context, productKey: 'store', recordType: 'order', payload: ['not-object'] }), /plain JSON object/);
   await assert.rejects(records.create({ context, productKey: 'store', recordType: 'order', idempotencyKey: 'bad' }), /Invalid idempotency key/);
