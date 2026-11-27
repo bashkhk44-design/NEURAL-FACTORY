@@ -464,3 +464,48 @@ test('media access resolver fails closed for unapproved, cross-project, changed-
   }), /No trusted resolver/);
   assert.equal(queries, 2);
 });
+
+
+test('customer bot startup failures persist and log only a fixed safe summary', async () => {
+  const calls = [];
+  const logs = [];
+  const pool = {
+    async connect() {
+      return {
+        async query(sql, params = []) {
+          const query = String(sql);
+          calls.push({ query, params });
+          if (query === 'BEGIN' || query === 'COMMIT' || query === 'ROLLBACK') return { rowCount: 0, rows: [] };
+          if (query.includes('SELECT c.id, c.bot_id')) return { rowCount: 0, rows: [] };
+          if (query.includes('SELECT b.id')) return { rowCount: 1, rows: [{ id: 42 }] };
+          if (query.includes('INSERT INTO bot_runtime_status')) return { rowCount: 1, rows: [{ lease_generation: '7' }] };
+          throw new Error('Unexpected client query: ' + query.slice(0, 100));
+        },
+        release() {}
+      };
+    },
+    async query(sql, params = []) {
+      const query = String(sql);
+      calls.push({ query, params });
+      if (query.includes("SET status = 'error'")) return { rowCount: 1, rows: [] };
+      throw new Error('Unexpected pool query: ' + query.slice(0, 100));
+    }
+  };
+  const runtime = {
+    getRuntimeSnapshot: () => [],
+    async startClaimedBot() { throw new Error('provider token SECRET_VALUE must not leak'); },
+    async stopBotRuntime() {}
+  };
+  const worker = createCustomerBotWorker({
+    pool, runtime, workerId: 'redaction-worker', capacity: 1,
+    leaseSeconds: 90, pollIntervalMs: 500,
+    logger: { log() {}, error(...args) { logs.push(args); } }
+  });
+
+  assert.equal(await worker.runOnce(), true);
+  const failureWrite = calls.find(call => call.query.includes("SET status = 'error'"));
+  assert.ok(failureWrite);
+  assert.equal(failureWrite.params[2], 'Customer bot startup failed');
+  assert.doesNotMatch(JSON.stringify(failureWrite.params), /SECRET_VALUE/);
+  assert.doesNotMatch(JSON.stringify(logs), /SECRET_VALUE/);
+});
