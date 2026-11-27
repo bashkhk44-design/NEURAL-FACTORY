@@ -566,7 +566,7 @@ async function main() {
     console.error(safeErrorSummary(error, 'Project AI worker shutdown failed')); process.exitCode = 1;
   }));
   process.once('SIGTERM', () => shutdown().catch(error => {
-    console.error(error.message); process.exitCode = 1;
+    console.error(safeErrorSummary(error, 'Project AI worker shutdown failed')); process.exitCode = 1;
   }));
   console.log('[project-ai-worker] started');
   await worker.start();
