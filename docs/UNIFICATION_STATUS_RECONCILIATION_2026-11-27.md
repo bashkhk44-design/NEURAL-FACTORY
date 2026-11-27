@@ -259,3 +259,14 @@ There are **8 open PRs** remaining:
 | #45 | Migration preflight; read-only safety hold |
 
 The Phase 0 redaction review also found further raw error sinks in `customer-bot-worker.js` and `project-ai-worker.js` (worker command/runtime failures, durable AI-job failure text, and owner notifications). Those are not covered by PR #73 and must be addressed in a separate focused change with tests. Correlation-ID propagation and shared success/failure metrics are also still unproven. Therefore Phase 0 remains **NOT FORMALLY CLOSED**, and no engine readiness state changes.
+
+
+### Final execution update after PR #72 and PR #73 merges
+
+- **PR #72** merged as `d16b84d97bc6962ff58b61ab953003fb53873b02`; CI run [46014453743](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46014453743) completed successfully in all four jobs, including the 54-step disposable PostgreSQL integration sequence. Historical PR #48 was closed after its two selected deltas were recovered.
+- **PR #73** merged as `4cf1ed96a76da460e06444e89f2062575d22dc9d`; CI run [46015235465](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46015235465) completed successfully in all four jobs, including the PostgreSQL AES-GCM and Telegram error-redaction acceptance path.
+- Together with #68, #71, these merges leave no engine marked ready and no production/shared-database change.
+
+The remaining open PR inventory is now **5**: #25, #44, #45, #46, and this PR #69. #73 is merged; #48 is closed. PR #25 remains under semantic review; #44/#45 remain migration safety holds; #46 is the historical tracker that this current reconciliation supersedes.
+
+Phase 0 is still **NOT FORMALLY CLOSED**. Further raw error sinks remain in `customer-bot-worker.js` and `project-ai-worker.js`, including durable AI job error text and owner notifications. Correlation-ID propagation and shared success/failure metrics also remain without end-to-end acceptance evidence. No engine implementation or readiness promotion is authorized until these gates are proven.
