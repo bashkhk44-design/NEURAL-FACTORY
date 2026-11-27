@@ -1,6 +1,7 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 
 const DEFAULT_CAPACITY = 25;
 const DEFAULT_LEASE_SECONDS = 90;
@@ -343,7 +344,7 @@ function createCustomerBotWorker({
           if (!renewed.rowCount) commandLeaseLost = true;
         } catch (error) {
           commandLeaseLost = true;
-          logger.error('Could not renew manager command lease ' + command.id + ': ' + error.message);
+          logger.error('Could not renew manager command lease ' + command.id + ': ' + safeErrorSummary(error, 'Manager command lease renewal failed'));
         } finally {
           commandHeartbeatBusy = false;
         }
@@ -504,7 +505,7 @@ function createCustomerBotWorker({
           }
           await runtime.stopBotByLease(commandClaimedBotId, commandClaimedGeneration);
         } catch (stopError) {
-          logger.error('Could not stop stale manager-started bot ' + commandClaimedBotId + ': ' + stopError.message);
+          logger.error('Could not stop stale manager-started bot ' + commandClaimedBotId + ': ' + safeErrorSummary(stopError, 'Stale manager bot stop failed'));
         }
       } else if (error.code === 'MANAGER_COMMAND_LEASE_LOST' && commandClaimedBotId) {
         await pool.query(`
@@ -531,8 +532,8 @@ function createCustomerBotWorker({
           RETURNING id
         )
         SELECT auto_remediation_attempt_id FROM failed_command
-      `, [command.id, workerId, String(error.message || error).slice(0, 1000), leaseSeconds]);
-      if (failed.rowCount) logger.error('Manager command failed for bot ' + botId + ': ' + error.message);
+      `, [command.id, workerId, safeErrorSummary(error, 'Manager command failed'), leaseSeconds]);
+      if (failed.rowCount) logger.error('Manager command failed for bot ' + botId + ': ' + safeErrorSummary(error, 'Manager command failed'));
       else logger.error('Manager command ' + command.id + ' was no longer owned by worker ' + workerId + '; stale result ignored');
     } finally {
       clearInterval(commandHeartbeat);
@@ -570,8 +571,8 @@ function createCustomerBotWorker({
             last_error_message = $3,
             last_heartbeat_at = NOW(), updated_at = NOW()
         WHERE bot_id = $1 AND worker_id = $2 AND lease_generation = $4
-      `, [botId, workerId, String(error.message || error).slice(0, 1000), leaseGeneration]);
-      logger.error('Could not start customer bot ' + botId + ': ' + error.message);
+      `, [botId, workerId, safeErrorSummary(error, 'Customer bot startup failed'), leaseGeneration]);
+      logger.error('Could not start customer bot ' + botId + ': ' + safeErrorSummary(error, 'Customer bot startup failed'));
       return true;
     }
   }
@@ -601,13 +602,13 @@ function createCustomerBotWorker({
         const didWork = await runOnce();
         if (!didWork && !stopping) await new Promise(resolve => setTimeout(resolve, pollIntervalMs));
       } catch (error) {
-        logger.error('Customer bot worker loop error:', error.message);
+        logger.error('Customer bot worker loop error:', safeErrorSummary(error, 'Customer bot worker loop failed'));
         if (!stopping) await new Promise(resolve => setTimeout(resolve, Math.max(pollIntervalMs, 5000)));
         }
       }
     } finally {
       try { await publishWorkerHeartbeat('stopped'); }
-      catch (error) { logger.error('Could not publish worker shutdown status:', error.message); }
+      catch (error) { logger.error('Could not publish worker shutdown status:', safeErrorSummary(error, 'Worker heartbeat publish failed')); }
     }
   }
 
@@ -677,7 +678,7 @@ async function main() {
     productEngineTelegramRuntime,
     manageProductEngineWorkers: false,
     onStatusPersistError: error => {
-      console.error('WORKER LEASE HEARTBEAT LOST; stopping owned bots:', error.message);
+      console.error('WORKER LEASE HEARTBEAT LOST; stopping owned bots:', safeErrorSummary(error, 'Worker lease heartbeat failed'));
       if (worker) void worker.stop();
       else void runtime.stopBotRuntime();
     }
@@ -700,7 +701,7 @@ async function main() {
     try { await worker.stop(); } finally { await pool.end(); }
   };
   process.once('SIGTERM', () => shutdown('SIGTERM').catch(error => {
-    console.error('Worker shutdown error:', error.message);
+    console.error('Worker shutdown error:', safeErrorSummary(error, 'Worker shutdown failed'));
     process.exitCode = 1;
   }));
   process.once('SIGINT', () => shutdown('SIGINT').catch(error => {
@@ -713,7 +714,7 @@ async function main() {
 
 if (require.main === module) {
   main().catch(error => {
-    console.error('CUSTOMER BOT WORKER STARTUP FAILED:', error.message);
+    console.error('CUSTOMER BOT WORKER STARTUP FAILED:', safeErrorSummary(error, 'Customer bot worker startup failed'));
     process.exitCode = 1;
   });
 }
