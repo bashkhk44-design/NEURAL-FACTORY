@@ -104,6 +104,40 @@ test('idempotency returns the original request and rejects key reuse with differ
   }), /already used for a different request/);
 });
 
+test('idempotency replay is bound to the originating Telegram bot', async () => {
+  const duplicateRecord = {
+    id: '32', project_id: '41', client_id: '9', bot_id: '502',
+    product_key: 'media', record_type: 'media_access', status: 'requested',
+    payload: { itemId: 'item-1' }
+  };
+  const { records, calls } = fixture({ duplicateRecord });
+  await assert.rejects(records.create({
+    context: { ...context, botId: '501' },
+    productKey: 'media',
+    recordType: 'media_access',
+    idempotencyKey: 'media-000001',
+    payload: { itemId: 'item-1' }
+  }), /different bot or request/);
+  assert.ok(calls.some(call => call.sql.includes('FROM product_engine_records') && call.sql.includes('FOR SHARE')));
+  assert.equal(calls.some(call => call.sql.includes('INSERT INTO project_events')), false);
+});
+
+test('idempotency lookup rejects a record owned by another Telegram bot', async () => {
+  const lookupRecord = {
+    id: '33', project_id: '41', client_id: '9', bot_id: '502',
+    product_key: 'media', record_type: 'media_access',
+    idempotency_key: 'media-000001', payload: { itemId: 'item-1' }
+  };
+  const { records } = fixture({ lookupRecord });
+  await assert.rejects(records.findByIdempotencyKey({
+    context: { ...context, botId: '501' },
+    productKey: 'media',
+    recordType: 'media_access',
+    idempotencyKey: 'media-000001',
+    payload: { itemId: 'item-1' }
+  }), /different bot or request/);
+});
+
 test('create rejects missing trusted tenant identity and malformed payloads', async () => {
   const { records } = fixture();
   await assert.rejects(records.create({ context: { ...context, botId: 'not-a-number' }, productKey: 'store', recordType: 'order' }), /Verified project and tenant context/);
