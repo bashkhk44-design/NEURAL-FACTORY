@@ -2,6 +2,7 @@
 
 const { claimNextBot } = require('./customer-bot-worker');
 const { createProductEngineWorkerSupervisor } = require('./product-engine-worker-supervisor');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 
 const DEFAULT_MAX_BOTS = 100;
 
@@ -106,7 +107,7 @@ function createBotRuntime({
       if (String(state.leaseGeneration ?? '') !== String(leaseGeneration ?? '')) return;
       if (!warnedStatusTable) {
         warnedStatusTable = true;
-        logger.error('BOT RUNTIME STATUS PERSISTENCE UNAVAILABLE:', error.message);
+        logger.error('BOT RUNTIME STATUS PERSISTENCE UNAVAILABLE:', safeErrorSummary(error, 'Bot runtime status persistence failed'));
       }
       if (!state.stopRequested) {
         state.stopRequested = true;
@@ -115,14 +116,18 @@ function createBotRuntime({
         if (state.wakeRetry) state.wakeRetry();
         if (state.bot && typeof state.bot.stop === 'function') {
           Promise.resolve(state.bot.stop()).catch(stopError => {
-            logger.error('CUSTOMER BOT LEASE-LOSS STOP ERROR ' + state.id + ':', stopError.message);
+            logger.error('CUSTOMER BOT LEASE-LOSS STOP ERROR ' + state.id + ':', safeErrorSummary(stopError, 'Customer bot stop failed'));
           });
         }
       }
       if (!statusPersistenceFailureNotified && typeof onStatusPersistError === 'function') {
         statusPersistenceFailureNotified = true;
-        try { onStatusPersistError(error); } catch (callbackError) {
-          logger.error('BOT RUNTIME STATUS FAILURE HANDLER ERROR:', callbackError.message);
+        try {
+          const safeCallbackError = new Error(safeErrorSummary(error, 'Bot runtime status persistence failed'));
+          if (typeof error.code === 'string' && /^[A-Z0-9_]{1,64}$/.test(error.code)) safeCallbackError.code = error.code;
+          onStatusPersistError(safeCallbackError);
+        } catch (callbackError) {
+          logger.error('BOT RUNTIME STATUS FAILURE HANDLER ERROR:', safeErrorSummary(callbackError, 'Bot runtime status callback failed'));
         }
       }
     }
@@ -132,7 +137,7 @@ function createBotRuntime({
     state.status = status;
     if (error) {
       state.lastErrorCode = String(error.error_code || error.code || '');
-      state.lastErrorMessage = String(error.message || error).slice(0, 1000);
+      state.lastErrorMessage = safeErrorSummary(error, 'Customer bot runtime failed');
     } else if (status === 'running' || status === 'starting' || status === 'stopped') {
       state.lastErrorCode = null;
       state.lastErrorMessage = null;
@@ -196,7 +201,7 @@ function createBotRuntime({
     if (state.bot) {
       try { await state.bot.stop(); }
       catch (stopError) {
-        logger.error('CUSTOMER BOT AUTHORIZATION STOP ERROR ' + state.id + ':', stopError.message);
+        logger.error('CUSTOMER BOT AUTHORIZATION STOP ERROR ' + state.id + ':', safeErrorSummary(stopError, 'Customer bot stop failed'));
       }
     }
   }
@@ -284,7 +289,7 @@ function createBotRuntime({
             if (state.wakeRetry) state.wakeRetry();
             if (state.bot && typeof state.bot.stop === 'function') {
               try { await state.bot.stop(); }
-              catch (stopError) { logger.error('CUSTOMER BOT FENCED STOP ERROR ' + state.id + ':', stopError.message); }
+              catch (stopError) { logger.error('CUSTOMER BOT FENCED STOP ERROR ' + state.id + ':', safeErrorSummary(stopError, 'Customer bot stop failed')); }
             }
             state.bot = null;
             break;
@@ -294,7 +299,7 @@ function createBotRuntime({
           const errorCode = Number(error.error_code || 0);
           if (errorCode === 409 || errorCode === 401) {
             setStatus(state, errorCode === 409 ? 'conflict' : 'unauthorized', error);
-            logger.error('CUSTOMER BOT ' + state.id + ' STOPPED:', errorCode, error.message || '');
+            logger.error('CUSTOMER BOT ' + state.id + ' STOPPED:', errorCode, safeErrorSummary(error, 'Customer bot stopped'));
             break;
           }
           if (Date.now() - startedAt >= 300000) state.retryCount = 0;
@@ -304,7 +309,7 @@ function createBotRuntime({
             ? retryAfter * 1000 + 1000
             : Math.min(60000, 2000 * Math.pow(2, Math.min(state.retryCount - 1, 5))) + Math.floor(Math.random() * 1000);
           setStatus(state, 'retrying', error);
-          logger.error('CUSTOMER BOT ' + state.id + ' RETRY ' + state.retryCount + ' IN ' + Math.ceil(delay / 1000) + 's:', errorCode, error.message || '');
+          logger.error('CUSTOMER BOT ' + state.id + ' RETRY ' + state.retryCount + ' IN ' + Math.ceil(delay / 1000) + 's:', errorCode, safeErrorSummary(error, 'Customer bot polling failed'));
           await waitForRetry(delay, state);
         }
       }
@@ -374,7 +379,7 @@ function createBotRuntime({
     state.task = runCustomerBot(record, state)
       .catch(error => {
         setStatus(state, 'error', error);
-        logger.error('CUSTOMER BOT ' + id + ' RUNTIME FAILURE:', error.message);
+        logger.error('CUSTOMER BOT ' + id + ' RUNTIME FAILURE:', safeErrorSummary(error, 'Customer bot runtime failed'));
       })
       .finally(() => {
         state.task = null;
@@ -490,7 +495,7 @@ function createBotRuntime({
     if (state.wakeRetry) state.wakeRetry();
     if (state.bot) {
       try { await state.bot.stop(); }
-      catch (error) { logger.error('CUSTOMER BOT STOP ERROR ' + id + ':', error.message); }
+      catch (error) { logger.error('CUSTOMER BOT STOP ERROR ' + id + ':', safeErrorSummary(error, 'Customer bot stop failed')); }
     }
     if (state.task) await state.task;
     setStatus(state, 'stopped');
@@ -537,7 +542,7 @@ function createBotRuntime({
         await startClaimedBot(claim.botId, claim.leaseGeneration, leaseSeconds);
         started += 1;
       } catch (error) {
-        logger.error('CUSTOMER BOT CLAIM/START FAILED ' + record.id + ':', error.message);
+        logger.error('CUSTOMER BOT CLAIM/START FAILED ' + record.id + ':', safeErrorSummary(error, 'Customer bot claim or start failed'));
       }
     }
     if (records.length > maxBots) {
