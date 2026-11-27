@@ -212,7 +212,7 @@ async function main() {
     process.exitCode = 1;
   }));
   process.once('SIGINT', () => shutdown('SIGINT').catch(err => {
-    console.error('Worker shutdown failed:', err.message);
+    console.error('Worker shutdown failed:', safeErrorSummary(err, 'Queue worker shutdown failed'));
     process.exitCode = 1;
   }));
 
