@@ -53,7 +53,7 @@ function createProductEngineWorkerSupervisor({
           await wait(pollIntervalMs);
         }
       } catch (error) {
-        logger.error('PRODUCT ENGINE ' + name + ' WORKER FAILED:', safeErrorSummary(error, 'Product-engine worker failed'));
+        logger.error('PRODUCT ENGINE ' + name + ' WORKER FAILED:', safeErrorSummary(error, 'Product engine worker failed'));
         await wait(errorRetryMs);
       }
     }
