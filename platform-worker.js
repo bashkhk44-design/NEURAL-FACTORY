@@ -94,7 +94,7 @@ async function main() {
     process.exitCode = 1;
   }));
   process.once('SIGINT', () => shutdown('SIGINT').catch(error => {
-    console.error('Platform worker shutdown failed:', error.message);
+    console.error('Platform worker shutdown failed:', safeErrorSummary(error, 'Platform worker shutdown failed'));
     process.exitCode = 1;
   }));
 
