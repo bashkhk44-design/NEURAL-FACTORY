@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { enqueuePlatformJob, enqueueTelegramUpdate, enqueuePlatformBotUpdate, claimPlatformJob, normalizeJobTypes, recoverExpiredPlatformJobs } = require('../platform-queue');
+const { enqueuePlatformJob, enqueueTelegramUpdate, enqueuePlatformBotUpdate, claimPlatformJob, normalizeJobTypes, recoverExpiredPlatformJobs, failPlatformJob } = require('../platform-queue');
 const { createQueueWorker } = require('../queue-worker');
 
 test('job enqueue uses a stable idempotency key and returns existing job on conflict', async () => {
@@ -545,4 +545,24 @@ test('queue worker does not record handler failure when completion persistence f
 
   assert.equal(completionAttempts, 1);
   assert.equal(failureAttempts, 0);
+});
+
+
+test('platform job failure persistence stores a fixed safe summary, never provider error text', async () => {
+  let captured;
+  const pool = {
+    async query(sql, params) {
+      captured = { sql, params };
+      return { rowCount: 1, rows: [{ id: 77, status: 'retrying' }] };
+    }
+  };
+  await failPlatformJob(pool, {
+    jobId: 77,
+    workerId: 'safe-error-worker',
+    error: new Error('provider rejected request bot123:SECRET Authorization: Bearer private-value'),
+    retryDelaySeconds: 7
+  });
+  assert.match(captured.sql, /last_error = \$3/);
+  assert.equal(captured.params[2], 'Job execution failed');
+  assert.doesNotMatch(captured.params[2], /SECRET|private-value|bot123/);
 });
