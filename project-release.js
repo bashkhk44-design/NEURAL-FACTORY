@@ -153,111 +153,17 @@ function createImmutableReleaseArtifact({ report, bundle }) {
 }
 
 async function initProjectReleaseDatabase() {
-  await getPool().query(`
-    CREATE TABLE IF NOT EXISTS project_release_candidates (
-      id BIGSERIAL PRIMARY KEY,
-      project_id BIGINT NOT NULL REFERENCES client_projects(id) ON DELETE CASCADE,
-      release_version INTEGER NOT NULL,
-      spec_version INTEGER NOT NULL,
-      design_job_id BIGINT NOT NULL REFERENCES project_ai_jobs(id),
-      created_by TEXT NOT NULL,
-      artifact JSONB NOT NULL,
-      artifact_sha256 TEXT NOT NULL CHECK (artifact_sha256 ~ '^[a-f0-9]{64}$'),
-      artifact_bytes INTEGER NOT NULL CHECK (artifact_bytes > 0),
-      status TEXT NOT NULL CHECK (status IN ('awaiting_customer', 'awaiting_manager', 'approved', 'rejected')),
-      customer_telegram_id TEXT NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      UNIQUE (project_id, release_version)
-    )
-  `);
-
-  await getPool().query(`
-    CREATE TABLE IF NOT EXISTS project_release_approvals (
-      id BIGSERIAL PRIMARY KEY,
-      release_id BIGINT NOT NULL REFERENCES project_release_candidates(id) ON DELETE CASCADE,
-      approver_role TEXT NOT NULL CHECK (approver_role IN ('customer', 'manager')),
-      telegram_user_id TEXT NOT NULL,
-      decision TEXT NOT NULL CHECK (decision IN ('approved', 'rejected')),
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      UNIQUE (release_id, approver_role)
-    )
-  `);
-
-  await getPool().query(`
-    CREATE TABLE IF NOT EXISTS project_deployment_authorizations (
-      id BIGSERIAL PRIMARY KEY,
-      release_id BIGINT NOT NULL UNIQUE REFERENCES project_release_candidates(id) ON DELETE CASCADE,
-      authorized_by TEXT NOT NULL,
-      status TEXT NOT NULL CHECK (status IN ('authorized')),
-      authorization_sha256 TEXT NOT NULL CHECK (authorization_sha256 ~ '^[a-f0-9]{64}$'),
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-
-  await getPool().query(`
-    CREATE OR REPLACE FUNCTION prevent_project_deployment_authorization_mutation()
-    RETURNS trigger AS $deployment_auth$
-    BEGIN
-      IF TG_OP = 'DELETE' AND pg_trigger_depth() > 1 THEN
-        RETURN OLD;
-      END IF;
-      RAISE EXCEPTION 'deployment authorizations are immutable';
-    END;
-    $deployment_auth$ LANGUAGE plpgsql
-  `);
-
-  await getPool().query(`
-    DROP TRIGGER IF EXISTS project_deployment_authorization_immutable
-    ON project_deployment_authorizations
-  `);
-  await getPool().query(`
-    CREATE TRIGGER project_deployment_authorization_immutable
-    BEFORE UPDATE OR DELETE ON project_deployment_authorizations
-    FOR EACH ROW EXECUTE FUNCTION prevent_project_deployment_authorization_mutation()
-  `);
-
-  await getPool().query(`
-    CREATE INDEX IF NOT EXISTS project_release_project_idx
-    ON project_release_candidates(project_id, release_version DESC)
-  `);
-
-  await getPool().query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS project_release_one_open_per_project_idx
-    ON project_release_candidates(project_id)
-    WHERE status IN ('awaiting_customer', 'awaiting_manager')
-  `);
-
-  await getPool().query(`
-    CREATE OR REPLACE FUNCTION prevent_project_release_artifact_mutation()
-    RETURNS trigger AS $release$
-    BEGIN
-      IF NEW.project_id IS DISTINCT FROM OLD.project_id OR
-         NEW.release_version IS DISTINCT FROM OLD.release_version OR
-         NEW.spec_version IS DISTINCT FROM OLD.spec_version OR
-         NEW.design_job_id IS DISTINCT FROM OLD.design_job_id OR
-         NEW.artifact IS DISTINCT FROM OLD.artifact OR
-         NEW.artifact_sha256 IS DISTINCT FROM OLD.artifact_sha256 OR
-         NEW.artifact_bytes IS DISTINCT FROM OLD.artifact_bytes OR
-         NEW.created_by IS DISTINCT FROM OLD.created_by OR
-         NEW.customer_telegram_id IS DISTINCT FROM OLD.customer_telegram_id OR
-         NEW.created_at IS DISTINCT FROM OLD.created_at THEN
-        RAISE EXCEPTION 'Release artifact fields are immutable';
-      END IF;
-      RETURN NEW;
-    END;
-    $release$ LANGUAGE plpgsql
-  `);
-
-  await getPool().query(`
-    DROP TRIGGER IF EXISTS project_release_artifact_immutable
-    ON project_release_candidates
-  `);
-  await getPool().query(`
-    CREATE TRIGGER project_release_artifact_immutable
-    BEFORE UPDATE ON project_release_candidates
-    FOR EACH ROW EXECUTE FUNCTION prevent_project_release_artifact_mutation()
-  `);
+  const result = await getPool().query(
+    `SELECT table_name,
+            to_regclass('public.' || table_name) IS NOT NULL AS exists
+     FROM unnest($1::text[]) AS required(table_name)`,
+    [['project_release_candidates', 'project_release_approvals', 'project_deployment_authorizations']]
+  );
+  const missing = result.rows.filter(row => !row.exists).map(row => row.table_name);
+  if (missing.length) {
+    throw new Error('Project release schema is not migrated. Missing tables: ' + missing.join(', '));
+  }
+  return true;
 }
 
 async function createReleaseCandidate({ project, designJobId, adminTelegramId, report, bundle }) {

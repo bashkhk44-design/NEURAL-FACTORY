@@ -11,6 +11,7 @@ on:
       - 'store-*'
       - 'payment-*'
       - 'nine-engine-*'
+      - 'engineering-hardening-*'
       - 'real-customer-*'
       - 'restaurant-*'
       - feat/safe-auto-remediation
@@ -73,6 +74,19 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      postgres-fresh:
+        image: postgres:16
+        env:
+          POSTGRES_USER: boss
+          POSTGRES_PASSWORD: boss_test_password
+          POSTGRES_DB: neondb
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U boss -d neondb"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       DATABASE_URL: postgresql://boss:boss_test_password@localhost:5432/neondb
       DATABASE_SSL: disable
@@ -85,13 +99,69 @@ jobs:
           node-version: 24
       - name: Install dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Create isolated migration reconciliation database
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE neural_reconciliation_test'
+      - name: Exercise migration reconciliation on disposable PostgreSQL
+        env:
+          RECONCILIATION_TEST_DATABASE_URL: postgresql://boss:boss_test_password@localhost:5432/neural_reconciliation_test
+        run: node --test test/reconcile-ledger.postgres.integration.test.js
       - name: Create isolated migration owner and ingress role fixtures
+        env:
+          FRESH_DATABASE_URL: postgresql://boss:boss_test_password@localhost:5433/neondb
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE neondb_owner LOGIN SUPERUSER PASSWORD 'ci_owner_password';
           CREATE ROLE boss_cf_queue_staging NOLOGIN;
           SQL
-      - name: Create pre-existing application schema
+          psql "$FRESH_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE neondb_owner LOGIN SUPERUSER PASSWORD 'ci_owner_password';
+          SQL
+      - name: Apply the complete migration chain to a genuinely empty PostgreSQL database
+        env:
+          STAGING_DATABASE_URL: postgresql://boss:boss_test_password@localhost:5433/neondb
+          STAGING_OWNER_DATABASE_URL: postgresql://neondb_owner:ci_owner_password@localhost:5433/neondb
+          DATABASE_URL: postgresql://boss:boss_test_password@localhost:5433/production_guard
+        run: npm run db:migrate
+      - name: Verify fresh-database bootstrap and engine schema
+        env:
+          FRESH_DATABASE_URL: postgresql://boss:boss_test_password@localhost:5433/neondb
+        run: |
+          psql "$FRESH_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $fresh$
+          DECLARE
+            required_table TEXT;
+            required_tables TEXT[] := ARRAY[
+              'clients', 'client_projects', 'telegram_bots', 'client_conversations',
+              'project_specs', 'project_events', 'client_intake_sessions', 'project_secrets',
+              'project_ai_jobs', 'project_ai_job_attempts', 'project_build_approvals',
+              'project_release_candidates', 'project_release_approvals',
+              'project_deployment_authorizations', 'schema_migrations', 'project_staff',
+              'product_engine_records', 'product_engine_conversation_sessions',
+              'product_engine_conversation_outbox', 'product_engine_result_notifications',
+              'product_catalog', 'capability_definitions', 'store_products',
+              'restaurant_menu_items', 'booking_services', 'service_catalog',
+              'media_sources', 'topup_offers', 'manual_payment_intents'
+            ];
+          BEGIN
+            FOREACH required_table IN ARRAY required_tables LOOP
+              IF to_regclass('public.' || required_table) IS NULL THEN
+                RAISE EXCEPTION 'Fresh bootstrap is missing table %', required_table;
+              END IF;
+            END LOOP;
+            IF NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '000_neural_factory_core_schema')
+               OR NOT EXISTS (SELECT 1 FROM schema_migrations WHERE version = '001_foundation_database') THEN
+              RAISE EXCEPTION 'Fresh bootstrap did not record both core and foundation migrations';
+            END IF;
+            IF EXISTS (SELECT 1 FROM clients) OR EXISTS (SELECT 1 FROM client_projects)
+               OR EXISTS (SELECT 1 FROM telegram_bots) THEN
+              RAISE EXCEPTION 'Fresh database unexpectedly contains fixture rows';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM product_catalog WHERE product_key = 'games' AND status = 'deprecated') THEN
+              RAISE EXCEPTION 'Games must remain a deprecated tombstone in the fresh schema';
+            END IF;
+          END $fresh$;
+          SQL
+      - name: Create pre-existing application schema for legacy-upgrade coverage
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
           CREATE TABLE clients (
@@ -117,7 +187,7 @@ jobs:
           INSERT INTO client_projects (client_id) VALUES (1);
           INSERT INTO telegram_bots (name, username) VALUES ('fixture bot', 'fixture_bot');
           SQL
-      - name: Apply migration from a clean database
+      - name: Apply migrations over pre-existing legacy schema
         env:
           STAGING_DATABASE_URL: postgresql://boss:boss_test_password@localhost:5432/neondb
           STAGING_OWNER_DATABASE_URL: postgresql://neondb_owner:ci_owner_password@localhost:5432/neondb
@@ -176,6 +246,8 @@ jobs:
         run: node --test test/project-ai-worker.postgres.integration.test.js
       - name: Exercise customer analyst clarification on disposable PostgreSQL
         run: node --test test/project-spec-clarifications.postgres.integration.test.js
+      - name: Exercise PostgreSQL-backed Telegram customer intake and explicit approval
+        run: node --test test/intake-bot-customer-journey.postgres.integration.test.js
       - name: Exercise capability registry on disposable PostgreSQL
         run: node --test test/capability-registry.integration.test.js
       - name: Exercise product engine conversation repository on disposable PostgreSQL

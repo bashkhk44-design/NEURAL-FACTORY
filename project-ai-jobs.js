@@ -4,109 +4,17 @@ const { pool } = require('./db');
 const { assertAuthorizedManager } = require('./project-authorization');
 
 async function initProjectAiJobsDatabase() {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS project_ai_jobs (
-      id BIGSERIAL PRIMARY KEY,
-      project_id BIGINT NOT NULL REFERENCES client_projects(id) ON DELETE CASCADE,
-      spec_version INTEGER NOT NULL,
-      job_type TEXT NOT NULL DEFAULT 'analysis',
-      retry_cycle INTEGER NOT NULL DEFAULT 1 CHECK (retry_cycle >= 1),
-      status TEXT NOT NULL DEFAULT 'queued',
-      requested_by_admin TEXT NOT NULL,
-      analysis JSONB,
-      error TEXT,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      started_at TIMESTAMPTZ,
-      completed_at TIMESTAMPTZ,
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      UNIQUE (project_id, spec_version, job_type)
-    )
-  `);
-
-  // CREATE TABLE IF NOT EXISTS does not upgrade older installations.
-  // Reconcile timestamps and retry-cycle state because legacy job tables may
-  // predate the worker lease and retry-cycle migrations.
-  await pool.query(`
-    ALTER TABLE project_ai_jobs
-      ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ,
-      ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ,
-      ADD COLUMN IF NOT EXISTS error TEXT,
-      ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      ADD COLUMN IF NOT EXISTS retry_cycle INTEGER NOT NULL DEFAULT 1
-  `);
-  await pool.query(`
-    DO $$
-    BEGIN
-      IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint
-        WHERE conname = 'project_ai_jobs_retry_cycle_positive'
-          AND conrelid = 'project_ai_jobs'::regclass
-      ) THEN
-        ALTER TABLE project_ai_jobs
-          ADD CONSTRAINT project_ai_jobs_retry_cycle_positive CHECK (retry_cycle >= 1);
-      END IF;
-    END
-    $$
-  `);
-  // Preserve the best available historical start marker for running legacy jobs.
-  await pool.query(`
-    UPDATE project_ai_jobs
-    SET started_at = created_at
-    WHERE status = 'running' AND started_at IS NULL
-  `);
-
-  // Reconcile older installations where CREATE TABLE IF NOT EXISTS preserved
-  // project_ai_jobs without the uniqueness required by ON CONFLICT callers.
-  await pool.query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS project_ai_jobs_project_spec_type_uq
-    ON project_ai_jobs(project_id, spec_version, job_type)
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS project_ai_job_attempts (
-      id BIGSERIAL PRIMARY KEY,
-      job_id BIGINT NOT NULL REFERENCES project_ai_jobs(id) ON DELETE CASCADE,
-      attempt_no INTEGER NOT NULL,
-      retry_cycle INTEGER NOT NULL DEFAULT 1 CHECK (retry_cycle >= 1),
-      status TEXT NOT NULL DEFAULT 'running',
-      result JSONB,
-      error TEXT,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      completed_at TIMESTAMPTZ,
-      UNIQUE (job_id, attempt_no)
-    )
-  `);
-
-  // The retry-cycle migration can predate creation of this legacy table.
-  await pool.query(`
-    ALTER TABLE project_ai_job_attempts
-      ADD COLUMN IF NOT EXISTS retry_cycle INTEGER NOT NULL DEFAULT 1
-  `);
-  await pool.query(`
-    DO $$
-    BEGIN
-      IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint
-        WHERE conname = 'project_ai_job_attempts_retry_cycle_positive'
-          AND conrelid = 'project_ai_job_attempts'::regclass
-      ) THEN
-        ALTER TABLE project_ai_job_attempts
-          ADD CONSTRAINT project_ai_job_attempts_retry_cycle_positive CHECK (retry_cycle >= 1);
-      END IF;
-    END
-    $$
-  `);
-
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS project_ai_job_attempts_job_idx
-    ON project_ai_job_attempts(job_id, attempt_no DESC)
-  `);
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS project_ai_job_attempts_cycle_idx
-    ON project_ai_job_attempts(job_id, retry_cycle, attempt_no DESC)
-  `);
+  const result = await pool.query(
+    `SELECT table_name,
+            to_regclass('public.' || table_name) IS NOT NULL AS exists
+     FROM unnest($1::text[]) AS required(table_name)`,
+    [['project_ai_jobs', 'project_ai_job_attempts']]
+  );
+  const missing = result.rows.filter(row => !row.exists).map(row => row.table_name);
+  if (missing.length) {
+    throw new Error('Project AI job schema is not migrated. Missing tables: ' + missing.join(', '));
+  }
+  return true;
 }
 
 async function createProjectAiJob({

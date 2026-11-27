@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 2,
+  "operation": "adopt-reviewed-checksums",
+  "repository": "bashkhk44-design/NEURAL-FACTORY",
+  "stagingTarget": {
+    "neonProject": "BOSS-BOT-PLATFORM-STAGING",
+    "branch": "staging",
+    "database": "neondb",
+    "expectedLedgerRows": 16,
+    "branchId": "br-royal-credit-be4ws4za"
+  },
+  "evidence": {
+    "provenanceDocument": "migrations/LEGACY_SOURCE_PROVENANCE.md",
+    "provenanceGitBlob": "c23dc548a83ece9fdadf9fbd13248e2334c7ab45",
+    "readOnlySnapshotDate": "2026-11-25",
+    "schemaEvidenceBasis": "The ten schema dispositions documented in LEGACY_SOURCE_PROVENANCE.md; re-fetch and revalidate the live Staging snapshot before apply."
+  },
+  "checksumAdoptions": [
+    {
+      "version": "001_foundation_database",
+      "checksum": "5a47542cfbb66e814308072f842a182f837d9b1a9747060b6517788764c8724f",
+      "evidenceStatus": "schema_verified"
+    },
+    {
+      "version": "002_distributed_bot_worker_indexes",
+      "checksum": "b2d6ca25efa36c9dc74cf78028548fec7ea2f6e1d8f49412c52d244dee46e87e",
+      "evidenceStatus": "schema_verified"
+    },
+    {
+      "version": "003_bot_runtime_commands",
+      "checksum": "4ff5d6a92662018fdb2d0fad1b047df3ccc86095ab5ca8f32aa4783a41224e01",
+      "evidenceStatus": "schema_verified"
+    },
+    {
+      "version": "004_manager_command_recovery",
+      "checksum": "9b6b11d4a624a8d1ce46bf65fd6b0b76cf3d2eef7bdb91f9bc7f114e1caf29d1",
+      "evidenceStatus": "schema_verified"
+    },
+    {
+      "version": "005_worker_health_heartbeats",
+      "checksum": "ccdbcd7ebc8aaeb66ce924d06fa2d00ac89232025292a675872a80c180c2a947",
+      "evidenceStatus": "schema_verified"
+    },
+    {
+      "version": "006_auto_remediation_audit",
+      "checksum": "e586d2edff10d8dc398775b56ae6475cd2aa1d7e5ceea21736f8570b621a9927",
+      "evidenceStatus": "schema_verified"
+    },
+    {
+      "version": "007_platform_bot_inbox",
+      "checksum": "c3cb9414370e9e3b467b763bc43d2c3d90d026552082fe7553af8acbdffe3277",
+      "evidenceStatus": "schema_verified"
+    },
+    {
+      "version": "20261118_bot_runtime_status",
+      "checksum": "cea92604a46b20c84d5a0c9e2dda1a008f5433f9adff394239db0ef176ae2009",
+      "evidenceStatus": "schema_verified"
+    },
+    {
+      "version": "20261119_bot_inbound_update_lease_owner",
+      "checksum": "70e69f5bc3f2bd2eb59356631dbb67a77246961aeaead587b21359dd5a8a17cf",
+      "evidenceStatus": "schema_verified"
+    },
+    {
+      "version": "20261119_bot_update_transport",
+      "checksum": "1c57cfc0efa0375708a5b62fcfa86d4be7bb2604436f00d0ce3bb8b084e688da",
+      "evidenceStatus": "schema_verified"
+    }
+  ],
+  "preservedLegacyVersions": [
+    "000_staging_bootstrap",
+    "008_customer_bot_transport_mode",
+    "009_customer_inbox_lease_owner",
+    "010_customer_webhook_processor",
+    "20261122_cloudflare_customer_queue_outbox",
+    "20261123_cancel_non_cloudflare_outbox"
+  ],
+  "legacyDisposition": "preserve_without_replay",
+  "approval": {
+    "status": "approved",
+    "approvedBy": "bashkhk44-design (repository owner; explicit approval in ChatGPT conversation)",
+    "approvedAt": "2026-11-26",
+    "reference": "CHATGPT-OWNER-APPROVAL-NEON-STAGING-CHECKSUM-RECONCILIATION-2026-11-26"
+  }
+}

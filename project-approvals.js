@@ -7,29 +7,13 @@ const { buildConstructionPoints } = require('./project-construction-points');
 
 
 async function initProjectApprovalsDatabase() {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS project_build_approvals (
-      id BIGSERIAL PRIMARY KEY,
-      project_id BIGINT NOT NULL REFERENCES client_projects(id) ON DELETE CASCADE,
-      spec_version INTEGER NOT NULL,
-      design_job_id BIGINT NOT NULL REFERENCES project_ai_jobs(id) ON DELETE CASCADE,
-      construction_points JSONB NOT NULL DEFAULT '{}'::jsonb,
-      construction_points_approved BOOLEAN NOT NULL DEFAULT FALSE,
-      design_approved BOOLEAN NOT NULL DEFAULT FALSE,
-      points_approved_by TEXT,
-      design_approved_by TEXT,
-      points_approved_at TIMESTAMPTZ,
-      design_approved_at TIMESTAMPTZ,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      UNIQUE (project_id, spec_version, design_job_id)
-    )
-  `);
-
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS project_build_approvals_project_idx
-    ON project_build_approvals(project_id, spec_version)
-  `);
+  const result = await pool.query(
+    `SELECT to_regclass('public.project_build_approvals') IS NOT NULL AS exists`
+  );
+  if (!result.rows[0]?.exists) {
+    throw new Error('Project approvals schema is not migrated. Missing table: project_build_approvals');
+  }
+  return true;
 }
 
 async function getProjectApprovalState({ projectId, specVersion, designJobId, adminTelegramId }) {

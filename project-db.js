@@ -4,142 +4,33 @@ const projectApprovals = require('./project-approvals');
 const projectRelease = require('./project-release');
 
 async function initProjectDatabase() {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS clients (
-      id BIGSERIAL PRIMARY KEY,
-      telegram_user_id BIGINT NOT NULL UNIQUE,
-      telegram_username TEXT,
-      first_name TEXT,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS client_projects (
-      id BIGSERIAL PRIMARY KEY,
-      client_id BIGINT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
-      name TEXT NOT NULL,
-      business_type TEXT,
-      status TEXT NOT NULL DEFAULT 'collecting_requirements',
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-
-  // Upgrade pre-existing minimal application tables in place. CREATE TABLE IF NOT EXISTS
-  // does not add columns when an older table already exists.
-  await pool.query(`
-    ALTER TABLE clients
-      ADD COLUMN IF NOT EXISTS telegram_username TEXT,
-      ADD COLUMN IF NOT EXISTS first_name TEXT,
-      ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-  `);
-
-  await pool.query(`
-    ALTER TABLE client_projects
-      ADD COLUMN IF NOT EXISTS name TEXT NOT NULL DEFAULT '',
-      ADD COLUMN IF NOT EXISTS business_type TEXT,
-      ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'collecting_requirements',
-      ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS client_conversations (
-      id BIGSERIAL PRIMARY KEY,
-      project_id BIGINT NOT NULL REFERENCES client_projects(id) ON DELETE CASCADE,
-      role TEXT NOT NULL CHECK (role IN ('client', 'assistant', 'admin', 'system')),
-      content TEXT NOT NULL,
-      metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-
-  await pool.query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS client_conversations_telegram_update_dedupe_idx
-      ON client_conversations (
-        project_id,
-        role,
-        (metadata->>'telegram_update_id'),
-        content
-      )
-      WHERE metadata ? 'telegram_update_id'
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS project_specs (
-      id BIGSERIAL PRIMARY KEY,
-      project_id BIGINT NOT NULL REFERENCES client_projects(id) ON DELETE CASCADE,
-      version INTEGER NOT NULL,
-      spec JSONB NOT NULL DEFAULT '{}'::jsonb,
-      status TEXT NOT NULL DEFAULT 'draft',
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      approved_at TIMESTAMPTZ,
-      UNIQUE (project_id, version)
-    )
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS project_events (
-      id BIGSERIAL PRIMARY KEY,
-      project_id BIGINT NOT NULL REFERENCES client_projects(id) ON DELETE CASCADE,
-      event_type TEXT NOT NULL,
-      details JSONB NOT NULL DEFAULT '{}'::jsonb,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS client_intake_sessions (
-      telegram_user_id BIGINT PRIMARY KEY,
-      project_id BIGINT NOT NULL REFERENCES client_projects(id) ON DELETE CASCADE,
-      step TEXT NOT NULL,
-      data JSONB NOT NULL DEFAULT '{}'::jsonb,
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS client_projects_client_idx
-    ON client_projects(client_id, created_at DESC)
-  `);
-
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS client_conversations_project_idx
-    ON client_conversations(project_id, created_at)
-  `);
-
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS project_events_project_idx
-    ON project_events(project_id, created_at DESC)
-  `);
-
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS project_secrets (
-      id BIGSERIAL PRIMARY KEY,
-      project_id BIGINT NOT NULL REFERENCES client_projects(id) ON DELETE CASCADE,
-      env_name TEXT NOT NULL,
-      secret_ciphertext TEXT NOT NULL,
-      secret_iv TEXT NOT NULL,
-      secret_auth_tag TEXT NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      UNIQUE (project_id, env_name),
-      CHECK (env_name ~ '^[A-Z][A-Z0-9_]*$')
-    )
-  `);
-
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS project_secrets_project_idx
-    ON project_secrets(project_id)
-  `);
-
-  await projectAiJobs.initProjectAiJobsDatabase();
-  await projectApprovals.initProjectApprovalsDatabase();
-  await projectRelease.initProjectReleaseDatabase();
-
-  console.log('BOSS project database tables ready');
+  const requiredTables = [
+    'clients',
+    'client_projects',
+    'client_conversations',
+    'project_specs',
+    'project_events',
+    'client_intake_sessions',
+    'project_secrets',
+    'project_ai_jobs',
+    'project_ai_job_attempts',
+    'project_build_approvals',
+    'project_release_candidates',
+    'project_release_approvals',
+    'project_deployment_authorizations',
+    'project_staff'
+  ];
+  const result = await pool.query(
+    `SELECT table_name,
+            to_regclass('public.' || table_name) IS NOT NULL AS exists
+     FROM unnest($1::text[]) AS required(table_name)`,
+    [requiredTables]
+  );
+  const missing = result.rows.filter(row => !row.exists).map(row => row.table_name);
+  if (missing.length) {
+    throw new Error('Project database schema is not migrated. Missing tables: ' + missing.join(', '));
+  }
+  return true;
 }
 
 async function createClientProject({

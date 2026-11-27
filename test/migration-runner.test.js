@@ -277,10 +277,11 @@ test('only nine product engines are active and legacy Games remains a deprecated
   const registry = fs.readFileSync(path.join(__dirname, '..', 'migrations', '20261124_product_capability_registry.sql'), 'utf8');
   const games = fs.readFileSync(path.join(__dirname, '..', 'migrations', '20261123_product_games_engine.sql'), 'utf8');
   const deprecation = fs.readFileSync(path.join(__dirname, '..', 'migrations', '20261125_deprecate_games_product.sql'), 'utf8');
-  assert.equal(registry.includes("('games',1,"), false);
-  assert.doesNotMatch(games, /CREATE TABLE IF NOT EXISTS product_games/i);
-  assert.doesNotMatch(games, /CREATE TABLE IF NOT EXISTS product_game_/i);
-  assert.match(games, /SELECT 1;/);
+  // Historical migrations remain byte-for-byte immutable. Games is retired
+  // only by the later additive deprecation migration.
+  assert.match(registry, /\('games',1,'Games','بوتات الألعاب والمسابقات'\)/);
+  assert.match(games, /CREATE TABLE IF NOT EXISTS product_games/i);
+  assert.match(games, /CREATE TABLE IF NOT EXISTS product_game_sessions/i);
   assert.match(deprecation, /VALUES\s*\([\s\S]*?'games'[\s\S]*?'deprecated'/i);
   assert.match(deprecation, /ON CONFLICT \(product_key, version\) DO UPDATE\s+SET status = 'deprecated'/i);
 });
@@ -373,4 +374,30 @@ test('migration pool options disable TLS only when explicitly configured', () =>
     DATABASE_SSL: 'disable'
   });
   assert.equal(options.ssl, false);
+});
+
+
+test('migration runner preserves the exact six recovered historical rows without replay', async (t) => {
+  const fixture = createFixture(t);
+  const legacy = [
+    '000_staging_bootstrap',
+    '008_customer_bot_transport_mode',
+    '009_customer_inbox_lease_owner',
+    '010_customer_webhook_processor',
+    '20261122_cloudflare_customer_queue_outbox',
+    '20261123_cancel_non_cloudflare_outbox'
+  ];
+  const mock = makePool({ initialLedger: Object.fromEntries(legacy.map(version => [version, null])) });
+  const runner = createMigrationRunner({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+
+  const result = await runner.run();
+  assert.deepEqual(result.preservedLegacyRows.sort(), [...legacy].sort());
+  assert.deepEqual(result.applied, ['001_test_foundation']);
+  assert.equal(mock.calls.some(call => typeof call.sql === 'string' && legacy.some(version => call.sql.includes(version + '.sql'))), false);
 });

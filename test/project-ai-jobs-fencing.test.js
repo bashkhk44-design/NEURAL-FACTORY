@@ -47,13 +47,16 @@ test('master restart cannot bulk-fail jobs still owned by durable workers', () =
   assert.doesNotMatch(body, /UPDATE project_ai_jobs|UPDATE project_ai_job_attempts/);
 });
 
-test('retry-cycle identity is part of fresh AI job and attempt schemas', () => {
-  assert.match(source, /job_type TEXT NOT NULL DEFAULT 'analysis',[\s\S]*?retry_cycle INTEGER NOT NULL DEFAULT 1 CHECK \(retry_cycle >= 1\)/);
-  assert.match(source, /attempt_no INTEGER NOT NULL,[\s\S]*?retry_cycle INTEGER NOT NULL DEFAULT 1 CHECK \(retry_cycle >= 1\)/);
+test('retry-cycle identity is part of the migrated AI job and attempt schemas', () => {
+  const coreSchema = fs.readFileSync(
+    path.join(__dirname, '..', 'migrations', '000_neural_factory_core_schema.sql'),
+    'utf8'
+  );
+  assert.match(coreSchema, /job_type TEXT NOT NULL DEFAULT 'analysis',[\s\S]*?retry_cycle INTEGER NOT NULL DEFAULT 1 CHECK \(retry_cycle >= 1\)/);
+  assert.match(coreSchema, /attempt_no INTEGER NOT NULL,[\s\S]*?retry_cycle INTEGER NOT NULL DEFAULT 1 CHECK \(retry_cycle >= 1\)/);
   assert.match(source, /retry_cycle = project_ai_jobs\.retry_cycle \+ 1/);
   assert.match(source, /Number\(job\.retry_cycle \|\| 1\)/);
 });
-
 test('retry-cycle migration safely handles databases before or after runtime project bootstrap', () => {
   assert.match(migration, /to_regclass\('public\.project_ai_jobs'\) IS NOT NULL/);
   assert.match(migration, /to_regclass\('public\.project_ai_job_attempts'\) IS NOT NULL/);

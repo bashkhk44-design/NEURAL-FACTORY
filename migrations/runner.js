@@ -16,6 +16,7 @@ const LOCK_KEY_2 = 1;
 // Reviewed migration inventory for NEURAL-FACTORY. Any SQL change requires
 // explicit review and a matching SHA-256 update in this manifest.
 const APPROVED_MIGRATION_CHECKSUMS = Object.freeze({
+  '000_neural_factory_core_schema.sql': 'dbfbeaf264ae3579e8ac996d1579384e0bed90acfea2b5e8ffec99bb25e6f91d',
   '001_foundation_database.sql': '5a47542cfbb66e814308072f842a182f837d9b1a9747060b6517788764c8724f',
   '002_distributed_bot_worker_indexes.sql': 'b2d6ca25efa36c9dc74cf78028548fec7ea2f6e1d8f49412c52d244dee46e87e',
   '003_bot_runtime_commands.sql': '4ff5d6a92662018fdb2d0fad1b047df3ccc86095ab5ca8f32aa4783a41224e01',
@@ -32,8 +33,8 @@ const APPROVED_MIGRATION_CHECKSUMS = Object.freeze({
   '20261123_product_engine_conversation_sessions.sql': 'a419ccf7ee76aebc0af90802caa5223dd10a126a745497a0be80d65d22dba26a',
   '20261123_product_engine_conversation_outbox_fencing.sql': '0b60d642c1b7c237b4b3f2fbbcfd990acf349eaf80373c5284b1b4687b4bb2af',
   '20261123_product_engine_result_notifications.sql': 'df9a86d897bd5c1f665651bc644d1412e049d9590a80f220a22783cc56872c10',
-  '20261123_product_games_engine.sql': 'ab95f0be3f9b4b7807763b7a25d4eb89f6108855283637a3726586fcf1181222',
-  '20261124_product_capability_registry.sql': '10990c5b40aaa3cc4d329fa54094cbf065152e85cdc4a7a04dbdfdcf656226c3',
+  '20261123_product_games_engine.sql': '411835d68dad26a4c9cec73a36a2b0e0e7325534de7b0978c2c1ceccb3f0e0d4',
+  '20261124_product_capability_registry.sql': '71cc65a0bf96f61b841239808b9d1a5b8367ab21393f6886222b4cfb562b4e97',
   '20261125_deprecate_games_product.sql': '7fb09b78417a3efd683afd62aa25f50b97b3c01a4efe2d7d8dd6bcbf1d7750d4',
   '20261126_immutable_registry_definitions.sql': '4c144c8ccfd683d24e44e0b232c46e7835279ec9bb76a3ea6da22ffc6a0bfb5a',
   '20261124_project_ai_job_retry_cycles.sql': '7217da8c067b44c8cc5aa0c85d8fa2a347918738fbc2775c45da32a671a228bc',
@@ -53,6 +54,21 @@ const APPROVED_MIGRATION_CHECKSUMS = Object.freeze({
 });
 
 const APPROVED_MIGRATION_FILES = Object.freeze(Object.keys(APPROVED_MIGRATION_CHECKSUMS));
+
+// Recovered historical rows are preserved as ledger metadata only. Their SQL
+// is deliberately absent from the current migration inventory and is never replayed.
+// The former partial outbox migration is included because its ledger insert and
+// schema/data changes were committed in one transaction; its historical row
+// count is not recoverable, so it must be preserved rather than replayed.
+const PRESERVED_LEGACY_MIGRATION_VERSIONS = Object.freeze([
+  '000_staging_bootstrap',
+  '008_customer_bot_transport_mode',
+  '009_customer_inbox_lease_owner',
+  '010_customer_webhook_processor',
+  '20261122_cloudflare_customer_queue_outbox',
+  '20261123_cancel_non_cloudflare_outbox'
+]);
+const PRESERVED_LEGACY_MIGRATION_SET = new Set(PRESERVED_LEGACY_MIGRATION_VERSIONS);
 
 function getMigrationChecksum(sql) {
   if (typeof sql !== 'string') {
@@ -165,8 +181,19 @@ function createMigrationRunner({
         const ledger = await client.query(
           'SELECT version, checksum FROM schema_migrations ORDER BY version'
         );
+        const preservedLegacyRows = ledger.rows
+          .filter(row => PRESERVED_LEGACY_MIGRATION_SET.has(row.version));
+        const legacyRowsWithChecksums = preservedLegacyRows
+          .filter(row => row.checksum != null)
+          .map(row => row.version);
+        if (legacyRowsWithChecksums.length) {
+          throw new Error(
+            'Preserved legacy migration rows must remain checksum-less until separately reviewed: ' +
+            legacyRowsWithChecksums.join(', ')
+          );
+        }
         const unrecognizedLedgerRows = ledger.rows
-          .filter(row => !knownVersions.has(row.version))
+          .filter(row => !knownVersions.has(row.version) && !PRESERVED_LEGACY_MIGRATION_SET.has(row.version))
           .map(row => row.version);
         if (unrecognizedLedgerRows.length) {
           throw new Error(
@@ -228,7 +255,12 @@ function createMigrationRunner({
           }
         }
 
-        return { applied, skipped, legacyChecksumRows };
+        return {
+          applied,
+          skipped,
+          legacyChecksumRows,
+          preservedLegacyRows: preservedLegacyRows.map(row => row.version)
+        };
       } finally {
         if (lockAcquired) {
           try {
@@ -312,6 +344,7 @@ if (require.main === module) {
 module.exports = {
   APPROVED_MIGRATION_FILES,
   APPROVED_MIGRATION_CHECKSUMS,
+  PRESERVED_LEGACY_MIGRATION_VERSIONS,
   assertApprovedMigrationChecksum,
   createMigrationPoolOptions,
   createMigrationRunner,
