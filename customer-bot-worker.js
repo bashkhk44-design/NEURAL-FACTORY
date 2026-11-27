@@ -705,7 +705,7 @@ async function main() {
     process.exitCode = 1;
   }));
   process.once('SIGINT', () => shutdown('SIGINT').catch(error => {
-    console.error('Worker shutdown error:', error.message);
+    console.error('Worker shutdown error:', safeErrorSummary(error, 'Worker shutdown failed'));
     process.exitCode = 1;
   }));
   console.log('Customer bot worker started:', workerId, 'capacity:', worker.capacity || process.env.CUSTOMER_BOT_WORKER_CAPACITY || DEFAULT_CAPACITY);
