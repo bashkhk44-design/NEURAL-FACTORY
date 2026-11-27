@@ -15,7 +15,7 @@ Authoritative integration branch: `main`
   - #45: read-only migration preflight, stacked on #44; hold until its dependency is reviewed. Do not run apply paths.
   - #46: historical master tracker; base/head are stale relative to current main. Do not merge as-is.
   - #74: this documentation refresh, based on current main SHA above.
-  - #75: customer-bot/project-AI/queue worker error redaction; current head is `576385f126a34a2fb09dda5f030983ed5edb9282`; latest CI run #46029984951 is in progress after fixing four stale raw-message assertions.\n  - #76: runtime-monitor error redaction; current head is `eccc0198dd63a180922244bbb59610ae17afbaf9`; CI run #46030518203 is in progress.
+  - #75: customer-bot/project-AI/queue worker error redaction; current head is `576385f126a34a2fb09dda5f030983ed5edb9282`; latest CI run #46029984951 is in progress after fixing four stale raw-message assertions.\n  - #76: runtime-monitor and result-notification worker error redaction; current head is `038c9f316836c5f8a75ef6a3aee3fcf554c32ebb`; latest CI run #46030876460 is in progress.
 - The PR #74 document branch's prior head `95ffa292b5b1ce9d2d3facca94318dbd884b1dcc` had all four CI jobs successful in run [46017798518](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46017798518). This new documentation commit requires its own CI before merge.
 
 ## Phase status
@@ -93,4 +93,4 @@ The four stale assertions were updated in `test/customer-bot-worker-control.inte
 - Do not merge #46 or closed historical branches wholesale.
 - Do not promote any engine readiness state based on shared tests.
 - No production deployment, live Telegram action, secret rotation, or Cloudflare/Neon configuration change was performed in this review.
-\n\n### Follow-up update — runtime monitor redaction\n\nPR #76 was opened from current main to close raw error logging in `runtime-monitor.js` (remediation decision, health polling, startup, and shutdown). It adds fixed safe summaries and regression tests for provider-controlled secret-bearing errors. The monitor remains read-only by default; auto-remediation still requires explicit opt-in. PR #76 is not merged and its CI is pending.\n
+\n\n### Follow-up update — runtime monitor redaction\n\nPR #76 was opened from current main to close raw error logging in `runtime-monitor.js` (remediation decision, health polling, startup, and shutdown) and the result-notification worker's lease-renewal failure log. It adds fixed safe summaries and regression tests for provider-controlled secret-bearing errors. The monitor remains read-only by default; auto-remediation still requires explicit opt-in. PR #76 is not merged and its latest CI is pending.\n
