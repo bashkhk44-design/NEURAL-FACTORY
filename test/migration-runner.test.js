@@ -255,6 +255,7 @@ test('legacy reconciliation checks are explicit, version-scoped, and read-only',
   for (const [version, sql] of Object.entries(LEGACY_LEDGER_SCHEMA_CHECKS)) {
     assert.match(sql, /^SELECT\s*\(/i, version + ' must be a read-only boolean verifier');
     assert.doesNotMatch(sql, /\b(?:INSERT|UPDATE|DELETE|ALTER|DROP|CREATE|TRUNCATE)\b/i);
+    assert.doesNotMatch(sql, /::regclass/i, version + ' must not cast a missing relation');
   }
 });
 
