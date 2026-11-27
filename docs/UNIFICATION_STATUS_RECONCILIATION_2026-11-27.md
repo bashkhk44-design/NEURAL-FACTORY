@@ -1,32 +1,126 @@
-# Unification status reconciliation — 2026-11-27
+# Unification status reconciliation — 2026-11-27 (fresh read-back)
 
 ## Purpose and authority
 
-This is a current-state addendum for the unification master tracker. It is intentionally separate from the historical tracker proposal in PR #46. It records only the state verified during this pass and does not rewrite or supersede historical audit entries.
+This is a current-state reconciliation for the single approved repository, `bashkhk44-design/NEURAL-FACTORY`. It supersedes the earlier status statements in this file where they conflict with the fresh GitHub read-backs below. It does not supersede dated historical audit records.
 
-Repository: `bashkhk44-design/NEURAL-FACTORY`  
-Observed `main` commit: `cd11759d31e6ed9cc2bc157bcb66c64e1dee5c68` (PR #64 merge; GitHub ref read on 2026-11-27).
+- Observed default branch: `main`
+- Observed `main` SHA: `cd11759d31e6ed9cc2bc157bcb66c64e1dee5c68`
+- GitHub branch protection read-back: `protected: true`
+- Repository consolidation decision: all new development, fixes, tests, and PRs belong in this repository only. `BOSS-WHATSAPP-BOT` remains a historical reference; no changes were made there.
 
-## Current gate
+## Fresh CI evidence
 
-- **Phase 1:** The historical tracker records Phase 1 as VERIFIED after its documented CI and read-back gate. This addendum does not independently rerun or re-certify that historical gate.
-- **Phase 2:** IN_PROGRESS in the historical comparison record. No evidence in this pass supports marking it VERIFIED or restarting/closing it.
-- **Phase 0 / nine-engine production readiness:** Formal Phase 0 closure is not asserted. The nine active engines remain `contract_only`, with no acceptance evidence and readiness false, as documented in `docs/NINE_ENGINE_PRODUCTION_READINESS_PLAN.md`. Workflow tests and engine contracts are not evidence that real provider fulfilment is production-ready.
-- **Execution rule:** Keep database, migration, grant, deployment, secret, webhook, and engine-implementation changes out of this documentation reconciliation. Do not merge any PR without explicit owner approval.
+### PR #68 — Phase 0 evidence refresh
 
-## Tracker and PR reconciliation
+- Head: `3de711ab07e365eb171183aadfd888ab21b0b0e1`
+- Workflow run: [46001786808](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46001786808)
+- Result: `success`; all four jobs succeeded.
+- The database-migration job completed its 54 numbered integration steps. The completed sequence includes the nine Telegram engine intake paths, payment settlement linked atomically to the Store order, tenant authorization, owner-approval bridge and real Telegram callback, top-up records, and final schema/constraints/preserved-row verification.
 
-- PR #46, “docs: add master tracker for full repository unification,” is open, Draft, and unmerged. Its base SHA is `5f6855050bca2f8009ca99d6f469cb875f819071`; its head is `f94a3fd044c9caac53fa4282bff33593fba6de84`. The PR description and historical tracker contain dated snapshots that must not be treated as current without read-back. This branch is substantially diverged from observed `main`; do not merge or update it in place.
-- PR #68, “docs: refresh Phase 0 evidence against current main,” is open, Draft, and unmerged, based on the observed `main` SHA above. Its evidence refresh is documentation-only and asks for review; its cited CI runs are historical runs, not a new CI pass on PR #68.
-- The master tracker file proposed in PR #46 is not present on the observed `main` tree. This addendum therefore provides a current reconciliation record without silently replacing the historical draft.
+This is strong automated evidence for the exercised staging/test workflows. It does **not** by itself establish that Phase 0 has been formally closed, that every real external provider is integrated, or that any engine is production-ready.
 
-## Evidence and remaining work
+### PR #69 — this reconciliation document
 
-1. Review the evidence refresh in PR #68 and decide separately whether Phase 0 can be formally closed.
-2. Reconcile the historical PR #46 tracker and inventory against the current default branch using fresh GitHub read-backs. Preserve historical entries as dated history; put current status in a clearly dated section.
-3. Keep Phase 2 IN_PROGRESS until its feature-level gap matrix and exit criteria are satisfied with current evidence.
-4. Keep all nine engines unready until each engine has implementation, adapter/integration, and acceptance evidence.
+- Head at the CI read-back: `c1ee27e5ae132a3e59476756ded7e8986d903a70`
+- Workflow run: [46002068360](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46002068360)
+- Result: `success`; all four jobs succeeded.
 
-## Change boundary
+Both PRs remain open, Draft, and unmerged. No merge is performed by this reconciliation.
 
-This commit changes documentation only. No application code, database, migration, grant, workflow, secret, webhook, Cloudflare configuration, or deployment was changed. No PR was merged and no production-readiness status was promoted.
+## Phase status
+
+- **Phase 0 — common foundation:** extensive automated coverage is evidenced by PR #68 run 46001786808. Formal closure is **not asserted** here. The closure decision still requires an explicit checklist-to-evidence reconciliation and read-back of every required common-foundation gate.
+- **Phase 1 — repository and baseline controls:** historical tracker status is VERIFIED. This pass did not rerun or independently re-certify its historical gate.
+- **Phase 2 — repository/feature unification:** remains **IN_PROGRESS**. The comparison report in PR #46 is based on the older `5f685505...` baseline and contains stale gap statements. It must be reconciled to current `main`; do not mark Phase 2 complete.
+- Later phases remain pending their documented entry gates. Do not start engine implementation until Phase 0 is formally closed.
+
+## Nine-engine readiness
+
+The nine active engines remain `contract_only`, with `acceptanceEvidence=[]` and `ready=false`:
+
+1. media
+2. topups
+3. store
+4. restaurant
+5. booking
+6. services
+7. support
+8. payments
+9. custom
+
+Games remains retired/compatibility-only, not a tenth active engine.
+
+For each engine, the transition to implementation requires a real engine service and adapter, persistence and tenant/owner authorization, Telegram intake and lifecycle, idempotency and failure/recovery behavior, focused unit/contract/PostgreSQL integration tests, negative authorization tests, and explicit acceptance evidence. Provider-dependent engines additionally require verified sandbox/provider behavior and reconciliation evidence. Passing shared workflow tests or declaring a contract does not satisfy this per-engine gate. Readiness must remain false until the readiness evaluator's requirements and engine-specific acceptance evidence are met.
+
+## Open PR inventory — disposition from this review
+
+The repository had 26 open PRs in the listing reviewed. The following is a triage snapshot, not approval to merge. “CI” refers to the latest workflow runs found for the inspected PR head SHA; absence means no PR-triggered run was found for that head in the available workflow-run lookup.
+
+| PR | Purpose / area | CI read-back | Current disposition |
+|---|---|---|---|
+| #69 | Current unification status reconciliation | Run 46002068360: success, 4/4 | Keep as documentation review; this file is refreshed here |
+| #68 | Phase 0 evidence refresh | Run 46001786808: success, 4/4 | Review evidence; formal Phase 0 closure remains a separate decision |
+| #62 | Product-engine record to Telegram bot identity binding | Prior CI success | Do not merge wholesale: migration and readiness-plan blobs already match main; main implementation has botId validation, persistence, audit metadata and projections, though implementation blob differs |
+| #54 | Eligible-project pagination and authorization | Prior CI success | Selected-delta candidate only; branch is 8 ahead / 68 behind main; helper and focused pagination tests are absent from main and telegram-master.js differs |
+| #51 | AES-GCM polling integration fixtures and tests | Prior CI success | No wholesale merge: inspected webhook, worker, and PostgreSQL integration-test blobs match main |
+| #50 | AES-GCM polling guards | CI failed in manager-bot controls integration step | Do not merge; inspected functionality overlaps main and failure requires no rerun unless a specific remaining delta is identified |
+| #49 | Webhook credential security | Prior CI success | Inspect only if a concrete non-main delta is identified |
+| #48 | AI race / isolated test database safety | Prior CI success | Inspect only if a concrete non-main delta is identified |
+| #47 | Customer webhook release authorization | CI failed in PostgreSQL release-authorization integration step | Do not merge wholesale: inspected authorization implementation and integration test files match main via PR #51 branch |
+| #46 | Master unification tracker and Phase 2 comparison | Prior CI success | Historical/stale documentation branch; 89 ahead / 70 behind main at earlier compare; do not merge as-is |
+| #45 | Migration preflight mode | No PR-triggered run found for current head | High-risk migration stack; retain hold pending read-only code review and explicit authorization |
+| #44 | Migration-ledger reconciliation / core schema | No PR-triggered run found for current head | High-risk migration stack; do not execute apply path |
+| #25 | Nine-engine implementation/acceptance work | Prior CI success | Historical feature branch; compare feature-by-feature, no wholesale merge |
+| #24 | Store owner permissions / admin surface | No PR-triggered run found for current head | Historical feature branch; inspect only for a specific missing behavior |
+| #23 | Store order ownership and Telegram confirmation | No PR-triggered run found for current head | Historical feature branch; compare against main's current order/owner flows |
+| #22 | Persistent Telegram cart | No PR-triggered run found for current head | Historical feature branch; compare before considering selective recovery |
+| #21 | Payment webhook HTTP ingress | No PR-triggered run found for current head | Historical feature branch; compare against current webhook ingress |
+| #20 | Payment webhook internal dispatch | No PR-triggered run found for current head | Historical feature branch; compare against current payment dispatch |
+| #17 | Store payment completion through Telegram | No PR-triggered run found for current head | Historical feature branch; compare against current atomic settlement flow |
+| #16 | Payment settlement linked to Store order | No PR-triggered run found for current head | Historical feature branch; main's PR #68 test evidence includes atomic settlement; inspect for remaining delta |
+| #15 | Atomic payment state transitions | No PR-triggered run found for current head | Historical feature branch; compare against current payment invariants |
+| #14 | Restaurant menu and order lifecycle | No PR-triggered run found for current head | Historical feature branch; compare against current restaurant lifecycle and Telegram intake |
+| #13 | Store catalog and inventory | No PR-triggered run found for current head | Historical feature branch; compare against current store catalog/inventory implementation |
+| #12 | Nine-engine registry/contracts | Prior CI success | Historical foundation work; current main remains the source of truth |
+| #11 | AI worker and customer clarification flow | Prior CI success | Candidate for targeted gap review; no wholesale merge |
+| #10 | Bot ownership, AI task isolation, migration controls | Prior CI success | Candidate for targeted gap review; no wholesale merge |
+
+Old successful CI on a stale/diverged branch is not proof that the current main needs that PR or that the PR can be merged safely. A fresh CI run is required only after a selected delta has been rebased/reimplemented on a new branch from current main and is ready for review.
+
+## Verified overlap and selected deltas
+
+### PR #47 / #51 — webhook release authorization and AES-GCM guards
+
+The following files have identical content on current `main` and the inspected PR #51 branch:
+
+- `telegram-update-handler.js`
+- `customer-bot-worker.js`
+- `test/telegram-update-handler.postgres.integration.test.js`
+- `test/customer-bot-worker-polling-token.postgres.integration.test.js`
+
+The current main implementation includes approved spec/release candidate/deployment authorization checks and encrypted Telegram token field guards. Do not merge these branches wholesale to reintroduce the same files.
+
+### PR #62 — originating bot identity on product-engine records
+
+The migration `migrations/20261127_product_engine_record_bot_binding.sql` and `docs/NINE_ENGINE_PRODUCTION_READINESS_PLAN.md` have identical blobs on main and PR #62. The current main `product-engine-records.js` already includes botId validation, persistence, audit metadata, and projections, although its blob differs from PR #62. The core feature is therefore present on main; only a narrowly identified semantic delta should be considered.
+
+### PR #54 — eligible-project pagination
+
+The current main tree does not contain `eligible-projects.js`, `test/eligible-projects.test.js`, or `test/telegram-master-pagination-authorization.test.js`. `telegram-master.js` differs from PR #54. The PR branch is 8 commits ahead and 68 behind current main. If the behavior is still required, port the helper and focused tests selectively onto a fresh branch from main, then run focused tests and the normal PR CI. Do not merge the stale branch.
+
+### PR #44 / #45 — migration safety
+
+Keep both PRs on hold. Do not execute migration, reconciliation, DDL, DML, or GRANT paths against staging primary or production. Any future review must first establish fresh-database guards, non-destructive ledger behavior, preservation of legacy NULL-checksum rows, owner-role requirements, and staging/production target guards using disposable isolated PostgreSQL only.
+
+## Ordered next actions
+
+1. **Complete Phase 0 evidence reconciliation (documentation/read-only):** map every common-foundation exit criterion in `docs/NINE_ENGINE_PRODUCTION_READINESS_PLAN.md` to an existing test, successful CI step, or read-only verification. Record any missing evidence. Do not promote Phase 0 to closed until every mandatory criterion is proven.
+2. **Refresh Phase 2 comparison:** update the comparison/inventory from current main SHA `cd11759...`; mark the #47/#51 and #62 overlaps as already present; keep #54 as the pagination selected-delta candidate; classify #44/#45 as migration safety holds; compare #10–25 feature-by-feature before recovering anything.
+3. **Pagination recovery (code, separate PR):** if still desired, port only eligible-project pagination and authorization tests from #54 onto a new branch from current main. Run focused unit/integration tests and CI; do not carry stale commits.
+4. **Migration review (read-only):** inspect #44/#45 diffs and runner safeguards. No apply operation until explicit authorization and disposable-DB proof.
+5. **Engine implementation:** only after formal Phase 0 closure, select one engine and implement/test it end-to-end before moving to the next.
+
+## Change boundary and safety
+
+This reconciliation changes documentation only. No application code, workflow, database, migration, grant, secret, webhook, Cloudflare configuration, or deployment was changed. No PR was merged. No successful test was rerun. No engine readiness status or phase completion status was promoted.
