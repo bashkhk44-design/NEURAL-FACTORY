@@ -1,7 +1,5 @@
 'use strict';
 
-const { safeErrorSummary } = require('./lib/safe-error-summary');
-
 function jsonValue(value, label) {
   if (value === undefined) return '{}';
   try {
@@ -169,7 +167,7 @@ async function completePlatformJob(pool, { jobId, workerId, result = {} }) {
 }
 
 async function failPlatformJob(pool, { jobId, workerId, error, retryDelaySeconds }) {
-  const message = safeErrorSummary(error, 'Job execution failed');
+  const message = 'Job execution failed';
   const delay = Math.max(1, Math.min(300, Number(retryDelaySeconds) || 5));
   const saved = await pool.query(`
     WITH failed AS (
