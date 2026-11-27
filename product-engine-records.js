@@ -127,7 +127,7 @@ function createProductEngineRecords({ pool }) {
     }
     const cleanPayload = cleanObject(payload, 'Record payload');
     const found = await pool.query(`
-      SELECT r.id, r.project_id, r.client_id, r.product_key, r.record_type, r.bot_id, r.bot_id, r.bot_id,
+      SELECT r.id, r.project_id, r.client_id, r.product_key, r.record_type, r.bot_id,
         r.status, r.idempotency_key, r.payload, r.result, r.created_at, r.updated_at
       FROM product_engine_records r
       JOIN clients c ON c.id = r.client_id
@@ -150,7 +150,7 @@ function createProductEngineRecords({ pool }) {
       throw new TypeError('Invalid product key or record ID.');
     }
     const found = await pool.query(`
-      SELECT r.id, r.project_id, r.client_id, r.product_key, r.record_type,
+      SELECT r.id, r.project_id, r.client_id, r.product_key, r.record_type, r.bot_id,
         r.status, r.idempotency_key, r.payload, r.result, r.created_at, r.updated_at::text AS updated_at
       FROM product_engine_records r
       JOIN clients c ON c.id = r.client_id
@@ -168,7 +168,7 @@ function createProductEngineRecords({ pool }) {
     const cleanPayloadFilter = payloadFilter === null ? null : cleanObject(payloadFilter, 'Record payload filter');
     const boundedLimit = Math.max(1, Math.min(50, Number.isInteger(limit) ? limit : 20));
     const found = await pool.query(`
-      SELECT r.id, r.project_id, r.client_id, r.product_key, r.record_type,
+      SELECT r.id, r.project_id, r.client_id, r.product_key, r.record_type, r.bot_id,
         r.status, r.idempotency_key, r.payload, r.result, r.created_at, r.updated_at
       FROM product_engine_records r
       JOIN clients c ON c.id = r.client_id
