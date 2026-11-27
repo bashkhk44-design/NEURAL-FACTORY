@@ -77,7 +77,7 @@ test('create persists the originating bot when the verified runtime context is b
   const insert = calls.find(call => call.sql.includes('INSERT INTO product_engine_records'));
   assert.match(insert.sql, /\(bot_id, project_id, client_id/);
   assert.equal(insert.params[0], '501');
-  const audit = calls.find(call => call.sql.includes('product_engine.record_created'));
+  const audit = calls.find(call => call.sql.includes('INSERT INTO project_events') && call.params[1] === 'product_engine.record_created');
   assert.match(audit.sql, /'botId', \$8::text/);
   assert.equal(audit.params[7], '501');
 });
