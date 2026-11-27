@@ -3,6 +3,7 @@
 const http = require('node:http');
 const crypto = require('node:crypto');
 const { enqueueTelegramUpdate, enqueuePlatformBotUpdate } = require('./platform-queue');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 
 function safeEqual(left, right) {
   const a = Buffer.from(String(left || ''), 'utf8');
@@ -112,7 +113,7 @@ function createTelegramWebhookServer({
         queued: !queued.duplicate
       });
     } catch (error) {
-      logger.error('TELEGRAM WEBHOOK INGEST ERROR:', error.message);
+      logger.error('TELEGRAM WEBHOOK INGEST ERROR:', safeErrorSummary(error, 'Telegram webhook ingest failed'));
       return sendJson(res, 503, { ok: false, error: 'temporarily_unavailable' });
     }
   });

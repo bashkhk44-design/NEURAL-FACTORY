@@ -130,7 +130,7 @@ test('platform webhook returns 503 when durable database enqueue fails', async (
     pool: {
       query: async () => {
         enqueueCalls += 1;
-        throw new Error('database unavailable');
+        throw new Error('database unavailable token SECRET_VALUE Authorization: Bearer abc123');
       }
     },
     resolveSecret: identity => secrets[identity],
@@ -153,5 +153,7 @@ test('platform webhook returns 503 when durable database enqueue fails', async (
     });
     assert.equal(enqueueCalls, 1);
     assert.equal(errors.length, 1);
+    assert.doesNotMatch(JSON.stringify(errors), /SECRET_VALUE|abc123/);
+    assert.match(JSON.stringify(errors), /Platform Telegram webhook ingest failed/);
   });
 });
