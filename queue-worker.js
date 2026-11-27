@@ -2,6 +2,7 @@
 
 const { randomUUID } = require('node:crypto');
 const queue = require('./platform-queue');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 
 function createQueueWorker({
   pool,
@@ -79,7 +80,7 @@ function createQueueWorker({
           })
           .catch(error => {
             leaseLost = true;
-            logger.error(`Job lease heartbeat failed: ${job.id}: ${error.message}`);
+            logger.error(`Job lease heartbeat failed: ${job.id}: ${safeErrorSummary(error, 'Lease heartbeat failed')}`);
           })
           .finally(() => { heartbeatInFlight = null; });
       }, heartbeatIntervalMs);
@@ -113,7 +114,7 @@ function createQueueWorker({
         retryDelaySeconds: delay
       });
 
-      logger.error(`Job failed: ${job.id} (${job.job_type}): ${error.message}`);
+      logger.error(`Job failed: ${job.id} (${job.job_type}): ${safeErrorSummary(error, 'Job execution failed')}`);
       return true;
     }
 
@@ -149,7 +150,7 @@ function createQueueWorker({
       } catch (error) {
         consecutiveErrors += 1;
         const retryDelayMs = Math.min(30000, Math.max(pollIntervalMs, 1000) * (2 ** Math.min(consecutiveErrors - 1, 5)));
-        logger.error(`QUEUE WORKER DATABASE/LOOP ERROR (attempt ${consecutiveErrors}); retrying in ${retryDelayMs}ms: ${error.message}`);
+        logger.error(`QUEUE WORKER DATABASE/LOOP ERROR (attempt ${consecutiveErrors}); retrying in ${retryDelayMs}ms: ${safeErrorSummary(error, 'Queue worker loop failed')}`);
         if (!stopping) await waitOrStop(retryDelayMs);
       }
     }
@@ -162,7 +163,7 @@ function createQueueWorker({
       if (loopPromise) return loopPromise;
       stopping = false;
       loopPromise = run().catch(error => {
-        logger.error('QUEUE WORKER STOPPED:', error.message);
+        logger.error('QUEUE WORKER STOPPED:', safeErrorSummary(error, 'Queue worker stopped'));
         throw error;
       }).finally(() => {
         loopPromise = null;

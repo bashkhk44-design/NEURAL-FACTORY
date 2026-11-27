@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { enqueuePlatformJob, enqueueTelegramUpdate, enqueuePlatformBotUpdate, claimPlatformJob, normalizeJobTypes, recoverExpiredPlatformJobs } = require('../platform-queue');
+const { enqueuePlatformJob, enqueueTelegramUpdate, enqueuePlatformBotUpdate, claimPlatformJob, normalizeJobTypes, recoverExpiredPlatformJobs, failPlatformJob } = require('../platform-queue');
 const { createQueueWorker } = require('../queue-worker');
 
 test('job enqueue uses a stable idempotency key and returns existing job on conflict', async () => {
@@ -129,8 +129,10 @@ test('queue worker dispatches claimed jobs and records completion', async () => 
   assert.deepEqual(events[1], ['complete', 3, { echoed: true }]);
 });
 
-test('queue worker records handler failures for retry/dead-letter policy', async () => {
+test('queue worker records handler failures but redacts untrusted messages from logs', async () => {
   let failure;
+  const logs = [];
+  const secretFailure = 'provider failed bot123:SECRET Authorization: Bearer private-value';
   const queueApi = {
     async recoverExpiredPlatformJobs() { return []; },
     async claimPlatformJob() { return { id: 8, job_type: 'test.fail', attempts: 2 }; },
@@ -140,15 +142,17 @@ test('queue worker records handler failures for retry/dead-letter policy', async
   const worker = createQueueWorker({
     pool: { query() {} },
     workerId: 'worker-b',
-    handlers: { 'test.fail': async () => { throw new Error('expected failure'); } },
+    handlers: { 'test.fail': async () => { throw new Error(secretFailure); } },
     queueApi,
-    logger: { log() {}, warn() {}, error() {} }
+    logger: { log() {}, warn() {}, error(message) { logs.push(String(message)); } }
   });
 
   assert.equal(await worker.processOne(), true);
+  assert.ok(logs.length > 0);
+  assert.ok(logs.every(message => !message.includes('SECRET') && !message.includes('private-value')));
   assert.equal(failure.jobId, 8);
   assert.equal(failure.workerId, 'worker-b');
-  assert.match(failure.error.message, /expected failure/);
+  assert.equal(failure.error.message, secretFailure);
   assert.equal(failure.retryDelaySeconds, 4);
 });
 
@@ -266,7 +270,8 @@ test('queue worker keeps running and retries after a transient queue/database er
 
   assert.equal(recoveryCalls >= 2, true);
   assert.equal(claims >= 1, true);
-  assert.ok(logged.some(message => /temporary database disconnect/.test(message)));
+  assert.ok(logged.some(message => /Queue worker loop failed/.test(message)));
+  assert.ok(logged.every(message => !/temporary database disconnect/.test(message)));
 });
 
 
@@ -545,4 +550,24 @@ test('queue worker does not record handler failure when completion persistence f
 
   assert.equal(completionAttempts, 1);
   assert.equal(failureAttempts, 0);
+});
+
+
+test('platform job failure persistence stores a fixed safe summary, never provider error text', async () => {
+  let captured;
+  const pool = {
+    async query(sql, params) {
+      captured = { sql, params };
+      return { rowCount: 1, rows: [{ id: 77, status: 'retrying' }] };
+    }
+  };
+  await failPlatformJob(pool, {
+    jobId: 77,
+    workerId: 'safe-error-worker',
+    error: new Error('provider rejected request bot123:SECRET Authorization: Bearer private-value'),
+    retryDelaySeconds: 7
+  });
+  assert.match(captured.sql, /last_error = \$3/);
+  assert.equal(captured.params[2], 'Job execution failed');
+  assert.doesNotMatch(captured.params[2], /SECRET|private-value|bot123/);
 });

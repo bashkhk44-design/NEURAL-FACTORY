@@ -5,6 +5,7 @@ const PRODUCT_KEYS = new Set([
   'services', 'support', 'payments', 'custom'
 ]);
 const SECRET_FIELD = /(?:token|secret|password|api[_-]?key|authorization|private[_-]?key|credential|card[_-]?number|cvv)/i;
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 
 function assertNoSecretMaterial(value, path = 'payload', depth = 0) {
   if (depth > 20) throw new TypeError(path + ' exceeds the maximum nesting depth');
@@ -120,7 +121,7 @@ function createProductEngineConversationOutboxWorker({
         } catch (error) {
           lost = true;
           logger.error('CONVERSATION OUTBOX LEASE RENEWAL FAILED id=' + id + ': ' +
-            String(error?.message || error));
+            safeErrorSummary(error, 'Outbox lease renewal failed'));
         } finally {
           heartbeatBusy = false;
         }
@@ -191,11 +192,11 @@ function createProductEngineConversationOutboxWorker({
         if (!failed) return { id, status: 'lease_lost' };
         logger.error('CONVERSATION OUTBOX DELIVERY FAILED id=' + id +
           ' event=' + String(record.event_type || '') +
-          ' state=' + failed.status + ': ' + String(error?.message || error));
-        return { id, status: failed.status, error: String(error?.message || error) };
+          ' state=' + failed.status + ': ' + safeErrorSummary(error, 'Outbox delivery failed'));
+        return { id, status: failed.status, error: safeErrorSummary(error, 'Outbox delivery failed') };
       } catch (persistenceError) {
         logger.error('CONVERSATION OUTBOX FAILURE STATE PERSISTENCE FAILED id=' + id + ': ' +
-          String(persistenceError?.message || persistenceError));
+          safeErrorSummary(persistenceError, 'Outbox failure persistence failed'));
         return { id, status: 'persistence_error' };
       }
     } finally {

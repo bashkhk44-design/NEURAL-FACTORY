@@ -119,3 +119,29 @@ test('conversation migration enforces tenant ownership, active-flow uniqueness a
   assert.doesNotMatch(sql, /\bTRUNCATE\b/i);
   assert.doesNotMatch(sql, /\bDELETE\s+FROM\b/i);
 });
+
+
+test('outbox failure persistence stores a fixed safe summary instead of provider error text', async () => {
+  let captured;
+  const repository = require('../product-engine-conversation-repository')
+    .createProductEngineConversationRepository({
+      pool: {
+        connect() { throw new Error('connect must not be called'); },
+        async query(sql, params) {
+          captured = { sql, params };
+          return { rowCount: 1, rows: [{ id: '41', status: 'pending' }] };
+        }
+      }
+    });
+  await repository.failOutbox({
+    id: '41',
+    workerId: 'worker-safe-error',
+    leaseGeneration: '2',
+    error: new Error('provider failed bot123:SECRET Authorization: Bearer private-value'),
+    retryDelaySeconds: 5,
+    leaseSeconds: 30
+  });
+  assert.match(captured.sql, /last_error = \$4/);
+  assert.equal(captured.params[3], 'Outbox delivery failed');
+  assert.doesNotMatch(captured.params[3], /SECRET|private-value|bot123/);
+});

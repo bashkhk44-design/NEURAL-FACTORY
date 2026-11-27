@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 const SESSION_STATUSES = new Set(['active', 'completed', 'cancelled', 'expired']);
 const ID = /^\d{1,20}$/;
 const KEY = /^[a-z][a-z0-9_.-]{1,95}$/;
@@ -662,7 +663,7 @@ function createProductEngineConversationRepository({ pool, clock = () => new Dat
     if (!Number.isInteger(leaseSeconds) || leaseSeconds < 10 || leaseSeconds > 3600) {
       throw new RangeError('Outbox leaseSeconds must be 10-3600');
     }
-    const message = String(error?.message || error || 'Outbox delivery failed').slice(0, 2000);
+    const message = safeErrorSummary(error, 'Outbox delivery failed');
     const result = await pool.query(
       `UPDATE product_engine_conversation_outbox
        SET status = CASE WHEN attempts >= max_attempts THEN 'dead_letter' ELSE 'pending' END,
