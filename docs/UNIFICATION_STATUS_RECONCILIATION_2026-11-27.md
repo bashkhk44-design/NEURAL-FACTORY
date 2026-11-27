@@ -210,3 +210,22 @@ The missing AI-worker concurrent-claim acceptance case and the disposable-Postgr
 - PR: https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/72
 - Head: `ae17d52330b607701f5ef21bf769e7f2564f1b0e`
 - Workflow run [46014453743](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46014453743) was queued at this read-back. Do not merge until all required jobs pass on this exact head.
+
+
+### PR disposition read-back — 2026-11-27 (latest)
+
+The following six historical PRs were closed after the current-main comparison and a disposition comment was recorded on each:
+
+- #47, #49, #50, #51 — customer webhook authorization and AES-GCM guards/tests already present on main.
+- #54 — pagination and authorization flow already present through the canonical main helpers and Telegram callbacks; no duplicate helper is to be ported.
+- #62 — originating bot identity behavior and its migration contract already present on main.
+
+These were closed as superseded/already implemented, not merged. Their existing functionality remains in the approved mainline.
+
+- PR #48 remains open pending completion of its selected-delta replacement, PR #72.
+- PR #72 selectively restores the concurrent AI-worker claim integration test and disposable-CI-database guard on a fresh main-based branch. Its PostgreSQL job was still running at this read-back.
+- PR #73 covers the remaining customer Telegram error-redaction sinks. Its first CI run exposed one stale assertion expecting the raw AES-GCM error message in `last_error`; the test was corrected to expect the fixed safe summary. The updated head still requires a fresh complete CI result.
+- PR #69 is this reconciliation document; its latest update records the PR #54 parity correction and PR #48 recovery. Its updated CI run must complete before merge.
+- PR #68 and PR #71 are merged as recorded above.
+
+The latest open-PR inventory after these dispositions contains 21 PRs. PR #10–#25 remain historical stacked work under feature-by-feature comparison; no old branch is a wholesale merge candidate. PR #44/#45 remain migration-safety holds.
