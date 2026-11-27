@@ -53,7 +53,20 @@ const APPROVED_MIGRATION_CHECKSUMS = Object.freeze({
   '20261127_product_engine_record_bot_binding.sql': '7bc28c93d59b48d5fd06ad364624f46c971d1b5036eea0c50086bc5cf396fc5e'
 });
 
+
 const APPROVED_MIGRATION_FILES = Object.freeze(Object.keys(APPROVED_MIGRATION_CHECKSUMS));
+
+// Historical rows outside the current SQL manifest are never replayed and
+// their NULL checksums are never fabricated. They may be skipped only when
+// their exact, version-specific final schema invariants are present.
+const LEGACY_LEDGER_SCHEMA_CHECKS = Object.freeze({
+  '000_staging_bootstrap': "SELECT (to_regclass('public.telegram_bots') IS NOT NULL AND to_regclass('public.clients') IS NOT NULL AND to_regclass('public.client_projects') IS NOT NULL AND to_regclass('public.client_conversations') IS NOT NULL AND to_regclass('public.project_specs') IS NOT NULL AND to_regclass('public.project_events') IS NOT NULL AND to_regclass('public.client_intake_sessions') IS NOT NULL AND to_regclass('public.project_secrets') IS NOT NULL AND to_regclass('public.project_ai_jobs') IS NOT NULL AND to_regclass('public.project_ai_job_attempts') IS NOT NULL AND to_regclass('public.project_build_approvals') IS NOT NULL AND to_regclass('public.project_release_candidates') IS NOT NULL AND to_regclass('public.project_release_approvals') IS NOT NULL AND to_regclass('public.project_deployment_authorizations') IS NOT NULL AND to_regclass('public.schema_migrations') IS NOT NULL) AS verified",
+  '008_customer_bot_transport_mode': "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='telegram_bots' AND column_name='transport_mode') AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.telegram_bots'::regclass AND conname='telegram_bots_transport_mode_check') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='telegram_bots_active_transport_idx')) AS verified",
+  '009_customer_inbox_lease_owner': "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='bot_inbound_updates' AND column_name='locked_by') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='bot_inbound_updates_processing_owner_idx')) AS verified",
+  '010_customer_webhook_processor': "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='telegram_bots' AND column_name='webhook_processor') AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.telegram_bots'::regclass AND conname='telegram_bots_webhook_processor_check') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='telegram_bots_webhook_processor_idx')) AS verified",
+  '20261122_cloudflare_customer_queue_outbox': "SELECT (to_regclass('public.cloudflare_customer_queue_outbox') IS NOT NULL AND (SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='cloudflare_customer_queue_outbox' AND column_name IN ('job_id','bot_id','update_id','state','attempts','available_at','locked_by','locked_at','published_at','last_error','created_at')) = 11 AND (SELECT count(*) FROM pg_constraint WHERE conrelid='public.cloudflare_customer_queue_outbox'::regclass AND contype='f') >= 2 AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='cloudflare_customer_outbox_dispatch_idx') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='cloudflare_customer_queue_outbox_job_id_key') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='cloudflare_customer_queue_outbox_bot_id_update_id_key')) AS verified",
+  '20261123_cancel_non_cloudflare_outbox': "SELECT (EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.cloudflare_customer_queue_outbox'::regclass AND conname='cloudflare_customer_queue_outbox_state_check' AND pg_get_constraintdef(oid) LIKE '%cancelled%') AND NOT EXISTS (SELECT 1 FROM public.cloudflare_customer_queue_outbox AS outbox JOIN public.telegram_bots AS bot ON bot.id = outbox.bot_id WHERE bot.webhook_processor = 'node' AND outbox.state IN ('pending','publishing'))) AS verified"
+});
 
 function getMigrationChecksum(sql) {
   if (typeof sql !== 'string') {
@@ -166,9 +179,29 @@ function createMigrationRunner({
         const ledger = await client.query(
           'SELECT version, checksum FROM schema_migrations ORDER BY version'
         );
-        const unrecognizedLedgerRows = ledger.rows
-          .filter(row => !knownVersions.has(row.version))
-          .map(row => row.version);
+        const legacySkipped = [];
+        const unrecognizedLedgerRows = [];
+        for (const row of ledger.rows) {
+          if (knownVersions.has(row.version)) continue;
+          const schemaCheck = LEGACY_LEDGER_SCHEMA_CHECKS[row.version];
+          if (!schemaCheck) {
+            unrecognizedLedgerRows.push(row.version);
+            continue;
+          }
+          if (row.checksum != null) {
+            throw new Error(
+              'Legacy migration ledger entry has an unexpected checksum; refusing automatic reconciliation: ' +
+              row.version
+            );
+          }
+          const verification = await client.query(schemaCheck);
+          if (verification.rowCount !== 1 || verification.rows[0]?.verified !== true) {
+            throw new Error(
+              'Legacy migration schema verification failed; no migration SQL was run: ' + row.version
+            );
+          }
+          legacySkipped.push(row.version);
+        }
         if (unrecognizedLedgerRows.length) {
           throw new Error(
             'Unreconciled migration ledger entries block all migrations: ' +
@@ -229,7 +262,7 @@ function createMigrationRunner({
           }
         }
 
-        return { applied, skipped, legacyChecksumRows };
+        return { applied, skipped, legacySkipped, legacyChecksumRows };
       } finally {
         if (lockAcquired) {
           try {
@@ -313,6 +346,7 @@ if (require.main === module) {
 module.exports = {
   APPROVED_MIGRATION_FILES,
   APPROVED_MIGRATION_CHECKSUMS,
+  LEGACY_LEDGER_SCHEMA_CHECKS,
   assertApprovedMigrationChecksum,
   createMigrationPoolOptions,
   createMigrationRunner,
