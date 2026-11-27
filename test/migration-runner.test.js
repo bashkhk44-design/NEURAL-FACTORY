@@ -9,6 +9,7 @@ const path = require('node:path');
 const {
   APPROVED_MIGRATION_FILES,
   APPROVED_MIGRATION_CHECKSUMS,
+  LEGACY_LEDGER_SCHEMA_CHECKS,
   assertApprovedMigrationChecksum,
   createMigrationPoolOptions,
   createMigrationRunner,
@@ -23,7 +24,9 @@ function makePool({
   failLedger = false,
   initialLedger = {},
   ledgerExists = true,
-  checksumColumnExists = true
+  checksumColumnExists = true,
+  legacySchemaVerified = true,
+  legacySchemaResults = {}
 } = {}) {
   const applied = new Map(Object.entries(initialLedger));
   const calls = [];
@@ -32,6 +35,13 @@ function makePool({
       calls.push({ sql, params });
       if (sql.includes('pg_try_advisory_lock')) {
         return { rows: [{ locked }], rowCount: 1 };
+      }
+      if (sql.includes('AS verified')) {
+        const version = Object.keys(LEGACY_LEDGER_SCHEMA_CHECKS).find(key => LEGACY_LEDGER_SCHEMA_CHECKS[key] === sql);
+        const verified = Object.prototype.hasOwnProperty.call(legacySchemaResults, version)
+          ? legacySchemaResults[version]
+          : legacySchemaVerified;
+        return { rows: [{ verified }], rowCount: 1 };
       }
       if (sql.includes('to_regclass')) {
         return { rows: [{ table_name: ledgerExists ? 'schema_migrations' : null }], rowCount: 1 };
@@ -237,6 +247,87 @@ test('legacy ledger rows without checksums block migrations until schema reconci
   assert.equal(mock.calls.filter(call => call.sql === 'BEGIN').length, 0);
 });
 
+test('legacy reconciliation checks are explicit, version-scoped, and read-only', () => {
+  const expected = [
+    '000_staging_bootstrap',
+    '008_customer_bot_transport_mode',
+    '009_customer_inbox_lease_owner',
+    '010_customer_webhook_processor',
+    '20261122_cloudflare_customer_queue_outbox',
+    '20261123_cancel_non_cloudflare_outbox'
+  ];
+  assert.deepEqual(Object.keys(LEGACY_LEDGER_SCHEMA_CHECKS), expected);
+  for (const [version, sql] of Object.entries(LEGACY_LEDGER_SCHEMA_CHECKS)) {
+    assert.match(sql, /^SELECT\s*\(/i, version + ' must be a read-only boolean verifier');
+    assert.match(sql, /^SELECT\s*\(/i, version + ' must contain only a SELECT statement');
+    assert.equal(sql.includes(';'), false, version + ' must be a single read-only SELECT without a second statement');
+  }
+});
+
+test('known legacy rows are schema-verified and skipped without checksum adoption or SQL replay', async (t) => {
+  const fixture = createFixture(t);
+  const versions = [
+    '000_staging_bootstrap',
+    '008_customer_bot_transport_mode',
+    '009_customer_inbox_lease_owner',
+    '010_customer_webhook_processor',
+    '20261122_cloudflare_customer_queue_outbox',
+    '20261123_cancel_non_cloudflare_outbox'
+  ];
+  const initialLedger = Object.fromEntries(versions.map(version => [version, null]));
+  const mock = makePool({ initialLedger, legacySchemaVerified: true });
+  const runner = createMigrationRunner({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+
+  const result = await runner.run();
+  assert.deepEqual(result.legacySkipped, versions);
+  assert.deepEqual(result.applied, ['001_test_foundation']);
+  for (const version of versions) assert.equal(mock.applied.get(version), null);
+  assert.equal(mock.calls.filter(call => call.sql === 'BEGIN').length, 1);
+  assert.equal(mock.calls.some(call => typeof call.sql === 'string' && call.sql.includes('UPDATE schema_migrations SET checksum') && versions.includes(call.params[0])), false);
+});
+
+test('known legacy rows block before migration SQL when any schema invariant fails', async (t) => {
+  const fixture = createFixture(t);
+  const mock = makePool({
+    initialLedger: { '008_customer_bot_transport_mode': null },
+    legacySchemaVerified: false
+  });
+  const runner = createMigrationRunner({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+
+  await assert.rejects(runner.run(), /schema verification failed; no migration SQL was run/);
+  assert.equal(mock.calls.filter(call => call.sql === 'BEGIN').length, 0);
+  assert.equal(mock.applied.get('008_customer_bot_transport_mode'), null);
+});
+
+test('known legacy rows with a non-null checksum are not silently adopted', async (t) => {
+  const fixture = createFixture(t);
+  const mock = makePool({
+    initialLedger: { '008_customer_bot_transport_mode': 'f'.repeat(64) }
+  });
+  const runner = createMigrationRunner({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+
+  await assert.rejects(runner.run(), /unexpected checksum; refusing automatic reconciliation/);
+  assert.equal(mock.calls.filter(call => call.sql === 'BEGIN').length, 0);
+});
+
 test('ledger entries outside the approved manifest block migrations', async (t) => {
   const fixture = createFixture(t);
   const mock = makePool({ initialLedger: { 'legacy_untracked_migration': 'a'.repeat(64) } });
@@ -304,6 +395,54 @@ test('foundation migration has balanced PL/pgSQL dollar delimiters and ownership
     'platform_audit_project_requires_client'
   ]) {
     assert.ok(sql.includes(constraint), 'missing ownership constraint: ' + constraint);
+  }
+});
+
+
+test('legacy verifiers compare column metadata, constraint definitions, and exact index definitions', () => {
+  const bootstrap = LEGACY_LEDGER_SCHEMA_CHECKS['000_staging_bootstrap'];
+  assert.match(bootstrap, /information_schema\.columns/);
+  assert.match(bootstrap, /udt_name/);
+  assert.match(bootstrap, /is_nullable/);
+  assert.match(bootstrap, /column_default/);
+  assert.match(bootstrap, /pg_get_constraintdef/);
+  assert.match(bootstrap, /pg_indexes/);
+  assert.match(bootstrap, /indexdef=e\.indexdef/);
+  assert.match(bootstrap, /VALUES \('telegram_bots','id','int8','NO','nextval\(/);
+  assert.match(bootstrap, /artifact_sha256/);
+  assert.match(bootstrap, /authorization_sha256/);
+  assert.match(bootstrap, /project_release_one_open_per_project_idx/);
+  for (const version of ['008_customer_bot_transport_mode','009_customer_inbox_lease_owner','010_customer_webhook_processor','20261122_cloudflare_customer_queue_outbox']) {
+    assert.match(LEGACY_LEDGER_SCHEMA_CHECKS[version], /udt_name/);
+    assert.match(LEGACY_LEDGER_SCHEMA_CHECKS[version], /pg_get_constraintdef|indexdef=/);
+  }
+});
+
+test('any malformed historical column, constraint, or index definition blocks before migration SQL', async (t) => {
+  const versions = [
+    '000_staging_bootstrap',
+    '008_customer_bot_transport_mode',
+    '009_customer_inbox_lease_owner',
+    '010_customer_webhook_processor',
+    '20261122_cloudflare_customer_queue_outbox',
+    '20261123_cancel_non_cloudflare_outbox'
+  ];
+  for (const version of versions) {
+    const fixture = createFixture(t);
+    const mock = makePool({
+      initialLedger: { [version]: null },
+      legacySchemaResults: { [version]: false }
+    });
+    const runner = createMigrationRunner({
+      pool: mock.pool,
+      migrationsDir: fixture.directory,
+      approvedMigrationFiles: [fixture.filename],
+      approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+      logger: { log() {}, warn() {}, error() {} }
+    });
+    await assert.rejects(runner.run(), /schema verification failed; no migration SQL was run/);
+    assert.equal(mock.calls.some(call => call.sql === 'BEGIN'), false, version + ' mismatch must block all migration SQL');
+    assert.equal(mock.applied.get(version), null, version + ' mismatch must not mutate historical ledger');
   }
 });
 

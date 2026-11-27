@@ -103,8 +103,7 @@ test('unexpected checksum values on a legacy row remain unverified blockers', ()
   assert.deepEqual(plan.blockingVersions, ['008_customer_bot_transport_mode']);
 });
 
-
-test('all ten reviewed checksum-less manifest versions require explicit manual adoption', () => {
+test('the ten current manifest migrations with recorded checksums are verified current', () => {
   const versions = [
     '001_foundation_database',
     '002_distributed_bot_worker_indexes',
@@ -122,15 +121,17 @@ test('all ten reviewed checksum-less manifest versions require explicit manual a
     String(index + 1).padStart(64, '0')
   ]));
   const plan = buildReconciliationPlan({
-    ledgerRows: versions.map(version => ({ version, checksum: null })),
-    approvedChecksums,
-    verifiedSchemaVersions: versions
+    ledgerRows: versions.map(version => ({
+      version,
+      checksum: approvedChecksums[version]
+    })),
+    approvedChecksums
   });
 
   assert.equal(plan.entries.length, 10);
-  assert.ok(plan.entries.every(entry => entry.status === 'eligible_for_reviewed_adoption'));
-  assert.ok(plan.entries.every(entry => entry.action === 'manual_approval_required'));
-  assert.equal(plan.blockingCount, 10);
+  assert.ok(plan.entries.every(entry => entry.status === 'verified_current'));
+  assert.ok(plan.entries.every(entry => entry.action === 'keep'));
+  assert.equal(plan.blockingCount, 0);
   assert.equal(plan.canRunMigrationRunner, false);
 });
 
