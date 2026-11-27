@@ -393,6 +393,43 @@ test('foundation migration has balanced PL/pgSQL dollar delimiters and ownership
   }
 });
 
+
+test('legacy verifiers compare column metadata, constraint definitions, and exact index definitions', () => {
+  const bootstrap = LEGACY_LEDGER_SCHEMA_CHECKS['000_staging_bootstrap'];
+  assert.match(bootstrap, /information_schema\.columns/);
+  assert.match(bootstrap, /udt_name/);
+  assert.match(bootstrap, /is_nullable/);
+  assert.match(bootstrap, /column_default/);
+  assert.match(bootstrap, /pg_get_constraintdef/);
+  assert.match(bootstrap, /pg_indexes/);
+  assert.match(bootstrap, /indexdef LIKE/);
+  for (const version of ['008_customer_bot_transport_mode','009_customer_inbox_lease_owner','010_customer_webhook_processor','20261122_cloudflare_customer_queue_outbox']) {
+    assert.match(LEGACY_LEDGER_SCHEMA_CHECKS[version], /udt_name/);
+    assert.match(LEGACY_LEDGER_SCHEMA_CHECKS[version], /pg_get_constraintdef|indexdef LIKE/);
+  }
+});
+
+test('wrong legacy column, constraint, or index definitions stop before any migration SQL', async (t) => {
+  for (const [label, version] of [
+    ['column definition', '000_staging_bootstrap'],
+    ['constraint definition', '008_customer_bot_transport_mode'],
+    ['index definition', '009_customer_inbox_lease_owner']
+  ]) {
+    const fixture = createFixture(t);
+    const mock = makePool({ initialLedger: { [version]: null }, legacySchemaVerified: false });
+    const runner = createMigrationRunner({
+      pool: mock.pool,
+      migrationsDir: fixture.directory,
+      approvedMigrationFiles: [fixture.filename],
+      approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+      logger: { log() {}, warn() {}, error() {} }
+    });
+    await assert.rejects(runner.run(), new RegExp('schema verification failed'));
+    assert.equal(mock.calls.some(call => call.sql === 'BEGIN'), false, label + ' must block all migration SQL');
+    assert.equal(mock.applied.get(version), null, label + ' must not mutate historical ledger');
+  }
+});
+
 const stagingApp = 'postgresql://hyperdrive_user:secret@staging-endpoint.aws.neon.tech/neondb';
 const stagingOwner = 'postgresql://neondb_owner:secret@staging-endpoint.aws.neon.tech/neondb';
 const production = 'postgresql://hyperdrive_user:secret@production-endpoint.aws.neon.tech/neondb';
