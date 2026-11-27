@@ -547,7 +547,8 @@ test('stops the bot when heartbeat persistence fails with a database error', asy
   const stopDeadline = Date.now() + 1500;
   while (bots.stopped.length === 0 && Date.now() < stopDeadline) await new Promise(resolve => setTimeout(resolve, 5));
   assert.deepEqual(bots.stopped, ['96']);
-  assert.ok(errors.some(message => /simulated database connection failure/.test(message)));
+  assert.ok(errors.includes('Bot runtime status persistence failed'));
+  assert.ok(!errors.some(message => /simulated database connection failure/.test(message)));
   assert.equal(runtime.getBotRuntimeStatus(96), 'stopped');
   await runtime.stopBotRuntime();
 });
@@ -624,5 +625,43 @@ test('allows the dedicated customer worker to own product-engine workers without
   await runtime.startBotById(93);
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(workerFactories, 0);
+  await runtime.stopBotRuntime();
+});
+
+
+test('customer bot runtime logs, callback errors, and snapshots redact provider secrets', async () => {
+  const records = [{
+    id: 97, project_id: 42, client_id: 9, name: 'Redaction bot',
+    username: 'redaction_bot', active: true, token_ciphertext: 'x'
+  }];
+  const pool = fixturePool(records);
+  const logLines = [];
+  const runtime = createBotRuntime({
+    pool,
+    decryptToken: () => 'token',
+    createCustomerBot: () => ({
+      async start() {
+        const error = new Error('Authorization: Bearer ultra-secret-token');
+        error.error_code = 401;
+        throw error;
+      },
+      async stop() {}
+    }),
+    logger: {
+      log(...args) { logLines.push(args.join(' ')); },
+      error(...args) { logLines.push(args.join(' ')); }
+    },
+    heartbeatIntervalMs: 100000
+  });
+
+  await runtime.startBotById(97);
+  const deadline = Date.now() + 1500;
+  while (runtime.getBotRuntimeStatus(97) !== 'unauthorized' && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  assert.equal(runtime.getBotRuntimeStatus(97), 'unauthorized');
+  const snapshot = runtime.getRuntimeSnapshot().find(item => item.id === '97');
+  assert.equal(snapshot.lastErrorMessage, 'Customer bot runtime failed');
+  assert.doesNotMatch(logLines.join(' '), /ultra-secret-token|Authorization: Bearer/);
   await runtime.stopBotRuntime();
 });
