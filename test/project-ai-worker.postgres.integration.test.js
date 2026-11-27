@@ -198,6 +198,48 @@ test('project AI worker uses real PostgreSQL leases, recovery, and attempt fenci
       );
     });
 
+    await t.test('two workers cannot claim the same queued analysis job concurrently', async () => {
+      const seeded = await seedProject();
+      let analyzeCalls = 0;
+      let signalAnalysisStarted;
+      let releaseAnalysis;
+      const analysisStarted = new Promise(resolve => { signalAnalysisStarted = resolve; });
+      const heldAnalysis = new Promise(resolve => { releaseAnalysis = resolve; });
+      const createWorker = () => createProjectAnalysisWorker({
+        pool,
+        analyze: async () => {
+          analyzeCalls += 1;
+          signalAnalysisStarted();
+          await heldAnalysis;
+          return { readiness: 'ready_for_design', text: 'single concurrent claim' };
+        },
+        logger: { info() {}, error(error) { throw error instanceof Error ? error : new Error(String(error)); } },
+        notifyAdmin: async () => {}
+      });
+
+      const workerResults = Promise.all([
+        createWorker().processOne(),
+        createWorker().processOne()
+      ]);
+      await analysisStarted;
+      releaseAnalysis();
+      const results = await workerResults;
+
+      assert.deepEqual(results.filter(Boolean).length, 1, 'exactly one worker must claim the queued job');
+      assert.equal(analyzeCalls, 1, 'the analysis handler must execute only once');
+      const job = await pool.query(
+        'SELECT status FROM project_ai_jobs WHERE id = $1',
+        [seeded.jobId]
+      );
+      const attempts = await pool.query(
+        'SELECT status FROM project_ai_job_attempts WHERE job_id = $1',
+        [seeded.jobId]
+      );
+      assert.equal(job.rows[0].status, 'completed');
+      assert.equal(attempts.rowCount, 1);
+      assert.equal(attempts.rows[0].status, 'completed');
+    });
+
     await t.test('recovery requeues expired analysis and design leases for durable workers', async () => {
       const analysis = await seedProject({
         status: 'running',
