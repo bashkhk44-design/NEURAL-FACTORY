@@ -6,18 +6,19 @@ Authoritative integration branch: `main`
 
 ## Verified repository state
 
-- Current `main` SHA at this review: `ddba5d32799dd0b0aeafac9bf421db329eed0c5c`.
+- Current `main` SHA at this review: `783157a7970065f0416283b3850a13347628d334`.
 - This is the only approved repository for new work. `BOSS-WHATSAPP-BOT` is historical reference only.
 - PR #25 is **closed, not merged**; it is a 239-commit stacked branch based on an old PR #24 head and is not part of current main.
 - Open PR inventory at this review: **#44, #45, #46, #74**.
   - #44 and #45: historical migration branches; read-only hold. Do not run apply paths.
   - #46: stale tracker; do not merge as-is.
-  - #74: this documentation reconciliation, awaiting its own latest-head CI.
+  - #74: this documentation reconciliation, awaiting CI on its corrected latest head.
 - Recently merged PRs:
   - #75 — safe error summaries in customer-bot/project-AI/queue worker paths; merge commit `3525e437adf2312eeb0ec739f68c96a0a1d29cfe`. Its four required CI jobs passed on head `576385f126a34a2fb09dda5f030983ed5edb9282`, run [46029984951](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46029984951).
   - #76 — runtime-monitor and result-notification lease-renewal redaction; merge commit `6ac94e6af4fc463fa7859f441b60420b70a2e542`. Its four required CI jobs passed on head `038c9f316836c5f8a75ef6a3aee3fcf554c32ebb`, run [46030876460](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46030876460).
   - #77 — webhook ingress and worker startup/shutdown error redaction; merge commit `ddba5d32799dd0b0aeafac9bf421db329eed0c5c`. Its four required CI jobs passed on head `1ad25aa87d5d76b236cd34298a41de75b55a4fab`, run [46037813765](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46037813765).
-- PR #74's current head has all four required jobs green in run [46037443082](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46037443082), but this document is being corrected to match the post-merge state; the corrected head needs its own CI.
+- PR #78 — redaction in product-engine worker supervisor, health server, platform Telegram inbox failure persistence, custom approval, and manual operation logs; merge commit `783157a7970065f0416283b3850a13347628d334`. Its four required CI jobs passed on head `485e55a2e6863dbfc682cd7cf037445bfbcc98cf`, run [46075044580](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46075044580).
+- PR #74's corrected document head must pass its own CI before merge.
 
 ## Phase status
 
@@ -63,13 +64,13 @@ PR #72 and #73 were merged after all four required CI jobs passed:
 - Telegram update idempotency: unique bot/update identity and receipt paths in `platform-queue.js`, `telegram-update-handler.js`, and `product-engine-conversation-repository.js`.
 - Queue/outbox lease, retries, fencing, and recovery: `queue-worker.js`, `platform-queue.js`, `product-engine-conversation-outbox-worker.js`, and integration tests.
 - AES-256-GCM token handling and tamper rejection: customer-bot and Telegram update paths with PostgreSQL integration tests.
-- Redaction work merged in #71/#73/#75/#76/#77 covers shared worker/outbox, customer bot, project-AI worker, queue worker, runtime monitor, result-notification lease renewal, webhook ingest, and webhook/worker startup/shutdown paths. A complete repository-wide audit is still required before claiming all error sinks are safe.
+- Redaction work merged in #71/#73/#75/#76/#77/#78 covers shared worker/outbox, customer bot, project-AI worker, queue worker, runtime monitor, result-notification lease renewal, webhook ingest, webhook/worker startup/shutdown, product-engine supervisor, health server, platform Telegram inbox failure persistence, custom approval, and manual operation logs. A complete repository-wide audit is still required before claiming all error sinks are safe.
 
 ### Remaining acceptance gaps
 
 1. **Correlation IDs:** no explicit end-to-end `correlationId`/`traceId` contract has been verified. Existing Telegram update, job, record, conversation, and outbox IDs are distinct identifiers. Add propagation and a test spanning inbound update → conversation/outbox → queue job → worker → result notification.
 2. **Operational metrics:** runtime monitor reports health/issue counts, but no shared tested contract for success/failure/retry counters or latency/attempt metrics has been verified. Add a small metrics interface and deterministic tests.
-3. **Error-sink audit:** perform a fresh source-wide audit after #75/#76/#77. The inspected `failPlatformJob` path persists fixed text `Job execution failed`, not raw `error.message`; continue checking expiry/recovery and all other logging/persistence paths.
+3. **Error-sink audit:** continue the source-wide audit after #75/#76/#77/#78. The inspected `failPlatformJob` path persists fixed text `Job execution failed`, not raw `error.message`; continue checking expiry/recovery and all other logging/persistence paths.
 4. **Provider recovery:** shared retries and lease fencing are covered, but timeout-after-acceptance and reconciliation remain engine/provider-specific acceptance requirements.
 
 Phase 0 remains **NOT FORMALLY CLOSED** until correlation IDs, operational metrics, the complete error-sink audit, and provider-level recovery evidence are completed and recorded.
