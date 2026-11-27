@@ -288,3 +288,12 @@ The remaining Phase 0 gaps are not hidden: raw provider/database error sinks rem
 PR #25 remains open for full semantic review and must not be merged wholesale. PR #44 and #45 remain migration-safety holds. PR #46 is a historical master tracker and must be reconciled or superseded after this current-main record is merged.
 
 All nine engines remain contract_only, acceptanceEvidence=[], and ready=false. No engine implementation begins until Phase 0 is formally closed.
+
+### Active worker-hardening update
+
+- PR #69 was closed as superseded by this clean current-main PR #74.
+- PR #75 now isolates the remaining customer-bot-worker and project-AI-worker raw error sinks identified in the Phase 0 audit. It replaces persisted/logged provider errors with fixed summaries and removes raw error text from owner Telegram failure notices. PR #75 is open and its CI is pending; it is not merged evidence yet.
+- The active open PR inventory is now **6**: #25, #44, #45, #46, #74, and #75.
+- If #74 merges, the remaining open set will be #25, #44, #45, #46, and #75.
+
+Phase 0 remains **NOT FORMALLY CLOSED** until PR #75 passes and is merged, correlation-ID propagation is tested end-to-end, and shared success/failure metrics have acceptance evidence.
