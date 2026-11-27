@@ -16,12 +16,14 @@ function requireContext(context) {
   const tenantTelegramUserId = String(context?.tenant?.telegramUserId || '');
   const actorId = context?.actor?.telegramUserId == null
     ? null : String(context.actor.telegramUserId);
+  const botId = context?.botId == null ? null : String(context.botId);
   if (!/^\d+$/.test(projectId) || !/^\d+$/.test(clientId) ||
       !/^\d+$/.test(tenantTelegramUserId) ||
-      (actorId !== null && !/^\d+$/.test(actorId))) {
+      (actorId !== null && !/^\d+$/.test(actorId)) ||
+      (botId !== null && !/^\d+$/.test(botId))) {
     throw new TypeError('Verified project and tenant context is required.');
   }
-  return { projectId, clientId, tenantTelegramUserId, actorId };
+  return { projectId, clientId, tenantTelegramUserId, actorId, botId };
 }
 
 function cleanObject(value, label) {
@@ -58,24 +60,25 @@ function createProductEngineRecords({ pool }) {
       await client.query('BEGIN');
       const inserted = await client.query(`
         INSERT INTO product_engine_records
-          (project_id, client_id, product_key, record_type, status,
+          (bot_id, project_id, client_id, product_key, record_type, status,
            idempotency_key, actor_telegram_user_id, payload, result)
-        SELECT p.id, p.client_id, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb
+        SELECT $1, p.id, p.client_id, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb
         FROM client_projects p
         JOIN clients c ON c.id = p.client_id
-        WHERE p.id = $1 AND p.client_id = $2 AND c.telegram_user_id = $3
+        WHERE p.id = $2 AND p.client_id = $3 AND c.telegram_user_id = $4
         ON CONFLICT (project_id, product_key, idempotency_key)
           WHERE idempotency_key IS NOT NULL
         DO NOTHING
-        RETURNING id, project_id, client_id, product_key, record_type,
+        RETURNING id, bot_id, project_id, client_id, product_key, record_type,
           status, idempotency_key, payload, result, created_at, updated_at
-      `, [tenant.projectId, tenant.clientId, tenant.tenantTelegramUserId, productKey, recordType, status,
-        idempotencyKey, tenant.actorId, JSON.stringify(cleanPayload), JSON.stringify(cleanResult)]);
+      `, [tenant.botId, tenant.projectId, tenant.clientId, tenant.tenantTelegramUserId,
+        productKey, recordType, status, idempotencyKey, tenant.actorId,
+        JSON.stringify(cleanPayload), JSON.stringify(cleanResult)]);
       let record = inserted.rows[0];
       let created = Boolean(record);
       if (!record && idempotencyKey !== null) {
         const existing = await client.query(`
-          SELECT id, project_id, client_id, product_key, record_type,
+          SELECT id, bot_id, project_id, client_id, product_key, record_type,
             status, idempotency_key, payload, result, created_at, updated_at
           FROM product_engine_records
           WHERE project_id = $1 AND client_id = $2
@@ -99,9 +102,11 @@ function createProductEngineRecords({ pool }) {
             'productKey', $4::text,
             'recordType', $5::text,
             'status', $6::text,
-            'actorTelegramUserId', $7::text
+            'actorTelegramUserId', $7::text,
+            'botId', $8::text
           ))
-        `, [tenant.projectId, 'product_engine.record_created', String(record.id), productKey, recordType, status, tenant.actorId]);
+        `, [tenant.projectId, 'product_engine.record_created', String(record.id),
+          productKey, recordType, status, tenant.actorId, tenant.botId]);
       }
       await client.query('COMMIT');
       return { created, record };
@@ -122,7 +127,7 @@ function createProductEngineRecords({ pool }) {
     }
     const cleanPayload = cleanObject(payload, 'Record payload');
     const found = await pool.query(`
-      SELECT r.id, r.project_id, r.client_id, r.product_key, r.record_type,
+      SELECT r.id, r.project_id, r.client_id, r.product_key, r.record_type, r.bot_id, r.bot_id, r.bot_id,
         r.status, r.idempotency_key, r.payload, r.result, r.created_at, r.updated_at
       FROM product_engine_records r
       JOIN clients c ON c.id = r.client_id
@@ -207,7 +212,7 @@ function createProductEngineRecords({ pool }) {
           AND status = ANY($5::text[])
           AND EXISTS (SELECT 1 FROM clients c WHERE c.id = product_engine_records.client_id AND c.telegram_user_id = $6)
           AND ($10::timestamptz IS NULL OR updated_at = $10::timestamptz)
-        RETURNING id, project_id, client_id, product_key, record_type,
+        RETURNING id, bot_id, project_id, client_id, product_key, record_type,
           status, idempotency_key, payload, result, created_at, updated_at
       `, [String(recordId), tenant.projectId, tenant.clientId, productKey,
         fromStatuses, tenant.tenantTelegramUserId, toStatus, JSON.stringify(cleanResult), tenant.actorId, expectedUpdatedAt]);
@@ -288,7 +293,7 @@ function createProductEngineRecords({ pool }) {
             AND status = ANY($5::text[])
             AND EXISTS (SELECT 1 FROM clients c WHERE c.id = product_engine_records.client_id AND c.telegram_user_id = $6)
             AND ($10::timestamptz IS NULL OR updated_at = $10::timestamptz)
-          RETURNING id, project_id, client_id, product_key, record_type,
+          RETURNING id, bot_id, project_id, client_id, product_key, record_type,
             status, idempotency_key, payload, result, created_at, updated_at
         `, [item.recordId, tenant.projectId, tenant.clientId, item.productKey,
           item.fromStatuses, tenant.tenantTelegramUserId, item.toStatus,
