@@ -207,3 +207,26 @@ test('outbox worker refuses to acknowledge after lease renewal is lost', async (
   assert.equal(calls.filter(call => call.method === 'completeOutbox').length, 0);
   assert.equal(calls.filter(call => call.method === 'failOutbox').length, 0);
 });
+
+
+test('outbox worker redacts provider errors from logs and returned results', async () => {
+  const record = makeRecord();
+  const { repository, calls } = makeRepository(record);
+  const logs = [];
+  const secretFailure = 'provider failed bot123:SECRET Authorization: Bearer private-value';
+  const worker = createProductEngineConversationOutboxWorker({
+    repository,
+    workerId: 'worker-safe-error',
+    leaseSeconds: 30,
+    heartbeatIntervalMs: 1000,
+    logger: { error(message) { logs.push(String(message)); } },
+    dispatch: async () => { throw new Error(secretFailure); }
+  });
+
+  const result = await worker.processBatch();
+  assert.equal(result.retried, 1);
+  assert.equal(result.results[0].error, 'Outbox delivery failed');
+  assert.equal(calls.find(call => call.method === 'failOutbox').args.error.message, secretFailure);
+  assert.ok(logs.length > 0);
+  assert.ok(logs.every(message => !message.includes('SECRET') && !message.includes('private-value')));
+});
