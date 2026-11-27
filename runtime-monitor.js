@@ -1,5 +1,7 @@
 'use strict';
 
+const { safeErrorSummary } = require('./lib/safe-error-summary');
+
 const DEFAULT_INTERVAL_MS = 30000;
 const DEFAULT_STALE_AFTER_SECONDS = 90;
 
@@ -97,7 +99,7 @@ function createRuntimeMonitor({
           const result = await autoRemediator.consider(issue.botId);
           report.remediation.push({ botId: issue.botId, ...result });
         } catch (error) {
-          logger.error('AUTO REMEDIATION DECISION FAILED FOR BOT ' + issue.botId + ':', error.message);
+          logger.error('AUTO REMEDIATION DECISION FAILED FOR BOT ' + issue.botId + ':', safeErrorSummary(error, 'Runtime remediation decision failed'));
           report.remediation.push({
             botId: issue.botId,
             eligible: false,
@@ -115,7 +117,7 @@ function createRuntimeMonitor({
     const loop = async () => {
       if (stopped) return;
       try { await check(); }
-      catch (error) { logger.error('RUNTIME HEALTH CHECK FAILED:', error.message); }
+      catch (error) { logger.error('RUNTIME HEALTH CHECK FAILED:', safeErrorSummary(error, 'Runtime health check failed')); }
       if (!stopped) timer = setTimeout(loop, intervalMs);
     };
     await loop();
@@ -170,11 +172,11 @@ async function main() {
     await pool.end();
   };
   process.once('SIGTERM', () => shutdown('SIGTERM').catch(error => {
-    console.error('Runtime monitor shutdown failed:', error.message);
+    console.error('Runtime monitor shutdown failed:', safeErrorSummary(error, 'Runtime monitor shutdown failed'));
     process.exitCode = 1;
   }));
   process.once('SIGINT', () => shutdown('SIGINT').catch(error => {
-    console.error('Runtime monitor shutdown failed:', error.message);
+    console.error('Runtime monitor shutdown failed:', safeErrorSummary(error, 'Runtime monitor shutdown failed'));
     process.exitCode = 1;
   }));
   await monitor.start();
@@ -182,7 +184,7 @@ async function main() {
 
 if (require.main === module) {
   main().catch(error => {
-    console.error('RUNTIME MONITOR STARTUP FAILED:', error.message);
+    console.error('RUNTIME MONITOR STARTUP FAILED:', safeErrorSummary(error, 'Runtime monitor startup failed'));
     process.exitCode = 1;
   });
 }
