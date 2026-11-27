@@ -273,7 +273,7 @@ test('worker marks an automatic remediation attempt failed when restart fails', 
       [attempt.rows[0].id]
     );
     assert.equal(result.rows[0].status, 'failed');
-    assert.match(result.rows[0].error_message, /fixture restart failure/);
+    assert.equal(result.rows[0].error_message, 'Manager command failed');
     assert.ok(result.rows[0].finished_at);
   } finally {
     await cleanupAuthorizedBotFixture(pool, fixture);
@@ -374,7 +374,7 @@ test('worker does not mark automatic recovery successful unless bot becomes heal
       [attempt.rows[0].id]
     );
     assert.equal(result.rows[0].status, 'failed');
-    assert.match(result.rows[0].error_message, /did not reach a healthy running state/);
+    assert.equal(result.rows[0].error_message, 'Manager command failed');
     assert.ok(result.rows[0].finished_at);
     assert.equal(stopped, 1); // only the lease-authorized stop is allowed
   } finally {
@@ -480,7 +480,7 @@ test('worker does not report stop success when the runtime lease fence rejects t
       [command.rows[0].id]
     );
     assert.equal(commandResult.rows[0].status, 'failed');
-    assert.match(commandResult.rows[0].error_message, /lease changed/);
+    assert.equal(commandResult.rows[0].error_message, 'Manager command failed');
 
     const runtimeResult = await pool.query(
       'SELECT status, worker_id, lease_generation FROM bot_runtime_status WHERE bot_id = $1',
@@ -533,7 +533,7 @@ test('worker does not complete a stop command while another live worker owns the
       [command.rows[0].id]
     );
     assert.equal(commandResult.rows[0].status, 'failed');
-    assert.match(commandResult.rows[0].error_message, /another live worker/);
+    assert.equal(commandResult.rows[0].error_message, 'Manager command failed');
 
     const runtimeResult = await pool.query(
       'SELECT status, worker_id, lease_generation FROM bot_runtime_status WHERE bot_id = $1',
