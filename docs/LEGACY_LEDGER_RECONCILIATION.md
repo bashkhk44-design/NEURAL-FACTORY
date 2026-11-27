@@ -49,3 +49,11 @@ this mechanism.
 ## CI trigger correction — 2026-11-27
 
 The repository's `AI Suite Quality` workflow previously filtered pull-request base branches to `main`, selected feature branches, and `nine-engine-*`; the stacked `phase0/*` base branches were excluded, so this PR could remain without a workflow run despite containing runner and test changes. The workflow now includes `phase0/**` in both push and pull-request branch filters on this PR's base branch. CI must complete on this updated head before this reconciliation change is accepted.
+
+## Exact historical schema verification — 2026-11-27
+
+The six legacy checks now compare the 114 baseline columns from the recovered `000_staging_bootstrap.sql` against `information_schema.columns`, including PostgreSQL UDT, nullability, and normalized default expressions. Serial identity defaults are checked against the expected table/column sequence. The bootstrap check compares all 47 declared primary-key, unique, foreign-key, and CHECK definitions through `pg_get_constraintdef`, plus all 33 expected index definitions through `pg_indexes.indexdef`. Additional columns and indexes created by later approved migrations are not mistaken for bootstrap drift; every bootstrap-defined object must still match exactly.
+
+The transport-mode, inbox lease-owner, webhook-processor, and Cloudflare outbox checks compare their observed column metadata, exact constraint definitions, and exact index definitions. The cancellation check compares the complete final state CHECK definition and retains the read-only invariant that no Node-owned outbox row remains pending or publishing. All six queries are SELECT-only and return one `verified` boolean; any false/missing result blocks the runner before `BEGIN`.
+
+On the disposable rehearsal branch `neural-factory-reconciliation-rehearsal-2026-11-27`, all six current verifier queries returned `verified = true`. No migration was executed and no DDL, DML, or GRANT was issued during this verification.
