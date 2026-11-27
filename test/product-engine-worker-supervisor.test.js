@@ -79,5 +79,5 @@ test('supervisor retries a failed worker without terminating its sibling', async
   assert.ok(conversationAttempts >= 2);
   assert.ok(notificationAttempts >= 2);
   assert.doesNotMatch(JSON.stringify(logs), /transient database failure/);
-  assert.match(JSON.stringify(logs), /Product-engine worker failed/);
+  assert.match(JSON.stringify(logs), /Product engine worker failed/);
 });
