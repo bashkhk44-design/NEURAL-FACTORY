@@ -45,3 +45,7 @@ from the ledger, and it does not resolve partially applied current migrations.
 Those migrations still require separate SQL-to-schema reconciliation before
 the normal runner can safely complete. No production database is targeted by
 this mechanism.
+
+## CI trigger correction — 2026-11-27
+
+The repository's `AI Suite Quality` workflow previously filtered pull-request base branches to `main`, selected feature branches, and `nine-engine-*`; the stacked `phase0/*` base branches were excluded, so this PR could remain without a workflow run despite containing runner and test changes. The workflow now includes `phase0/**` in both push and pull-request branch filters on this PR's base branch. CI must complete on this updated head before this reconciliation change is accepted.
