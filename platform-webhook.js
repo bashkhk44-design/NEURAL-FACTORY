@@ -5,6 +5,7 @@ require('dotenv').config();
 const http = require('node:http');
 const crypto = require('node:crypto');
 const { enqueuePlatformBotUpdate } = require('./platform-queue');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 
 const IDENTITIES = Object.freeze(['master', 'intake']);
 
@@ -131,7 +132,7 @@ function createPlatformWebhookServer({
         queued: !queued.duplicate
       });
     } catch (error) {
-      logger.error('PLATFORM TELEGRAM WEBHOOK INGEST ERROR:', error.message);
+      logger.error('PLATFORM TELEGRAM WEBHOOK INGEST ERROR:', safeErrorSummary(error, 'Platform Telegram webhook ingest failed'));
       return sendJson(res, 503, { ok: false, error: 'temporarily_unavailable' });
     }
   });
@@ -168,7 +169,7 @@ async function main() {
     await pool.end();
   };
   process.once('SIGTERM', () => shutdown('SIGTERM').catch(error => {
-    console.error('Platform webhook shutdown failed:', error.message);
+    console.error('Platform webhook shutdown failed:', safeErrorSummary(error, 'Platform webhook shutdown failed'));
     process.exitCode = 1;
   }));
   process.once('SIGINT', () => shutdown('SIGINT').catch(error => {
@@ -179,7 +180,7 @@ async function main() {
 
 if (require.main === module) {
   main().catch(error => {
-    console.error('PLATFORM TELEGRAM WEBHOOK STARTUP FAILED:', error.message);
+    console.error('PLATFORM TELEGRAM WEBHOOK STARTUP FAILED:', safeErrorSummary(error, 'Platform Telegram webhook startup failed'));
     process.exitCode = 1;
   });
 }
