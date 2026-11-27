@@ -133,18 +133,45 @@ test('marks an analysis superseded when the approved spec changes before commit'
 });
 
 
-test('requeues a transient analyst failure for a bounded retry', async () => {
+test('redacts provider-controlled errors from AI job persistence and worker logs', async () => {
   const { pool, writes } = createWorkerPool();
+  const logs = [];
+  const failure = new Error('provider token SECRET_VALUE must never be persisted');
   const worker = createProjectAnalysisWorker({
     pool,
-    analyze: async () => { throw new Error('temporary provider failure'); },
-    logger: { info() {}, error() {} },
+    analyze: async () => { throw failure; },
+    logger: { info() {}, error(...args) { logs.push(args); } },
     notifyAdmin: async () => {}
   });
   assert.equal(await worker.processOne(), true);
   assert.ok(writes.some(write => write.q.startsWith('UPDATE project_ai_jobs SET status = $2') && write.params[1] === 'queued'));
+  assert.doesNotMatch(JSON.stringify(writes), /SECRET_VALUE/);
+  assert.doesNotMatch(JSON.stringify(logs), /SECRET_VALUE/);
+  assert.match(JSON.stringify(writes), /Project AI job failed/);
 });
 
+
+
+test('AI retry exhaustion notifies the owner without exposing provider error text', async () => {
+  const { pool, writes } = createWorkerPool({ nextAttempt: 3, cycleAttempts: 2 });
+  const notices = [];
+  const logs = [];
+  const failure = new Error('provider token SECRET_VALUE authorization Bearer abc123');
+  const worker = createProjectAnalysisWorker({
+    pool,
+    maxAttempts: 3,
+    analyze: async () => { throw failure; },
+    logger: { info() {}, error(...args) { logs.push(args); } },
+    notifyAdmin: async (adminId, message) => notices.push({ adminId, message })
+  });
+  assert.equal(await worker.processOne(), true);
+  assert.doesNotMatch(JSON.stringify(writes), /SECRET_VALUE|abc123/);
+  assert.doesNotMatch(JSON.stringify(logs), /SECRET_VALUE|abc123/);
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].adminId, '7001');
+  assert.doesNotMatch(notices[0].message, /SECRET_VALUE|abc123/);
+  assert.match(notices[0].message, /راجع سجل التشغيل/);
+});
 
 test('recovers an expired final attempt and alerts its administrator', async () => {
   const { pool, statements, writes } = createWorkerPool({

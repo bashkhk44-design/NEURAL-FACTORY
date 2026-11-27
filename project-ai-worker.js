@@ -3,6 +3,7 @@
 const { Pool } = require('pg');
 const { analyzeProject } = require('./gemini-analyst');
 const { designProject } = require('./ai-designer');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 
 function createProjectAnalysisWorker({
   pool,
@@ -68,7 +69,7 @@ function createProjectAnalysisWorker({
         try {
           await notifyAdmin(item.requested_by_admin, '❌ توقفت مرحلة AI للمشروع #' + item.project_id + ' بعد انتهاء مهلة العامل واستنفاد المحاولات. أعد تشغيل التحليل بعد مراجعة السبب.');
         } catch (noticeError) {
-          logger.error('[project-ai-worker] recovery notification failed:', noticeError.message);
+          logger.error('[project-ai-worker] recovery notification failed:', safeErrorSummary(noticeError, 'Project AI recovery notification failed'));
         }
       }
       return stale.rowCount || 0;
@@ -157,7 +158,7 @@ function createProjectAnalysisWorker({
             ') بلغ الحد الأقصى (' + maxAttempts + '). راجع سجل المحاولات قبل طلب إعادة تشغيل جديدة.'
           );
         } catch (noticeError) {
-          logger.error('[project-ai-worker] attempt-limit notification failed:', noticeError.message);
+          logger.error('[project-ai-worker] attempt-limit notification failed:', safeErrorSummary(noticeError, 'Project AI attempt-limit notification failed'));
         }
         return null;
       }
@@ -310,7 +311,7 @@ function createProjectAnalysisWorker({
   }
 
   async function fail(job, error, { retryable = true } = {}) {
-    const message = String(error && error.message || error || 'خطأ غير معروف').slice(0, 3000);
+    const message = safeErrorSummary(error, 'Project AI job failed');
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -375,7 +376,7 @@ function createProjectAnalysisWorker({
     const job = await claimOne();
     if (!job) return false;
     const heartbeatTimer = setInterval(() => {
-      heartbeat(job).catch(error => logger.error('[project-ai-worker] heartbeat failed:', error.message));
+      heartbeat(job).catch(error => logger.error('[project-ai-worker] heartbeat failed:', safeErrorSummary(error, 'Project AI heartbeat failed')));
     }, heartbeatIntervalMs);
     try {
       const project = await loadApprovedProject(job);
@@ -385,7 +386,7 @@ function createProjectAnalysisWorker({
           try {
             await notifyAdmin(job.requested_by_admin, '⏭️ لم تبدأ مرحلة ' + job.job_type + ' للمشروع #' + job.project_id + ' لأن المواصفات v' + job.spec_version + ' لم تعد النسخة المعتمدة. أعد التحليل من أحدث إصدار.');
           } catch (noticeError) {
-            logger.error('[project-ai-worker] superseded notification failed:', noticeError.message);
+            logger.error('[project-ai-worker] superseded notification failed:', safeErrorSummary(noticeError, 'Project AI superseded notification failed'));
           }
         }
         return true;
@@ -405,21 +406,21 @@ function createProjectAnalysisWorker({
             accepted ? (job.job_type === 'design' ? buildDesignReplyMarkup(job) : buildAnalysisReplyMarkup(job, result)) : null
           );
         } catch (noticeError) {
-          logger.error('[project-ai-worker] completion notification failed:', noticeError.message);
+          logger.error('[project-ai-worker] completion notification failed:', safeErrorSummary(noticeError, 'Project AI completion notification failed'));
         }
       }
     } catch (error) {
-      logger.error('[project-ai-worker] job ' + job.id + ' failed:', error.message);
+      logger.error('[project-ai-worker] job ' + job.id + ' failed:', safeErrorSummary(error, 'Project AI job failed'));
       try {
         const saved = await fail(job, error);
         if (saved && Number(job.attempt_in_cycle) >= maxAttempts) {
           try {
-            await notifyAdmin(job.requested_by_admin, '❌ فشلت مرحلة ' + job.job_type + ' للمشروع #' + job.project_id + ' بعد ' + job.attempt_in_cycle + ' محاولات. السبب: ' + String(error.message || error).slice(0, 1200));
+            await notifyAdmin(job.requested_by_admin, '❌ فشلت مرحلة ' + job.job_type + ' للمشروع #' + job.project_id + ' بعد ' + job.attempt_in_cycle + ' محاولات. السبب: تعذر التنفيذ بأمان؛ راجع سجل التشغيل.');
           } catch (noticeError) {
-            logger.error('[project-ai-worker] failure notification failed:', noticeError.message);
+            logger.error('[project-ai-worker] failure notification failed:', safeErrorSummary(noticeError, 'Project AI failure notification failed'));
           }
         }
-      } catch (saveError) { logger.error('[project-ai-worker] failed to persist error:', saveError.message); }
+      } catch (saveError) { logger.error('[project-ai-worker] failed to persist error:', safeErrorSummary(saveError, 'Project AI failure persistence failed')); }
     } finally {
       clearInterval(heartbeatTimer);
     }
@@ -437,7 +438,7 @@ function createProjectAnalysisWorker({
             to_regclass('project_ai_job_attempts') IS NOT NULL AS attempts_ready
         `);
       } catch (error) {
-        logger.error('[project-ai-worker] database readiness check failed:', error.message);
+        logger.error('[project-ai-worker] database readiness check failed:', safeErrorSummary(error, 'Project AI database readiness check failed'));
         await new Promise(resolve => setTimeout(resolve, Math.min(pollIntervalMs, 1000)));
         continue;
       }
@@ -465,7 +466,7 @@ function createProjectAnalysisWorker({
           await new Promise(resolve => setTimeout(resolve, pollIntervalMs));
         }
       } catch (error) {
-        logger.error('[project-ai-worker] poll failed:', error.message);
+        logger.error('[project-ai-worker] poll failed:', safeErrorSummary(error, 'Project AI worker poll failed'));
         if (!stopped) await new Promise(resolve => setTimeout(resolve, pollIntervalMs));
       }
     }
@@ -562,10 +563,10 @@ async function main() {
     await pool.end();
   };
   process.once('SIGINT', () => shutdown().catch(error => {
-    console.error(error.message); process.exitCode = 1;
+    console.error(safeErrorSummary(error, 'Project AI worker shutdown failed')); process.exitCode = 1;
   }));
   process.once('SIGTERM', () => shutdown().catch(error => {
-    console.error(error.message); process.exitCode = 1;
+    console.error(safeErrorSummary(error, 'Project AI worker shutdown failed')); process.exitCode = 1;
   }));
   console.log('[project-ai-worker] started');
   await worker.start();
@@ -574,7 +575,7 @@ async function main() {
 if (require.main === module) {
   require('dotenv').config();
   main().catch(error => {
-    console.error('[project-ai-worker] startup failed:', error.message);
+    console.error('[project-ai-worker] startup failed:', safeErrorSummary(error, 'Project AI worker startup failed'));
     process.exitCode = 1;
   });
 }
