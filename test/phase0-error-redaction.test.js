@@ -41,7 +41,8 @@ test('manual operation handlers redact database and operation errors', async () 
     service: {
       topupsCatalog: {
         async transitionTopupWorkItem() { throw new Error('provider token SECRET_VALUE'); }
-      }
+      },
+      manualPaymentCatalog: {}
     },
     isAdmin: async () => true,
     logger: { error(...args) { logs.push(args); } }
