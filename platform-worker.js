@@ -5,6 +5,7 @@ require('dotenv').config();
 const { createQueueWorker } = require('./queue-worker');
 const { createPlatformBotUpdateHandler } = require('./platform-bot-update-handler');
 const { JOB_TYPES } = require('./platform-bot-update-handler');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 
 function validatePlatformWorkerEnvironment(env = process.env) {
   if (env.BOSS_DATABASE_TARGET !== 'staging') {
@@ -89,7 +90,7 @@ async function main() {
     await db.pool.end();
   };
   process.once('SIGTERM', () => shutdown('SIGTERM').catch(error => {
-    console.error('Platform worker shutdown failed:', error.message);
+    console.error('Platform worker shutdown failed:', safeErrorSummary(error, 'Platform worker shutdown failed'));
     process.exitCode = 1;
   }));
   process.once('SIGINT', () => shutdown('SIGINT').catch(error => {
@@ -103,7 +104,7 @@ async function main() {
 
 if (require.main === module) {
   main().catch(error => {
-    console.error('PLATFORM TELEGRAM WORKER STARTUP FAILED:', error.message);
+    console.error('PLATFORM TELEGRAM WORKER STARTUP FAILED:', safeErrorSummary(error, 'Platform Telegram worker startup failed'));
     process.exitCode = 1;
   });
 }
