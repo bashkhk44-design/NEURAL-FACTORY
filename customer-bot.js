@@ -1,6 +1,7 @@
 'use strict';
 
 const { Bot } = require('grammy');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 const { listProductEngines, getProductEngine } = require('./product-engine-registry');
 const { isProductEngineRuntimeReady } = require('./product-engine-readiness');
 const { getConversationActionSchema } = require('./product-engine-conversation-schemas');
@@ -274,7 +275,7 @@ function registerCustomerBotHandlers(clientBot, record, {
   }
 
   clientBot.catch(err => {
-    console.error('CUSTOMER BOT ' + record.id + ' UPDATE ERROR:', err.error_code || '', err.message || '');
+    console.error('CUSTOMER BOT ' + record.id + ' UPDATE ERROR:', safeErrorSummary(err, 'Customer bot update failed'));
     if (propagateErrors) throw err;
   });
   return clientBot;
