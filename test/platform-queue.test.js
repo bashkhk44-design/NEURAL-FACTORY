@@ -129,8 +129,10 @@ test('queue worker dispatches claimed jobs and records completion', async () => 
   assert.deepEqual(events[1], ['complete', 3, { echoed: true }]);
 });
 
-test('queue worker records handler failures for retry/dead-letter policy', async () => {
+test('queue worker records handler failures but redacts untrusted messages from logs', async () => {
   let failure;
+  const logs = [];
+  const secretFailure = 'provider failed bot123:SECRET Authorization: Bearer private-value';
   const queueApi = {
     async recoverExpiredPlatformJobs() { return []; },
     async claimPlatformJob() { return { id: 8, job_type: 'test.fail', attempts: 2 }; },
@@ -140,15 +142,17 @@ test('queue worker records handler failures for retry/dead-letter policy', async
   const worker = createQueueWorker({
     pool: { query() {} },
     workerId: 'worker-b',
-    handlers: { 'test.fail': async () => { throw new Error('expected failure'); } },
+    handlers: { 'test.fail': async () => { throw new Error(secretFailure); } },
     queueApi,
-    logger: { log() {}, warn() {}, error() {} }
+    logger: { log() {}, warn() {}, error(message) { logs.push(String(message)); } }
   });
 
   assert.equal(await worker.processOne(), true);
+  assert.ok(logs.length > 0);
+  assert.ok(logs.every(message => !message.includes('SECRET') && !message.includes('private-value')));
   assert.equal(failure.jobId, 8);
   assert.equal(failure.workerId, 'worker-b');
-  assert.match(failure.error.message, /expected failure/);
+  assert.equal(failure.error.message, secretFailure);
   assert.equal(failure.retryDelaySeconds, 4);
 });
 
