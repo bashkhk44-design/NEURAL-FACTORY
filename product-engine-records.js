@@ -88,9 +88,10 @@ function createProductEngineRecords({ pool }) {
         `, [tenant.projectId, tenant.clientId, productKey, idempotencyKey, tenant.tenantTelegramUserId]);
         if (!existing.rowCount) throw new Error('Idempotent record could not be recovered.');
         record = existing.rows[0];
-        if (record.record_type !== recordType ||
+        const sameBot = String(record.bot_id ?? '') === String(tenant.botId ?? '');
+        if (!sameBot || record.record_type !== recordType ||
             stableJson(record.payload) !== stableJson(cleanPayload)) {
-          throw new Error('Idempotency key was already used for a different request.');
+          throw new Error('Idempotency key was already used for a different bot or request.');
         }
       }
       if (!record) throw new Error('Project ownership could not be verified for this record.');
@@ -138,8 +139,11 @@ function createProductEngineRecords({ pool }) {
     `, [tenant.projectId, tenant.clientId, productKey, recordType,
       String(idempotencyKey), tenant.tenantTelegramUserId]);
     const record = found.rows[0] || null;
-    if (record && stableJson(record.payload) !== stableJson(cleanPayload)) {
-      throw new Error('Idempotency key was already used for a different request.');
+    if (record && (
+      String(record.bot_id ?? '') !== String(tenant.botId ?? '') ||
+      stableJson(record.payload) !== stableJson(cleanPayload)
+    )) {
+      throw new Error('Idempotency key was already used for a different bot or request.');
     }
     return record;
   }
