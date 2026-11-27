@@ -255,7 +255,7 @@ test('Telegram webhook claims require complete AES-256-GCM token material on rea
       );
       assert.equal(state.rows[0].state, 'failed');
       assert.equal(state.rows[0].attempts, 1);
-      assert.match(state.rows[0].last_error, /auth|authenticate|Unsupported state|unable to authenticate/i);
+      assert.equal(state.rows[0].last_error, 'Telegram update handling failed');
     });
 
     for (const invalidField of ['token_ciphertext', 'token_iv', 'token_auth_tag']) {

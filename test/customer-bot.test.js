@@ -418,3 +418,25 @@ test('customer media access command rejects arbitrary references before resolver
   assert.equal(started, false);
   assert.match(replies[0], /الصيغة/);
 });
+
+
+test('customer bot logs a fixed safe summary instead of provider-controlled error text', () => {
+  let errorHandler;
+  const bot = {
+    command() { return this; },
+    catch(handler) { errorHandler = handler; return this; }
+  };
+  registerCustomerBotHandlers(bot, { id: 901, name: 'Redaction Test' });
+  const originalError = console.error;
+  const captured = [];
+  console.error = (...args) => captured.push(args);
+  try {
+    errorHandler({ error_code: 500, message: 'provider token SECRET_VALUE must never be logged' });
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0][0], 'CUSTOMER BOT 901 UPDATE ERROR:');
+  assert.equal(captured[0][1], 'Customer bot update failed');
+  assert.doesNotMatch(JSON.stringify(captured), /SECRET_VALUE/);
+});

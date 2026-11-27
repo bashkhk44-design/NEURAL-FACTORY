@@ -1,6 +1,7 @@
 'use strict';
 
 const { createCustomerBot } = require('./customer-bot');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 
 function createTelegramUpdateHandler({
   pool,
@@ -228,7 +229,7 @@ function createTelegramUpdateHandler({
                   AND active_job.locked_by = $3
                   AND active_job.locked_at >= NOW() - make_interval(secs => $6::int)
               )
-          `, [botId, updateId, workerId, jobId, String(error.message || error), activeLeaseSeconds]);
+          `, [botId, updateId, workerId, jobId, safeErrorSummary(error, 'Telegram update handling failed'), activeLeaseSeconds]);
         } catch (_) {}
       }
       throw error;
