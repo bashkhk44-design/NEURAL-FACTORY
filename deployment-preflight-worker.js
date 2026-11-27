@@ -5,6 +5,7 @@ require('dotenv').config();
 const { Pool } = require('pg');
 const { getPostgresSslConfig } = require('./postgres-ssl');
 const { createQueueWorker } = require('./queue-worker');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 const {
   stableJson,
   sha256,
@@ -193,11 +194,11 @@ async function main({
       await pool.end();
     };
     process.once('SIGTERM', () => shutdown('SIGTERM').catch(error => {
-      logger.error('Deployment preflight worker shutdown failed:', error.message);
+      logger.error('Deployment preflight worker shutdown failed:', safeErrorSummary(error, 'Deployment preflight worker shutdown failed'));
       process.exitCode = 1;
     }));
     process.once('SIGINT', () => shutdown('SIGINT').catch(error => {
-      logger.error('Deployment preflight worker shutdown failed:', error.message);
+      logger.error('Deployment preflight worker shutdown failed:', safeErrorSummary(error, 'Deployment preflight worker shutdown failed'));
       process.exitCode = 1;
     }));
 
@@ -208,13 +209,16 @@ async function main({
       try { await worker.stop(); } catch (_) {}
     }
     await pool.end();
-    throw error;
+    logger.error('Deployment preflight worker failed:', safeErrorSummary(error, 'Deployment preflight worker failed'));
+    const safeFailure = new Error(safeErrorSummary(error, 'Deployment preflight worker failed'));
+    if (typeof error.code === 'string' && /^[A-Z0-9_]{1,64}$/.test(error.code)) safeFailure.code = error.code;
+    throw safeFailure;
   }
 }
 
 if (require.main === module) {
   main().catch(error => {
-    console.error('DEPLOYMENT PREFLIGHT WORKER STARTUP FAILED:', error.message);
+    console.error('DEPLOYMENT PREFLIGHT WORKER STARTUP FAILED:', safeErrorSummary(error, 'Deployment preflight worker startup failed'));
     process.exitCode = 1;
   });
 }
