@@ -60,7 +60,892 @@ const APPROVED_MIGRATION_FILES = Object.freeze(Object.keys(APPROVED_MIGRATION_CH
 // their NULL checksums are never fabricated. They may be skipped only when
 // their exact, version-specific final schema invariants are present.
 const LEGACY_LEDGER_SCHEMA_CHECKS = Object.freeze({
-  '000_staging_bootstrap': "SELECT (\n  NOT EXISTS (\n    SELECT 1 FROM (VALUES ('telegram_bots','id','int8','NO','nextval('),('telegram_bots','name','text','NO',NULL),('telegram_bots','username','text','YES',NULL),('telegram_bots','active','bool','NO','TRUE'),('telegram_bots','created_at','timestamptz','NO','NOW()'),('telegram_bots','token_ciphertext','text','YES',NULL),('telegram_bots','token_iv','text','YES',NULL),('telegram_bots','token_auth_tag','text','YES',NULL),('telegram_bots','token_fingerprint','text','YES',NULL),('clients','id','int8','NO','nextval('),('clients','telegram_user_id','int8','NO',NULL),('clients','telegram_username','text','YES',NULL),('clients','first_name','text','YES',NULL),('clients','created_at','timestamptz','NO','NOW()'),('client_projects','id','int8','NO','nextval('),('client_projects','client_id','int8','NO',NULL),('client_projects','name','text','NO',NULL),('client_projects','business_type','text','YES',NULL),('client_projects','status','text','NO','''collecting_requirements'''),('client_projects','created_at','timestamptz','NO','NOW()'),('client_projects','updated_at','timestamptz','NO','NOW()'),('client_conversations','id','int8','NO','nextval('),('client_conversations','project_id','int8','NO',NULL),('client_conversations','role','text','NO',NULL),('client_conversations','content','text','NO',NULL),('client_conversations','metadata','jsonb','NO','''{}''::jsonb'),('client_conversations','created_at','timestamptz','NO','NOW()'),('project_specs','id','int8','NO','nextval('),('project_specs','project_id','int8','NO',NULL),('project_specs','version','int4','NO',NULL),('project_specs','spec','jsonb','NO','''{}''::jsonb'),('project_specs','status','text','NO','''draft'''),('project_specs','created_at','timestamptz','NO','NOW()'),('project_specs','approved_at','timestamptz','YES',NULL),('project_events','id','int8','NO','nextval('),('project_events','project_id','int8','NO',NULL),('project_events','event_type','text','NO',NULL),('project_events','details','jsonb','NO','''{}''::jsonb'),('project_events','created_at','timestamptz','NO','NOW()'),('client_intake_sessions','telegram_user_id','int8','NO',NULL),('client_intake_sessions','project_id','int8','NO',NULL),('client_intake_sessions','step','text','NO',NULL),('client_intake_sessions','data','jsonb','NO','''{}''::jsonb'),('client_intake_sessions','updated_at','timestamptz','NO','NOW()'),('project_secrets','id','int8','NO','nextval('),('project_secrets','project_id','int8','NO',NULL),('project_secrets','env_name','text','NO',NULL),('project_secrets','secret_ciphertext','text','NO',NULL),('project_secrets','secret_iv','text','NO',NULL),('project_secrets','secret_auth_tag','text','NO',NULL),('project_secrets','created_at','timestamptz','NO','NOW()'),('project_secrets','updated_at','timestamptz','NO','NOW()'),('project_ai_jobs','id','int8','NO','nextval('),('project_ai_jobs','project_id','int8','NO',NULL),('project_ai_jobs','spec_version','int4','NO',NULL),('project_ai_jobs','job_type','text','NO','''analysis'''),('project_ai_jobs','status','text','NO','''queued'''),('project_ai_jobs','requested_by_admin','text','NO',NULL),('project_ai_jobs','analysis','jsonb','YES',NULL),('project_ai_jobs','error','text','YES',NULL),('project_ai_jobs','created_at','timestamptz','NO','NOW()'),('project_ai_jobs','started_at','timestamptz','YES',NULL),('project_ai_jobs','completed_at','timestamptz','YES',NULL),('project_ai_jobs','updated_at','timestamptz','NO','NOW()'),('project_ai_job_attempts','id','int8','NO','nextval('),('project_ai_job_attempts','job_id','int8','NO',NULL),('project_ai_job_attempts','attempt_no','int4','NO',NULL),('project_ai_job_attempts','status','text','NO','''running'''),('project_ai_job_attempts','result','jsonb','YES',NULL),('project_ai_job_attempts','error','text','YES',NULL),('project_ai_job_attempts','created_at','timestamptz','NO','NOW()'),('project_ai_job_attempts','started_at','timestamptz','NO','NOW()'),('project_ai_job_attempts','completed_at','timestamptz','YES',NULL),('project_build_approvals','id','int8','NO','nextval('),('project_build_approvals','project_id','int8','NO',NULL),('project_build_approvals','spec_version','int4','NO',NULL),('project_build_approvals','design_job_id','int8','NO',NULL),('project_build_approvals','construction_points','jsonb','NO','''{}''::jsonb'),('project_build_approvals','construction_points_approved','bool','NO','FALSE'),('project_build_approvals','design_approved','bool','NO','FALSE'),('project_build_approvals','points_approved_by','text','YES',NULL),('project_build_approvals','design_approved_by','text','YES',NULL),('project_build_approvals','points_approved_at','timestamptz','YES',NULL),('project_build_approvals','design_approved_at','timestamptz','YES',NULL),('project_build_approvals','created_at','timestamptz','NO','NOW()'),('project_build_approvals','updated_at','timestamptz','NO','NOW()'),('project_release_candidates','id','int8','NO','nextval('),('project_release_candidates','project_id','int8','NO',NULL),('project_release_candidates','release_version','int4','NO',NULL),('project_release_candidates','spec_version','int4','NO',NULL),('project_release_candidates','design_job_id','int8','NO',NULL),('project_release_candidates','created_by','text','NO',NULL),('project_release_candidates','artifact','jsonb','NO',NULL),('project_release_candidates','artifact_bytes','int4','NO',NULL),('project_release_candidates','status','text','NO',NULL),('project_release_candidates','customer_telegram_id','text','NO',NULL),('project_release_candidates','created_at','timestamptz','NO','NOW()'),('project_release_candidates','updated_at','timestamptz','NO','NOW()'),('project_release_approvals','id','int8','NO','nextval('),('project_release_approvals','release_id','int8','NO',NULL),('project_release_approvals','approver_role','text','NO',NULL),('project_release_approvals','telegram_user_id','text','NO',NULL),('project_release_approvals','decision','text','NO',NULL),('project_release_approvals','created_at','timestamptz','NO','NOW()'),('project_deployment_authorizations','id','int8','NO','nextval('),('project_deployment_authorizations','release_id','int8','NO',NULL),('project_deployment_authorizations','authorized_by','text','NO',NULL),('project_deployment_authorizations','status','text','NO',NULL),('project_deployment_authorizations','created_at','timestamptz','NO','NOW()'),('schema_migrations','version','text','NO',NULL),('schema_migrations','description','text','NO',NULL),('schema_migrations','applied_at','timestamptz','NO','NOW()')) AS expected(table_name,column_name,udt_name,is_nullable,default_expr)\n    LEFT JOIN information_schema.columns actual\n      ON actual.table_schema='public' AND actual.table_name=expected.table_name\n     AND actual.column_name=expected.column_name\n    WHERE actual.column_name IS NULL\n       OR actual.udt_name <> expected.udt_name\n       OR actual.is_nullable <> expected.is_nullable\n       OR (expected.default_expr IS NULL AND actual.column_default IS NOT NULL)\n       OR (expected.default_expr IS NOT NULL AND (\n         actual.column_default IS NULL OR\n         (expected.default_expr = 'nextval(' AND actual.column_default NOT LIKE 'nextval(%') OR\n         (expected.default_expr <> 'nextval(' AND lower(regexp_replace(actual.column_default,'[[:space:]]','','g')) NOT LIKE lower(regexp_replace(expected.default_expr,'[[:space:]]','','g')) || '%'\n       ))\n  )\n  AND (SELECT count(*) FROM pg_constraint c WHERE c.conrelid=to_regclass('public.clients') AND c.contype='p')=1\n  AND EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conrelid=to_regclass('public.client_projects') AND c.contype='f' AND pg_get_constraintdef(c.oid) LIKE 'FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE%')\n  AND EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conrelid=to_regclass('public.client_conversations') AND c.contype='c' AND pg_get_constraintdef(c.oid) LIKE 'CHECK ((role = ANY (ARRAY[%')\n  AND EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conrelid=to_regclass('public.project_secrets') AND c.contype='c' AND pg_get_constraintdef(c.oid) LIKE 'CHECK ((env_name ~ %')\n  AND EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conrelid=to_regclass('public.project_release_candidates') AND c.contype='c' AND pg_get_constraintdef(c.oid) LIKE 'CHECK ((artifact_sha256 ~ %')\n  AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='telegram_bots_token_fingerprint_idx' AND indexdef LIKE 'CREATE UNIQUE INDEX telegram_bots_token_fingerprint_idx ON public.telegram_bots USING btree (token_fingerprint) WHERE (token_fingerprint IS NOT NULL)')\n  AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='client_projects_client_idx' AND indexdef LIKE 'CREATE INDEX client_projects_client_idx ON public.client_projects USING btree (client_id, created_at DESC)')\n  AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='client_conversations_project_idx' AND indexdef LIKE 'CREATE INDEX client_conversations_project_idx ON public.client_conversations USING btree (project_id, created_at)')\n  AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='project_events_project_idx' AND indexdef LIKE 'CREATE INDEX project_events_project_idx ON public.project_events USING btree (project_id, created_at DESC)')\n  AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='project_secrets_project_idx' AND indexdef LIKE 'CREATE INDEX project_secrets_project_idx ON public.project_secrets USING btree (project_id)')\n  AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='project_ai_job_attempts_job_idx' AND indexdef LIKE 'CREATE INDEX project_ai_job_attempts_job_idx ON public.project_ai_job_attempts USING btree (job_id, attempt_no DESC)')\n  AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='project_release_one_open_per_project_idx' AND indexdef LIKE 'CREATE UNIQUE INDEX project_release_one_open_per_project_idx ON public.project_release_candidates USING btree (project_id) WHERE (status = ANY (ARRAY[%')\n)) AS verified",
+  '000_staging_bootstrap': "SELECT (\n NOT EXISTS (\n  SELECT 1 FROM (VALUES ('telegram_bots','id','int8','NO',NULL),('telegram_bots','name','text','NO',NULL),('telegram_bots','username','text','YES',NULL),('telegram_bots','active','bool','NO','TRUE'),('telegram_bots','created_at','timestamptz','NO','NOW()'),('telegram_bots','token_ciphertext','text','YES',NULL),('telegram_bots','token_iv','text','YES',NULL),('telegram_bots','token_auth_tag','text','YES',NULL),('telegram_bots','token_fingerprint','text','YES',NULL),('clients','id','int8','NO',NULL),('clients','telegram_user_id','int8','NO',NULL),('clients','telegram_username','text','YES',NULL),('clients','first_name','text','YES',NULL),('clients','created_at','timestamptz','NO','NOW()'),('client_projects','id','int8','NO',NULL),('client_projects','client_id','int8','NO',NULL),('client_projects','name','text','NO',NULL),('client_projects','business_type','text','YES',NULL),('client_projects','status','text','NO','''collecting_requirements'''),('client_projects','created_at','timestamptz','NO','NOW()'),('client_projects','updated_at','timestamptz','NO','NOW()'),('client_conversations','id','int8','NO',NULL),('client_conversations','project_id','int8','NO',NULL),('client_conversations','role','text','NO',NULL),('client_conversations','content','text','NO',NULL),('client_conversations','metadata','jsonb','NO','''{}''::jsonb'),('client_conversations','created_at','timestamptz','NO','NOW()'),('project_specs','id','int8','NO',NULL),('project_specs','project_id','int8','NO',NULL),('project_specs','version','int4','NO',NULL),('project_specs','spec','jsonb','NO','''{}''::jsonb'),('project_specs','status','text','NO','''draft'''),('project_specs','created_at','timestamptz','NO','NOW()'),('project_specs','approved_at','timestamptz','YES',NULL),('project_events','id','int8','NO',NULL),('project_events','project_id','int8','NO',NULL),('project_events','event_type','text','NO',NULL),('project_events','details','jsonb','NO','''{}''::jsonb'),('project_events','created_at','timestamptz','NO','NOW()'),('client_intake_sessions','telegram_user_id','int8','NO',NULL),('client_intake_sessions','project_id','int8','NO',NULL),('client_intake_sessions','step','text','NO',NULL),('client_intake_sessions','data','jsonb','NO','''{}''::jsonb'),('client_intake_sessions','updated_at','timestamptz','NO','NOW()'),('project_secrets','id','int8','NO',NULL),('project_secrets','project_id','int8','NO',NULL),('project_secrets','env_name','text','NO',NULL),('project_secrets','secret_ciphertext','text','NO',NULL),('project_secrets','secret_iv','text','NO',NULL),('project_secrets','secret_auth_tag','text','NO',NULL),('project_secrets','created_at','timestamptz','NO','NOW()'),('project_secrets','updated_at','timestamptz','NO','NOW()'),('project_ai_jobs','id','int8','NO',NULL),('project_ai_jobs','project_id','int8','NO',NULL),('project_ai_jobs','spec_version','int4','NO',NULL),('project_ai_jobs','job_type','text','NO','''analysis'''),('project_ai_jobs','status','text','NO','''queued'''),('project_ai_jobs','requested_by_admin','text','NO',NULL),('project_ai_jobs','analysis','jsonb','YES',NULL),('project_ai_jobs','error','text','YES',NULL),('project_ai_jobs','created_at','timestamptz','NO','NOW()'),('project_ai_jobs','started_at','timestamptz','YES',NULL),('project_ai_jobs','completed_at','timestamptz','YES',NULL),('project_ai_jobs','updated_at','timestamptz','NO','NOW()'),('project_ai_job_attempts','id','int8','NO',NULL),('project_ai_job_attempts','job_id','int8','NO',NULL),('project_ai_job_attempts','attempt_no','int4','NO',NULL),('project_ai_job_attempts','status','text','NO','''running'''),('project_ai_job_attempts','result','jsonb','YES',NULL),('project_ai_job_attempts','error','text','YES',NULL),('project_ai_job_attempts','created_at','timestamptz','NO','NOW()'),('project_ai_job_attempts','started_at','timestamptz','NO','NOW()'),('project_ai_job_attempts','completed_at','timestamptz','YES',NULL),('project_build_approvals','id','int8','NO',NULL),('project_build_approvals','project_id','int8','NO',NULL),('project_build_approvals','spec_version','int4','NO',NULL),('project_build_approvals','design_job_id','int8','NO',NULL),('project_build_approvals','construction_points','jsonb','NO','''{}''::jsonb'),('project_build_approvals','construction_points_approved','bool','NO','FALSE'),('project_build_approvals','design_approved','bool','NO','FALSE'),('project_build_approvals','points_approved_by','text','YES',NULL),('project_build_approvals','design_approved_by','text','YES',NULL),('project_build_approvals','points_approved_at','timestamptz','YES',NULL),('project_build_approvals','design_approved_at','timestamptz','YES',NULL),('project_build_approvals','created_at','timestamptz','NO','NOW()'),('project_build_approvals','updated_at','timestamptz','NO','NOW()'),('project_release_candidates','id','int8','NO',NULL),('project_release_candidates','project_id','int8','NO',NULL),('project_release_candidates','release_version','int4','NO',NULL),('project_release_candidates','spec_version','int4','NO',NULL),('project_release_candidates','design_job_id','int8','NO',NULL),('project_release_candidates','created_by','text','NO',NULL),('project_release_candidates','artifact','jsonb','NO',NULL),('project_release_candidates','artifact_sha256','text','NO',NULL),('project_release_candidates','artifact_bytes','int4','NO',NULL),('project_release_candidates','status','text','NO',NULL),('project_release_candidates','customer_telegram_id','text','NO',NULL),('project_release_candidates','created_at','timestamptz','NO','NOW()'),('project_release_candidates','updated_at','timestamptz','NO','NOW()'),('project_release_approvals','id','int8','NO',NULL),('project_release_approvals','release_id','int8','NO',NULL),('project_release_approvals','approver_role','text','NO',NULL),('project_release_approvals','telegram_user_id','text','NO',NULL),('project_release_approvals','decision','text','NO',NULL),('project_release_approvals','created_at','timestamptz','NO','NOW()'),('project_deployment_authorizations','id','int8','NO',NULL),('project_deployment_authorizations','release_id','int8','NO',NULL),('project_deployment_authorizations','authorized_by','text','NO',NULL),('project_deployment_authorizations','status','text','NO',NULL),('project_deployment_authorizations','authorization_sha256','text','NO',NULL),('project_deployment_authorizations','created_at','timestamptz','NO','NOW()'),('schema_migrations','version','text','NO',NULL),('schema_migrations','description','text','NO',NULL),('schema_migrations','applied_at','timestamptz','NO','NOW()')) e(table_name,column_name,udt_name,is_nullable,default_expr)\n  LEFT JOIN information_schema.columns c ON c.table_schema='public' AND c.table_name=e.table_name AND c.column_name=e.column_name\n  WHERE c.column_name IS NULL OR c.udt_name<>e.udt_name OR c.is_nullable<>e.is_nullable\n   OR (e.default_expr IS NULL AND c.column_default IS NOT NULL)\n   OR (e.default_expr IS NOT NULL AND (c.column_default IS NULL OR lower(regexp_replace(c.column_default,'[[:space:]]','','g')) NOT LIKE lower(regexp_replace(e.default_expr,'[[:space:]]','','g'))||'%'))\n )\n AND NOT EXISTS (\n  SELECT 1 FROM (VALUES ('telegram_bots','PRIMARY KEY (id)'),('clients','PRIMARY KEY (id)'),('clients','UNIQUE (telegram_user_id)'),('client_projects','PRIMARY KEY (id)'),('client_projects','FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE'),('client_conversations','PRIMARY KEY (id)'),('client_conversations','FOREIGN KEY (project_id) REFERENCES client_projects(id) ON DELETE CASCADE'),('client_conversations','CHECK ((role = ANY (ARRAY[''client''::text, ''assistant''::text, ''admin''::text, ''system''::text])))'),('project_specs','PRIMARY KEY (id)'),('project_specs','FOREIGN KEY (project_id) REFERENCES client_projects(id) ON DELETE CASCADE'),('project_specs','UNIQUE (project_id, version)'),('project_events','PRIMARY KEY (id)'),('project_events','FOREIGN KEY (project_id) REFERENCES client_projects(id) ON DELETE CASCADE'),('client_intake_sessions','PRIMARY KEY (telegram_user_id)'),('client_intake_sessions','FOREIGN KEY (project_id) REFERENCES client_projects(id) ON DELETE CASCADE'),('project_secrets','PRIMARY KEY (id)'),('project_secrets','FOREIGN KEY (project_id) REFERENCES client_projects(id) ON DELETE CASCADE'),('project_secrets','UNIQUE (project_id, env_name)'),('project_secrets','CHECK ((env_name ~ ''^[A-Z][A-Z0-9_]*
+  '008_customer_bot_transport_mode': "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='telegram_bots' AND column_name='transport_mode' AND udt_name='text' AND is_nullable='NO' AND column_default LIKE '''polling''%') AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.telegram_bots') AND conname='telegram_bots_transport_mode_check' AND contype='c' AND pg_get_constraintdef(oid)='CHECK ((transport_mode = ANY (ARRAY[''polling''::text, ''webhook''::text])))') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='telegram_bots_active_transport_idx' AND indexdef='CREATE INDEX telegram_bots_active_transport_idx ON public.telegram_bots USING btree (transport_mode, id) WHERE (active = true)')) AS verified",
+  '009_customer_inbox_lease_owner': "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='bot_inbound_updates' AND column_name='locked_by' AND udt_name='text' AND is_nullable='YES' AND column_default IS NULL) AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='bot_inbound_updates_processing_owner_idx' AND indexdef='CREATE INDEX bot_inbound_updates_processing_owner_idx ON public.bot_inbound_updates USING btree (locked_by, locked_at) WHERE (state = ''processing''::text)')) AS verified",
+  '010_customer_webhook_processor': "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='telegram_bots' AND column_name='webhook_processor' AND udt_name='text' AND is_nullable='NO' AND column_default LIKE '''node''%') AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.telegram_bots') AND conname='telegram_bots_webhook_processor_check' AND contype='c' AND pg_get_constraintdef(oid)='CHECK ((webhook_processor = ANY (ARRAY[''node''::text, ''cloudflare''::text])))') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='telegram_bots_webhook_processor_idx' AND indexdef='CREATE INDEX telegram_bots_webhook_processor_idx ON public.telegram_bots USING btree (webhook_processor, transport_mode, id) WHERE (active = true)')) AS verified",
+  '20261122_cloudflare_customer_queue_outbox': "SELECT (to_regclass('public.cloudflare_customer_queue_outbox') IS NOT NULL\n AND NOT EXISTS (SELECT 1 FROM (VALUES ('id','int8','NO','nextval('),('job_id','int8','NO',NULL),('bot_id','int8','NO',NULL),('update_id','int8','NO',NULL),('state','text','NO','''pending'''),('attempts','int4','NO','0'),('available_at','timestamptz','NO','now()'),('locked_by','text','YES',NULL),('locked_at','timestamptz','YES',NULL),('published_at','timestamptz','YES',NULL),('last_error','text','YES',NULL),('created_at','timestamptz','NO','now()')) e(column_name,udt_name,is_nullable,default_expr) LEFT JOIN information_schema.columns c ON c.table_schema='public' AND c.table_name='cloudflare_customer_queue_outbox' AND c.column_name=e.column_name WHERE c.column_name IS NULL OR c.udt_name<>e.udt_name OR c.is_nullable<>e.is_nullable OR (e.default_expr IS NULL AND c.column_default IS NOT NULL) OR (e.default_expr IS NOT NULL AND (c.column_default IS NULL OR lower(c.column_default) NOT LIKE lower(e.default_expr)||'%')))\n AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.cloudflare_customer_queue_outbox') AND conname='cloudflare_customer_queue_outbox_pkey' AND contype='p' AND pg_get_constraintdef(oid)='PRIMARY KEY (id)')\n AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.cloudflare_customer_queue_outbox') AND conname='cloudflare_customer_queue_outbox_bot_id_fkey' AND contype='f' AND pg_get_constraintdef(oid)='FOREIGN KEY (bot_id) REFERENCES telegram_bots(id) ON DELETE CASCADE')\n AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.cloudflare_customer_queue_outbox') AND conname='cloudflare_customer_queue_outbox_job_id_fkey' AND contype='f' AND pg_get_constraintdef(oid)='FOREIGN KEY (job_id) REFERENCES platform_jobs(id) ON DELETE CASCADE')\n AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.cloudflare_customer_queue_outbox') AND conname='cloudflare_customer_queue_outbox_attempts_check' AND contype='c' AND pg_get_constraintdef(oid)='CHECK ((attempts >= 0))')\n AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.cloudflare_customer_queue_outbox') AND conname='cloudflare_customer_queue_outbox_state_check' AND contype='c' AND pg_get_constraintdef(oid)='CHECK ((state = ANY (ARRAY[''pending''::text, ''publishing''::text, ''published''::text, ''cancelled''::text])))')\n AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='cloudflare_customer_outbox_dispatch_idx' AND indexdef='CREATE INDEX cloudflare_customer_outbox_dispatch_idx ON public.cloudflare_customer_queue_outbox USING btree (state, available_at, id) WHERE (state <> ''published''::text)')\n AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='cloudflare_customer_queue_outbox_job_id_key' AND indexdef='CREATE UNIQUE INDEX cloudflare_customer_queue_outbox_job_id_key ON public.cloudflare_customer_queue_outbox USING btree (job_id)')\n AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='cloudflare_customer_queue_outbox_bot_id_update_id_key' AND indexdef='CREATE UNIQUE INDEX cloudflare_customer_queue_outbox_bot_id_update_id_key ON public.cloudflare_customer_queue_outbox USING btree (bot_id, update_id)')\n) AS verified",
+  '20261123_cancel_non_cloudflare_outbox': "SELECT (EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.cloudflare_customer_queue_outbox') AND conname='cloudflare_customer_queue_outbox_state_check' AND contype='c' AND pg_get_constraintdef(oid) LIKE '%cancelled%') AND NOT EXISTS (SELECT 1 FROM public.cloudflare_customer_queue_outbox AS outbox JOIN public.telegram_bots AS bot ON bot.id = outbox.bot_id WHERE bot.webhook_processor = 'node' AND outbox.state IN ('pending','publishing'))) AS verified"
+});
+
+function getMigrationChecksum(sql) {
+  if (typeof sql !== 'string') {
+    throw new TypeError('Migration SQL must be a string');
+  }
+  return crypto.createHash('sha256').update(sql, 'utf8').digest('hex');
+}
+
+function assertApprovedMigrationChecksum(filename, sql, checksumManifest = APPROVED_MIGRATION_CHECKSUMS) {
+  const expected = checksumManifest[filename];
+  if (typeof expected !== 'string' || !/^[a-f0-9]{64}$/.test(expected)) {
+    throw new Error('Migration ' + filename + ' has no valid approved SHA-256 checksum');
+  }
+  const actual = getMigrationChecksum(sql);
+  if (actual !== expected) {
+    throw new Error('Migration checksum mismatch for ' + filename + ': source SQL differs from the reviewed baseline');
+  }
+  return actual;
+}
+
+function listMigrationFiles(directory, fsApi = fs, approvedFiles = APPROVED_MIGRATION_FILES) {
+  if (!Array.isArray(approvedFiles) ||
+      new Set(approvedFiles).size !== approvedFiles.length ||
+      approvedFiles.some(name => typeof name !== 'string' || !/^\d+_[a-z0-9_-]+\.sql$/i.test(name))) {
+    throw new TypeError('Approved migration files must be a unique array of numbered SQL filenames');
+  }
+
+  const actual = fsApi.readdirSync(directory)
+    .filter(name => /^\d+_[a-z0-9_-]+\.sql$/i.test(name))
+    .sort((a, b) => a.localeCompare(b, 'en'));
+  const expected = [...approvedFiles].sort((a, b) => a.localeCompare(b, 'en'));
+  const missing = expected.filter(name => !actual.includes(name));
+  const unexpected = actual.filter(name => !expected.includes(name));
+
+  if (missing.length || unexpected.length) {
+    throw new Error(
+      'Migration inventory mismatch. Missing approved files: ' + (missing.join(', ') || 'none') +
+      '; unexpected SQL files: ' + (unexpected.join(', ') || 'none')
+    );
+  }
+
+  return [...approvedFiles];
+}
+
+function extractMigrationBody(sql, filename) {
+  const start = sql.match(/^\s*(?:--[^\r\n]*(?:\r?\n|$)\s*)*BEGIN\s*;/i);
+  const end = /\bCOMMIT\s*;\s*$/i;
+  if (!start || !end.test(sql)) {
+    throw new Error('Migration ' + filename + ' must begin with BEGIN and end with COMMIT');
+  }
+  const body = sql.slice(start[0].length).replace(end, '').trim();
+  if (!body) throw new Error('Migration ' + filename + ' has an empty body');
+  return body;
+}
+
+function createMigrationRunner({
+  pool,
+  migrationsDir = __dirname,
+  fsApi = fs,
+  logger = console,
+  approvedMigrationFiles = APPROVED_MIGRATION_FILES,
+  approvedMigrationChecksums = APPROVED_MIGRATION_CHECKSUMS
+}) {
+  if (!pool || typeof pool.connect !== 'function') {
+    throw new TypeError('A PostgreSQL pool is required');
+  }
+
+  return {
+    async run() {
+      const client = await pool.connect();
+      let lockAcquired = false;
+      const applied = [];
+      const skipped = [];
+      const legacyChecksumRows = [];
+
+      try {
+        const lock = await client.query(
+          'SELECT pg_try_advisory_lock($1, $2) AS locked',
+          [LOCK_KEY_1, LOCK_KEY_2]
+        );
+        lockAcquired = lock.rows[0]?.locked === true;
+        if (!lockAcquired) throw new Error('Another migration runner is already active');
+
+        const ledgerTable = await client.query(
+          "SELECT to_regclass('public.schema_migrations') AS table_name"
+        );
+        if (!ledgerTable.rows[0]?.table_name) {
+          // A genuinely fresh database has no history to reconcile. Create the
+          // ledger with checksum support before applying the first migration.
+          await client.query(
+            'CREATE TABLE schema_migrations (' +
+            'version TEXT PRIMARY KEY, description TEXT NOT NULL, ' +
+            'applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), checksum TEXT)'
+          );
+        } else {
+          const checksumColumn = await client.query(
+            "SELECT 1 FROM information_schema.columns " +
+            "WHERE table_schema = 'public' AND table_name = 'schema_migrations' " +
+            "AND column_name = 'checksum'"
+          );
+          if (checksumColumn.rowCount !== 1) {
+            throw new Error(
+              'Existing migration ledger has no checksum column; reviewed reconciliation is required before any schema change'
+            );
+          }
+        }
+
+        const files = listMigrationFiles(migrationsDir, fsApi, approvedMigrationFiles);
+        const knownVersions = new Set(files.map(filename => filename.replace(/\.sql$/i, '')));
+        const ledger = await client.query(
+          'SELECT version, checksum FROM schema_migrations ORDER BY version'
+        );
+        const legacySkipped = [];
+        const unrecognizedLedgerRows = [];
+        for (const row of ledger.rows) {
+          if (knownVersions.has(row.version)) continue;
+          const schemaCheck = LEGACY_LEDGER_SCHEMA_CHECKS[row.version];
+          if (!schemaCheck) {
+            unrecognizedLedgerRows.push(row.version);
+            continue;
+          }
+          if (row.checksum != null) {
+            throw new Error(
+              'Legacy migration ledger entry has an unexpected checksum; refusing automatic reconciliation: ' +
+              row.version
+            );
+          }
+          const verification = await client.query(schemaCheck);
+          if (verification.rowCount !== 1 || verification.rows[0]?.verified !== true) {
+            throw new Error(
+              'Legacy migration schema verification failed; no migration SQL was run: ' + row.version
+            );
+          }
+          legacySkipped.push(row.version);
+        }
+        if (unrecognizedLedgerRows.length) {
+          throw new Error(
+            'Unreconciled migration ledger entries block all migrations: ' +
+            unrecognizedLedgerRows.join(', ')
+          );
+        }
+
+        for (const filename of files) {
+          const version = filename.replace(/\.sql$/i, '');
+          const sql = fsApi.readFileSync(path.join(migrationsDir, filename), 'utf8');
+          const checksum = assertApprovedMigrationChecksum(filename, sql, approvedMigrationChecksums);
+          const existing = await client.query(
+            'SELECT version, checksum FROM schema_migrations WHERE version = $1',
+            [version]
+          );
+
+          if (existing.rowCount > 0) {
+            const recorded = existing.rows[0].checksum;
+            if (recorded === null) {
+              legacyChecksumRows.push(version);
+              throw new Error(
+                'Legacy migration has no recorded checksum and requires schema reconciliation before continuing: ' +
+                version
+              );
+            } else if (typeof recorded !== 'string' || recorded !== checksum) {
+              throw new Error('Migration checksum mismatch for ' + version + ': database ledger differs from reviewed SQL');
+            }
+            skipped.push(version);
+            continue;
+          }
+
+          const body = extractMigrationBody(sql, filename);
+          try {
+            await client.query('BEGIN');
+            await client.query(body);
+            await client.query(
+              'UPDATE schema_migrations SET checksum = $2 WHERE version = $1 AND checksum IS NULL',
+              [version, checksum]
+            );
+            await client.query(
+              'INSERT INTO schema_migrations(version, description, checksum) ' +
+              'VALUES ($1, $2, $3) ON CONFLICT (version) DO NOTHING',
+              [version, 'Applied migration file ' + filename, checksum]
+            );
+            const recorded = await client.query(
+              'SELECT checksum FROM schema_migrations WHERE version = $1',
+              [version]
+            );
+            if (recorded.rowCount !== 1 || recorded.rows[0].checksum !== checksum) {
+              throw new Error('Migration ledger checksum was not committed consistently for ' + version);
+            }
+            await client.query('COMMIT');
+            applied.push(version);
+            logger.log('Migration applied: ' + version);
+          } catch (error) {
+            try { await client.query('ROLLBACK'); } catch (_) {}
+            throw new Error('Migration ' + version + ' failed: ' + error.message, { cause: error });
+          }
+        }
+
+        return { applied, skipped, legacySkipped, legacyChecksumRows };
+      } finally {
+        if (lockAcquired) {
+          try {
+            await client.query('SELECT pg_advisory_unlock($1, $2)', [LOCK_KEY_1, LOCK_KEY_2]);
+          } catch (error) {
+            logger.error('Could not release migration advisory lock:', error.message);
+          }
+        }
+        client.release();
+      }
+    }
+  };
+}
+
+function parseDatabaseTarget(value, name) {
+  if (!value) throw new Error(name + ' is required. Refusing migration.');
+  let url;
+  try { url = new URL(value); }
+  catch { throw new Error(name + ' is invalid. Refusing migration.'); }
+  if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
+    throw new Error(name + ' must use PostgreSQL. Refusing migration.');
+  }
+  return {
+    host: url.hostname.toLowerCase(),
+    database: url.pathname.replace(/^\//, ''),
+    username: decodeURIComponent(url.username)
+  };
+}
+
+function validateMigrationTargets(env = process.env) {
+  const app = parseDatabaseTarget(env.STAGING_DATABASE_URL, 'STAGING_DATABASE_URL');
+  const owner = parseDatabaseTarget(env.STAGING_OWNER_DATABASE_URL, 'STAGING_OWNER_DATABASE_URL');
+  const production = parseDatabaseTarget(env.DATABASE_URL, 'DATABASE_URL');
+
+  if (app.host !== owner.host || app.database !== owner.database) {
+    throw new Error('Staging application and owner connections must target the same endpoint and database.');
+  }
+  if (owner.username !== 'neondb_owner') {
+    throw new Error('Staging migration connection must use neondb_owner.');
+  }
+  if (app.host === production.host && app.database === production.database) {
+    throw new Error('Staging target matches DATABASE_URL. Refusing migration.');
+  }
+  return { stagingOwnerUrl: env.STAGING_OWNER_DATABASE_URL };
+}
+
+function createMigrationPoolOptions(env = process.env) {
+  const { stagingOwnerUrl } = validateMigrationTargets(env);
+  return {
+    connectionString: stripPostgresSslConnectionStringOptions(stagingOwnerUrl),
+    ssl: getPostgresSslConfig(env),
+    max: 1,
+    idleTimeoutMillis: 10000,
+    connectionTimeoutMillis: 10000
+  };
+}
+
+async function main() {
+  const { Pool } = require('pg');
+  const pool = new Pool(createMigrationPoolOptions());
+  try {
+    const identity = await pool.query('SELECT current_database() AS db, current_user AS role');
+    if (identity.rows[0]?.db !== 'neondb' || identity.rows[0]?.role !== 'neondb_owner') {
+      throw new Error('Refusing migration: expected neondb and neondb_owner.');
+    }
+    console.log('Verified staging database and owner role.');
+    const result = await createMigrationRunner({ pool }).run();
+    console.log('Database migrations complete:', JSON.stringify(result));
+  } finally {
+    await pool.end();
+  }
+}
+
+if (require.main === module) {
+  main().catch(error => {
+    console.error('DATABASE MIGRATION FAILED:', error.message);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = {
+  APPROVED_MIGRATION_FILES,
+  APPROVED_MIGRATION_CHECKSUMS,
+  LEGACY_LEDGER_SCHEMA_CHECKS,
+  assertApprovedMigrationChecksum,
+  createMigrationPoolOptions,
+  createMigrationRunner,
+  extractMigrationBody,
+  getMigrationChecksum,
+  listMigrationFiles,
+  validateMigrationTargets
+};
+'::text))'),('project_ai_jobs','PRIMARY KEY (id)'),('project_ai_jobs','FOREIGN KEY (project_id) REFERENCES client_projects(id) ON DELETE CASCADE'),('project_ai_jobs','UNIQUE (project_id, spec_version, job_type)'),('project_ai_job_attempts','PRIMARY KEY (id)'),('project_ai_job_attempts','FOREIGN KEY (job_id) REFERENCES project_ai_jobs(id) ON DELETE CASCADE'),('project_ai_job_attempts','UNIQUE (job_id, attempt_no)'),('project_build_approvals','PRIMARY KEY (id)'),('project_build_approvals','FOREIGN KEY (project_id) REFERENCES client_projects(id) ON DELETE CASCADE'),('project_build_approvals','FOREIGN KEY (design_job_id) REFERENCES project_ai_jobs(id) ON DELETE CASCADE'),('project_build_approvals','UNIQUE (project_id, spec_version, design_job_id)'),('project_release_candidates','PRIMARY KEY (id)'),('project_release_candidates','FOREIGN KEY (project_id) REFERENCES client_projects(id) ON DELETE CASCADE'),('project_release_candidates','FOREIGN KEY (design_job_id) REFERENCES project_ai_jobs(id)'),('project_release_candidates','CHECK ((artifact_sha256 ~ ''^[a-f0-9]{64}
+  '008_customer_bot_transport_mode': "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='telegram_bots' AND column_name='transport_mode' AND udt_name='text' AND is_nullable='NO' AND column_default LIKE '%polling%') AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.telegram_bots') AND conname='telegram_bots_transport_mode_check' AND contype='c' AND pg_get_constraintdef(oid) LIKE 'CHECK ((transport_mode = ANY (ARRAY[%') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='telegram_bots_active_transport_idx' AND indexdef LIKE 'CREATE INDEX telegram_bots_active_transport_idx ON public.telegram_bots USING btree (active, transport_mode)')) AS verified",
+  '009_customer_inbox_lease_owner': "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='bot_inbound_updates' AND column_name='locked_by' AND udt_name='text' AND is_nullable='YES') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='bot_inbound_updates_processing_owner_idx' AND indexdef LIKE 'CREATE INDEX bot_inbound_updates_processing_owner_idx ON public.bot_inbound_updates USING btree (locked_by, locked_at) WHERE (state = %'))) AS verified",
+  '010_customer_webhook_processor': "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='telegram_bots' AND column_name='webhook_processor' AND udt_name='text' AND is_nullable='NO' AND column_default LIKE '%node%') AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.telegram_bots') AND conname='telegram_bots_webhook_processor_check' AND contype='c' AND pg_get_constraintdef(oid) LIKE 'CHECK ((webhook_processor = ANY (ARRAY[%') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='telegram_bots_webhook_processor_idx' AND indexdef LIKE 'CREATE INDEX telegram_bots_webhook_processor_idx ON public.telegram_bots USING btree (webhook_processor)')) AS verified",
+  '20261122_cloudflare_customer_queue_outbox': "SELECT (to_regclass('public.cloudflare_customer_queue_outbox') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM (VALUES ('job_id','int8','NO'),('bot_id','int8','NO'),('update_id','int8','NO'),('state','text','NO'),('attempts','int4','NO'),('available_at','timestamptz','NO'),('locked_by','text','YES'),('locked_at','timestamptz','YES'),('published_at','timestamptz','YES'),('last_error','text','YES'),('created_at','timestamptz','NO')) e(column_name,udt_name,is_nullable) LEFT JOIN information_schema.columns c ON c.table_schema='public' AND c.table_name='cloudflare_customer_queue_outbox' AND c.column_name=e.column_name WHERE c.column_name IS NULL OR c.udt_name<>e.udt_name OR c.is_nullable<>e.is_nullable) AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.cloudflare_customer_queue_outbox') AND contype='f' AND pg_get_constraintdef(oid) LIKE 'FOREIGN KEY (bot_id) REFERENCES telegram_bots(id)%') AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.cloudflare_customer_queue_outbox') AND contype='f' AND pg_get_constraintdef(oid) LIKE 'FOREIGN KEY (job_id) REFERENCES platform_jobs(id)%') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='cloudflare_customer_outbox_dispatch_idx' AND indexdef LIKE 'CREATE INDEX cloudflare_customer_outbox_dispatch_idx ON public.cloudflare_customer_queue_outbox USING btree (state, available_at, created_at)') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='cloudflare_customer_queue_outbox_job_id_key' AND indexdef LIKE 'CREATE UNIQUE INDEX cloudflare_customer_queue_outbox_job_id_key ON public.cloudflare_customer_queue_outbox USING btree (job_id)') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='cloudflare_customer_queue_outbox_bot_id_update_id_key' AND indexdef LIKE 'CREATE UNIQUE INDEX cloudflare_customer_queue_outbox_bot_id_update_id_key ON public.cloudflare_customer_queue_outbox USING btree (bot_id, update_id)')) AS verified",
+  '20261123_cancel_non_cloudflare_outbox': "SELECT (EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.cloudflare_customer_queue_outbox') AND conname='cloudflare_customer_queue_outbox_state_check' AND contype='c' AND pg_get_constraintdef(oid) LIKE '%cancelled%') AND NOT EXISTS (SELECT 1 FROM public.cloudflare_customer_queue_outbox AS outbox JOIN public.telegram_bots AS bot ON bot.id = outbox.bot_id WHERE bot.webhook_processor = 'node' AND outbox.state IN ('pending','publishing'))) AS verified"
+});
+
+function getMigrationChecksum(sql) {
+  if (typeof sql !== 'string') {
+    throw new TypeError('Migration SQL must be a string');
+  }
+  return crypto.createHash('sha256').update(sql, 'utf8').digest('hex');
+}
+
+function assertApprovedMigrationChecksum(filename, sql, checksumManifest = APPROVED_MIGRATION_CHECKSUMS) {
+  const expected = checksumManifest[filename];
+  if (typeof expected !== 'string' || !/^[a-f0-9]{64}$/.test(expected)) {
+    throw new Error('Migration ' + filename + ' has no valid approved SHA-256 checksum');
+  }
+  const actual = getMigrationChecksum(sql);
+  if (actual !== expected) {
+    throw new Error('Migration checksum mismatch for ' + filename + ': source SQL differs from the reviewed baseline');
+  }
+  return actual;
+}
+
+function listMigrationFiles(directory, fsApi = fs, approvedFiles = APPROVED_MIGRATION_FILES) {
+  if (!Array.isArray(approvedFiles) ||
+      new Set(approvedFiles).size !== approvedFiles.length ||
+      approvedFiles.some(name => typeof name !== 'string' || !/^\d+_[a-z0-9_-]+\.sql$/i.test(name))) {
+    throw new TypeError('Approved migration files must be a unique array of numbered SQL filenames');
+  }
+
+  const actual = fsApi.readdirSync(directory)
+    .filter(name => /^\d+_[a-z0-9_-]+\.sql$/i.test(name))
+    .sort((a, b) => a.localeCompare(b, 'en'));
+  const expected = [...approvedFiles].sort((a, b) => a.localeCompare(b, 'en'));
+  const missing = expected.filter(name => !actual.includes(name));
+  const unexpected = actual.filter(name => !expected.includes(name));
+
+  if (missing.length || unexpected.length) {
+    throw new Error(
+      'Migration inventory mismatch. Missing approved files: ' + (missing.join(', ') || 'none') +
+      '; unexpected SQL files: ' + (unexpected.join(', ') || 'none')
+    );
+  }
+
+  return [...approvedFiles];
+}
+
+function extractMigrationBody(sql, filename) {
+  const start = sql.match(/^\s*(?:--[^\r\n]*(?:\r?\n|$)\s*)*BEGIN\s*;/i);
+  const end = /\bCOMMIT\s*;\s*$/i;
+  if (!start || !end.test(sql)) {
+    throw new Error('Migration ' + filename + ' must begin with BEGIN and end with COMMIT');
+  }
+  const body = sql.slice(start[0].length).replace(end, '').trim();
+  if (!body) throw new Error('Migration ' + filename + ' has an empty body');
+  return body;
+}
+
+function createMigrationRunner({
+  pool,
+  migrationsDir = __dirname,
+  fsApi = fs,
+  logger = console,
+  approvedMigrationFiles = APPROVED_MIGRATION_FILES,
+  approvedMigrationChecksums = APPROVED_MIGRATION_CHECKSUMS
+}) {
+  if (!pool || typeof pool.connect !== 'function') {
+    throw new TypeError('A PostgreSQL pool is required');
+  }
+
+  return {
+    async run() {
+      const client = await pool.connect();
+      let lockAcquired = false;
+      const applied = [];
+      const skipped = [];
+      const legacyChecksumRows = [];
+
+      try {
+        const lock = await client.query(
+          'SELECT pg_try_advisory_lock($1, $2) AS locked',
+          [LOCK_KEY_1, LOCK_KEY_2]
+        );
+        lockAcquired = lock.rows[0]?.locked === true;
+        if (!lockAcquired) throw new Error('Another migration runner is already active');
+
+        const ledgerTable = await client.query(
+          "SELECT to_regclass('public.schema_migrations') AS table_name"
+        );
+        if (!ledgerTable.rows[0]?.table_name) {
+          // A genuinely fresh database has no history to reconcile. Create the
+          // ledger with checksum support before applying the first migration.
+          await client.query(
+            'CREATE TABLE schema_migrations (' +
+            'version TEXT PRIMARY KEY, description TEXT NOT NULL, ' +
+            'applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), checksum TEXT)'
+          );
+        } else {
+          const checksumColumn = await client.query(
+            "SELECT 1 FROM information_schema.columns " +
+            "WHERE table_schema = 'public' AND table_name = 'schema_migrations' " +
+            "AND column_name = 'checksum'"
+          );
+          if (checksumColumn.rowCount !== 1) {
+            throw new Error(
+              'Existing migration ledger has no checksum column; reviewed reconciliation is required before any schema change'
+            );
+          }
+        }
+
+        const files = listMigrationFiles(migrationsDir, fsApi, approvedMigrationFiles);
+        const knownVersions = new Set(files.map(filename => filename.replace(/\.sql$/i, '')));
+        const ledger = await client.query(
+          'SELECT version, checksum FROM schema_migrations ORDER BY version'
+        );
+        const legacySkipped = [];
+        const unrecognizedLedgerRows = [];
+        for (const row of ledger.rows) {
+          if (knownVersions.has(row.version)) continue;
+          const schemaCheck = LEGACY_LEDGER_SCHEMA_CHECKS[row.version];
+          if (!schemaCheck) {
+            unrecognizedLedgerRows.push(row.version);
+            continue;
+          }
+          if (row.checksum != null) {
+            throw new Error(
+              'Legacy migration ledger entry has an unexpected checksum; refusing automatic reconciliation: ' +
+              row.version
+            );
+          }
+          const verification = await client.query(schemaCheck);
+          if (verification.rowCount !== 1 || verification.rows[0]?.verified !== true) {
+            throw new Error(
+              'Legacy migration schema verification failed; no migration SQL was run: ' + row.version
+            );
+          }
+          legacySkipped.push(row.version);
+        }
+        if (unrecognizedLedgerRows.length) {
+          throw new Error(
+            'Unreconciled migration ledger entries block all migrations: ' +
+            unrecognizedLedgerRows.join(', ')
+          );
+        }
+
+        for (const filename of files) {
+          const version = filename.replace(/\.sql$/i, '');
+          const sql = fsApi.readFileSync(path.join(migrationsDir, filename), 'utf8');
+          const checksum = assertApprovedMigrationChecksum(filename, sql, approvedMigrationChecksums);
+          const existing = await client.query(
+            'SELECT version, checksum FROM schema_migrations WHERE version = $1',
+            [version]
+          );
+
+          if (existing.rowCount > 0) {
+            const recorded = existing.rows[0].checksum;
+            if (recorded === null) {
+              legacyChecksumRows.push(version);
+              throw new Error(
+                'Legacy migration has no recorded checksum and requires schema reconciliation before continuing: ' +
+                version
+              );
+            } else if (typeof recorded !== 'string' || recorded !== checksum) {
+              throw new Error('Migration checksum mismatch for ' + version + ': database ledger differs from reviewed SQL');
+            }
+            skipped.push(version);
+            continue;
+          }
+
+          const body = extractMigrationBody(sql, filename);
+          try {
+            await client.query('BEGIN');
+            await client.query(body);
+            await client.query(
+              'UPDATE schema_migrations SET checksum = $2 WHERE version = $1 AND checksum IS NULL',
+              [version, checksum]
+            );
+            await client.query(
+              'INSERT INTO schema_migrations(version, description, checksum) ' +
+              'VALUES ($1, $2, $3) ON CONFLICT (version) DO NOTHING',
+              [version, 'Applied migration file ' + filename, checksum]
+            );
+            const recorded = await client.query(
+              'SELECT checksum FROM schema_migrations WHERE version = $1',
+              [version]
+            );
+            if (recorded.rowCount !== 1 || recorded.rows[0].checksum !== checksum) {
+              throw new Error('Migration ledger checksum was not committed consistently for ' + version);
+            }
+            await client.query('COMMIT');
+            applied.push(version);
+            logger.log('Migration applied: ' + version);
+          } catch (error) {
+            try { await client.query('ROLLBACK'); } catch (_) {}
+            throw new Error('Migration ' + version + ' failed: ' + error.message, { cause: error });
+          }
+        }
+
+        return { applied, skipped, legacySkipped, legacyChecksumRows };
+      } finally {
+        if (lockAcquired) {
+          try {
+            await client.query('SELECT pg_advisory_unlock($1, $2)', [LOCK_KEY_1, LOCK_KEY_2]);
+          } catch (error) {
+            logger.error('Could not release migration advisory lock:', error.message);
+          }
+        }
+        client.release();
+      }
+    }
+  };
+}
+
+function parseDatabaseTarget(value, name) {
+  if (!value) throw new Error(name + ' is required. Refusing migration.');
+  let url;
+  try { url = new URL(value); }
+  catch { throw new Error(name + ' is invalid. Refusing migration.'); }
+  if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
+    throw new Error(name + ' must use PostgreSQL. Refusing migration.');
+  }
+  return {
+    host: url.hostname.toLowerCase(),
+    database: url.pathname.replace(/^\//, ''),
+    username: decodeURIComponent(url.username)
+  };
+}
+
+function validateMigrationTargets(env = process.env) {
+  const app = parseDatabaseTarget(env.STAGING_DATABASE_URL, 'STAGING_DATABASE_URL');
+  const owner = parseDatabaseTarget(env.STAGING_OWNER_DATABASE_URL, 'STAGING_OWNER_DATABASE_URL');
+  const production = parseDatabaseTarget(env.DATABASE_URL, 'DATABASE_URL');
+
+  if (app.host !== owner.host || app.database !== owner.database) {
+    throw new Error('Staging application and owner connections must target the same endpoint and database.');
+  }
+  if (owner.username !== 'neondb_owner') {
+    throw new Error('Staging migration connection must use neondb_owner.');
+  }
+  if (app.host === production.host && app.database === production.database) {
+    throw new Error('Staging target matches DATABASE_URL. Refusing migration.');
+  }
+  return { stagingOwnerUrl: env.STAGING_OWNER_DATABASE_URL };
+}
+
+function createMigrationPoolOptions(env = process.env) {
+  const { stagingOwnerUrl } = validateMigrationTargets(env);
+  return {
+    connectionString: stripPostgresSslConnectionStringOptions(stagingOwnerUrl),
+    ssl: getPostgresSslConfig(env),
+    max: 1,
+    idleTimeoutMillis: 10000,
+    connectionTimeoutMillis: 10000
+  };
+}
+
+async function main() {
+  const { Pool } = require('pg');
+  const pool = new Pool(createMigrationPoolOptions());
+  try {
+    const identity = await pool.query('SELECT current_database() AS db, current_user AS role');
+    if (identity.rows[0]?.db !== 'neondb' || identity.rows[0]?.role !== 'neondb_owner') {
+      throw new Error('Refusing migration: expected neondb and neondb_owner.');
+    }
+    console.log('Verified staging database and owner role.');
+    const result = await createMigrationRunner({ pool }).run();
+    console.log('Database migrations complete:', JSON.stringify(result));
+  } finally {
+    await pool.end();
+  }
+}
+
+if (require.main === module) {
+  main().catch(error => {
+    console.error('DATABASE MIGRATION FAILED:', error.message);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = {
+  APPROVED_MIGRATION_FILES,
+  APPROVED_MIGRATION_CHECKSUMS,
+  LEGACY_LEDGER_SCHEMA_CHECKS,
+  assertApprovedMigrationChecksum,
+  createMigrationPoolOptions,
+  createMigrationRunner,
+  extractMigrationBody,
+  getMigrationChecksum,
+  listMigrationFiles,
+  validateMigrationTargets
+};
+'::text))'),('project_release_candidates','CHECK ((artifact_bytes > 0))'),('project_release_candidates','CHECK ((status = ANY (ARRAY[''awaiting_customer''::text, ''awaiting_manager''::text, ''approved''::text, ''rejected''::text])))'),('project_release_candidates','UNIQUE (project_id, release_version)'),('project_release_approvals','PRIMARY KEY (id)'),('project_release_approvals','FOREIGN KEY (release_id) REFERENCES project_release_candidates(id) ON DELETE CASCADE'),('project_release_approvals','CHECK ((approver_role = ANY (ARRAY[''customer''::text, ''manager''::text])))'),('project_release_approvals','CHECK ((decision = ANY (ARRAY[''approved''::text, ''rejected''::text])))'),('project_release_approvals','UNIQUE (release_id, approver_role)'),('project_deployment_authorizations','PRIMARY KEY (id)'),('project_deployment_authorizations','UNIQUE (release_id)'),('project_deployment_authorizations','FOREIGN KEY (release_id) REFERENCES project_release_candidates(id) ON DELETE CASCADE'),('project_deployment_authorizations','CHECK ((status = ''authorized''::text))'),('project_deployment_authorizations','CHECK ((authorization_sha256 ~ ''^[a-f0-9]{64}
+  '008_customer_bot_transport_mode': "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='telegram_bots' AND column_name='transport_mode' AND udt_name='text' AND is_nullable='NO' AND column_default LIKE '%polling%') AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.telegram_bots') AND conname='telegram_bots_transport_mode_check' AND contype='c' AND pg_get_constraintdef(oid) LIKE 'CHECK ((transport_mode = ANY (ARRAY[%') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='telegram_bots_active_transport_idx' AND indexdef LIKE 'CREATE INDEX telegram_bots_active_transport_idx ON public.telegram_bots USING btree (active, transport_mode)')) AS verified",
+  '009_customer_inbox_lease_owner': "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='bot_inbound_updates' AND column_name='locked_by' AND udt_name='text' AND is_nullable='YES') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='bot_inbound_updates_processing_owner_idx' AND indexdef LIKE 'CREATE INDEX bot_inbound_updates_processing_owner_idx ON public.bot_inbound_updates USING btree (locked_by, locked_at) WHERE (state = %'))) AS verified",
+  '010_customer_webhook_processor': "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='telegram_bots' AND column_name='webhook_processor' AND udt_name='text' AND is_nullable='NO' AND column_default LIKE '%node%') AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.telegram_bots') AND conname='telegram_bots_webhook_processor_check' AND contype='c' AND pg_get_constraintdef(oid) LIKE 'CHECK ((webhook_processor = ANY (ARRAY[%') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='telegram_bots_webhook_processor_idx' AND indexdef LIKE 'CREATE INDEX telegram_bots_webhook_processor_idx ON public.telegram_bots USING btree (webhook_processor)')) AS verified",
+  '20261122_cloudflare_customer_queue_outbox': "SELECT (to_regclass('public.cloudflare_customer_queue_outbox') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM (VALUES ('job_id','int8','NO'),('bot_id','int8','NO'),('update_id','int8','NO'),('state','text','NO'),('attempts','int4','NO'),('available_at','timestamptz','NO'),('locked_by','text','YES'),('locked_at','timestamptz','YES'),('published_at','timestamptz','YES'),('last_error','text','YES'),('created_at','timestamptz','NO')) e(column_name,udt_name,is_nullable) LEFT JOIN information_schema.columns c ON c.table_schema='public' AND c.table_name='cloudflare_customer_queue_outbox' AND c.column_name=e.column_name WHERE c.column_name IS NULL OR c.udt_name<>e.udt_name OR c.is_nullable<>e.is_nullable) AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.cloudflare_customer_queue_outbox') AND contype='f' AND pg_get_constraintdef(oid) LIKE 'FOREIGN KEY (bot_id) REFERENCES telegram_bots(id)%') AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.cloudflare_customer_queue_outbox') AND contype='f' AND pg_get_constraintdef(oid) LIKE 'FOREIGN KEY (job_id) REFERENCES platform_jobs(id)%') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='cloudflare_customer_outbox_dispatch_idx' AND indexdef LIKE 'CREATE INDEX cloudflare_customer_outbox_dispatch_idx ON public.cloudflare_customer_queue_outbox USING btree (state, available_at, created_at)') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='cloudflare_customer_queue_outbox_job_id_key' AND indexdef LIKE 'CREATE UNIQUE INDEX cloudflare_customer_queue_outbox_job_id_key ON public.cloudflare_customer_queue_outbox USING btree (job_id)') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='cloudflare_customer_queue_outbox_bot_id_update_id_key' AND indexdef LIKE 'CREATE UNIQUE INDEX cloudflare_customer_queue_outbox_bot_id_update_id_key ON public.cloudflare_customer_queue_outbox USING btree (bot_id, update_id)')) AS verified",
+  '20261123_cancel_non_cloudflare_outbox': "SELECT (EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.cloudflare_customer_queue_outbox') AND conname='cloudflare_customer_queue_outbox_state_check' AND contype='c' AND pg_get_constraintdef(oid) LIKE '%cancelled%') AND NOT EXISTS (SELECT 1 FROM public.cloudflare_customer_queue_outbox AS outbox JOIN public.telegram_bots AS bot ON bot.id = outbox.bot_id WHERE bot.webhook_processor = 'node' AND outbox.state IN ('pending','publishing'))) AS verified"
+});
+
+function getMigrationChecksum(sql) {
+  if (typeof sql !== 'string') {
+    throw new TypeError('Migration SQL must be a string');
+  }
+  return crypto.createHash('sha256').update(sql, 'utf8').digest('hex');
+}
+
+function assertApprovedMigrationChecksum(filename, sql, checksumManifest = APPROVED_MIGRATION_CHECKSUMS) {
+  const expected = checksumManifest[filename];
+  if (typeof expected !== 'string' || !/^[a-f0-9]{64}$/.test(expected)) {
+    throw new Error('Migration ' + filename + ' has no valid approved SHA-256 checksum');
+  }
+  const actual = getMigrationChecksum(sql);
+  if (actual !== expected) {
+    throw new Error('Migration checksum mismatch for ' + filename + ': source SQL differs from the reviewed baseline');
+  }
+  return actual;
+}
+
+function listMigrationFiles(directory, fsApi = fs, approvedFiles = APPROVED_MIGRATION_FILES) {
+  if (!Array.isArray(approvedFiles) ||
+      new Set(approvedFiles).size !== approvedFiles.length ||
+      approvedFiles.some(name => typeof name !== 'string' || !/^\d+_[a-z0-9_-]+\.sql$/i.test(name))) {
+    throw new TypeError('Approved migration files must be a unique array of numbered SQL filenames');
+  }
+
+  const actual = fsApi.readdirSync(directory)
+    .filter(name => /^\d+_[a-z0-9_-]+\.sql$/i.test(name))
+    .sort((a, b) => a.localeCompare(b, 'en'));
+  const expected = [...approvedFiles].sort((a, b) => a.localeCompare(b, 'en'));
+  const missing = expected.filter(name => !actual.includes(name));
+  const unexpected = actual.filter(name => !expected.includes(name));
+
+  if (missing.length || unexpected.length) {
+    throw new Error(
+      'Migration inventory mismatch. Missing approved files: ' + (missing.join(', ') || 'none') +
+      '; unexpected SQL files: ' + (unexpected.join(', ') || 'none')
+    );
+  }
+
+  return [...approvedFiles];
+}
+
+function extractMigrationBody(sql, filename) {
+  const start = sql.match(/^\s*(?:--[^\r\n]*(?:\r?\n|$)\s*)*BEGIN\s*;/i);
+  const end = /\bCOMMIT\s*;\s*$/i;
+  if (!start || !end.test(sql)) {
+    throw new Error('Migration ' + filename + ' must begin with BEGIN and end with COMMIT');
+  }
+  const body = sql.slice(start[0].length).replace(end, '').trim();
+  if (!body) throw new Error('Migration ' + filename + ' has an empty body');
+  return body;
+}
+
+function createMigrationRunner({
+  pool,
+  migrationsDir = __dirname,
+  fsApi = fs,
+  logger = console,
+  approvedMigrationFiles = APPROVED_MIGRATION_FILES,
+  approvedMigrationChecksums = APPROVED_MIGRATION_CHECKSUMS
+}) {
+  if (!pool || typeof pool.connect !== 'function') {
+    throw new TypeError('A PostgreSQL pool is required');
+  }
+
+  return {
+    async run() {
+      const client = await pool.connect();
+      let lockAcquired = false;
+      const applied = [];
+      const skipped = [];
+      const legacyChecksumRows = [];
+
+      try {
+        const lock = await client.query(
+          'SELECT pg_try_advisory_lock($1, $2) AS locked',
+          [LOCK_KEY_1, LOCK_KEY_2]
+        );
+        lockAcquired = lock.rows[0]?.locked === true;
+        if (!lockAcquired) throw new Error('Another migration runner is already active');
+
+        const ledgerTable = await client.query(
+          "SELECT to_regclass('public.schema_migrations') AS table_name"
+        );
+        if (!ledgerTable.rows[0]?.table_name) {
+          // A genuinely fresh database has no history to reconcile. Create the
+          // ledger with checksum support before applying the first migration.
+          await client.query(
+            'CREATE TABLE schema_migrations (' +
+            'version TEXT PRIMARY KEY, description TEXT NOT NULL, ' +
+            'applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), checksum TEXT)'
+          );
+        } else {
+          const checksumColumn = await client.query(
+            "SELECT 1 FROM information_schema.columns " +
+            "WHERE table_schema = 'public' AND table_name = 'schema_migrations' " +
+            "AND column_name = 'checksum'"
+          );
+          if (checksumColumn.rowCount !== 1) {
+            throw new Error(
+              'Existing migration ledger has no checksum column; reviewed reconciliation is required before any schema change'
+            );
+          }
+        }
+
+        const files = listMigrationFiles(migrationsDir, fsApi, approvedMigrationFiles);
+        const knownVersions = new Set(files.map(filename => filename.replace(/\.sql$/i, '')));
+        const ledger = await client.query(
+          'SELECT version, checksum FROM schema_migrations ORDER BY version'
+        );
+        const legacySkipped = [];
+        const unrecognizedLedgerRows = [];
+        for (const row of ledger.rows) {
+          if (knownVersions.has(row.version)) continue;
+          const schemaCheck = LEGACY_LEDGER_SCHEMA_CHECKS[row.version];
+          if (!schemaCheck) {
+            unrecognizedLedgerRows.push(row.version);
+            continue;
+          }
+          if (row.checksum != null) {
+            throw new Error(
+              'Legacy migration ledger entry has an unexpected checksum; refusing automatic reconciliation: ' +
+              row.version
+            );
+          }
+          const verification = await client.query(schemaCheck);
+          if (verification.rowCount !== 1 || verification.rows[0]?.verified !== true) {
+            throw new Error(
+              'Legacy migration schema verification failed; no migration SQL was run: ' + row.version
+            );
+          }
+          legacySkipped.push(row.version);
+        }
+        if (unrecognizedLedgerRows.length) {
+          throw new Error(
+            'Unreconciled migration ledger entries block all migrations: ' +
+            unrecognizedLedgerRows.join(', ')
+          );
+        }
+
+        for (const filename of files) {
+          const version = filename.replace(/\.sql$/i, '');
+          const sql = fsApi.readFileSync(path.join(migrationsDir, filename), 'utf8');
+          const checksum = assertApprovedMigrationChecksum(filename, sql, approvedMigrationChecksums);
+          const existing = await client.query(
+            'SELECT version, checksum FROM schema_migrations WHERE version = $1',
+            [version]
+          );
+
+          if (existing.rowCount > 0) {
+            const recorded = existing.rows[0].checksum;
+            if (recorded === null) {
+              legacyChecksumRows.push(version);
+              throw new Error(
+                'Legacy migration has no recorded checksum and requires schema reconciliation before continuing: ' +
+                version
+              );
+            } else if (typeof recorded !== 'string' || recorded !== checksum) {
+              throw new Error('Migration checksum mismatch for ' + version + ': database ledger differs from reviewed SQL');
+            }
+            skipped.push(version);
+            continue;
+          }
+
+          const body = extractMigrationBody(sql, filename);
+          try {
+            await client.query('BEGIN');
+            await client.query(body);
+            await client.query(
+              'UPDATE schema_migrations SET checksum = $2 WHERE version = $1 AND checksum IS NULL',
+              [version, checksum]
+            );
+            await client.query(
+              'INSERT INTO schema_migrations(version, description, checksum) ' +
+              'VALUES ($1, $2, $3) ON CONFLICT (version) DO NOTHING',
+              [version, 'Applied migration file ' + filename, checksum]
+            );
+            const recorded = await client.query(
+              'SELECT checksum FROM schema_migrations WHERE version = $1',
+              [version]
+            );
+            if (recorded.rowCount !== 1 || recorded.rows[0].checksum !== checksum) {
+              throw new Error('Migration ledger checksum was not committed consistently for ' + version);
+            }
+            await client.query('COMMIT');
+            applied.push(version);
+            logger.log('Migration applied: ' + version);
+          } catch (error) {
+            try { await client.query('ROLLBACK'); } catch (_) {}
+            throw new Error('Migration ' + version + ' failed: ' + error.message, { cause: error });
+          }
+        }
+
+        return { applied, skipped, legacySkipped, legacyChecksumRows };
+      } finally {
+        if (lockAcquired) {
+          try {
+            await client.query('SELECT pg_advisory_unlock($1, $2)', [LOCK_KEY_1, LOCK_KEY_2]);
+          } catch (error) {
+            logger.error('Could not release migration advisory lock:', error.message);
+          }
+        }
+        client.release();
+      }
+    }
+  };
+}
+
+function parseDatabaseTarget(value, name) {
+  if (!value) throw new Error(name + ' is required. Refusing migration.');
+  let url;
+  try { url = new URL(value); }
+  catch { throw new Error(name + ' is invalid. Refusing migration.'); }
+  if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
+    throw new Error(name + ' must use PostgreSQL. Refusing migration.');
+  }
+  return {
+    host: url.hostname.toLowerCase(),
+    database: url.pathname.replace(/^\//, ''),
+    username: decodeURIComponent(url.username)
+  };
+}
+
+function validateMigrationTargets(env = process.env) {
+  const app = parseDatabaseTarget(env.STAGING_DATABASE_URL, 'STAGING_DATABASE_URL');
+  const owner = parseDatabaseTarget(env.STAGING_OWNER_DATABASE_URL, 'STAGING_OWNER_DATABASE_URL');
+  const production = parseDatabaseTarget(env.DATABASE_URL, 'DATABASE_URL');
+
+  if (app.host !== owner.host || app.database !== owner.database) {
+    throw new Error('Staging application and owner connections must target the same endpoint and database.');
+  }
+  if (owner.username !== 'neondb_owner') {
+    throw new Error('Staging migration connection must use neondb_owner.');
+  }
+  if (app.host === production.host && app.database === production.database) {
+    throw new Error('Staging target matches DATABASE_URL. Refusing migration.');
+  }
+  return { stagingOwnerUrl: env.STAGING_OWNER_DATABASE_URL };
+}
+
+function createMigrationPoolOptions(env = process.env) {
+  const { stagingOwnerUrl } = validateMigrationTargets(env);
+  return {
+    connectionString: stripPostgresSslConnectionStringOptions(stagingOwnerUrl),
+    ssl: getPostgresSslConfig(env),
+    max: 1,
+    idleTimeoutMillis: 10000,
+    connectionTimeoutMillis: 10000
+  };
+}
+
+async function main() {
+  const { Pool } = require('pg');
+  const pool = new Pool(createMigrationPoolOptions());
+  try {
+    const identity = await pool.query('SELECT current_database() AS db, current_user AS role');
+    if (identity.rows[0]?.db !== 'neondb' || identity.rows[0]?.role !== 'neondb_owner') {
+      throw new Error('Refusing migration: expected neondb and neondb_owner.');
+    }
+    console.log('Verified staging database and owner role.');
+    const result = await createMigrationRunner({ pool }).run();
+    console.log('Database migrations complete:', JSON.stringify(result));
+  } finally {
+    await pool.end();
+  }
+}
+
+if (require.main === module) {
+  main().catch(error => {
+    console.error('DATABASE MIGRATION FAILED:', error.message);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = {
+  APPROVED_MIGRATION_FILES,
+  APPROVED_MIGRATION_CHECKSUMS,
+  LEGACY_LEDGER_SCHEMA_CHECKS,
+  assertApprovedMigrationChecksum,
+  createMigrationPoolOptions,
+  createMigrationRunner,
+  extractMigrationBody,
+  getMigrationChecksum,
+  listMigrationFiles,
+  validateMigrationTargets
+};
+'::text))'),('schema_migrations','PRIMARY KEY (version)')) e(table_name,definition)\n  WHERE NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conrelid=to_regclass('public.'||e.table_name) AND c.contype IN ('p','u','f','c') AND pg_get_constraintdef(c.oid)=e.definition)\n )\n AND NOT EXISTS (\n  SELECT 1 FROM (VALUES ('telegram_bots','telegram_bots_pkey','CREATE UNIQUE INDEX telegram_bots_pkey ON public.telegram_bots USING btree (id)'),('telegram_bots','telegram_bots_token_fingerprint_idx','CREATE UNIQUE INDEX telegram_bots_token_fingerprint_idx ON public.telegram_bots USING btree (token_fingerprint) WHERE (token_fingerprint IS NOT NULL)'),('clients','clients_pkey','CREATE UNIQUE INDEX clients_pkey ON public.clients USING btree (id)'),('clients','clients_telegram_user_id_key','CREATE UNIQUE INDEX clients_telegram_user_id_key ON public.clients USING btree (telegram_user_id)'),('client_projects','client_projects_pkey','CREATE UNIQUE INDEX client_projects_pkey ON public.client_projects USING btree (id)'),('client_projects','client_projects_client_idx','CREATE INDEX client_projects_client_idx ON public.client_projects USING btree (client_id, created_at DESC)'),('client_conversations','client_conversations_pkey','CREATE UNIQUE INDEX client_conversations_pkey ON public.client_conversations USING btree (id)'),('client_conversations','client_conversations_project_idx','CREATE INDEX client_conversations_project_idx ON public.client_conversations USING btree (project_id, created_at)'),('project_specs','project_specs_pkey','CREATE UNIQUE INDEX project_specs_pkey ON public.project_specs USING btree (id)'),('project_specs','project_specs_project_id_version_key','CREATE UNIQUE INDEX project_specs_project_id_version_key ON public.project_specs USING btree (project_id, version)'),('project_events','project_events_pkey','CREATE UNIQUE INDEX project_events_pkey ON public.project_events USING btree (id)'),('project_events','project_events_project_idx','CREATE INDEX project_events_project_idx ON public.project_events USING btree (project_id, created_at DESC)'),('client_intake_sessions','client_intake_sessions_pkey','CREATE UNIQUE INDEX client_intake_sessions_pkey ON public.client_intake_sessions USING btree (telegram_user_id)'),('project_secrets','project_secrets_pkey','CREATE UNIQUE INDEX project_secrets_pkey ON public.project_secrets USING btree (id)'),('project_secrets','project_secrets_project_id_env_name_key','CREATE UNIQUE INDEX project_secrets_project_id_env_name_key ON public.project_secrets USING btree (project_id, env_name)'),('project_secrets','project_secrets_project_idx','CREATE INDEX project_secrets_project_idx ON public.project_secrets USING btree (project_id)'),('project_ai_jobs','project_ai_jobs_pkey','CREATE UNIQUE INDEX project_ai_jobs_pkey ON public.project_ai_jobs USING btree (id)'),('project_ai_jobs','project_ai_jobs_project_id_spec_version_job_type_key','CREATE UNIQUE INDEX project_ai_jobs_project_id_spec_version_job_type_key ON public.project_ai_jobs USING btree (project_id, spec_version, job_type)'),('project_ai_job_attempts','project_ai_job_attempts_pkey','CREATE UNIQUE INDEX project_ai_job_attempts_pkey ON public.project_ai_job_attempts USING btree (id)'),('project_ai_job_attempts','project_ai_job_attempts_job_id_attempt_no_key','CREATE UNIQUE INDEX project_ai_job_attempts_job_id_attempt_no_key ON public.project_ai_job_attempts USING btree (job_id, attempt_no)'),('project_ai_job_attempts','project_ai_job_attempts_job_idx','CREATE INDEX project_ai_job_attempts_job_idx ON public.project_ai_job_attempts USING btree (job_id, attempt_no DESC)'),('project_build_approvals','project_build_approvals_pkey','CREATE UNIQUE INDEX project_build_approvals_pkey ON public.project_build_approvals USING btree (id)'),('project_build_approvals','project_build_approvals_project_id_spec_version_design_job__key','CREATE UNIQUE INDEX project_build_approvals_project_id_spec_version_design_job__key ON public.project_build_approvals USING btree (project_id, spec_version, design_job_id)'),('project_build_approvals','project_build_approvals_project_idx','CREATE INDEX project_build_approvals_project_idx ON public.project_build_approvals USING btree (project_id, spec_version)'),('project_release_candidates','project_release_candidates_pkey','CREATE UNIQUE INDEX project_release_candidates_pkey ON public.project_release_candidates USING btree (id)'),('project_release_candidates','project_release_candidates_project_id_release_version_key','CREATE UNIQUE INDEX project_release_candidates_project_id_release_version_key ON public.project_release_candidates USING btree (project_id, release_version)'),('project_release_candidates','project_release_project_idx','CREATE INDEX project_release_project_idx ON public.project_release_candidates USING btree (project_id, release_version DESC)'),('project_release_candidates','project_release_one_open_per_project_idx','CREATE UNIQUE INDEX project_release_one_open_per_project_idx ON public.project_release_candidates USING btree (project_id) WHERE (status = ANY (ARRAY[''awaiting_customer''::text, ''awaiting_manager''::text]))'),('project_release_approvals','project_release_approvals_pkey','CREATE UNIQUE INDEX project_release_approvals_pkey ON public.project_release_approvals USING btree (id)'),('project_release_approvals','project_release_approvals_release_id_approver_role_key','CREATE UNIQUE INDEX project_release_approvals_release_id_approver_role_key ON public.project_release_approvals USING btree (release_id, approver_role)'),('project_deployment_authorizations','project_deployment_authorizations_pkey','CREATE UNIQUE INDEX project_deployment_authorizations_pkey ON public.project_deployment_authorizations USING btree (id)'),('project_deployment_authorizations','project_deployment_authorizations_release_id_key','CREATE UNIQUE INDEX project_deployment_authorizations_release_id_key ON public.project_deployment_authorizations USING btree (release_id)'),('schema_migrations','schema_migrations_pkey','CREATE UNIQUE INDEX schema_migrations_pkey ON public.schema_migrations USING btree (version)')) e(table_name,indexname,indexdef)\n  WHERE NOT EXISTS (SELECT 1 FROM pg_indexes i WHERE i.schemaname='public' AND i.tablename=e.table_name AND i.indexname=e.indexname AND i.indexdef=e.indexdef)\n )\n) AS verified",
   '008_customer_bot_transport_mode': "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='telegram_bots' AND column_name='transport_mode' AND udt_name='text' AND is_nullable='NO' AND column_default LIKE '%polling%') AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.telegram_bots') AND conname='telegram_bots_transport_mode_check' AND contype='c' AND pg_get_constraintdef(oid) LIKE 'CHECK ((transport_mode = ANY (ARRAY[%') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='telegram_bots_active_transport_idx' AND indexdef LIKE 'CREATE INDEX telegram_bots_active_transport_idx ON public.telegram_bots USING btree (active, transport_mode)')) AS verified",
   '009_customer_inbox_lease_owner': "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='bot_inbound_updates' AND column_name='locked_by' AND udt_name='text' AND is_nullable='YES') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='bot_inbound_updates_processing_owner_idx' AND indexdef LIKE 'CREATE INDEX bot_inbound_updates_processing_owner_idx ON public.bot_inbound_updates USING btree (locked_by, locked_at) WHERE (state = %'))) AS verified",
   '010_customer_webhook_processor': "SELECT (EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='telegram_bots' AND column_name='webhook_processor' AND udt_name='text' AND is_nullable='NO' AND column_default LIKE '%node%') AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=to_regclass('public.telegram_bots') AND conname='telegram_bots_webhook_processor_check' AND contype='c' AND pg_get_constraintdef(oid) LIKE 'CHECK ((webhook_processor = ANY (ARRAY[%') AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='telegram_bots_webhook_processor_idx' AND indexdef LIKE 'CREATE INDEX telegram_bots_webhook_processor_idx ON public.telegram_bots USING btree (webhook_processor)')) AS verified",
