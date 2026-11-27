@@ -25,6 +25,9 @@ test('claims the next eligible bot transactionally with SKIP LOCKED', async () =
   assert.match(calls[1].sql, /p\.status = 'spec_approved'/);
   assert.match(calls[1].sql, /a\.status = 'authorized'/);
   assert.match(calls[1].sql, /MAX\(latest\.version\)/);
+  assert.match(calls[1].sql, /REGEXP_REPLACE\(b\.token_ciphertext/);
+  assert.match(calls[1].sql, /REGEXP_REPLACE\(b\.token_iv/);
+  assert.match(calls[1].sql, /REGEXP_REPLACE\(b\.token_auth_tag/);
   assert.match(calls[2].sql, /ON CONFLICT \(bot_id\) DO UPDATE/);
   assert.deepEqual(calls[2].params, ['42', 'worker-test']);
   assert.match(calls[2].sql, /lease_generation = bot_runtime_status\.lease_generation \+ 1/);

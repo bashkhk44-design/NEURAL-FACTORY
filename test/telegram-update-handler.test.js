@@ -48,6 +48,13 @@ test('Telegram update handler claims, dispatches, and marks an update processed'
   assert.equal(calls.length, 2);
   assert.match(calls[0].sql, /bot\.active = TRUE/);
   assert.match(calls[0].sql, /bot\.update_transport = 'webhook'/);
+  assert.match(calls[0].sql, /project_deployment_authorizations/);
+  assert.match(calls[0].sql, /deployment_auth\.status = 'authorized'/);
+  assert.match(calls[0].sql, /project\.status = 'spec_approved'/);
+  assert.match(calls[0].sql, /latest\.version/);
+  assert.match(calls[0].sql, /REGEXP_REPLACE\(bot\.token_ciphertext/);
+  assert.match(calls[0].sql, /REGEXP_REPLACE\(bot\.token_iv/);
+  assert.match(calls[0].sql, /REGEXP_REPLACE\(bot\.token_auth_tag/);
   assert.match(calls[0].sql, /NOT EXISTS/);
   assert.match(calls[0].sql, /earlier.update_id < inbound.update_id/);
   assert.ok(calls[0].sql.includes('active_job.locked_by = $4'));

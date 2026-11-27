@@ -167,10 +167,11 @@ test('Telegram custom requirements intake persists a validated request through t
       await pool.query('DELETE FROM product_engine_conversation_outbox WHERE bot_id = $1', [botId]);
       await pool.query('DELETE FROM product_engine_update_receipts WHERE bot_id = $1', [botId]);
       await pool.query('DELETE FROM product_engine_conversation_sessions WHERE bot_id = $1', [botId]);
+      // Product engine records reference the bot; remove dependent records before the bot.
+      await pool.query('DELETE FROM product_engine_records WHERE project_id = $1', [projectId]);
       await pool.query('DELETE FROM telegram_bots WHERE id = $1', [botId]);
     }
     if (projectId) {
-      await pool.query('DELETE FROM product_engine_records WHERE project_id = $1', [projectId]);
       await pool.query('DELETE FROM client_projects WHERE id = $1', [projectId]);
     }
     if (clientId) await pool.query('DELETE FROM clients WHERE id = $1', [clientId]);

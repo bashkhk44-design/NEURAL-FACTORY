@@ -8,6 +8,8 @@ on:
       - foundation/durable-queue-workers-v1
       - feat/runtime-health-monitor
       - 'factory-*'
+      - 'fix-*'
+      - 'fix/**'
       - 'store-*'
       - 'payment-*'
       - 'nine-engine-*'
@@ -18,12 +20,14 @@ on:
       - cloudflare-ci-staging-branch
       - 'cloudflare-*'
       - 'factory-*'
+      - 'phase0/**'
   pull_request:
     branches:
       - main
       - audit-hardening
       - feat/runtime-health-monitor
       - 'nine-engine-*'
+      - 'phase0/**'
 
 permissions:
   contents: read
@@ -158,6 +162,10 @@ jobs:
         run: node --test test/platform-bot-inbox.integration.test.js
       - name: Exercise atomic platform bot update dispatch on disposable PostgreSQL
         run: node --test test/platform-bot-update.integration.test.js
+      - name: Exercise customer Telegram webhook AES-GCM claim guards on disposable PostgreSQL
+        run: node --test test/telegram-update-handler.postgres.integration.test.js
+      - name: Exercise customer Telegram polling AES-GCM claim guards on isolated PostgreSQL
+        run: node --test test/customer-bot-worker-polling-token.postgres.integration.test.js
       - name: Exercise isolated deployment worker on disposable PostgreSQL
         run: node --test test/deployment-preflight-worker.postgres.integration.test.js
       - name: Exercise deployment worker lease recovery on disposable PostgreSQL
@@ -198,6 +206,8 @@ jobs:
         run: node --test test/service-catalog.integration.test.js
       - name: Exercise project staff permissions and revocation on disposable PostgreSQL
         run: node --test test/project-staff.integration.test.js
+      - name: Verify hardened engine schema invariants on disposable PostgreSQL
+        run: node --test test/engine-schema-invariant-hardening.integration.test.js
       - name: Exercise tenant-scoped media rights and asset access on disposable PostgreSQL
         run: node --test test/media-catalog.integration.test.js
       - name: Exercise manual top-up fulfilment and refund queue on disposable PostgreSQL
