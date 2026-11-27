@@ -270,7 +270,8 @@ test('queue worker keeps running and retries after a transient queue/database er
 
   assert.equal(recoveryCalls >= 2, true);
   assert.equal(claims >= 1, true);
-  assert.ok(logged.some(message => /temporary database disconnect/.test(message)));
+  assert.ok(logged.some(message => /Queue worker loop failed/.test(message)));
+  assert.ok(logged.every(message => !/temporary database disconnect/.test(message)));
 });
 
 
