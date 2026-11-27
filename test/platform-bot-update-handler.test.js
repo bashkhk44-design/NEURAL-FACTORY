@@ -105,8 +105,8 @@ test('platform bot update handler acknowledges already processed inbox records',
 test('platform bot update handler records retryable failure while the worker still owns both leases', async () => {
   const calls = [];
   const pool = {
-    async query(sql) {
-      calls.push(sql);
+    async query(sql, params) {
+      calls.push({ sql, params });
       if (sql.includes("SET state = 'processing'")) {
         return { rowCount: 1, rows: [{ payload: { update_id: 123 } }] };
       }
@@ -117,13 +117,16 @@ test('platform bot update handler records retryable failure while the worker sti
   };
   const handler = createPlatformBotUpdateHandler({
     pool,
-    runtimes: { master: { async handleUpdate() { throw new Error('temporary handler failure'); } } }
+    runtimes: { master: { async handleUpdate() { throw new Error('temporary handler failure token SECRET_VALUE'); } } }
   });
   await assert.rejects(
     handler(makeJob(), { workerId: 'worker-c', isLeaseLost: () => false }),
-    /temporary handler failure/
+    /temporary handler failure token SECRET_VALUE/
   );
-  assert.ok(calls.some(sql => sql.includes("SET state = 'failed'")));
+  const failureWrite = calls.find(call => call.sql.includes("SET state = 'failed'"));
+  assert.ok(failureWrite);
+  assert.equal(failureWrite.params[3], 'Platform Telegram update failed');
+  assert.doesNotMatch(JSON.stringify(failureWrite.params), /SECRET_VALUE/);
 });
 
 test('platform bot update handler rejects mismatched job identity and a lost queue lease before dispatch', async () => {
