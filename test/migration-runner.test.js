@@ -283,7 +283,7 @@ test('known legacy rows are schema-verified and skipped without checksum adoptio
   assert.deepEqual(result.applied, ['001_test_foundation']);
   for (const version of versions) assert.equal(mock.applied.get(version), null);
   assert.equal(mock.calls.filter(call => call.sql === 'BEGIN').length, 1);
-  assert.equal(mock.calls.some(call => call.sql.includes('UPDATE schema_migrations SET checksum') && versions.includes(call.params[0])), false);
+  assert.equal(mock.calls.some(call => typeof call.sql === 'string' && call.sql.includes('UPDATE schema_migrations SET checksum') && versions.includes(call.params[0])), false);
 });
 
 test('known legacy rows block before migration SQL when any schema invariant fails', async (t) => {
