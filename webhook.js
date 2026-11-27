@@ -5,6 +5,7 @@ require('dotenv').config();
 const { Pool } = require('pg');
 const { deriveTelegramWebhookSecret } = require('./telegram-webhook-secret');
 const { createTelegramWebhookServer } = require('./telegram-webhook-server');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 
 function getWebhookSslConfig(env = process.env) {
   return env.DATABASE_SSL === 'disable' ? false : true;
@@ -110,7 +111,7 @@ async function main() {
     await pool.end();
   };
   process.once('SIGTERM', () => shutdown('SIGTERM').catch(error => {
-    console.error('Webhook shutdown failed:', error.message);
+    console.error('Webhook shutdown failed:', safeErrorSummary(error, 'Webhook shutdown failed'));
     process.exitCode = 1;
   }));
   process.once('SIGINT', () => shutdown('SIGINT').catch(error => {
@@ -121,7 +122,7 @@ async function main() {
 
 if (require.main === module) {
   main().catch(error => {
-    console.error('WEBHOOK INGRESS STARTUP FAILED:', error.message);
+    console.error('WEBHOOK INGRESS STARTUP FAILED:', safeErrorSummary(error, 'Webhook ingress startup failed'));
     process.exitCode = 1;
   });
 }
