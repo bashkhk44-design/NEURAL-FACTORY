@@ -189,3 +189,24 @@ At the latest open-PR listing after the two merges, 25 PRs remained open. PR #68
 - #44/#45: migration-ledger stack remains on hold pending a separate read-only safety audit. No shared staging or production migration is authorized by this tracker.
 
 No engine status is promoted by these updates. All nine engines remain `contract_only`, `acceptanceEvidence=[]`, and `ready=false`.
+
+
+### PR #54 pagination parity correction
+
+A deeper read-back after the earlier triage found that the pagination behavior from PR #54 is already implemented on current main through `project-selection-pagination.js` and the corresponding `telegram-master.js` handlers:
+
+- Eligible project count and bounded page retrieval use the latest approved specification, approved release candidate, and authorized deployment filters.
+- Both add-bot and assign-bot selection flows render previous/next pages.
+- The add-bot page callback requires administrator authorization and an active pending token session.
+- The assign-bot page callback requires administrator authorization.
+- Current main already has focused tests for eligible project count, page bounds, offsets, and latest approved release filters.
+
+Therefore PR #54 is **not a code-port candidate**. Its `eligible-projects.js` helper would duplicate `project-selection-pagination.js`; do not port it. The remaining possible improvement is a focused regression test for the two callback authorization branches, only if existing tests do not already cover those exact handlers. No PR #54 code is needed in main based on the current source read-back.
+
+### PR #48 selected-delta recovery
+
+The missing AI-worker concurrent-claim acceptance case and the disposable-PostgreSQL-only guard for the customer-bot-worker integration test have been selectively recovered onto a fresh branch from current main as PR #72. The historical PR #48 branch itself remains unsuitable for wholesale merge.
+
+- PR: https://github.com/bashkhk44-design/NEURAL-FACTORY/pull/72
+- Head: `ae17d52330b607701f5ef21bf769e7f2564f1b0e`
+- Workflow run [46014453743](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46014453743) was queued at this read-back. Do not merge until all required jobs pass on this exact head.
