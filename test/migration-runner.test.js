@@ -23,7 +23,8 @@ function makePool({
   failLedger = false,
   initialLedger = {},
   ledgerExists = true,
-  checksumColumnExists = true
+  checksumColumnExists = true,
+  legacySchemaVerified = true
 } = {}) {
   const applied = new Map(Object.entries(initialLedger));
   const calls = [];
@@ -32,6 +33,9 @@ function makePool({
       calls.push({ sql, params });
       if (sql.includes('pg_try_advisory_lock')) {
         return { rows: [{ locked }], rowCount: 1 };
+      }
+      if (sql.includes('AS verified')) {
+        return { rows: [{ verified: legacySchemaVerified }], rowCount: 1 };
       }
       if (sql.includes('to_regclass')) {
         return { rows: [{ table_name: ledgerExists ? 'schema_migrations' : null }], rowCount: 1 };
@@ -234,6 +238,70 @@ test('legacy ledger rows without checksums block migrations until schema reconci
   });
   await assert.rejects(runner.run(), /requires schema reconciliation before continuing/);
   assert.equal(mock.applied.get('001_test_foundation'), null);
+  assert.equal(mock.calls.filter(call => call.sql === 'BEGIN').length, 0);
+});
+
+test('known legacy rows are schema-verified and skipped without checksum adoption or SQL replay', async (t) => {
+  const fixture = createFixture(t);
+  const versions = [
+    '000_staging_bootstrap',
+    '008_customer_bot_transport_mode',
+    '009_customer_inbox_lease_owner',
+    '010_customer_webhook_processor',
+    '20261122_cloudflare_customer_queue_outbox',
+    '20261123_cancel_non_cloudflare_outbox'
+  ];
+  const initialLedger = Object.fromEntries(versions.map(version => [version, null]));
+  const mock = makePool({ initialLedger, legacySchemaVerified: true });
+  const runner = createMigrationRunner({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+
+  const result = await runner.run();
+  assert.deepEqual(result.legacySkipped, versions);
+  assert.deepEqual(result.applied, ['001_test_foundation']);
+  for (const version of versions) assert.equal(mock.applied.get(version), null);
+  assert.equal(mock.calls.filter(call => call.sql === 'BEGIN').length, 1);
+  assert.equal(mock.calls.some(call => call.sql.includes('UPDATE schema_migrations SET checksum') && versions.includes(call.params[0])), false);
+});
+
+test('known legacy rows block before migration SQL when any schema invariant fails', async (t) => {
+  const fixture = createFixture(t);
+  const mock = makePool({
+    initialLedger: { '008_customer_bot_transport_mode': null },
+    legacySchemaVerified: false
+  });
+  const runner = createMigrationRunner({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+
+  await assert.rejects(runner.run(), /schema verification failed; no migration SQL was run/);
+  assert.equal(mock.calls.filter(call => call.sql === 'BEGIN').length, 0);
+  assert.equal(mock.applied.get('008_customer_bot_transport_mode'), null);
+});
+
+test('known legacy rows with a non-null checksum are not silently adopted', async (t) => {
+  const fixture = createFixture(t);
+  const mock = makePool({
+    initialLedger: { '008_customer_bot_transport_mode': 'f'.repeat(64) }
+  });
+  const runner = createMigrationRunner({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+
+  await assert.rejects(runner.run(), /unexpected checksum; refusing automatic reconciliation/);
   assert.equal(mock.calls.filter(call => call.sql === 'BEGIN').length, 0);
 });
 
