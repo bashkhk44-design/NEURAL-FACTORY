@@ -204,6 +204,8 @@ jobs:
         run: node --test test/service-catalog.integration.test.js
       - name: Exercise project staff permissions and revocation on disposable PostgreSQL
         run: node --test test/project-staff.integration.test.js
+      - name: Verify hardened engine schema invariants on disposable PostgreSQL
+        run: node --test test/engine-schema-invariant-hardening.integration.test.js
       - name: Exercise tenant-scoped media rights and asset access on disposable PostgreSQL
         run: node --test test/media-catalog.integration.test.js
       - name: Exercise manual top-up fulfilment and refund queue on disposable PostgreSQL
