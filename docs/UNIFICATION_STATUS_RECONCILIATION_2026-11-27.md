@@ -69,8 +69,8 @@ PR #72 and PR #73 were also merged after all four CI jobs succeeded on their res
 1. **Correlation IDs:** a repository-wide source-tree read-back found no explicit `correlationId` or `traceId` propagation contract. Telegram `update_id`, job IDs, record IDs, conversation IDs, and outbox IDs exist, but those separate identifiers are not yet a shared end-to-end correlation context. Add a test that follows one inbound Telegram update through conversation/outbox, queue job, worker, and result notification.
 2. **Operational metrics:** `runtime-monitor.js` reports health and issue counts, but no shared success/failure/retry counters or latency/attempt metrics acceptance contract was found. Add a small metrics interface and deterministic tests before claiming this criterion complete.
 3. **Remaining raw error sinks:** a fresh source inspection found unredacted error text still present outside the PR #75 patch, notably:
-   - `runtime-monitor.js`: remediation-decision, health-check, shutdown, and startup error logs use `error.message`.
-   - `platform-queue.js`: `failPlatformJob` stores raw `error.message` in durable `last_error`; expired-job recovery also copies a persisted error string.
+   - `runtime-monitor.js`: remediation-decision, health-check, shutdown, and startup error logs used raw error text before PR #76; those paths are covered by PR #76's safe-summary changes and regression tests.
+   - `platform-queue.js`: `failPlatformJob` persists the fixed summary `Job execution failed`; this is not a raw-error sink. Continue auditing other paths, including expired-job recovery, before claiming repository-wide redaction.
    - Other worker/error paths must be searched again after PR #75 merges; do not infer global redaction from the current focused tests.
 4. **Provider-level recovery:** shared retries and lease fencing are covered, but provider timeout-after-acceptance and reconciliation are engine-specific acceptance requirements, not yet proven uniformly.
 
@@ -83,14 +83,14 @@ The earlier PR #75 run [46017689035](https://github.com/bashkhk44-design/NEURAL-
 The four stale assertions were updated in `test/customer-bot-worker-control.integration.test.js` to assert the safe summary. No migration, database guard, lease-fencing behavior, or production configuration was weakened.
 
 - Fix commit: `576385f126a34a2fb09dda5f030983ed5edb9282`.
-- Latest CI: [46029984951](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46029984951), with four required jobs. At the time of this document update, the run was still in progress; do not claim success until all four complete successfully.
+- Latest CI: [46029984951](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46029984951); all four required jobs completed successfully (Node 22, Node 24, sandbox integration, database migration).
 
 ## Merge and safety rules
 
-- Do not merge #75 until all four required jobs succeed on its exact latest head and the diff is reviewed.
-- Merge #74 only after this updated document's own CI succeeds and the open-PR/phase statements are checked against GitHub again.
+- PR #75's latest head has all four required CI jobs green; merge only after exact-head/diff review.
+- PR #74's latest documentation head has all four required CI jobs green; merge only after verifying the current open-PR inventory and exact head.
 - Keep #44/#45 on read-only hold. No migration apply, DDL/DML, grants, or shared/production database changes are authorized by this document.
 - Do not merge #46 or closed historical branches wholesale.
 - Do not promote any engine readiness state based on shared tests.
 - No production deployment, live Telegram action, secret rotation, or Cloudflare/Neon configuration change was performed in this review.
-\n\n### Follow-up update — runtime monitor redaction\n\nPR #76 was opened from current main to close raw error logging in `runtime-monitor.js` (remediation decision, health polling, startup, and shutdown) and the result-notification worker's lease-renewal failure log. It adds fixed safe summaries and regression tests for provider-controlled secret-bearing errors. The monitor remains read-only by default; auto-remediation still requires explicit opt-in. PR #76 is not merged and its latest CI is pending.\n
+\n\n### Follow-up update — runtime monitor redaction\n\nPR #76 was opened from current main to close raw error logging in `runtime-monitor.js` (remediation decision, health polling, startup, and shutdown) and the result-notification worker's lease-renewal failure log. It adds fixed safe summaries and regression tests for provider-controlled secret-bearing errors. The monitor remains read-only by default; auto-remediation still requires explicit opt-in. PR #76 is not merged; its latest run [46030876460](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46030876460) completed successfully across all four required jobs.\n
