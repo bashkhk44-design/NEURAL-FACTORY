@@ -80,3 +80,38 @@ test('runtime monitor only queues repairs when explicit opt-in is enabled', asyn
   assert.equal(calls, 1);
   assert.equal(enabledReport.remediation[0].queued, true);
 });
+
+
+test('runtime monitor redacts provider-controlled errors from remediation and loop logs', async () => {
+  const secret = 'bot token SECRET_VALUE authorization Bearer abc123';
+  const logs = [];
+  const pool = {
+    async query(sql) {
+      if (/FROM bot_worker_status/.test(sql)) return { rows: [] };
+      return { rows: [{
+        id: 77, name: 'stale-bot', status: 'running', worker_id: 'worker-x',
+        last_heartbeat_at: new Date(Date.now() - 180000), last_error_code: null
+      }] };
+    }
+  };
+  const monitor = createRuntimeMonitor({
+    pool,
+    logger: { log() {}, error(...args) { logs.push(args); } },
+    autoRemediator: { async consider() { throw new Error(secret); } },
+    autoRemediationEnabled: true
+  });
+  const report = await monitor.check();
+  assert.equal(report.remediation[0].reason, 'remediation_service_error');
+  assert.doesNotMatch(JSON.stringify(logs), /SECRET_VALUE|abc123/);
+  assert.match(JSON.stringify(logs), /Runtime remediation decision failed/);
+
+  const failing = createRuntimeMonitor({
+    pool: { async query() { throw new Error(secret); } },
+    intervalMs: 1000,
+    logger: { log() {}, error(...args) { logs.push(args); } }
+  });
+  await failing.start();
+  await failing.stop();
+  assert.doesNotMatch(JSON.stringify(logs), /SECRET_VALUE|abc123/);
+  assert.match(JSON.stringify(logs), /Runtime health check failed/);
+});
