@@ -245,3 +245,21 @@ test('platform webhook routes are not exposed without an explicit secret resolve
   assert.equal(response.status, 404);
   assert.equal(response.body.error, 'not_found');
 });
+
+
+test('webhook ingress redacts provider-controlled enqueue errors from logs', async t => {
+  const logs = [];
+  const server = createTelegramWebhookServer({
+    pool: { async query() { throw new Error('database token SECRET_VALUE Authorization: Bearer abc123'); } },
+    resolveSecret: async () => 'test_secret_123',
+    logger: { error(...args) { logs.push(args); } }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const response = await request(server.address().port, {
+    body: JSON.stringify({ update_id: 991 })
+  });
+  assert.equal(response.status, 503);
+  assert.doesNotMatch(JSON.stringify(logs), /SECRET_VALUE|abc123/);
+  assert.match(JSON.stringify(logs), /Telegram webhook ingest failed/);
+});
