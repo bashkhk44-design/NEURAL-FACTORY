@@ -117,7 +117,7 @@ test('idempotency replay is bound to the originating Telegram bot', async () => 
     recordType: 'media_access',
     idempotencyKey: 'media-000001',
     payload: { itemId: 'item-1' }
-  }), /different bot or request/);
+  }), /different Telegram bot/);
   assert.ok(calls.some(call => call.sql.includes('FROM product_engine_records') && call.sql.includes('FOR SHARE')));
   assert.equal(calls.some(call => call.sql.includes('INSERT INTO project_events')), false);
 });
@@ -135,7 +135,7 @@ test('idempotency lookup rejects a record owned by another Telegram bot', async 
     recordType: 'media_access',
     idempotencyKey: 'media-000001',
     payload: { itemId: 'item-1' }
-  }), /different bot or request/);
+  }), /different Telegram bot/);
 });
 
 test('create rejects missing trusted tenant identity and malformed payloads', async () => {
