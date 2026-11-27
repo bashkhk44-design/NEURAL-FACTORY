@@ -54,7 +54,7 @@ The catalog checks also found `project_ai_jobs.updated_at`, `completed_at`, and 
 
 ## Ingress permission evidence
 
-The role `boss_cf_queue_staging` exists. It currently has none of the expected column-level SELECT/INSERT/UPDATE privileges on `public.platform_bot_inbound_updates`, and it lacks USAGE on `platform_bot_inbound_updates_id_seq`. The `hyperdrive_user` role is not a member of `boss_cf_queue_staging`.
+The role `boss_cf_queue_staging` exists. The active `cloudflare/wrangler.staging.jsonc` binds Hyperdrive config `a10d6fde0bc345a286a25de4789382db` (`boss-bot-platform-staging-neon-isolated`), whose Cloudflare origin metadata identifies `boss_cf_queue_staging` as its database user. On the audited staging branch it has none of the expected column-level SELECT/INSERT/UPDATE privileges on `public.platform_bot_inbound_updates`, and lacks USAGE on `platform_bot_inbound_updates_id_seq`. The separate Hyperdrive config `82180f393f7f41478ddcb93404eb5e05` uses `hyperdrive_user`; that identity is not the user configured in the active Wrangler staging binding. The current ingress grant migration targets the correct runtime role, but its grant effects are absent on the audited staging branch.
 
 The approved migration `20261125_platform_ingress_role_grants.sql` grants privileges to `boss_cf_queue_staging` only when the role exists. The migration's effect is therefore not present in the observed staging state. Do not compensate with ad-hoc grants; use the reviewed migration after verifying the intended runtime role and least-privilege model.
 
