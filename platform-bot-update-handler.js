@@ -1,5 +1,7 @@
 'use strict';
 
+const { safeErrorSummary } = require('./lib/safe-error-summary');
+
 const JOB_TYPES = Object.freeze({
   master: 'telegram.master.update',
   intake: 'telegram.intake.update'
@@ -172,7 +174,7 @@ function createPlatformBotUpdateHandler({
             SET state = 'failed',
                 locked_by = NULL,
                 locked_at = NULL,
-                last_error = LEFT($4, 4000)
+                last_error = $4
             WHERE inbox.bot_identity = $1
               AND inbox.update_id = $2
               AND inbox.state = 'processing'
@@ -186,7 +188,7 @@ function createPlatformBotUpdateHandler({
                   AND job.locked_at >= NOW() - make_interval(secs => $7::int)
               )
           `, [
-            identity, updateId, workerId, String(error.message || error),
+            identity, updateId, workerId, safeErrorSummary(error, 'Platform Telegram update failed'),
             job.id, expectedJobType, activeLeaseSeconds
           ]);
         } catch (_) {}
