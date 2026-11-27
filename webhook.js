@@ -115,7 +115,7 @@ async function main() {
     process.exitCode = 1;
   }));
   process.once('SIGINT', () => shutdown('SIGINT').catch(error => {
-    console.error('Webhook shutdown failed:', error.message);
+    console.error('Webhook shutdown failed:', safeErrorSummary(error, 'Webhook shutdown failed'));
     process.exitCode = 1;
   }));
 }
