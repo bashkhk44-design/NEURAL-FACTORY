@@ -5,6 +5,7 @@ require('dotenv').config();
 const path = require('node:path');
 const fs = require('node:fs');
 const { Pool } = require('pg');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 const { normalizeJobTypes } = require('./platform-queue');
 const { createQueueWorker } = require('./queue-worker');
 const { createTelegramUpdateHandler } = require('./telegram-update-handler');
@@ -207,7 +208,7 @@ async function main() {
   };
 
   process.once('SIGTERM', () => shutdown('SIGTERM').catch(err => {
-    console.error('Worker shutdown failed:', err.message);
+    console.error('Worker shutdown failed:', safeErrorSummary(err, 'Queue worker shutdown failed'));
     process.exitCode = 1;
   }));
   process.once('SIGINT', () => shutdown('SIGINT').catch(err => {
@@ -223,7 +224,7 @@ async function main() {
 
 if (require.main === module) {
   main().catch(error => {
-    console.error('QUEUE WORKER STARTUP FAILED:', error.message);
+    console.error('QUEUE WORKER STARTUP FAILED:', safeErrorSummary(error, 'Queue worker startup failed'));
     process.exitCode = 1;
   });
 }
