@@ -10,12 +10,12 @@ Authoritative integration branch: `main`
 - The approved repository is the only target for new work. The former `BOSS-WHATSAPP-BOT` repository is historical reference only.
 - Confirmed merged PRs in this workstream: #68, #71, #72, and #73. Their prior successful CI evidence is retained in the GitHub Actions history.
 - PR #25 is **closed, not merged**. It was a 239-commit stacked branch based on the old PR #24 head. It is not part of main and must not be described as open or merged. Its old head is not a valid current-main validation.
-- Current open PR inventory, read directly from GitHub on 2026-11-27: **#44, #45, #46, #74, #75**.
+- Current open PR inventory, read directly from GitHub on 2026-11-27 after opening the runtime-monitor hardening PR: **#44, #45, #46, #74, #75, #76**.
   - #44: migration-ledger/core-schema historical branch; hold for read-only safety review.
   - #45: read-only migration preflight, stacked on #44; hold until its dependency is reviewed. Do not run apply paths.
   - #46: historical master tracker; base/head are stale relative to current main. Do not merge as-is.
   - #74: this documentation refresh, based on current main SHA above.
-  - #75: worker error redaction; current head is `576385f126a34a2fb09dda5f030983ed5edb9282`; latest CI is running.
+  - #75: customer-bot/project-AI/queue worker error redaction; current head is `576385f126a34a2fb09dda5f030983ed5edb9282`; latest CI run #46029984951 is in progress after fixing four stale raw-message assertions.\n  - #76: runtime-monitor error redaction; current head is `eccc0198dd63a180922244bbb59610ae17afbaf9`; CI run #46030518203 is in progress.
 - The PR #74 document branch's prior head `95ffa292b5b1ce9d2d3facca94318dbd884b1dcc` had all four CI jobs successful in run [46017798518](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46017798518). This new documentation commit requires its own CI before merge.
 
 ## Phase status
@@ -93,3 +93,4 @@ The four stale assertions were updated in `test/customer-bot-worker-control.inte
 - Do not merge #46 or closed historical branches wholesale.
 - Do not promote any engine readiness state based on shared tests.
 - No production deployment, live Telegram action, secret rotation, or Cloudflare/Neon configuration change was performed in this review.
+\n\n### Follow-up update — runtime monitor redaction\n\nPR #76 was opened from current main to close raw error logging in `runtime-monitor.js` (remediation decision, health polling, startup, and shutdown). It adds fixed safe summaries and regression tests for provider-controlled secret-bearing errors. The monitor remains read-only by default; auto-remediation still requires explicit opt-in. PR #76 is not merged and its CI is pending.\n
