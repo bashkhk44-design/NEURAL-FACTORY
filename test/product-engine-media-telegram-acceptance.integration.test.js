@@ -199,10 +199,12 @@ test('Telegram media catalog search enforces approved rights and persists the Po
       await pool.query('DELETE FROM product_engine_conversation_outbox WHERE bot_id = $1', [botId]);
       await pool.query('DELETE FROM product_engine_update_receipts WHERE bot_id = $1', [botId]);
       await pool.query('DELETE FROM product_engine_conversation_sessions WHERE bot_id = $1', [botId]);
+      // Product-engine records intentionally RESTRICT deletion of their originating bot.
+      // Remove this disposable project's records before deleting its bot fixture.
+      await pool.query('DELETE FROM product_engine_records WHERE project_id = $1', [projectId]);
       await pool.query('DELETE FROM telegram_bots WHERE id = $1', [botId]);
     }
     if (projectId) {
-      await pool.query('DELETE FROM product_engine_records WHERE project_id = $1', [projectId]);
       await pool.query('DELETE FROM media_assets WHERE project_id = $1', [projectId]);
       await pool.query('DELETE FROM media_sources WHERE project_id = $1', [projectId]);
       await pool.query('DELETE FROM client_projects WHERE id = $1', [projectId]);
