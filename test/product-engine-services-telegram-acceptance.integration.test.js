@@ -185,10 +185,14 @@ test('Telegram services request intake dispatches through the engine service and
       await pool.query('DELETE FROM product_engine_conversation_outbox WHERE bot_id = $1', [botId]);
       await pool.query('DELETE FROM product_engine_update_receipts WHERE bot_id = $1', [botId]);
       await pool.query('DELETE FROM product_engine_conversation_sessions WHERE bot_id = $1', [botId]);
-      await pool.query('DELETE FROM telegram_bots WHERE id = $1', [botId]);
     }
     if (projectId) {
       await pool.query("DELETE FROM product_engine_records WHERE project_id = $1 AND product_key = 'services'", [projectId]);
+    }
+    if (botId) {
+      await pool.query('DELETE FROM telegram_bots WHERE id = $1', [botId]);
+    }
+    if (projectId) {
       await pool.query('DELETE FROM service_catalog WHERE project_id = $1 AND service_code = $2', [projectId, serviceId]);
       await pool.query('DELETE FROM client_projects WHERE id = $1', [projectId]);
     }
