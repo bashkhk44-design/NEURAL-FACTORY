@@ -229,3 +229,33 @@ These were closed as superseded/already implemented, not merged. Their existing 
 - PR #68 and PR #71 are merged as recorded above.
 
 The latest open-PR inventory after these dispositions contains 21 PRs. PR #10–#25 remain historical stacked work under feature-by-feature comparison; no old branch is a wholesale merge candidate. PR #44/#45 remain migration-safety holds.
+
+
+### Backlog consolidation — final read-back for this execution pass
+
+After the feature-by-feature current-main review, the following historical PRs were closed as superseded/already implemented (not merged):
+
+- #10–#17: bot ownership/AI worker/clarification, nine-engine contract, Store, Restaurant, payment transition, Store-payment, and Telegram payment layers.
+- #20–#24: internal payment webhook dispatch, bounded HTTP webhook ingress, persistent Store cart, shopper/order ownership, and Store owner/staff authorization.
+- #47, #49, #50, #51: webhook authorization and AES-GCM token guards/fixtures.
+- #54: eligible-project pagination.
+- #62: originating bot identity on product-engine records.
+
+The implementation evidence retained on main includes the current worker and AI job fencing, migration runner guards, engine registry/contracts, Store and Restaurant migrations/catalogs/workflows, payment webhook workflow/server, Store cart persistence, Telegram customer lifecycle, owner/staff authorization, and the PR #68 54-step PostgreSQL acceptance run. No code from these historical branches was removed from main; the old PRs were closed to prevent stale duplicate merges.
+
+### Remaining open PRs at this read-back
+
+There are **8 open PRs** remaining:
+
+| PR | Status / next action |
+|---|---|
+| #69 | This current reconciliation; wait for CI on the latest document commit, then merge as documentation |
+| #72 | Selected PR #48 concurrency-test and disposable-DB-safety recovery; wait for full CI, then merge and close #48 |
+| #73 | Customer Telegram log and durable webhook error redaction; latest CI must pass before merge |
+| #48 | Historical source PR; close only after #72 is merged |
+| #25 | Keep open for remaining complete semantic audit; no wholesale merge |
+| #46 | Historical master tracker; reconcile or supersede after #69 is merged |
+| #44 | Migration-ledger/core-schema work; read-only safety hold |
+| #45 | Migration preflight; read-only safety hold |
+
+The Phase 0 redaction review also found further raw error sinks in `customer-bot-worker.js` and `project-ai-worker.js` (worker command/runtime failures, durable AI-job failure text, and owner notifications). Those are not covered by PR #73 and must be addressed in a separate focused change with tests. Correlation-ID propagation and shared success/failure metrics are also still unproven. Therefore Phase 0 remains **NOT FORMALLY CLOSED**, and no engine readiness state changes.
