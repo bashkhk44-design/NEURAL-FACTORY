@@ -25,7 +25,8 @@ function makePool({
   initialLedger = {},
   ledgerExists = true,
   checksumColumnExists = true,
-  legacySchemaVerified = true
+  legacySchemaVerified = true,
+  legacySchemaResults = {}
 } = {}) {
   const applied = new Map(Object.entries(initialLedger));
   const calls = [];
@@ -36,7 +37,11 @@ function makePool({
         return { rows: [{ locked }], rowCount: 1 };
       }
       if (sql.includes('AS verified')) {
-        return { rows: [{ verified: legacySchemaVerified }], rowCount: 1 };
+        const version = Object.keys(LEGACY_LEDGER_SCHEMA_CHECKS).find(key => LEGACY_LEDGER_SCHEMA_CHECKS[key] === sql);
+        const verified = Object.prototype.hasOwnProperty.call(legacySchemaResults, version)
+          ? legacySchemaResults[version]
+          : legacySchemaVerified;
+        return { rows: [{ verified }], rowCount: 1 };
       }
       if (sql.includes('to_regclass')) {
         return { rows: [{ table_name: ledgerExists ? 'schema_migrations' : null }], rowCount: 1 };
@@ -402,21 +407,32 @@ test('legacy verifiers compare column metadata, constraint definitions, and exac
   assert.match(bootstrap, /column_default/);
   assert.match(bootstrap, /pg_get_constraintdef/);
   assert.match(bootstrap, /pg_indexes/);
-  assert.match(bootstrap, /indexdef LIKE/);
+  assert.match(bootstrap, /indexdef=e\.indexdef/);
+  assert.match(bootstrap, /VALUES \('telegram_bots','id','int8','NO','nextval\(/);
+  assert.match(bootstrap, /artifact_sha256/);
+  assert.match(bootstrap, /authorization_sha256/);
+  assert.match(bootstrap, /project_release_one_open_per_project_idx/);
   for (const version of ['008_customer_bot_transport_mode','009_customer_inbox_lease_owner','010_customer_webhook_processor','20261122_cloudflare_customer_queue_outbox']) {
     assert.match(LEGACY_LEDGER_SCHEMA_CHECKS[version], /udt_name/);
-    assert.match(LEGACY_LEDGER_SCHEMA_CHECKS[version], /pg_get_constraintdef|indexdef LIKE/);
+    assert.match(LEGACY_LEDGER_SCHEMA_CHECKS[version], /pg_get_constraintdef|indexdef=/);
   }
 });
 
-test('wrong legacy column, constraint, or index definitions stop before any migration SQL', async (t) => {
-  for (const [label, version] of [
-    ['column definition', '000_staging_bootstrap'],
-    ['constraint definition', '008_customer_bot_transport_mode'],
-    ['index definition', '009_customer_inbox_lease_owner']
-  ]) {
+test('any malformed historical column, constraint, or index definition blocks before migration SQL', async (t) => {
+  const versions = [
+    '000_staging_bootstrap',
+    '008_customer_bot_transport_mode',
+    '009_customer_inbox_lease_owner',
+    '010_customer_webhook_processor',
+    '20261122_cloudflare_customer_queue_outbox',
+    '20261123_cancel_non_cloudflare_outbox'
+  ];
+  for (const version of versions) {
     const fixture = createFixture(t);
-    const mock = makePool({ initialLedger: { [version]: null }, legacySchemaVerified: false });
+    const mock = makePool({
+      initialLedger: { [version]: null },
+      legacySchemaResults: { [version]: false }
+    });
     const runner = createMigrationRunner({
       pool: mock.pool,
       migrationsDir: fixture.directory,
@@ -424,9 +440,9 @@ test('wrong legacy column, constraint, or index definitions stop before any migr
       approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
       logger: { log() {}, warn() {}, error() {} }
     });
-    await assert.rejects(runner.run(), new RegExp('schema verification failed'));
-    assert.equal(mock.calls.some(call => call.sql === 'BEGIN'), false, label + ' must block all migration SQL');
-    assert.equal(mock.applied.get(version), null, label + ' must not mutate historical ledger');
+    await assert.rejects(runner.run(), /schema verification failed; no migration SQL was run/);
+    assert.equal(mock.calls.some(call => call.sql === 'BEGIN'), false, version + ' mismatch must block all migration SQL');
+    assert.equal(mock.applied.get(version), null, version + ' mismatch must not mutate historical ledger');
   }
 });
 
