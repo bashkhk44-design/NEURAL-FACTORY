@@ -12,13 +12,13 @@ Authoritative integration branch: `main`
 - Open PR inventory at this review: **#44, #45, #46, #74**.
   - #44 and #45: historical migration branches; read-only hold. Do not run apply paths.
   - #46: stale tracker; do not merge as-is.
-  - #74: this documentation reconciliation, awaiting CI on its corrected latest head.
+  - #74: this documentation reconciliation; corrected head `d3b2a685d3b8e22e277ec477fc962edcaa0329a5` passed all four required CI jobs in run [46078629483](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46078629483).
 - Recently merged PRs:
   - #75 — safe error summaries in customer-bot/project-AI/queue worker paths; merge commit `3525e437adf2312eeb0ec739f68c96a0a1d29cfe`. Its four required CI jobs passed on head `576385f126a34a2fb09dda5f030983ed5edb9282`, run [46029984951](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46029984951).
   - #76 — runtime-monitor and result-notification lease-renewal redaction; merge commit `6ac94e6af4fc463fa7859f441b60420b70a2e542`. Its four required CI jobs passed on head `038c9f316836c5f8a75ef6a3aee3fcf554c32ebb`, run [46030876460](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46030876460).
   - #77 — webhook ingress and worker startup/shutdown error redaction; merge commit `ddba5d32799dd0b0aeafac9bf421db329eed0c5c`. Its four required CI jobs passed on head `1ad25aa87d5d76b236cd34298a41de75b55a4fab`, run [46037813765](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46037813765).
 - PR #78 — redaction in product-engine worker supervisor, health server, platform Telegram inbox failure persistence, custom approval, and manual operation logs; merge commit `783157a7970065f0416283b3850a13347628d334`. Its four required CI jobs passed on head `485e55a2e6863dbfc682cd7cf037445bfbcc98cf`, run [46075044580](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46075044580).
-- PR #74's corrected document head must pass its own CI before merge.
+- PR #74's corrected document head passed all four required CI jobs (run [46078629483](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46078629483)); the diff was reviewed as documentation-only before merge.
 
 ## Phase status
 
