@@ -75,6 +75,16 @@ test('explicit custom-build requests route to existing pipeline without treating
   assert.equal(plan.dispatchAllowed, false);
 });
 
+test('planner accepts canonical engineReadiness snapshots from the composed product-engine service', () => {
+  const orchestrator = createUniversalFactoryOrchestrator({
+    enabled: true,
+    engines: [{ productKey: 'store', ready: true, missing: [] }]
+  });
+  const plan = orchestrator.plan({ analysis: { capabilityCandidates: ['store'] } });
+  assert.deepEqual(plan.readyCapabilities, ['store']);
+  assert.deepEqual(plan.blockedCapabilities, []);
+});
+
 test('planner rejects execution mode and invalid analyst payloads', () => {
   const orchestrator = createUniversalFactoryOrchestrator({ enabled: true, engines: [], readiness: () => false });
   assert.throws(() => orchestrator.plan({ analysis: {}, dryRun: false }), /Only dry-run planning/);
