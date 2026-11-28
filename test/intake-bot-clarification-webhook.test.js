@@ -257,10 +257,10 @@ test('failed Telegram clarification delivery is marked and does not leave an act
       question: 'هل يوجد توصيل؟',
       adminTelegramId: '7001'
     });
-    assert.fail('clarification delivery should fail');
   } catch (error) {
     deliveryError = error;
   }
+  assert.ok(deliveryError, 'clarification delivery should fail');
   assert.match(deliveryError.message, /تعذر إرسال السؤال/);
   assert.doesNotMatch(deliveryError.message, /SECRET_VALUE|Telegram unavailable/);
   assert.equal(calls.deliveryFailures.length, 1);
