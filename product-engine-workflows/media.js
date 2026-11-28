@@ -58,7 +58,7 @@ function createMediaWorkflow({ records, media = null, clock = () => Date.now() }
     return resolved;
   }
   async function replayIfStillAuthorized(record, adapter, context, itemId, sourceId, territory) {
-    if (record.status !== 'authorized' || !futureExpiry(record.result?.expiresAt, clock())) {
+    if (record.status !== 'authorized' || record.result?.accessType === 'paid' || !futureExpiry(record.result?.expiresAt, clock())) {
       throw new Error('Existing media access is not active; request a new access authorization.');
     }
     const resolved = await verifyRights(adapter, context, itemId, sourceId, territory);
@@ -89,6 +89,17 @@ function createMediaWorkflow({ records, media = null, clock = () => Date.now() }
       return rows.slice(0, 50).filter(row => rightsValid(row.source, now, territory))
         .map(row => ({ ...publicItem(row), sourceName: text(String(row.source.name || ''), 'Media source name', 160) }));
     }
+    if (action === 'view_details') {
+      const adapter = requireAdapter(media, ['getCatalogItem']);
+      const itemId = text(String(payload.itemId || ''), 'Media item ID', 160);
+      const territory = text(String(payload.territory || ''), 'Territory', 2).toUpperCase();
+      if (!/^[A-Z]{2}$/.test(territory)) throw new TypeError('Territory must be an ISO alpha-2 code.');
+      const item = await adapter.getCatalogItem({ context, itemId, territory });
+      if (!item || item.itemId !== itemId) {
+        throw new Error('Media item is unavailable under current approved territorial rights.');
+      }
+      return publicItem({ ...item, sourceId: item.sourceId, sourceName: item.sourceName });
+    }
     if (action === 'request_access') {
       if (payload.confirmed !== true) throw new Error('Explicit customer confirmation is required before requesting media access.');
       const adapter = requireAdapter(media, ['resolveAuthorizedAsset']);
@@ -107,6 +118,9 @@ function createMediaWorkflow({ records, media = null, clock = () => Date.now() }
       if (!created.created) return replayIfStillAuthorized(created.record, adapter, context, itemId, sourceId, territory);
       try {
         const resolved = await verifyRights(adapter, context, itemId, sourceId, territory);
+        if (resolved.accessType === 'paid') {
+          throw new Error('Paid media access requires verified payment and is not enabled yet.');
+        }
         if (!futureExpiry(resolved.expiresAt, clock())) {
           throw new Error('Media access expiry must be a valid future timestamp.');
         }
