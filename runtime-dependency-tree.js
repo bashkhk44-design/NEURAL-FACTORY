@@ -77,7 +77,7 @@ function createBinWrapper({ binDir, command, target }) {
     'const target = path.resolve(__dirname, ' + JSON.stringify(relativeTarget) + ');',
     'process.argv[1] = target;',
     "if (path.extname(target) === '') require(target);",
-    "else import(pathToFileURL(target).href).catch(error => { console.error(error); process.exitCode = 1; });",
+    "else import(pathToFileURL(target).href).catch(() => { console.error('Dependency executable failed'); process.exitCode = 1; });",
     ''
   ].join('\n');
   fs.mkdirSync(binDir, { recursive: true, mode: 0o755 });
