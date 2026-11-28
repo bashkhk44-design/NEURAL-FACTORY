@@ -101,6 +101,16 @@ test('dispatch checks tenant/project ownership and approved profile before invok
   assert.deepEqual(fixture.calls[0].params, ['41', '7001', 'store', null]);
 });
 
+test('dispatch carries a validated correlation id into the domain handler context', async () => {
+  const fixture = makeFixture();
+  await fixture.runtime.dispatch({ ...base, correlationId: 'tg:3:77' });
+  assert.equal(fixture.handled[0].context.correlationId, 'tg:3:77');
+  await assert.rejects(
+    fixture.runtime.dispatch({ ...base, correlationId: 'bad id' }),
+    /valid correlationId/
+  );
+});
+
 test('dispatch rejects a project not owned by the requesting Telegram user', async () => {
   const fixture = makeFixture({ noOwnership: true });
   await assert.rejects(fixture.runtime.dispatch(base), /ownership.*could not be verified/i);
