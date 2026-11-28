@@ -2,6 +2,7 @@
 
 const { Bot } = require('grammy');
 const { safeErrorSummary } = require('./lib/safe-error-summary');
+const { createTelegramCorrelationId } = require('./lib/telegram-correlation-id');
 const { listProductEngines, getProductEngine } = require('./product-engine-registry');
 const { isProductEngineRuntimeReady } = require('./product-engine-readiness');
 const { getConversationActionSchema } = require('./product-engine-conversation-schemas');
@@ -70,6 +71,12 @@ function formatPrompt(prompt) {
   return 'تعذر متابعة الطلب.';
 }
 
+function correlationIdFor(record, ctx) {
+  const updateId = ctx?.update?.update_id;
+  if (!Number.isSafeInteger(updateId) || updateId < 0) return undefined;
+  return createTelegramCorrelationId({ botId: record.id, updateId });
+}
+
 function registerCustomerBotHandlers(clientBot, record, {
   propagateErrors = false,
   productEngineTelegramRuntime = null,
@@ -120,6 +127,7 @@ function registerCustomerBotHandlers(clientBot, record, {
     const scope = conversationScope(record, ctx);
     const result = await conversations.start({
       scope, productKey, action,
+      correlationId: correlationIdFor(record, ctx),
       updateId: String(ctx.update.update_id),
       updatePayload: ctx.update
     });
@@ -153,6 +161,7 @@ function registerCustomerBotHandlers(clientBot, record, {
       action: 'request_access',
       allowContextual: true,
       serverContext: { itemId },
+      correlationId: correlationIdFor(record, ctx),
       updateId: String(ctx.update.update_id),
       updatePayload: ctx.update
     });
@@ -186,6 +195,7 @@ function registerCustomerBotHandlers(clientBot, record, {
       action,
       allowContextual: true,
       serverContext: { orderId },
+      correlationId: correlationIdFor(record, ctx),
       updateId: String(ctx.update.update_id),
       updatePayload: ctx.update
     });
@@ -229,6 +239,7 @@ function registerCustomerBotHandlers(clientBot, record, {
       action: 'create_payment',
       allowContextual: true,
       serverContext: { orderId },
+      correlationId: correlationIdFor(record, ctx),
       updateId: String(ctx.update.update_id),
       updatePayload: ctx.update
     });
@@ -243,6 +254,7 @@ function registerCustomerBotHandlers(clientBot, record, {
     const scope = conversationScope(record, ctx);
     await conversations.cancel({
       scope,
+      correlationId: correlationIdFor(record, ctx),
       updateId: String(ctx.update.update_id),
       updatePayload: ctx.update
     });
@@ -257,7 +269,8 @@ function registerCustomerBotHandlers(clientBot, record, {
       if (!session || session.status !== 'active') return;
       const update = {
         scope,
-        updateId: String(ctx.update.update_id),
+        correlationId: correlationIdFor(record, ctx),
+      updateId: String(ctx.update.update_id),
         updatePayload: ctx.update
       };
       const sessionState = session.state && typeof session.state === 'object' ? session.state : {};
