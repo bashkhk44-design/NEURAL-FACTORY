@@ -150,7 +150,7 @@ function createMediaWorkflow({ records, media = null, providerDirectory = null, 
       if (!/^[A-Z]{2}$/.test(territory)) throw new TypeError('Territory must be an ISO alpha-2 code.');
       const requirements = typeof payload.requirements === 'string' ? payload.requirements.trim().slice(0, 500) : '';
       const requesterTelegramUserId = String(context?.actor?.telegramUserId || '');
-      if (!/^\\d+$/.test(requesterTelegramUserId)) throw new TypeError('Verified requesting customer identity is required.');
+      if (!/^\d+$/.test(requesterTelegramUserId)) throw new TypeError('Verified requesting customer identity is required.');
       const idempotencyKey = text(String(payload.idempotencyKey || ''), 'Idempotency key', 120);
       if (!KEY.test(idempotencyKey)) throw new TypeError('Idempotency key is invalid.');
       const requestPayload = { capability, territory, requirements, requesterTelegramUserId };
