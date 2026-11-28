@@ -94,7 +94,9 @@ test('queue worker records lease loss and duration without completing the job', 
     metrics: sink.metrics, clock: () => now, leaseSeconds: 10,
     leaseRenewalIntervalMs: 100, logger: quietLogger
   });
+  const keepAlive = setTimeout(() => {}, 250);
   await worker.processOne();
+  clearTimeout(keepAlive);
   assert.equal(completed, 0);
   assert.ok(sink.counters.some(([name]) => name === 'queue.jobs.lease_lost'));
   assert.deepEqual(sink.histograms.at(-1), ['queue.jobs.duration_ms', 50]);
