@@ -24,11 +24,13 @@ test('rejects an already-expired access URL during authorization',async()=>{cons
 test('fails closed when source rights are missing or item identity differs',async()=>{const{workflow}=fixture({resolved:{itemId:'other-item',source:{...source,rightsReference:''},accessUrl:'https://catalog.example/watch/movie-1',expiresAt:'2026-06-02T00:00:00Z'}});await assert.rejects(workflow.handle({action:'request_access',context,payload:{itemId:'movie-1',sourceId:'licensed-1',territory:'TR',idempotencyKey:'media-access-0001',confirmed:true}}),/rights or item identity/);});
 
 test('view_details returns only the selected tenant-authorized catalog details',async()=>{
- const detail={itemId:'movie-1',title:'Example Film',kind:'movie',summary:'A licensed film',sourceId:'licensed-1',sourceName:'Authorized Catalog',accessType:'free'};
+ const detail={itemId:'movie-1',title:'Example Film',kind:'movie',summary:'A licensed film',sourceId:'licensed-1',sourceName:'Authorized Catalog',accessType:'free',source:{...source,name:'Authorized Catalog'}};
  const{workflow}=fixture({detail});
  const result=await workflow.handle({action:'view_details',context,payload:{itemId:'movie-1',territory:'TR'}});
  assert.deepEqual(result,detail);
  assert.equal('accessUrl' in result,false);
+ const denied=fixture({detail:{...detail,source:{...detail.source,status:'pending'}}});
+ await assert.rejects(denied.workflow.handle({action:'view_details',context,payload:{itemId:'movie-1',territory:'TR'}}),/unavailable under current approved territorial rights/);
 });
 
 test('paid media access is blocked until verified payment is implemented',async()=>{
