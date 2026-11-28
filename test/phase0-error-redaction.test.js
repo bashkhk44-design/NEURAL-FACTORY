@@ -66,7 +66,7 @@ test('manual operation handlers redact database and operation errors', async () 
 
 
 test('master and intake Telegram handlers do not log, persist, or reply with raw error messages', () => {
-  for (const filename of ['telegram-master.js', 'intake-bot.js', 'project-pipeline.js', 'ai-designer.js']) {
+  for (const filename of ['telegram-master.js', 'intake-bot.js', 'project-pipeline.js', 'ai-designer.js', 'db.js', 'ai-builder.js', 'ai-deployer.js', 'ai-tester.js']) {
     const source = fs.readFileSync(path.join(__dirname, '..', filename), 'utf8');
     assert.doesNotMatch(
       source,
