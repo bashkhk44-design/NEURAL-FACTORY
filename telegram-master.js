@@ -95,7 +95,11 @@ if (typeof createProductEngineService === 'function' &&
   });
   manualOperations.register(bot);
   if (typeof createMediaOwnerTelegram === 'function') {
-    createMediaOwnerTelegram({ pool, service: manualOperationsService }).register(bot);
+    createMediaOwnerTelegram({
+      pool,
+      service: manualOperationsService,
+      authorizeOwner: engineAuthorizers.authorizeOwner
+    }).register(bot);
   }
 }
 
