@@ -63,7 +63,8 @@ function createProductEngineRuntime({
     actorTelegramUserId = null,
     productKey,
     action,
-    payload = {}
+    payload = {},
+    correlationId = null
   }) {
     if (!/^\d+$/.test(String(clientTelegramUserId || '')) ||
         !/^\d+$/.test(String(projectId || ''))) {
@@ -74,6 +75,9 @@ function createProductEngineRuntime({
     }
     if (actorTelegramUserId !== null && !/^\d+$/.test(String(actorTelegramUserId))) {
       throw new TypeError('A valid actor Telegram ID is required when supplied.');
+    }
+    if (correlationId !== null && (typeof correlationId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(correlationId))) {
+      throw new TypeError('A valid correlationId is required when supplied.');
     }
 
     const engine = engineMap.get(String(productKey));
@@ -194,6 +198,7 @@ function createProductEngineRuntime({
         specVersion: Number(record.spec_version)
       }),
       botId: botId === null ? null : String(botId),
+      correlationId,
       profile: Object.freeze({
         id: String(record.capability_profile_id),
         productKey: record.product_key,
