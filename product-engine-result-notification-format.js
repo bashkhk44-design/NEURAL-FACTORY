@@ -20,7 +20,7 @@ const FAILED = new Set(['failed', 'error', 'expired', 'out_of_stock', 'authoriza
 const NEEDS_ACTION = new Set([
   'awaiting_payment', 'payment_pending', 'awaiting_customer', 'customer_action_required',
   'pending', 'processing', 'quoting', 'quoted', 'submitted', 'created',
-  'open', 'awaiting_confirmation', 'spec_submitted', 'collecting_requirements'
+  'open', 'awaiting_confirmation', 'spec_submitted', 'collecting_requirements', 'options_presented', 'customer_approved'
 ]);
 
 const LABELS = Object.freeze({
@@ -58,7 +58,9 @@ const LABELS = Object.freeze({
   quoting: 'جارٍ إعداد عرض السعر',
   awaiting_confirmation: 'بانتظار التأكيد',
   spec_submitted: 'بانتظار مراجعة المواصفات',
-  collecting_requirements: 'جارٍ جمع المتطلبات'
+  collecting_requirements: 'جارٍ جمع المتطلبات',
+  options_presented: 'خيارات المزود جاهزة للمراجعة',
+  customer_approved: 'وافق العميل؛ لم يتم ربط المزود بعد'
 });
 
 function findStatus(result) {
@@ -154,6 +156,38 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
       '\nنوع الوصول: ' + accessType +
       (summary ? '\nالوصف: ' + summary : '') +
       (itemId ? '\nلطلب الوصول أرسل /media-access ' + itemId + '.' : '');
+  }
+
+
+  if (event?.productKey === 'media' && event.action === 'request_provider_options') {
+    const request = result?.request;
+    const options = Array.isArray(request?.result?.options) ? request.result.options.slice(0, 10) : [];
+    outcome = 'needs_customer_action';
+    if (!options.length) {
+      message = 'لم تتوفر خيارات مزود مطابقة حالياً. لم يتم ربط أي مزود.';
+    } else {
+      const lines = options.map(option => {
+        const amount = Number.isSafeInteger(option?.amountMinor) ? option.amountMinor : null;
+        const currency = /^[A-Z]{3}$/.test(String(option?.currency || '')) ? option.currency : '';
+        const price = amount === null ? 'السعر غير متاح' : amount + ' ' + currency + ' (وحدة صغرى)';
+        return '• ' + String(option?.optionId || '').slice(0, 80) + ' — ' +
+          String(option?.providerName || 'مزود').slice(0, 100) + ' — ' + price +
+          (option?.priceUnit ? ' / ' + String(option.priceUnit).slice(0, 40) : '') +
+          (option?.expiresAt ? ' — صالح حتى ' + String(option.expiresAt).slice(0, 32) : '');
+      });
+      message = 'وجد المصنع خيارات مزود خارجية. هذه عروض فقط ولا يتم الربط تلقائياً:' +
+        '\n' + lines.join('\n') +
+        '\nرقم الطلب: ' + String(request.id || '') +
+        '\nللموافقة الصريحة أرسل /engine media approve_provider_option ثم أدخل رقم الطلب ورمز الخيار وأكد الموافقة.';
+    }
+  }
+
+  if (event?.productKey === 'media' && event.action === 'approve_provider_option') {
+    const request = result?.request;
+    if (request?.status === 'customer_approved' && request?.result?.providerBindingCreated === false) {
+      outcome = 'needs_customer_action';
+      message = 'تم تسجيل موافقتك على خيار المزود. لم يتم ربط حساب أو تفعيل مزود؛ يلزم إجراء ربط منفصل ومصرّح به.';
+    }
   }
 
   if (event?.productKey === 'media' && event.action === 'request_access') {

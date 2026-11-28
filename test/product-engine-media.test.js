@@ -2,17 +2,18 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {createMediaWorkflow}=require('../product-engine-workflows/media');
-const context={tenant:{clientId:'9',telegramUserId:'7001'},project:{id:'41'}};
+const context={tenant:{clientId:'9',telegramUserId:'7001'},actor:{telegramUserId:'7001'},project:{id:'41'}};
 const source={sourceId:'licensed-1',name:'Authorized Catalog',status:'approved',rightsBasis:'licensed',
  rightsReference:'license-contract-2026',allowedTerritories:['TR'],validFrom:'2026-01-01T00:00:00Z',validUntil:'2027-01-01T00:00:00Z'};
-function fixture({rows=[],resolved,detail}={}) {
+function fixture({rows=[],resolved,detail,providerDirectory=null}={}) {
  const store=new Map();let id=1;
  const records={
   async findByIdempotencyKey(x){return [...store.values()].find(r=>r.idempotency_key===x.idempotencyKey)||null;},
   async create(x){const record={id:String(id++),record_type:x.recordType,product_key:x.productKey,project_id:context.project.id,client_id:context.tenant.clientId,status:x.status,idempotency_key:x.idempotencyKey,payload:x.payload,result:x.result};store.set(record.id,record);return{created:true,record};},
+  async get(x){return store.get(String(x.recordId))||null;},
   async transition(x){const r=store.get(String(x.recordId));if(!r||!x.fromStatuses.includes(r.status))throw Error('Invalid state transition');r.status=x.toStatus;r.result=x.result;return r;}
  };
- return {workflow:createMediaWorkflow({records,media:{searchCatalog:async()=>rows,getCatalogItem:async({itemId})=>detail||rows.find(row=>row.itemId===itemId)||null,resolveAuthorizedAsset:async()=>resolved},clock:()=>Date.parse('2026-06-01T00:00:00Z')}),store};
+ return {workflow:createMediaWorkflow({records,media:{searchCatalog:async()=>rows,getCatalogItem:async({itemId})=>detail||rows.find(row=>row.itemId===itemId)||null,resolveAuthorizedAsset:async()=>resolved},providerDirectory,clock:()=>Date.parse('2026-06-01T00:00:00Z')}),store};
 }
 const item={itemId:'movie-1',title:'Example Film',kind:'movie',sourceId:'licensed-1',source,accessType:'free',accessUrl:'https://catalog.example/watch/movie-1'};
 test('search only returns items with approved, current territorial rights',async()=>{const{workflow}=fixture({rows:[item,{...item,itemId:'bad',source:{...source,status:'pending'}},{...item,itemId:'wrong-territory',source:{...source,allowedTerritories:['US']}}]});const rows=await workflow.handle({action:'search_catalog',context,payload:{query:'film',territory:'TR'}});assert.deepEqual(rows.map(x=>x.itemId),['movie-1']);assert.equal('accessUrl' in rows[0],false);});
@@ -58,4 +59,67 @@ test('media access notification sends only a valid, unexpired HTTPS URL to the c
  });
  assert.equal(invalid.payload.status,'failed');
  assert.doesNotMatch(invalid.payload.message,/https:\/\//);
+});
+
+test('provider discovery presents validated cost options and requires explicit customer approval before binding',async()=>{
+ const providerDirectory={discoverOptions:async()=>[
+  {optionId:'option-a',providerId:'provider-a',providerName:'Provider A',capability:'transcoding',amountMinor:1250,currency:'USD',priceUnit:'per-job',expiresAt:'2026-06-02T00:00:00Z',limitations:['No batch jobs']}
+ ]};
+ const {workflow,store}=fixture({providerDirectory});
+ const payload={capability:'transcoding',territory:'TR',requirements:'1080p output',idempotencyKey:'media-provider-0001'};
+ const found=await workflow.handle({action:'request_provider_options',context,payload});
+ assert.equal(found.created,true);
+ assert.equal(found.request.status,'options_presented');
+ assert.equal(found.request.result.options[0].amountMinor,1250);
+ assert.equal(found.request.result.options[0].currency,'USD');
+ assert.equal(found.request.result.options[0].priceUnit,'per-job');
+ await assert.rejects(workflow.handle({action:'approve_provider_option',context,payload:{requestId:found.request.id,optionId:'option-a'}}),/Explicit customer approval/);
+ const approved=await workflow.handle({action:'approve_provider_option',context,payload:{requestId:found.request.id,optionId:'option-a',confirmed:true}});
+ assert.equal(approved.approved,true);
+ assert.equal(approved.providerBindingCreated,false);
+ assert.equal(approved.request.status,'customer_approved');
+ assert.equal(store.size,1);
+});
+test('provider discovery fails closed when no optional provider directory is configured',async()=>{
+ const {workflow}=fixture();
+ await assert.rejects(workflow.handle({action:'request_provider_options',context,payload:{capability:'transcoding',territory:'TR',idempotencyKey:'media-provider-0002'}}),/no external provider has been selected or connected/);
+});
+
+test('provider discovery can be retried after a recorded provider failure using the same idempotency key',async()=>{
+ let calls=0;
+ const providerDirectory={discoverOptions:async()=> {
+  calls++;
+  if(calls===1) throw new Error('directory temporarily unavailable');
+  return [{optionId:'option-b',providerId:'provider-b',providerName:'Provider B',capability:'subtitles',amountMinor:0,currency:'USD',priceUnit:'per-title',expiresAt:'2026-06-02T00:00:00Z'}];
+ }};
+ const {workflow,store}=fixture({providerDirectory});
+ const payload={capability:'subtitles',territory:'TR',idempotencyKey:'media-provider-retry-01'};
+ await assert.rejects(workflow.handle({action:'request_provider_options',context,payload}),/directory temporarily unavailable/);
+ const failed=[...store.values()][0];
+ assert.equal(failed.status,'discovery_failed');
+ const retried=await workflow.handle({action:'request_provider_options',context,payload});
+ assert.equal(retried.created,true);
+ assert.equal(retried.request.status,'options_presented');
+ assert.equal(calls,2);
+});
+
+test('provider discovery rejects expired or malformed cost options before presenting them',async()=>{
+ const providerDirectory={discoverOptions:async()=>[
+  {optionId:'expired',providerId:'provider-a',providerName:'Provider A',capability:'transcoding',amountMinor:100,currency:'USD',priceUnit:'per-job',expiresAt:'2026-05-31T23:59:59Z'}
+ ]};
+ const {workflow,store}=fixture({providerDirectory});
+ await assert.rejects(workflow.handle({action:'request_provider_options',context,payload:{capability:'transcoding',territory:'TR',idempotencyKey:'media-provider-expired-01'}}),/invalid or expired provider quote/);
+ assert.equal([...store.values()][0].status,'discovery_failed');
+});
+
+test('provider options can only be approved by the requesting Telegram customer',async()=>{
+ const providerDirectory={discoverOptions:async()=>[
+  {optionId:'owner-only',providerId:'provider-a',providerName:'Provider A',capability:'transcoding',amountMinor:100,currency:'USD',priceUnit:'per-job',expiresAt:'2026-06-02T00:00:00Z'}
+ ]};
+ const {workflow}=fixture({providerDirectory});
+ const found=await workflow.handle({action:'request_provider_options',context,payload:{capability:'transcoding',territory:'TR',idempotencyKey:'media-provider-owner-01'}});
+ const otherActorContext={...context,actor:{telegramUserId:'7002'}};
+ await assert.rejects(workflow.handle({action:'approve_provider_option',context:otherActorContext,payload:{requestId:found.request.id,optionId:'owner-only',confirmed:true}}),/Only the customer who requested/);
+ const approved=await workflow.handle({action:'approve_provider_option',context,payload:{requestId:found.request.id,optionId:'owner-only',confirmed:true}});
+ assert.equal(approved.request.status,'customer_approved');
 });

@@ -204,3 +204,13 @@ test('Store payment action accepts only a server-issued order reference', () => 
   assert.throws(() => validateConversationServerValues(schema, {}), /Missing server-issued orderId/);
   assert.throws(() => validateConversationServerValues(schema, { orderId: '77', amountMinor: 1 }), /Unexpected server-managed/);
 });
+
+test('media provider discovery and approval actions have bounded inputs and explicit confirmation', () => {
+ const discovery = getConversationActionSchema('media', 'request_provider_options');
+ const approval = getConversationActionSchema('media', 'approve_provider_option');
+ assert.ok(discovery);
+ assert.ok(approval);
+ assert.equal(discovery.fields.find(field => field.name === 'idempotencyKey').source, 'server_generated');
+ assert.equal(approval.requiresConfirmation, true);
+ assert.equal(approval.fields.find(field => field.name === 'confirmed').source, 'confirmation');
+});
