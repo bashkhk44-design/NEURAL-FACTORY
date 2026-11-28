@@ -61,6 +61,12 @@ test('owner Telegram media catalog commands persist rights-verified sources and 
 
     const sourceId = 'tg-source-' + suffix;
     const itemId = 'tg-item-' + suffix;
+    const invalidSource = fakeContext(
+      projectId + '|bad-source-' + suffix + '|Invalid territory source|licensed|contract-invalid|TR,,US|none',
+      ownerTelegramUserId);
+    await bot.commands.get('media-source')(invalidSource);
+    assert.match(invalidSource.replies[0], /تعذر تنفيذ/);
+
     const sourceCtx = fakeContext(
       projectId + '|' + sourceId + '|Telegram library|licensed|contract-' + suffix + '|TR|none',
       ownerTelegramUserId);
@@ -91,6 +97,13 @@ test('owner Telegram media catalog commands persist rights-verified sources and 
     assert.equal(rows.length, 1);
     assert.equal(rows[0].itemId, itemId);
     assert.equal('accessUrl' in rows[0], false);
+
+    const expiredAsset = fakeContext(
+      projectId + '|expired-' + itemId + '|' + sourceId + '|Expired asset|movie|free|' +
+      new Date(Date.now() - 1000).toISOString() + '|https://media.example.test/expired/' + suffix + '|Expired fixture',
+      ownerTelegramUserId);
+    await bot.commands.get('media-asset')(expiredAsset);
+    assert.match(expiredAsset.replies[0], /تعذر تنفيذ/);
 
     const unauthorized = fakeContext(projectId + '|' + sourceId, outsiderTelegramUserId);
     await bot.commands.get('media-approve')(unauthorized);
