@@ -214,9 +214,15 @@ test('Telegram media catalog search enforces approved rights and persists the Po
     assert.equal(providerRequestBatch.claimed, 1);
     assert.equal(providerRequestBatch.delivered, 1);
     assert.equal(providerRequestBatch.retried, 0);
-    assert.match(replies.at(-1), /375 USD/);
-    assert.match(replies.at(-1), /لا يتم الربط تلقائياً/);
-    const providerRequestId = replies.at(-1).match(/رقم الطلب: (\d+)/)?.[1];
+    const providerRequestNotifications = await pool.query(
+      'SELECT payload FROM product_engine_result_notifications WHERE bot_id = $1',
+      [botId]);
+    const providerRequestMessage = providerRequestNotifications.rows
+      .map(row => row.payload.message)
+      .find(message => /375 USD/.test(message));
+    assert.ok(providerRequestMessage, 'provider options must be persisted as a result notification');
+    assert.match(providerRequestMessage, /لا يتم الربط تلقائياً/);
+    const providerRequestId = providerRequestMessage.match(/رقم الطلب: (\d+)/)?.[1];
     assert.ok(providerRequestId, 'provider options notification must include the persisted request ID');
 
     await bot.handleUpdate(update(935000013, '/engine media approve_provider_option'));
