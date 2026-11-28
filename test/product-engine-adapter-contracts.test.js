@@ -13,7 +13,7 @@ const {
 
 const records = Object.fromEntries([...REQUIRED_RECORD_METHODS, 'transitionMany'].map(name => [name, async () => ({})]));
 const adapters = {
-  media: { searchCatalog() {}, resolveAuthorizedAsset() {} },
+  media: { searchCatalog() {}, getCatalogItem() {}, resolveAuthorizedAsset() {} },
   topups: {
     listOffers() {}, quote() {}, submit() {}, getQuoteStatus() {},
     getRefundStatus() {}, getStatus() {}, refund() {}
