@@ -63,12 +63,14 @@ function createQueueWorker({
     const startedAt = clock();
     const handler = handlers[job.job_type];
     if (typeof handler !== 'function') {
-      await queueApi.failPlatformJob(pool, {
+      const failure = await queueApi.failPlatformJob(pool, {
         jobId: job.id,
         workerId,
         error: new Error(`No handler registered for job type: ${job.job_type}`),
         retryDelaySeconds: 300
       });
+      incrementMetric(metrics, 'queue.jobs.failed');
+      incrementMetric(metrics, failure?.status === 'dead_letter' ? 'queue.jobs.dead_lettered' : 'queue.jobs.retried');
       logger.error(`No handler for job type: ${job.job_type}`);
       return true;
     }
