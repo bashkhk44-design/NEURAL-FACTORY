@@ -80,8 +80,27 @@ test('Telegram media catalog search enforces approved rights and persists the Po
       },
       connect: (...args) => pool.connect(...args)
     };
+    let providerBindCalls = 0;
     const service = createProductEngineService({
       pool: verifiedPool, engines: acceptedEngines,
+      adapters: {
+        mediaProviders: {
+          async discoverOptions() {
+            return [{
+              optionId: 'ci-provider-option',
+              providerId: 'ci-provider',
+              providerName: 'CI provider',
+              capability: 'subtitle delivery',
+              amountMinor: 375,
+              currency: 'USD',
+              priceUnit: 'per-title',
+              expiresAt: new Date(Date.now() + 3600000).toISOString(),
+              limitations: ['CI fixture only']
+            }];
+          },
+          async bind() { providerBindCalls++; throw new Error('Provider binding must not run in customer consent flow.'); }
+        }
+      },
       authorizeOwner: async input => input.actorTelegramUserId === ownerTelegramUserId
     });
     const readiness = service.engineReadiness.find(item => item.productKey === 'media');
@@ -180,18 +199,63 @@ test('Telegram media catalog search enforces approved rights and persists the Po
     assert.equal(accessBatch.delivered, 1);
     assert.equal(accessBatch.retried, 0);
 
+    await bot.handleUpdate(update(935000009, '/engine media request_provider_options'));
+    assert.equal(replies.at(-1), 'أرسل قيمة الحقل: capability');
+    await bot.handleUpdate(update(935000010, 'subtitle delivery'));
+    assert.equal(replies.at(-1), 'ما الدولة أو المنطقة المطلوبة؟');
+    await bot.handleUpdate(update(935000011, 'TR'));
+    assert.equal(replies.at(-1), 'أرسل قيمة الحقل: requirements');
+    await bot.handleUpdate(update(935000012, 'Turkish subtitles'));
+    assert.equal(replies.at(-1), 'تم تسجيل طلبك في طابور التنفيذ.');
+    const providerRequestSession = await conversationRepository.getSession(scope);
+    assert.equal(providerRequestSession.status, 'completed');
+    assert.equal(providerRequestSession.state.action, 'request_provider_options');
+    const providerRequestBatch = await worker.processBatch();
+    assert.equal(providerRequestBatch.claimed, 1);
+    assert.equal(providerRequestBatch.delivered, 1);
+    assert.equal(providerRequestBatch.retried, 0);
+    assert.match(replies.at(-1), /375 USD/);
+    assert.match(replies.at(-1), /لا يتم الربط تلقائياً/);
+    const providerRequestId = replies.at(-1).match(/رقم الطلب: (\\d+)/)?.[1];
+    assert.ok(providerRequestId, 'provider options notification must include the persisted request ID');
+
+    await bot.handleUpdate(update(935000013, '/engine media approve_provider_option'));
+    assert.equal(replies.at(-1), 'أرسل قيمة الحقل: requestId');
+    await bot.handleUpdate(update(935000014, providerRequestId));
+    assert.equal(replies.at(-1), 'أرسل قيمة الحقل: optionId');
+    await bot.handleUpdate(update(935000015, 'ci-provider-option'));
+    assert.match(replies.at(-1), /هل تؤكد تنفيذ هذا الإجراء/);
+    await bot.handleUpdate(update(935000016, 'تأكيد'));
+    assert.equal(replies.at(-1), 'تم تسجيل طلبك في طابور التنفيذ.');
+    const providerApprovalSession = await conversationRepository.getSession(scope);
+    assert.equal(providerApprovalSession.status, 'completed');
+    assert.equal(providerApprovalSession.state.action, 'approve_provider_option');
+    const providerApprovalBatch = await worker.processBatch();
+    assert.equal(providerApprovalBatch.claimed, 1);
+    assert.equal(providerApprovalBatch.delivered, 1);
+    assert.equal(providerApprovalBatch.retried, 0);
+    assert.match(replies.at(-1), /لم يتم ربط حساب أو تفعيل مزود/);
+    assert.equal(providerBindCalls, 0);
+
+    const providerRecord = await pool.query(
+      "SELECT status, result FROM product_engine_records WHERE id = $1 AND project_id = $2 AND record_type = 'media_provider_request'",
+      [providerRequestId, projectId]);
+    assert.equal(providerRecord.rowCount, 1);
+    assert.equal(providerRecord.rows[0].status, 'customer_approved');
+    assert.equal(providerRecord.rows[0].result.providerBindingCreated, false);
+
     const records = await pool.query(
       "SELECT COUNT(*)::int AS count FROM product_engine_records WHERE project_id = $1 AND product_key = 'media' AND record_type = 'media_access' AND status = 'authorized'",
       [projectId]);
     assert.equal(records.rows[0].count, 1, 'confirmed media access must create one authorization record');
     const outbox = await pool.query(
       'SELECT status, attempts FROM product_engine_conversation_outbox WHERE bot_id = $1', [botId]);
-    assert.equal(outbox.rowCount, 3);
+    assert.equal(outbox.rowCount, 5);
     assert.ok(outbox.rows.every(row => row.status === 'delivered'));
     assert.ok(outbox.rows.every(row => Number(row.attempts) === 1));
     const notifications = await pool.query(
       'SELECT notification_kind, payload, status FROM product_engine_result_notifications WHERE bot_id = $1', [botId]);
-    assert.equal(notifications.rowCount, 3);
+    assert.equal(notifications.rowCount, 5);
     assert.ok(notifications.rows.every(row => row.notification_kind === 'execution_result' && row.status === 'pending'));
     assert.ok(notifications.rows.some(row => /Authorized acceptance film/.test(row.payload.message)));
     assert.ok(notifications.rows.some(row => /تم التحقق من حقوق الوصول وإصدار رابط مؤقت/.test(row.payload.message)));
