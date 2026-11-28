@@ -79,9 +79,9 @@ test('recognizes media access results and delivers only validated temporary HTTP
     event, record
   });
   assert.equal(authorized.payload.status, 'succeeded');
-  assert.match(authorized.payload.message, /https:\/\/private\\.example\\/file/);
+  assert.match(authorized.payload.message, /https:\/\/private\.example\/file/);
   assert.equal(failed.payload.status, 'failed');
-  assert.doesNotMatch(failed.payload.message, /private\\.example/);
+  assert.doesNotMatch(failed.payload.message, /private\.example/);
 });
 
 test('formats media detail results without exposing private asset URLs', () => {
@@ -97,8 +97,8 @@ test('formats media detail results without exposing private asset URLs', () => {
   assert.equal(formatted.payload.status, 'succeeded');
   assert.match(formatted.payload.message, /تفاصيل العنصر: Example Film/);
   assert.match(formatted.payload.message, /A licensed film/);
-  assert.match(formatted.payload.message, /\\/media-access movie-1/);
-  assert.doesNotMatch(formatted.payload.message, /private\\.example|accessUrl/);
+  assert.match(formatted.payload.message, /\/media-access movie-1/);
+  assert.doesNotMatch(formatted.payload.message, /private\.example|accessUrl/);
 });
 
 test('includes only validated HTTPS checkout links for pending payments', () => {
@@ -138,6 +138,7 @@ test('formats media catalog search results without exposing access URLs', () => 
   assert.match(formatted.payload.message, /Licensed Library/);
   assert.match(formatted.payload.message, /movie-1/);
   assert.match(formatted.payload.message, /\/media-access/);
+  assert.match(formatted.payload.message, /\/media-details/);
   assert.doesNotMatch(formatted.payload.message, /private\.example|accessUrl/);
 });
 
