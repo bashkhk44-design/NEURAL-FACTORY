@@ -26,6 +26,7 @@ const runtimeDependencies = options.dependencies || (() => {
     ...require('./product-engine-service'),
     ...require('./product-engine-telegram-authorizers'),
     ...require('./product-engine-manual-operations-telegram'),
+    ...require('./product-engine-media-owner-telegram'),
     ...require('./product-engine-telegram-runtime'),
     ...require('./product-engine-custom-approval-telegram')
   };
@@ -50,6 +51,7 @@ const {
   createProductEngineService,
   createProductEngineTelegramAuthorizers,
   createProductEngineManualOperationsTelegram,
+  createMediaOwnerTelegram,
   createProductEngineTelegramRuntime,
   createProductEngineCustomApprovalTelegram
 } = runtimeDependencies;
@@ -92,6 +94,9 @@ if (typeof createProductEngineService === 'function' &&
     isAdmin
   });
   manualOperations.register(bot);
+  if (typeof createMediaOwnerTelegram === 'function') {
+    createMediaOwnerTelegram({ pool, service: manualOperationsService }).register(bot);
+  }
 }
 
 let customApprovalTelegram = null;
