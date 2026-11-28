@@ -2,7 +2,7 @@
 
 const { createCustomerBot } = require('./customer-bot');
 const { safeErrorSummary } = require('./lib/safe-error-summary');
-const { createTelegramCorrelationId } = require('./lib/telegram-correlation-id');
+const { createTelegramCorrelationId, attachTelegramCorrelationId } = require('./lib/telegram-correlation-id');
 
 function createTelegramUpdateHandler({
   pool,
@@ -176,6 +176,7 @@ function createTelegramUpdateHandler({
 
     try {
       if (hasLostLease()) throw new Error('Telegram update queue lease was lost before handling');
+      attachTelegramCorrelationId(record.payload, correlationId);
       const token = decryptToken(record);
       const bot = await getInitializedBot(record, token);
       if (hasLostLease()) throw new Error('Telegram update queue lease was lost before dispatch');
