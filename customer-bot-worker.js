@@ -22,8 +22,8 @@ function createConversationServerValueResolver({ pool } = {}) {
 
     if (schema.productKey === 'media' && schema.action === 'view_details' &&
         required.length === 1 && required[0].name === 'itemId') {
-      if (!/^\\d{1,20}$/.test(projectId) || !/^\\d{1,20}$/.test(clientId) ||
-          !/^\\d{1,20}$/.test(telegramUserId) || !/^\\d{1,20}$/.test(botId)) {
+      if (!/^\d{1,20}$/.test(projectId) || !/^\d{1,20}$/.test(clientId) ||
+          !/^\d{1,20}$/.test(telegramUserId) || !/^\d{1,20}$/.test(botId)) {
         throw new TypeError('Verified media customer scope is required');
       }
       const beforeDispatch = serverContext.phase === 'before_dispatch';
