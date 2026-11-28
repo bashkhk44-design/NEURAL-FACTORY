@@ -2,6 +2,7 @@
 
 const { createCustomerBot } = require('./customer-bot');
 const { safeErrorSummary } = require('./lib/safe-error-summary');
+const { createTelegramCorrelationId, attachTelegramCorrelationId } = require('./lib/telegram-correlation-id');
 
 function createTelegramUpdateHandler({
   pool,
@@ -51,6 +52,7 @@ function createTelegramUpdateHandler({
     if (!Number.isSafeInteger(botId) || botId < 1 || !Number.isSafeInteger(updateId) || updateId < 0) {
       throw new Error('Invalid Telegram update job payload');
     }
+    const correlationId = createTelegramCorrelationId({ botId, updateId });
     if ((typeof workerId !== 'string' || !workerId) || jobId === undefined || jobId === null) {
       throw new Error('Telegram update job lease identity is required');
     }
@@ -174,6 +176,7 @@ function createTelegramUpdateHandler({
 
     try {
       if (hasLostLease()) throw new Error('Telegram update queue lease was lost before handling');
+      attachTelegramCorrelationId(record.payload, correlationId);
       const token = decryptToken(record);
       const bot = await getInitializedBot(record, token);
       if (hasLostLease()) throw new Error('Telegram update queue lease was lost before dispatch');
@@ -205,7 +208,7 @@ function createTelegramUpdateHandler({
         RETURNING inbound.id
       `, [botId, updateId, workerId, jobId, activeLeaseSeconds]);
       if (!saved.rowCount) throw new Error('Telegram update lease was lost before completion');
-      return { processed: true, botId, updateId };
+      return { processed: true, botId, updateId, correlationId };
     } catch (error) {
       clearInterval(heartbeat);
       if (heartbeatInFlight) await heartbeatInFlight;

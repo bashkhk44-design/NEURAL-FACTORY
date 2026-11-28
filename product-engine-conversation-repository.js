@@ -584,12 +584,16 @@ function createProductEngineConversationRepository({ pool, clock = () => new Dat
     if (typeof notificationKind !== 'string' || !/^[a-z][a-z0-9_.-]{1,63}$/.test(notificationKind)) {
       throw new TypeError('notificationKind is invalid');
     }
-    const serializedNotification = serializeObject(payload, 'notification payload');
-    const keys = Object.keys(payload).sort();
-    if (keys.join(',') !== 'message,resultId,status' ||
-        typeof payload.resultId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(payload.resultId) ||
-        !['succeeded', 'rejected', 'needs_customer_action', 'failed'].includes(payload.status) ||
-        typeof payload.message !== 'string' || !payload.message.trim() || payload.message.length > 3500) {
+    const notificationPayload = payload && typeof payload === 'object' && !Array.isArray(payload)
+      ? { ...payload, correlationId: payload.correlationId || 'dispatch:' + outboxId }
+      : payload;
+    const serializedNotification = serializeObject(notificationPayload, 'notification payload');
+    const keys = Object.keys(notificationPayload).sort();
+    if (keys.join(',') !== 'correlationId,message,resultId,status' ||
+        typeof notificationPayload.correlationId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(notificationPayload.correlationId) ||
+        typeof notificationPayload.resultId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(notificationPayload.resultId) ||
+        !['succeeded', 'rejected', 'needs_customer_action', 'failed'].includes(notificationPayload.status) ||
+        typeof notificationPayload.message !== 'string' || !notificationPayload.message.trim() || notificationPayload.message.length > 3500) {
       throw new TypeError('Customer result notification envelope is invalid');
     }
 

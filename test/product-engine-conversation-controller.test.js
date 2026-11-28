@@ -108,6 +108,16 @@ test('asks one validated question at a time and atomically queues the completed 
   });
 });
 
+test('rejects a correlation id that does not match the verified Telegram update', async () => {
+  const controller = createProductEngineConversationController({ repository: createRepository() });
+  await assert.rejects(() => controller.start({
+    scope, productKey: 'media', action: 'search_catalog',
+    updateId: '149',
+    updatePayload: { update_id: 149, message: { text: '/engine media search_catalog' } },
+    correlationId: 'tg:7:148'
+  }), /does not match the verified update identity/);
+});
+
 test('persists camelCase customer field names as lowercase step keys', async () => {
   const repository = createRepository();
   const controller = createProductEngineConversationController({
@@ -202,7 +212,8 @@ test('Store checkout confirmation revalidates the shopper-owned quoted order bef
   assert.deepEqual(repository.transitions.at(-1).outboxEvent.payload, {
     productKey: 'store',
     action: 'confirm_checkout',
-    payload: { confirmed: true, orderId: '77' }
+    payload: { confirmed: true, orderId: '77' },
+    correlationId: 'tg:7:203'
   });
 });
 
@@ -250,7 +261,8 @@ test('Store payment conversation revalidates its server order reference at confi
   assert.deepEqual(final.outboxEvent.payload, {
     productKey: 'store',
     action: 'create_payment',
-    payload: { confirmed: true, orderId: '77' }
+    payload: { confirmed: true, orderId: '77' },
+    correlationId: 'tg:7:201'
   });
 });
 

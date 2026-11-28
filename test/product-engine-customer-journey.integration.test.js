@@ -217,6 +217,7 @@ test('mocked customer conversation advances answers and formats media search res
     actorTelegramUserId: '7001',
     projectId: '81',
     botId: '92',
+    correlationId: 'tg:92:202',
     productKey: 'media',
     action: 'search_catalog',
     payload: { query: 'film', territory: 'TR' }

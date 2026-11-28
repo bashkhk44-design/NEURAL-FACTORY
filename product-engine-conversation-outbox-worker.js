@@ -6,6 +6,7 @@ const PRODUCT_KEYS = new Set([
 ]);
 const SECRET_FIELD = /(?:token|secret|password|api[_-]?key|authorization|private[_-]?key|credential|card[_-]?number|cvv)/i;
 const { safeErrorSummary } = require('./lib/safe-error-summary');
+const { isCorrelationId } = require('./lib/telegram-correlation-id');
 
 function assertNoSecretMaterial(value, path = 'payload', depth = 0) {
   if (depth > 20) throw new TypeError(path + ' exceeds the maximum nesting depth');
@@ -30,9 +31,13 @@ function parseDispatchEvent(record) {
     throw new TypeError('Conversation outbox payload must be a plain object');
   }
   const keys = Object.keys(event).sort();
-  if (keys.join(',') !== 'action,payload,productKey') {
-    throw new TypeError('Conversation outbox payload must contain only productKey, action, and payload');
+  if (keys.join(',') !== 'action,correlationId,payload,productKey' &&
+      keys.join(',') !== 'action,payload,productKey') {
+    throw new TypeError('Conversation outbox payload must contain only productKey, action, and payload, with optional correlationId');
   }
+  const correlationId = event.correlationId === undefined
+    ? 'legacy-outbox:' + String(record.id || '') : event.correlationId;
+  if (!isCorrelationId(correlationId)) throw new TypeError('Conversation outbox correlationId is invalid');
   if (typeof event.productKey !== 'string' || !PRODUCT_KEYS.has(event.productKey)) {
     throw new TypeError('Conversation outbox product key is not supported');
   }
@@ -47,7 +52,8 @@ function parseDispatchEvent(record) {
   return Object.freeze({
     productKey: event.productKey,
     action: event.action,
-    payload: event.payload
+    payload: event.payload,
+    correlationId
   });
 }
 
@@ -145,7 +151,8 @@ function createProductEngineConversationOutboxWorker({
         botId: String(record.bot_id),
         productKey: event.productKey,
         action: event.action,
-        payload: event.payload
+        payload: event.payload,
+        correlationId: event.correlationId
       });
 
       if (lost) return { id, status: 'lease_lost' };

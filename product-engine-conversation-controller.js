@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { createTelegramCorrelationId, isCorrelationId } = require('./lib/telegram-correlation-id');
 const {
   getConversationActionSchema,
   validateConversationAnswer,
@@ -30,6 +31,15 @@ function assertTelegramUpdate(updateId, updatePayload) {
       String(updatePayload.update_id) !== String(updateId)) {
     throw new TypeError('A verified Telegram update with a matching update ID is required');
   }
+}
+
+function resolveCorrelationId(scope, updateId, supplied) {
+  const expected = createTelegramCorrelationId({ botId: scope.botId, updateId });
+  if (supplied !== undefined && supplied !== expected) {
+    throw new TypeError('Telegram correlationId does not match the verified update identity');
+  }
+  if (!isCorrelationId(expected)) throw new TypeError('Telegram correlationId is invalid');
+  return expected;
 }
 
 function stateOf(session) {
@@ -89,10 +99,12 @@ function createDispatchOutboxEvent(schema, state, {
     idempotencyKey,
     confirmed: state.confirmed === true
   });
+  const correlationId = state.correlationId;
+  if (!isCorrelationId(correlationId)) throw new TypeError('A verified conversation correlationId is required');
   return {
     type: 'product_engine.dispatch',
     dedupeKey: createDedupeKey(),
-    payload: { productKey: schema.productKey, action: schema.action, payload }
+    payload: { productKey: schema.productKey, action: schema.action, payload, correlationId }
   };
 }
 
@@ -140,11 +152,12 @@ function createProductEngineConversationController({
   }
 
   async function start({
-    scope: scopeInput, productKey, action, updateId, updatePayload,
+    scope: scopeInput, productKey, action, updateId, updatePayload, correlationId: suppliedCorrelationId,
     serverContext = {}, allowContextual = false
   } = {}) {
     const scope = safeScope(scopeInput);
     assertTelegramUpdate(updateId, updatePayload);
+    const correlationId = resolveCorrelationId(scope, updateId, suppliedCorrelationId);
     const schema = getSchema(productKey, action, allowContextual);
     const validatedServerValues = await resolveValidatedServerValues({
       scope, schema, answers: {}, serverContext
@@ -152,6 +165,7 @@ function createProductEngineConversationController({
     const initialState = {
       productKey: schema.productKey,
       action: schema.action,
+      correlationId,
       answers: {},
       serverValues: validatedServerValues,
       confirmed: false
@@ -248,6 +262,7 @@ function createProductEngineConversationController({
       state: {
         productKey: schema.productKey,
         action: schema.action,
+        correlationId: state.correlationId,
         answers: state.answers || {},
         serverValues: state.serverValues || {},
         confirmed: state.confirmed === true
@@ -268,10 +283,11 @@ function createProductEngineConversationController({
   }
 
   async function applyUpdate({
-    scope: scopeInput, updateId, updatePayload, value, confirm = false
+    scope: scopeInput, updateId, updatePayload, correlationId: suppliedCorrelationId, value, confirm = false
   } = {}) {
     const scope = safeScope(scopeInput);
     assertTelegramUpdate(updateId, updatePayload);
+    const correlationId = resolveCorrelationId(scope, updateId, suppliedCorrelationId);
     const session = await repository.getSession(scope);
     if (!session) throw new Error('There is no active customer conversation');
     if (session.status !== 'active') {
@@ -319,6 +335,7 @@ function createProductEngineConversationController({
     const nextState = {
       productKey: schema.productKey,
       action: schema.action,
+      correlationId,
       answers,
       serverValues: state.serverValues || {},
       confirmed
@@ -370,9 +387,10 @@ function createProductEngineConversationController({
     return applyUpdate({ ...input, confirm: true });
   }
 
-  async function cancel({ scope: scopeInput, updateId, updatePayload } = {}) {
+  async function cancel({ scope: scopeInput, updateId, updatePayload, correlationId: suppliedCorrelationId } = {}) {
     const scope = safeScope(scopeInput);
     assertTelegramUpdate(updateId, updatePayload);
+    const correlationId = resolveCorrelationId(scope, updateId, suppliedCorrelationId);
     const session = await repository.getSession(scope);
     if (!session || session.status !== 'active') return Object.freeze({ conflict: 'no_active_session' });
     const state = stateOf(session);
@@ -387,6 +405,7 @@ function createProductEngineConversationController({
       state: {
         productKey: state.productKey,
         action: state.action,
+        correlationId,
         answers: state.answers || {},
         serverValues: state.serverValues || {},
         confirmed: false

@@ -63,6 +63,20 @@ test('dispatch event parser accepts only the canonical action envelope', () => {
   assert.equal(parsed.payload.idempotencyKey, 'checkout-0001');
 });
 
+test('dispatch event parser preserves a supplied correlation id and supports legacy rows', () => {
+  const explicit = parseDispatchEvent(makeRecord({
+    payload: {
+      productKey: 'store', action: 'browse_products', payload: {},
+      correlationId: 'tg:3:77'
+    }
+  }));
+  assert.equal(explicit.correlationId, 'tg:3:77');
+  assert.equal(parseDispatchEvent(makeRecord()).correlationId, 'legacy-outbox:41');
+  assert.throws(() => parseDispatchEvent(makeRecord({
+    payload: { productKey: 'store', action: 'browse_products', payload: {}, correlationId: 'bad id' }
+  })), /correlationId is invalid/);
+});
+
 test('dispatch event parser rejects unknown keys, unsupported engines and secret material', () => {
   assert.throws(() => parseDispatchEvent(makeRecord({
     event_type: 'store.quote_requested'
@@ -104,7 +118,8 @@ test('outbox worker dispatches with database-owned tenant scope and completes un
     botId: '3',
     productKey: 'store',
     action: 'request_checkout_quote',
-    payload: { items: [{ productId: 'sku-1', quantity: 1 }], idempotencyKey: 'checkout-0001' }
+    payload: { items: [{ productId: 'sku-1', quantity: 1 }], idempotencyKey: 'checkout-0001' },
+    correlationId: 'legacy-outbox:41'
   });
   assert.equal(calls.filter(call => call.method === 'completeOutbox').length, 1);
   assert.equal(calls.find(call => call.method === 'completeOutbox').args.leaseGeneration, '2');

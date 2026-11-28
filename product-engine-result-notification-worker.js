@@ -27,8 +27,14 @@ function parseNotification(record) {
     throw new TypeError('Result notification payload must be a plain object');
   }
   const keys = Object.keys(payload).sort();
-  if (keys.join(',') !== 'message,resultId,status') {
+  if (keys.join(',') !== 'correlationId,message,resultId,status' &&
+      keys.join(',') !== 'message,resultId,status') {
     throw new TypeError('Result notification payload has an invalid shape');
+  }
+  const correlationId = payload.correlationId === undefined
+    ? 'legacy-notification:' + String(record.id || '') : payload.correlationId;
+  if (typeof correlationId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(correlationId)) {
+    throw new TypeError('Result notification correlationId is invalid');
   }
   if (typeof payload.resultId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(payload.resultId)) {
     throw new TypeError('Result notification resultId is invalid');
@@ -43,7 +49,8 @@ function parseNotification(record) {
   return Object.freeze({
     resultId: payload.resultId,
     status: payload.status,
-    message: payload.message
+    message: payload.message,
+    correlationId
   });
 }
 
@@ -123,6 +130,7 @@ function createProductEngineResultNotificationWorker({
       }
       await deliver({
         notification,
+        correlationId: notification.correlationId,
         scope: Object.freeze({
           botId: String(record.bot_id),
           projectId: String(record.project_id),
