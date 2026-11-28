@@ -229,12 +229,17 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
 
   const dispatchId = String(record?.id || '');
   if (!/^\d{1,20}$/.test(dispatchId)) throw new TypeError('A trusted dispatch record ID is required');
+  const correlationId = event?.correlationId || 'dispatch:' + dispatchId;
+  if (!/^[A-Za-z0-9._:-]{1,128}$/.test(correlationId)) {
+    throw new TypeError('A valid result correlationId is required');
+  }
   return Object.freeze({
     notificationKind: 'execution_result',
     payload: Object.freeze({
       resultId: 'dispatch-' + dispatchId,
       status: outcome,
-      message
+      message,
+      correlationId
     })
   });
 }
