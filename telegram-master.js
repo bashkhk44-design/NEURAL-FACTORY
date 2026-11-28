@@ -1517,7 +1517,7 @@ bot.on('message:text', async (ctx) => {
             );
           }
 
-          console.error('Bot registration failed:', err.code || 'unknown');
+          console.error('Bot registration failed:', safeErrorSummary(err, 'Bot registration failed'));
 
           return ctx.reply(
             '❌ تعذر حفظ البوت. تحقق من إعدادات التشفير وقاعدة البيانات.',
@@ -1604,7 +1604,7 @@ bot.callbackQuery(/^bot:add-project:(\d+)$/, async (ctx) => {
       const state = await startBotById(saved.id);
       runtimeMessage = state.status === 'running' ? 'يعمل الآن' : 'حالة التشغيل: ' + state.status;
     } catch (runtimeError) {
-      console.error('NEW CUSTOMER BOT START ERROR:', saved.id, runtimeError.message);
+      console.error('NEW CUSTOMER BOT START ERROR:', saved.id, safeErrorSummary(runtimeError, 'Customer bot startup failed'));
     }
     return ctx.reply(
       'تم تسجيل البوت وربطه بالمشروع المعتمد.\n' +
