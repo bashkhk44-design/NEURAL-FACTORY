@@ -101,3 +101,12 @@ test('provider discovery can be retried after a recorded provider failure using 
  assert.equal(retried.request.status,'options_presented');
  assert.equal(calls,2);
 });
+
+test('provider discovery rejects expired or malformed cost options before presenting them',async()=>{
+ const providerDirectory={discoverOptions:async()=>[
+  {optionId:'expired',providerId:'provider-a',providerName:'Provider A',capability:'transcoding',amountMinor:100,currency:'USD',priceUnit:'per-job',expiresAt:'2026-05-31T23:59:59Z'}
+ ]};
+ const {workflow,store}=fixture({providerDirectory});
+ await assert.rejects(workflow.handle({action:'request_provider_options',context,payload:{capability:'transcoding',territory:'TR',idempotencyKey:'media-provider-expired-01'}}),/invalid or expired provider quote/);
+ assert.equal([...store.values()][0].status,'discovery_failed');
+});
