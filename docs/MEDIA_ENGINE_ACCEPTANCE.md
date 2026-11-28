@@ -26,7 +26,7 @@ This record deliberately does not promote Media to customer-ready. PR #87 added 
 | Paid access | Workflow rejects paid assets without verified payment | Safely blocked; not an accepted paid flow |
 | Provider failure/retry and provider-independent request negotiation | No provider quote/selection/consent workflow yet | **Not implemented** |
 | Customer Telegram full journey on PostgreSQL/outbox | Existing media Telegram acceptance test covers catalog search; access/detail path coverage is partial | **Incomplete** |
-| Owner Telegram PostgreSQL integration | PR #88 adds command unit tests; dedicated owner-command PostgreSQL integration is still required | **Incomplete** |
+| Owner Telegram PostgreSQL integration | Added `test/media-owner-telegram.integration.test.js` against disposable PostgreSQL; validates source registration, approval, asset persistence, private URL redaction, and outsider rejection | **Added; CI execution pending** |
 | Independent acceptance evidence and readiness promotion | No complete acceptance bundle | **Not accepted** |
 
 ## Provider boundary
