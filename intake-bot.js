@@ -2,6 +2,15 @@
 
 const { safeErrorSummary } = require('./lib/safe-error-summary');
 
+function createIntakeOrchestrationPlan(analysis, options = {}) {
+  if (!analysis || typeof analysis !== 'object' || Array.isArray(analysis)) return null;
+  const { createUniversalFactoryOrchestrator } = require('./universal-factory-orchestrator');
+  const orchestrator = createUniversalFactoryOrchestrator({
+    ...(typeof options.enabled === 'boolean' ? { enabled: options.enabled } : {})
+  });
+  return orchestrator.plan({ analysis, customerApproved: false, dryRun: true });
+}
+
 function createIntakeRuntime({ dependencies = null, createBot = null } = {}) {
   const runtimeDependencies = dependencies || (() => {
     const { Bot, InlineKeyboard } = require('grammy');
@@ -282,9 +291,11 @@ async function runInteractiveIntake(ctx, session, userMessage = '') {
 
     const missingItems = result.missingItems || [];
     const readyForReview = result.readyForReview && missingItems.length === 0;
+    const orchestrationPlan = createIntakeOrchestrationPlan(result.orchestrationAnalysis);
     const data = {
       ...result.data,
       orchestrationAnalysis: result.orchestrationAnalysis,
+      orchestrationPlan,
       aiIntakeTurns: (Number(session.data?.aiIntakeTurns) || 0) + (userMessage ? 1 : 0),
       aiIntakeMissing: missingItems
     };
@@ -1171,6 +1182,7 @@ async function sendProjectClarificationToClient(...args) {
 
 module.exports = {
   createIntakeRuntime,
+  createIntakeOrchestrationPlan,
   startIntakeBot,
   stopIntakeBot,
   createIntakeWebhookRuntime,
