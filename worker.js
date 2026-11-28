@@ -6,6 +6,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { Pool } = require('pg');
 const { safeErrorSummary } = require('./lib/safe-error-summary');
+const { NOOP_METRICS } = require('./lib/metrics');
 const { normalizeJobTypes } = require('./platform-queue');
 const { createQueueWorker } = require('./queue-worker');
 const { createTelegramUpdateHandler } = require('./telegram-update-handler');
@@ -121,7 +122,7 @@ function mergeWorkerHandlers(currentHandlers, loadedModule) {
   return { ...currentHandlers, ...Object.fromEntries(entries) };
 }
 
-async function main() {
+async function main({ metrics = NOOP_METRICS } = {}) {
   validateWorkerEnvironment();
 
   const { decryptToken } = require('./db');
@@ -173,13 +174,15 @@ async function main() {
     pool,
     handlers,
     pollIntervalMs: Number(process.env.QUEUE_POLL_INTERVAL_MS || 1000),
-    leaseSeconds: Number(process.env.QUEUE_LEASE_SECONDS || 120)
+    leaseSeconds: Number(process.env.QUEUE_LEASE_SECONDS || 120),
+    metrics
   });
   const productEngineWorkerSupervisor = createProductEngineWorkerSupervisor({
     runtime: productEngineTelegramRuntime,
     workerId: 'queue-engine-' + process.pid,
     pollIntervalMs: Number(process.env.QUEUE_POLL_INTERVAL_MS || 1000),
-    errorRetryMs: Math.max(1000, Number(process.env.QUEUE_POLL_INTERVAL_MS || 1000) * 5)
+    errorRetryMs: Math.max(1000, Number(process.env.QUEUE_POLL_INTERVAL_MS || 1000) * 5),
+    metrics
   });
   const projectAnalysisWorker = createProjectAnalysisWorker({
     pool,
