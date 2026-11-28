@@ -27,6 +27,10 @@ function createQueueWorker({
   if (!Number.isInteger(heartbeatIntervalMs) || heartbeatIntervalMs < 100) throw new RangeError('leaseRenewalIntervalMs must be at least 100ms');
   if (typeof clock !== 'function') throw new TypeError('clock must be a function');
   const metricsClient = createWorkerMetrics(metrics);
+  const readClock = () => {
+    try { const value = Number(clock()); return Number.isFinite(value) ? value : 0; }
+    catch (_) { return 0; }
+  }
 
   let stopping = false;
   let loopPromise = null;
@@ -57,7 +61,7 @@ function createQueueWorker({
     const job = await queueApi.claimPlatformJob(pool, workerId, Object.keys(handlers));
     if (!job) return false;
 
-    const metricStartedAt = Number(clock());
+    const metricStartedAt = readClock();
     let metricOutcome = 'failure';
     try {
     const handler = handlers[job.job_type];
@@ -68,7 +72,8 @@ function createQueueWorker({
         error: new Error(`No handler registered for job type: ${job.job_type}`),
         retryDelaySeconds: 300
       });
-      metricOutcome = failed?.status === 'dead_letter' ? 'dead_letter' : 'retry';
+      metricOutcome = failed?.status === 'dead_letter' ? 'dead_letter' :
+        failed?.status === 'retrying' ? 'retry' : 'failure';
       logger.error(`No handler for job type: ${job.job_type}`);
       return true;
     }
@@ -123,7 +128,8 @@ function createQueueWorker({
         error,
         retryDelaySeconds: delay
       });
-      metricOutcome = failed?.status === 'dead_letter' ? 'dead_letter' : 'retry';
+      metricOutcome = failed?.status === 'dead_letter' ? 'dead_letter' :
+        failed?.status === 'retrying' ? 'retry' : 'failure';
 
       logger.error(`Job failed: ${job.id} (${job.job_type}): ${safeErrorSummary(error, 'Job execution failed')}`);
       return true;
@@ -153,7 +159,7 @@ function createQueueWorker({
       metricsClient.record({
         worker: 'platform_queue',
         outcome: metricOutcome,
-        durationMs: Math.max(0, Number(clock()) - metricStartedAt)
+        durationMs: Math.max(0, readClock() - metricStartedAt)
       });
     }
   }
