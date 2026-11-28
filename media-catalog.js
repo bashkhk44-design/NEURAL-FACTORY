@@ -198,6 +198,51 @@ function createMediaCatalog({ pool, authorizeOwner = null, clock = () => Date.no
     }));
   }
 
+  async function getCatalogItem({ context, itemId, territory } = {}) {
+    const tenant = tenantOf(context);
+    const country = String(territory || '').toUpperCase();
+    const code = text(String(itemId || ''), 'Media item ID', 100);
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(code) || !/^[A-Z]{2}$/.test(country)) {
+      throw new TypeError('A valid media item ID and territory are required.');
+    }
+    const result = await pool.query(`
+      SELECT a.item_code AS "itemId", a.title, a.kind, a.summary,
+        a.source_code AS "sourceId", a.access_type AS "accessType",
+        s.name AS "sourceName", s.status AS "sourceStatus",
+        s.rights_basis AS "rightsBasis", s.rights_reference AS "rightsReference",
+        s.allowed_territories AS "allowedTerritories",
+        s.valid_from AS "validFrom", s.valid_until AS "validUntil"
+      FROM media_assets a
+      JOIN media_sources s
+        ON s.project_id = a.project_id AND s.client_id = a.client_id
+        AND s.source_code = a.source_code
+      JOIN clients c ON c.id = a.client_id AND c.telegram_user_id = $3
+      WHERE a.project_id = $1 AND a.client_id = $2
+        AND a.item_code = $4
+        AND a.is_active = TRUE AND a.expires_at > $5
+        AND s.status = 'approved' AND s.rights_basis = ANY($6::text[])
+        AND $7 = ANY(s.allowed_territories)
+        AND (s.valid_from IS NULL OR s.valid_from <= $5)
+        AND (s.valid_until IS NULL OR s.valid_until > $5)
+      LIMIT 1
+    `, [tenant.projectId, tenant.clientId, tenant.telegramUserId, code,
+      new Date(clock()).toISOString(), RIGHTS_BASES, country]);
+    if (result.rowCount !== 1) {
+      throw new Error('Media item is unavailable under current approved territorial rights.');
+    }
+    const row = result.rows[0];
+    return {
+      itemId: row.itemId, title: row.title, kind: row.kind, summary: row.summary,
+      sourceId: row.sourceId, sourceName: row.sourceName, accessType: row.accessType,
+      source: {
+        sourceId: row.sourceId, name: row.sourceName, status: row.sourceStatus,
+        rightsBasis: row.rightsBasis, rightsReference: row.rightsReference,
+        allowedTerritories: row.allowedTerritories,
+        validFrom: row.validFrom, validUntil: row.validUntil
+      }
+    };
+  }
+
   async function resolveAuthorizedAsset({ context, itemId, sourceId, territory } = {}) {
     const tenant = tenantOf(context);
     const country = String(territory || '').toUpperCase();
@@ -241,7 +286,7 @@ function createMediaCatalog({ pool, authorizeOwner = null, clock = () => Date.no
     };
   }
 
-  return Object.freeze({ createSource, approveSource, createAsset, searchCatalog, resolveAuthorizedAsset });
+  return Object.freeze({ createSource, approveSource, createAsset, searchCatalog, getCatalogItem, resolveAuthorizedAsset });
 }
 
 module.exports = { RIGHTS_BASES, MEDIA_KINDS, ACCESS_TYPES, createMediaCatalog };

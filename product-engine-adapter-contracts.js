@@ -4,7 +4,7 @@
 // engines. Keep it aligned with the adapter calls in product-engine-workflows.
 const PRODUCT_ENGINE_DEPENDENCY_CONTRACTS = Object.freeze({
   media: Object.freeze({
-    adapters: Object.freeze({ media: Object.freeze(['searchCatalog', 'resolveAuthorizedAsset']) })
+    adapters: Object.freeze({ media: Object.freeze(['searchCatalog', 'getCatalogItem', 'resolveAuthorizedAsset']) })
   }),
   topups: Object.freeze({
     adapters: Object.freeze({ topups: Object.freeze([

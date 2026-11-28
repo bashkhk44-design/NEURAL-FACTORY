@@ -97,7 +97,7 @@ function registerCustomerBotHandlers(clientBot, record, {
     await ctx.reply('أهلاً بك في ' + record.name + '\n\nاستخدم /products لعرض الخدمات و/help للمساعدة.');
   });
   clientBot.command('help', async ctx => {
-    await ctx.reply('مساعدة ' + record.name + '\n/products — الخدمات المتاحة\n/engine <product> <action> — بدء طلب\n/confirm <orderId> — تأكيد طلب متجر\n/pay <orderId> — متابعة دفع طلب متجر\n/track <orderId> — متابعة حالة الطلب\n/cancel-order <orderId> — طلب إلغاء طلب متجر\n/cancel — إلغاء المحادثة الحالية\n/media-access <itemId> — طلب الوصول إلى عنصر وسائط من نتائج البحث');
+    await ctx.reply('مساعدة ' + record.name + '\n/products — الخدمات المتاحة\n/engine <product> <action> — بدء طلب\n/confirm <orderId> — تأكيد طلب متجر\n/pay <orderId> — متابعة دفع طلب متجر\n/track <orderId> — متابعة حالة الطلب\n/cancel-order <orderId> — طلب إلغاء طلب متجر\n/cancel — إلغاء المحادثة الحالية\n/media-details <itemId> — عرض تفاصيل عنصر وسائط\n/media-access <itemId> — طلب الوصول إلى عنصر وسائط من نتائج البحث');
   });
   clientBot.command('products', async ctx => {
     await ctx.reply(formatCustomerProductMenu(
@@ -132,6 +132,40 @@ function registerCustomerBotHandlers(clientBot, record, {
     const scope = conversationScope(record, ctx);
     const result = await conversations.start({
       scope, productKey, action,
+      correlationId: correlationIdFor(record, ctx),
+      updateId: String(ctx.update.update_id),
+      updatePayload: ctx.update
+    });
+    await ctx.reply(formatPrompt(result.prompt));
+  });
+
+  clientBot.command('media-details', async ctx => {
+    if (!conversations || !service) {
+      await ctx.reply('نظام الوسائط غير متصل حالياً.');
+      return;
+    }
+    const itemId = String(ctx.match || '').trim();
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(itemId)) {
+      await ctx.reply('الصيغة: /media-details <itemId> — استخدم الرمز الظاهر بجانب العنصر في نتائج البحث.');
+      return;
+    }
+    const media = resolveCustomerEngine('media');
+    const liveReadiness = service.engineReadiness?.find(item => item.productKey === 'media');
+    if (!media || !isCustomerEngineReady({
+      ...media,
+      adapterReadiness: liveReadiness?.adapterReadiness || liveReadiness,
+      unresolvedIntegrations: liveReadiness?.unresolvedIntegrations || liveReadiness?.missing || []
+    })) {
+      await ctx.reply('محرك الوسائط غير جاهز لعرض التفاصيل حالياً.');
+      return;
+    }
+    const scope = conversationScope(record, ctx);
+    const result = await conversations.start({
+      scope,
+      productKey: 'media',
+      action: 'view_details',
+      allowContextual: true,
+      serverContext: { itemId },
       correlationId: correlationIdFor(record, ctx),
       updateId: String(ctx.update.update_id),
       updatePayload: ctx.update
