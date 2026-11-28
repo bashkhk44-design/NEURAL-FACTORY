@@ -5,14 +5,14 @@ const {createMediaWorkflow}=require('../product-engine-workflows/media');
 const context={tenant:{clientId:'9',telegramUserId:'7001'},project:{id:'41'}};
 const source={sourceId:'licensed-1',name:'Authorized Catalog',status:'approved',rightsBasis:'licensed',
  rightsReference:'license-contract-2026',allowedTerritories:['TR'],validFrom:'2026-01-01T00:00:00Z',validUntil:'2027-01-01T00:00:00Z'};
-function fixture({rows=[],resolved}={}) {
+function fixture({rows=[],resolved,detail}={}) {
  const store=new Map();let id=1;
  const records={
   async findByIdempotencyKey(x){return [...store.values()].find(r=>r.idempotency_key===x.idempotencyKey)||null;},
   async create(x){const record={id:String(id++),record_type:x.recordType,product_key:x.productKey,project_id:context.project.id,client_id:context.tenant.clientId,status:x.status,idempotency_key:x.idempotencyKey,payload:x.payload,result:x.result};store.set(record.id,record);return{created:true,record};},
   async transition(x){const r=store.get(String(x.recordId));if(!r||!x.fromStatuses.includes(r.status))throw Error('Invalid state transition');r.status=x.toStatus;r.result=x.result;return r;}
  };
- return {workflow:createMediaWorkflow({records,media:{searchCatalog:async()=>rows,resolveAuthorizedAsset:async()=>resolved},clock:()=>Date.parse('2026-06-01T00:00:00Z')}),store};
+ return {workflow:createMediaWorkflow({records,media:{searchCatalog:async()=>rows,getCatalogItem:async({itemId})=>detail||rows.find(row=>row.itemId===itemId)||null,resolveAuthorizedAsset:async()=>resolved},clock:()=>Date.parse('2026-06-01T00:00:00Z')}),store};
 }
 const item={itemId:'movie-1',title:'Example Film',kind:'movie',sourceId:'licensed-1',source,accessType:'free',accessUrl:'https://catalog.example/watch/movie-1'};
 test('search only returns items with approved, current territorial rights',async()=>{const{workflow}=fixture({rows:[item,{...item,itemId:'bad',source:{...source,status:'pending'}},{...item,itemId:'wrong-territory',source:{...source,allowedTerritories:['US']}}]});const rows=await workflow.handle({action:'search_catalog',context,payload:{query:'film',territory:'TR'}});assert.deepEqual(rows.map(x=>x.itemId),['movie-1']);assert.equal('accessUrl' in rows[0],false);});
@@ -22,3 +22,36 @@ test('creates scoped access record only after rights and identity checks',async(
 test('rejects unrestricted empty territory lists and missing or expired access expiry',async()=>{const{workflow}=fixture({rows:[{...item,itemId:'unscoped',source:{...source,allowedTerritories:[]}}],resolved:{itemId:'movie-1',source,accessUrl:'https://catalog.example/watch/movie-1'}});const rows=await workflow.handle({action:'search_catalog',context,payload:{query:'film',territory:'TR'}});assert.equal(rows.length,0);const payload={itemId:'movie-1',sourceId:'licensed-1',territory:'TR',idempotencyKey:'media-access-0001',confirmed:true};await assert.rejects(workflow.handle({action:'request_access',context,payload}),/expiry must be a valid future timestamp/);});
 test('rejects an already-expired access URL during authorization',async()=>{const{workflow}=fixture({resolved:{itemId:'movie-1',source,accessUrl:'https://catalog.example/watch/movie-1',expiresAt:'2026-05-31T23:59:59Z'}});await assert.rejects(workflow.handle({action:'request_access',context,payload:{itemId:'movie-1',sourceId:'licensed-1',territory:'TR',idempotencyKey:'media-access-0001',confirmed:true}}),/expiry must be a valid future timestamp/);});
 test('fails closed when source rights are missing or item identity differs',async()=>{const{workflow}=fixture({resolved:{itemId:'other-item',source:{...source,rightsReference:''},accessUrl:'https://catalog.example/watch/movie-1',expiresAt:'2026-06-02T00:00:00Z'}});await assert.rejects(workflow.handle({action:'request_access',context,payload:{itemId:'movie-1',sourceId:'licensed-1',territory:'TR',idempotencyKey:'media-access-0001',confirmed:true}}),/rights or item identity/);});
+
+test('view_details returns only the selected tenant-authorized catalog details',async()=>{
+ const detail={itemId:'movie-1',title:'Example Film',kind:'movie',summary:'A licensed film',sourceId:'licensed-1',sourceName:'Authorized Catalog',accessType:'free'};
+ const{workflow}=fixture({detail});
+ const result=await workflow.handle({action:'view_details',context,payload:{itemId:'movie-1',territory:'TR'}});
+ assert.deepEqual(result,detail);
+ assert.equal('accessUrl' in result,false);
+});
+
+test('paid media access is blocked until verified payment is implemented',async()=>{
+ const{workflow,store}=fixture({resolved:{itemId:'movie-1',source,accessUrl:'https://catalog.example/watch/movie-1',expiresAt:'2026-06-02T00:00:00Z',accessType:'paid'}});
+ await assert.rejects(workflow.handle({action:'request_access',context,payload:{itemId:'movie-1',sourceId:'licensed-1',territory:'TR',idempotencyKey:'media-access-0002',confirmed:true}}),/requires verified payment/);
+ assert.equal(store.size,1);
+ assert.equal([...store.values()][0].status,'authorization_failed');
+});
+
+test('media access notification sends only a valid, unexpired HTTPS URL to the customer',()=>{
+ const {formatProductEngineResultNotification}=require('../product-engine-result-notification-format');
+ const record={id:'91'};
+ const event={productKey:'media',action:'request_access',correlationId:'tg:1:2'};
+ const valid=formatProductEngineResultNotification({
+  result:{created:true,access:{status:'authorized',result:{accessType:'free',accessUrl:'https://cdn.example.test/temporary-token',expiresAt:'2099-01-01T00:00:00.000Z'}}},
+  record,event
+ });
+ assert.equal(valid.payload.status,'succeeded');
+ assert.match(valid.payload.message,/https:\/\/cdn\.example\.test\/temporary-token/);
+ const invalid=formatProductEngineResultNotification({
+  result:{created:true,access:{status:'authorized',result:{accessType:'paid',accessUrl:'https://cdn.example.test/paid',expiresAt:'2099-01-01T00:00:00.000Z'}}},
+  record,event
+ });
+ assert.equal(invalid.payload.status,'failed');
+ assert.doesNotMatch(invalid.payload.message,/https:\/\//);
+});
