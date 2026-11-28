@@ -7,6 +7,7 @@ const PRODUCT_KEYS = new Set([
 const SECRET_FIELD = /(?:token|secret|password|api[_-]?key|authorization|private[_-]?key|credential|card[_-]?number|cvv)/i;
 const { safeErrorSummary } = require('./lib/safe-error-summary');
 const { isCorrelationId } = require('./lib/telegram-correlation-id');
+const { createWorkerMetrics } = require('./lib/worker-metrics');
 
 function assertNoSecretMaterial(value, path = 'payload', depth = 0) {
   if (depth > 20) throw new TypeError(path + ' exceeds the maximum nesting depth');
@@ -67,7 +68,9 @@ function createProductEngineConversationOutboxWorker({
   retryBaseSeconds = 5,
   retryMaxSeconds = 900,
   formatResultNotification = null,
-  logger = console
+  logger = console,
+  metrics = null,
+  clock = () => Date.now()
 } = {}) {
   if (!repository ||
       typeof repository.claimOutboxBatch !== 'function' ||
@@ -100,6 +103,8 @@ function createProductEngineConversationOutboxWorker({
       !Number.isInteger(retryMaxSeconds) || retryMaxSeconds < retryBaseSeconds || retryMaxSeconds > 86400) {
     throw new RangeError('Outbox retry bounds are invalid');
   }
+  if (typeof clock !== 'function') throw new TypeError('clock must be a function');
+  const metricsClient = createWorkerMetrics(metrics);
 
   async function processRecord(record) {
     const id = String(record?.id || '');
@@ -108,6 +113,8 @@ function createProductEngineConversationOutboxWorker({
       throw new TypeError('Claimed conversation outbox record has no valid fencing identity');
     }
 
+    const metricStartedAt = Number(clock());
+    let metricOutcome = 'failure';
     let lost = false;
     let stopped = false;
     let heartbeatBusy = false;
@@ -155,7 +162,10 @@ function createProductEngineConversationOutboxWorker({
         correlationId: event.correlationId
       });
 
-      if (lost) return { id, status: 'lease_lost' };
+      if (lost) {
+        metricOutcome = 'lease_lost';
+        return { id, status: 'lease_lost' };
+      }
       let completed;
       let notificationId = null;
       if (formatResultNotification) {
@@ -180,10 +190,17 @@ function createProductEngineConversationOutboxWorker({
           leaseSeconds
         });
       }
-      if (!completed) return { id, status: 'lease_lost' };
+      if (!completed) {
+        metricOutcome = 'lease_lost';
+        return { id, status: 'lease_lost' };
+      }
+      metricOutcome = 'success';
       return { id, status: 'delivered', notificationId, result };
     } catch (error) {
-      if (lost) return { id, status: 'lease_lost' };
+      if (lost) {
+        metricOutcome = 'lease_lost';
+        return { id, status: 'lease_lost' };
+      }
       const attempts = Number(record.attempts);
       const exponent = Number.isInteger(attempts) && attempts > 0 ? attempts - 1 : 0;
       const retryDelaySeconds = Math.min(retryMaxSeconds, retryBaseSeconds * (2 ** Math.min(exponent, 20)));
@@ -196,12 +213,18 @@ function createProductEngineConversationOutboxWorker({
           retryDelaySeconds,
           leaseSeconds
         });
-        if (!failed) return { id, status: 'lease_lost' };
+        if (!failed) {
+          metricOutcome = 'lease_lost';
+          return { id, status: 'lease_lost' };
+        }
+        metricOutcome = failed.status === 'pending' ? 'retry' :
+          failed.status === 'dead_letter' ? 'dead_letter' : 'failure';
         logger.error('CONVERSATION OUTBOX DELIVERY FAILED id=' + id +
           ' event=' + String(record.event_type || '') +
           ' state=' + failed.status + ': ' + safeErrorSummary(error, 'Outbox delivery failed'));
         return { id, status: failed.status, error: safeErrorSummary(error, 'Outbox delivery failed') };
       } catch (persistenceError) {
+        metricOutcome = 'failure';
         logger.error('CONVERSATION OUTBOX FAILURE STATE PERSISTENCE FAILED id=' + id + ': ' +
           safeErrorSummary(persistenceError, 'Outbox failure persistence failed'));
         return { id, status: 'persistence_error' };
@@ -210,6 +233,11 @@ function createProductEngineConversationOutboxWorker({
       stopped = true;
       clearInterval(heartbeat);
       if (heartbeatBusy) await heartbeatPromise;
+      metricsClient.record({
+        worker: 'conversation_outbox',
+        outcome: metricOutcome,
+        durationMs: Math.max(0, Number(clock()) - metricStartedAt)
+      });
     }
   }
 
