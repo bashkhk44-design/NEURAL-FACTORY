@@ -244,7 +244,7 @@ function createMediaWorkflow({ records, media = null, providerDirectory = null, 
       });
       return { approved: true, providerBindingCreated: false, request: updated };
     }
-\n    throw new Error('Unsupported media action.');
+    throw new Error('Unsupported media action.');
   }
   return Object.freeze({ handle });
 }
