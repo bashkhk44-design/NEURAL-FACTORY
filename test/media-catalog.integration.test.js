@@ -206,6 +206,34 @@ test('native media catalog requires owner-attested rights and enforces tenant an
       action: 'request_access', payload: accessPayload, context
     }), /no longer matches the current authorized asset/);
 
+    // PostgreSQL must stop returning an asset once its temporary access window expires.
+    await pool.query(
+      'UPDATE media_assets SET expires_at = $1 WHERE project_id = $2 AND item_code = $3',
+      [new Date(now - 1000).toISOString(), projectId, itemId]
+    );
+    await assert.rejects(catalog.resolveAuthorizedAsset({
+      context, itemId, sourceId, territory: 'TR'
+    }), /not available under current approved territorial rights/);
+    assert.deepEqual(await catalog.searchCatalog({
+      context, query: 'Authorized', territory: 'TR'
+    }), []);
+
+    const paidItemId = 'paid-' + suffix;
+    await catalog.createAsset({
+      context, itemId: paidItemId, sourceId, title: 'Paid media asset',
+      kind: 'movie', summary: 'Paid fixture must remain blocked', accessType: 'paid',
+      accessUrl: 'https://cdn.example.invalid/media/paid-' + paidItemId,
+      expiresAt: new Date(now + 3600000).toISOString()
+    });
+    await assert.rejects(workflow.handle({
+      action: 'request_access',
+      payload: {
+        itemId: paidItemId, sourceId, territory: 'TR', confirmed: true,
+        idempotencyKey: 'media_paid_' + suffix
+      },
+      context
+    }), /Paid media access requires verified payment/);
+
     await assert.rejects(catalog.createSource({
       context: { ...context, actor: { telegramUserId: '9999' } },
       sourceId: 'forbidden', name: 'Forbidden source',
