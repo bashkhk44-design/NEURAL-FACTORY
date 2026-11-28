@@ -46,13 +46,13 @@ function createTelegramUpdateHandler({
   return async function handleTelegramUpdate(job, context = {}) {
     const botId = Number(job.payload?.botId);
     const updateId = Number(job.payload?.updateId);
-    const correlationId = createTelegramCorrelationId({ botId, updateId });
     const workerId = context.workerId || job.locked_by;
     const activeLeaseSeconds = context.leaseSeconds ?? leaseSeconds;
     const jobId = job.id;
     if (!Number.isSafeInteger(botId) || botId < 1 || !Number.isSafeInteger(updateId) || updateId < 0) {
       throw new Error('Invalid Telegram update job payload');
     }
+    const correlationId = createTelegramCorrelationId({ botId, updateId });
     if ((typeof workerId !== 'string' || !workerId) || jobId === undefined || jobId === null) {
       throw new Error('Telegram update job lease identity is required');
     }
