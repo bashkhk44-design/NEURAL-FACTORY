@@ -95,6 +95,10 @@ function createProductEngineResultNotificationWorker({
   }
   if (typeof clock !== 'function') throw new TypeError('clock must be a function');
   const metricsClient = createWorkerMetrics(metrics);
+  const readClock = () => {
+    try { const value = Number(clock()); return Number.isFinite(value) ? value : 0; }
+    catch (_) { return 0; }
+  }
 
   async function processRecord(record) {
     const id = String(record?.id || '');
@@ -103,7 +107,7 @@ function createProductEngineResultNotificationWorker({
       throw new TypeError('Claimed notification has no valid fencing identity');
     }
 
-    const metricStartedAt = Number(clock());
+    const metricStartedAt = readClock();
     let metricOutcome = 'failure';
     let lost = false;
     let stopped = false;
@@ -195,7 +199,7 @@ function createProductEngineResultNotificationWorker({
       metricsClient.record({
         worker: 'result_notification',
         outcome: metricOutcome,
-        durationMs: Math.max(0, Number(clock()) - metricStartedAt)
+        durationMs: Math.max(0, readClock() - metricStartedAt)
       });
     }
   }
