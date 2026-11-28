@@ -95,10 +95,13 @@ function createMediaWorkflow({ records, media = null, clock = () => Date.now() }
       const territory = text(String(payload.territory || ''), 'Territory', 2).toUpperCase();
       if (!/^[A-Z]{2}$/.test(territory)) throw new TypeError('Territory must be an ISO alpha-2 code.');
       const item = await adapter.getCatalogItem({ context, itemId, territory });
-      if (!item || item.itemId !== itemId) {
+      if (!item || item.itemId !== itemId || !rightsValid(item.source, clock(), territory)) {
         throw new Error('Media item is unavailable under current approved territorial rights.');
       }
-      return { ...publicItem(item), sourceName: text(String(item.sourceName || ''), 'Media source name', 160) };
+      return {
+        ...publicItem({ ...item, sourceId: item.source?.sourceId || item.sourceId }),
+        sourceName: text(String(item.source?.name || item.sourceName || ''), 'Media source name', 160)
+      };
     }
     if (action === 'request_access') {
       if (payload.confirmed !== true) throw new Error('Explicit customer confirmation is required before requesting media access.');
