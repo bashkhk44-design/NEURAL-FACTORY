@@ -1,6 +1,7 @@
 'use strict';
 
 const { safeErrorSummary } = require('./lib/safe-error-summary');
+const { createWorkerMetrics } = require('./lib/worker-metrics');
 
 const SECRET_FIELD = /(?:token|secret|password|api[_-]?key|authorization|private[_-]?key|credential)/i;
 
@@ -63,7 +64,9 @@ function createProductEngineResultNotificationWorker({
   heartbeatIntervalMs = 15000,
   retryBaseSeconds = 5,
   retryMaxSeconds = 900,
-  logger = console
+  logger = console,
+  metrics = null,
+  clock = () => Date.now()
 } = {}) {
   if (!repository ||
       typeof repository.claimNotificationBatch !== 'function' ||
@@ -90,6 +93,8 @@ function createProductEngineResultNotificationWorker({
       !Number.isInteger(retryMaxSeconds) || retryMaxSeconds < retryBaseSeconds || retryMaxSeconds > 86400) {
     throw new RangeError('Notification retry bounds are invalid');
   }
+  if (typeof clock !== 'function') throw new TypeError('clock must be a function');
+  const metricsClient = createWorkerMetrics(metrics);
 
   async function processRecord(record) {
     const id = String(record?.id || '');
@@ -98,6 +103,8 @@ function createProductEngineResultNotificationWorker({
       throw new TypeError('Claimed notification has no valid fencing identity');
     }
 
+    const metricStartedAt = Number(clock());
+    let metricOutcome = 'failure';
     let lost = false;
     let stopped = false;
     let heartbeatBusy = false;
@@ -138,13 +145,20 @@ function createProductEngineResultNotificationWorker({
           telegramUserId: String(record.telegram_user_id)
         })
       });
-      if (lost) return { id, status: 'lease_lost' };
+      if (lost) {
+        metricOutcome = 'lease_lost';
+        return { id, status: 'lease_lost' };
+      }
       const completed = await repository.completeNotification({
         id, workerId, leaseGeneration: generation, leaseSeconds
       });
+      metricOutcome = completed ? 'success' : 'lease_lost';
       return completed ? { id, status: 'delivered' } : { id, status: 'lease_lost' };
     } catch (error) {
-      if (lost) return { id, status: 'lease_lost' };
+      if (lost) {
+        metricOutcome = 'lease_lost';
+        return { id, status: 'lease_lost' };
+      }
       const attempts = Number(record.attempts);
       const exponent = Number.isInteger(attempts) && attempts > 0 ? attempts - 1 : 0;
       const exponentialDelay = Math.min(retryMaxSeconds,
@@ -157,12 +171,18 @@ function createProductEngineResultNotificationWorker({
         const failed = await repository.failNotification({
           id, workerId, leaseGeneration: generation, error, retryDelaySeconds, leaseSeconds
         });
-        if (!failed) return { id, status: 'lease_lost' };
+        if (!failed) {
+          metricOutcome = 'lease_lost';
+          return { id, status: 'lease_lost' };
+        }
+        metricOutcome = failed.status === 'pending' ? 'retry' :
+          failed.status === 'dead_letter' ? 'dead_letter' : 'failure';
         const rawCode = String(error?.code || 'DELIVERY_FAILED').toUpperCase();
         const safeCode = /^[A-Z0-9_]{1,64}$/.test(rawCode) ? rawCode : 'DELIVERY_FAILED';
         logger.error('RESULT NOTIFICATION DELIVERY FAILED id=' + id + ' code=' + safeCode);
         return { id, status: failed.status };
       } catch (persistenceError) {
+        metricOutcome = 'failure';
         const rawCode = String(persistenceError?.code || 'PERSISTENCE_FAILED').toUpperCase();
         const safeCode = /^[A-Z0-9_]{1,64}$/.test(rawCode) ? rawCode : 'PERSISTENCE_FAILED';
         logger.error('RESULT NOTIFICATION FAILURE STATE PERSISTENCE FAILED id=' + id + ' code=' + safeCode);
@@ -172,6 +192,11 @@ function createProductEngineResultNotificationWorker({
       stopped = true;
       clearInterval(timer);
       if (heartbeatBusy) await heartbeatPromise;
+      metricsClient.record({
+        worker: 'result_notification',
+        outcome: metricOutcome,
+        durationMs: Math.max(0, Number(clock()) - metricStartedAt)
+      });
     }
   }
 
