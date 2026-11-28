@@ -38,6 +38,12 @@ test('local media fixture only exposes currently approved territorial rights and
   assert.equal(rows.length, 1);
   assert.equal(rows[0].source.status, 'approved');
   assert.deepEqual(await adapter.searchCatalog({ context, query: 'licensed', territory: 'SY' }), []);
+  const details = await adapter.getCatalogItem({ context, itemId: asset.itemId, territory: 'TR' });
+  assert.equal(details.title, 'Licensed film');
+  assert.equal(details.sourceName, 'Customer licensed catalog');
+  assert.equal('accessUrl' in details, false);
+  await assert.rejects(adapter.getCatalogItem({ context, itemId: asset.itemId, territory: 'SY' }),
+    /no currently valid, rights-approved catalog item/);
   const resolved = await adapter.resolveAuthorizedAsset({
     context, itemId: asset.itemId, sourceId: asset.sourceId, territory: 'TR'
   });
