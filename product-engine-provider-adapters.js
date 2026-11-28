@@ -27,6 +27,7 @@ function createLocalMediaAdapter({ assets = [], clock = () => Date.now() } = {})
     return asset.itemId === itemId && asset.sourceId === sourceId &&
       (!asset.projectId || String(asset.projectId) === tenant.projectId) &&
       (!asset.clientId || String(asset.clientId) === tenant.clientId) &&
+      Number.isFinite(Date.parse(asset.expiresAt)) && Date.parse(asset.expiresAt) > clock() &&
       asset.source?.status === 'approved' &&
       ['owned', 'licensed', 'customer_authorized'].includes(asset.source.rightsBasis) &&
       typeof asset.source.rightsReference === 'string' && asset.source.rightsReference.trim() &&
