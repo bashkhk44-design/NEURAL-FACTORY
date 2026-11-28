@@ -29,6 +29,13 @@ test('metrics adapter bounds metric names and isolates backend failures', () => 
   });
   assert.doesNotThrow(() => metrics.increment('queue.jobs.completed'));
   assert.doesNotThrow(() => metrics.observe('queue.jobs.duration_ms', 12));
+  const asyncMetrics = createMetricsAdapter({
+    counter: async () => { throw new Error('async metrics backend unavailable'); },
+    histogram: async () => { throw new Error('async metrics backend unavailable'); }
+  });
+  assert.doesNotThrow(() => asyncMetrics.increment('queue.jobs.completed'));
+  assert.doesNotThrow(() => asyncMetrics.observe('queue.jobs.duration_ms', 12));
+  await new Promise(resolve => setImmediate(resolve));
   assert.throws(() => metrics.increment('queue.jobs.completed.user-123'), /Unknown counter metric/);
   assert.throws(() => metrics.observe('queue.jobs.duration_ms.user-123', 12), /Unknown histogram metric/);
   assert.throws(() => metrics.observe('queue.jobs.duration_ms', -1), /non-negative and finite/);
