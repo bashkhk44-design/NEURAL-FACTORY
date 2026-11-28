@@ -8,9 +8,10 @@ function splitFields(value, count) {
   return fields;
 }
 
-function createMediaOwnerTelegram({ pool, service, logger = console } = {}) {
+function createMediaOwnerTelegram({ pool, service, authorizeOwner, logger = console } = {}) {
   if (!pool || typeof pool.query !== 'function') throw new TypeError('A PostgreSQL query interface is required.');
   if (!service?.mediaCatalog) throw new TypeError('A product-engine media catalog is required.');
+  if (typeof authorizeOwner !== 'function') throw new TypeError('Verified owner authorization is required.');
 
   async function contextFor(ctx, projectId) {
     const actorId = String(ctx?.from?.id || '');
@@ -27,14 +28,18 @@ function createMediaOwnerTelegram({ pool, service, logger = console } = {}) {
     `, [String(projectId)]);
     if (result.rowCount !== 1) throw new Error('Project or owner was not found.');
     const row = result.rows[0];
-    return Object.freeze({
+    const context = {
       project: Object.freeze({ id: String(row.project_id) }),
       tenant: Object.freeze({
         clientId: String(row.client_id),
         telegramUserId: String(row.telegram_user_id)
       }),
       actor: Object.freeze({ telegramUserId: actorId })
-    });
+    };
+    if (await authorizeOwner({ context, actorTelegramUserId: actorId, projectId: String(projectId) }) !== true) {
+      throw new Error('Media catalog administration requires verified owner authorization.');
+    }
+    return Object.freeze(context);
   }
 
   async function run(ctx, operation, fields) {
