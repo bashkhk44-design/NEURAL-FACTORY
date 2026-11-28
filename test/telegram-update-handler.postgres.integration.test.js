@@ -209,7 +209,10 @@ test('Telegram webhook claims require complete AES-256-GCM token material on rea
         payload: { botId: seeded.botId, updateId: seeded.updateId }
       }, { workerId: seeded.workerId });
 
-      assert.deepEqual(result, { processed: true, botId: seeded.botId, updateId: seeded.updateId });
+      assert.deepEqual(result, {
+        processed: true, botId: seeded.botId, updateId: seeded.updateId,
+        correlationId: 'tg:' + seeded.botId + ':' + seeded.updateId
+      });
       assert.equal(handled, 1);
       assert.equal(decryptTestToken(encrypted), expectedToken);
       const state = await pool.query(
