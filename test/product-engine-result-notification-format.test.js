@@ -279,3 +279,23 @@ test('formats Store catalog truncation notice on a real new line', () => {
   assert.match(formatted.payload.message, /\nتم عرض أول 20 منتجات فقط\./);
   assert.equal(formatted.payload.message.includes('\\nتم عرض أول'), false);
 });
+
+test('provider options show quoted costs and never imply an external provider was connected', () => {
+ const formatted = formatProductEngineResultNotification({
+  result: { created: true, request: { id: '52', status: 'options_presented', result: { options: [
+   { optionId: 'option-a', providerName: 'Provider A', amountMinor: 1250, currency: 'USD', priceUnit: 'per-job', expiresAt: '2026-06-02T00:00:00.000Z' }
+  ] } } },
+  record, event: { productKey: 'media', action: 'request_provider_options' }
+ });
+ assert.equal(formatted.payload.status, 'needs_customer_action');
+ assert.match(formatted.payload.message, /1250 USD/);
+ assert.match(formatted.payload.message, /لم يتم ربط/);
+});
+test('provider approval notification states that binding remains a separate step', () => {
+ const formatted = formatProductEngineResultNotification({
+  result: { approved: true, providerBindingCreated: false, request: { status: 'customer_approved', result: { providerBindingCreated: false } } },
+  record, event: { productKey: 'media', action: 'approve_provider_option' }
+ });
+ assert.equal(formatted.payload.status, 'needs_customer_action');
+ assert.match(formatted.payload.message, /لم يتم ربط حساب/);
+});
