@@ -22,7 +22,7 @@ test('shared customer bot factory registers start, help, and products commands',
   registerCustomerBotHandlers(bot, { id: 17, name: 'Test Activity' });
 
   assert.equal(typeof errorHandler, 'function');
-  assert.deepEqual([...handlers.keys()], ['start', 'help', 'products', 'engine', 'media-access', 'confirm', 'track', 'cancel-order', 'pay', 'cancel']);
+  assert.deepEqual([...handlers.keys()], ['start', 'help', 'products', 'engine', 'media-details', 'media-access', 'confirm', 'track', 'cancel-order', 'pay', 'cancel']);
 
   await handlers.get('start')({ reply: async text => replies.push(text) });
   await handlers.get('help')({ reply: async text => replies.push(text) });
