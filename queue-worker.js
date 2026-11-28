@@ -71,6 +71,7 @@ function createQueueWorker({
       });
       incrementMetric(metrics, 'queue.jobs.failed');
       incrementMetric(metrics, failure?.status === 'dead_letter' ? 'queue.jobs.dead_lettered' : 'queue.jobs.retried');
+      observeMetric(metrics, 'queue.jobs.duration_ms', Math.max(0, clock() - startedAt));
       logger.error(`No handler for job type: ${job.job_type}`);
       return true;
     }
