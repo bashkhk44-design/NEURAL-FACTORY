@@ -156,12 +156,22 @@ function createMediaWorkflow({ records, media = null, providerDirectory = null, 
         context, productKey: PRODUCT_KEY, recordType: PROVIDER_REQUEST_TYPE,
         idempotencyKey, payload: requestPayload
       });
-      if (existing) return { created: false, request: existing };
-      const reservation = await records.create({
-        context, productKey: PRODUCT_KEY, recordType: PROVIDER_REQUEST_TYPE,
-        status: 'discovering', idempotencyKey, payload: requestPayload, result: {}
-      });
-      if (!reservation.created) return { created: false, request: reservation.record };
+      let reservation;
+      if (existing) {
+        if (existing.status !== 'discovery_failed') return { created: false, request: existing };
+        const retried = await records.transition({
+          context, productKey: PRODUCT_KEY, recordId: String(existing.id),
+          fromStatuses: ['discovery_failed'], toStatus: 'discovering',
+          result: { retryRequestedAt: new Date(clock()).toISOString() }
+        });
+        reservation = { created: true, record: retried };
+      } else {
+        reservation = await records.create({
+          context, productKey: PRODUCT_KEY, recordType: PROVIDER_REQUEST_TYPE,
+          status: 'discovering', idempotencyKey, payload: requestPayload, result: {}
+        });
+        if (!reservation.created) return { created: false, request: reservation.record };
+      }
       try {
         const rawOptions = await providerDirectory.discoverOptions({
           context, capability, territory, requirements, idempotencyKey
