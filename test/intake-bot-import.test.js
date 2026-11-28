@@ -119,7 +119,7 @@ test('intake orchestration plan remains dry-run and approval-gated with the feat
   assert.equal(plan.requiresCustomerApproval, true);
   assert.equal(plan.dispatchAllowed, false);
   assert.deepEqual(plan.sideEffects, []);
-  assert.equal(plan.route, 'ready_product_capabilities');
+  assert.equal(plan.route, 'existing_custom_project_pipeline');
 });
 
 test('intake orchestration plan returns null when no normalized analyst analysis exists', () => {
