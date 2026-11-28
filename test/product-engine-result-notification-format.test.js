@@ -65,18 +65,40 @@ test('uses only explicitly whitelisted status locations and rejects missing disp
     /trusted dispatch record ID/);
 });
 
-test('recognizes the media engine access result and its authorization failure', () => {
+test('recognizes media access results and delivers only validated temporary HTTPS links', () => {
+  const event = { productKey: 'media', action: 'request_access' };
   const authorized = formatProductEngineResultNotification({
-    result: { access: { status: 'authorized', accessUrl: 'https://private.example/file' } },
-    record
+    result: { access: { status: 'authorized', result: {
+      accessType: 'free', accessUrl: 'https://private.example/file',
+      expiresAt: '2099-01-01T00:00:00.000Z'
+    } } },
+    event, record
   });
   const failed = formatProductEngineResultNotification({
     result: { access: { status: 'authorization_failed' } },
-    record
+    event, record
   });
   assert.equal(authorized.payload.status, 'succeeded');
+  assert.match(authorized.payload.message, /https:\/\/private\\.example\\/file/);
   assert.equal(failed.payload.status, 'failed');
-  assert.doesNotMatch(JSON.stringify(authorized), /private\.example/);
+  assert.doesNotMatch(failed.payload.message, /private\\.example/);
+});
+
+test('formats media detail results without exposing private asset URLs', () => {
+  const formatted = formatProductEngineResultNotification({
+    result: {
+      itemId: 'movie-1', title: 'Example Film', kind: 'movie',
+      sourceName: 'Licensed Library', summary: 'A licensed film',
+      accessType: 'free', accessUrl: 'https://private.example/file'
+    },
+    event: { productKey: 'media', action: 'view_details' },
+    record
+  });
+  assert.equal(formatted.payload.status, 'succeeded');
+  assert.match(formatted.payload.message, /تفاصيل العنصر: Example Film/);
+  assert.match(formatted.payload.message, /A licensed film/);
+  assert.match(formatted.payload.message, /\\/media-access movie-1/);
+  assert.doesNotMatch(formatted.payload.message, /private\\.example|accessUrl/);
 });
 
 test('includes only validated HTTPS checkout links for pending payments', () => {
