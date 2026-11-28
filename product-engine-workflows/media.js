@@ -2,6 +2,7 @@
 
 const PRODUCT_KEY = 'media';
 const RECORD_TYPE = 'media_access';
+const PROVIDER_REQUEST_TYPE = 'media_provider_request';
 const KEY = /^[A-Za-z0-9_-]{8,120}$/;
 
 function text(value, label, max) {
@@ -45,7 +46,7 @@ function publicItem(item) {
     sourceId: text(String(item.sourceId || ''), 'Media source ID', 160),
     accessType: item.accessType === 'paid' ? 'paid' : 'free' };
 }
-function createMediaWorkflow({ records, media = null, clock = () => Date.now() }) {
+function createMediaWorkflow({ records, media = null, providerDirectory = null, clock = () => Date.now() }) {
   if (!records || ['create','findByIdempotencyKey','transition'].some(k => typeof records[k] !== 'function')) {
     throw new TypeError('The shared product-engine records repository is required.');
   }
@@ -139,7 +140,101 @@ function createMediaWorkflow({ records, media = null, clock = () => Date.now() }
         throw error;
       }
     }
-    throw new Error('Unsupported media action.');
+
+    if (action === 'request_provider_options') {
+      if (!providerDirectory || typeof providerDirectory.discoverOptions !== 'function') {
+        throw new Error('Provider discovery is not configured; no external provider has been selected or connected.');
+      }
+      const capability = text(String(payload.capability || ''), 'Requested media capability', 120);
+      const territory = text(String(payload.territory || ''), 'Territory', 2).toUpperCase();
+      if (!/^[A-Z]{2}$/.test(territory)) throw new TypeError('Territory must be an ISO alpha-2 code.');
+      const requirements = typeof payload.requirements === 'string' ? payload.requirements.trim().slice(0, 500) : '';
+      const idempotencyKey = text(String(payload.idempotencyKey || ''), 'Idempotency key', 120);
+      if (!KEY.test(idempotencyKey)) throw new TypeError('Idempotency key is invalid.');
+      const requestPayload = { capability, territory, requirements };
+      const existing = await records.findByIdempotencyKey({
+        context, productKey: PRODUCT_KEY, recordType: PROVIDER_REQUEST_TYPE,
+        idempotencyKey, payload: requestPayload
+      });
+      if (existing) return { created: false, request: existing };
+      const reservation = await records.create({
+        context, productKey: PRODUCT_KEY, recordType: PROVIDER_REQUEST_TYPE,
+        status: 'discovering', idempotencyKey, payload: requestPayload, result: {}
+      });
+      if (!reservation.created) return { created: false, request: reservation.record };
+      try {
+        const rawOptions = await providerDirectory.discoverOptions({
+          context, capability, territory, requirements, idempotencyKey
+        });
+        if (!Array.isArray(rawOptions) || rawOptions.length < 1 || rawOptions.length > 10) {
+          throw new Error('Provider directory returned no valid options.');
+        }
+        const options = rawOptions.map(option => {
+          if (!option || typeof option !== 'object' || Array.isArray(option) ||
+              !/^[A-Za-z0-9_-]{1,80}$/.test(String(option.optionId || '')) ||
+              !/^[A-Za-z0-9_-]{1,80}$/.test(String(option.providerId || '')) ||
+              !Number.isSafeInteger(option.amountMinor) || option.amountMinor < 0 ||
+              !/^[A-Z]{3}$/.test(String(option.currency || '')) ||
+              !futureExpiry(option.expiresAt, clock())) {
+            throw new Error('Provider directory returned an invalid or expired provider quote.');
+          }
+          return {
+            optionId: option.optionId,
+            providerId: option.providerId,
+            providerName: text(String(option.providerName || ''), 'Provider name', 120),
+            capability: text(String(option.capability || capability), 'Provider capability', 120),
+            amountMinor: option.amountMinor,
+            currency: option.currency,
+            priceUnit: text(String(option.priceUnit || 'one-time'), 'Provider price unit', 40),
+            expiresAt: new Date(Date.parse(option.expiresAt)).toISOString(),
+            limitations: Array.isArray(option.limitations)
+              ? option.limitations.slice(0, 10).map(value => text(String(value), 'Provider limitation', 160))
+              : []
+          };
+        });
+        const request = await records.transition({
+          context, productKey: PRODUCT_KEY, recordId: String(reservation.record.id),
+          fromStatuses: ['discovering'], toStatus: 'options_presented', result: { options }
+        });
+        return { created: true, request };
+      } catch (error) {
+        try {
+          await records.transition({
+            context, productKey: PRODUCT_KEY, recordId: String(reservation.record.id),
+            fromStatuses: ['discovering'], toStatus: 'discovery_failed',
+            result: { discoveryFailed: true }
+          });
+        } catch (_) {}
+        throw error;
+      }
+    }
+
+    if (action === 'approve_provider_option') {
+      if (payload.confirmed !== true) {
+        throw new Error('Explicit customer approval is required before a provider option can be selected.');
+      }
+      const requestId = text(String(payload.requestId || ''), 'Provider request ID', 32);
+      if (!/^\\d+$/.test(requestId)) throw new TypeError('Provider request ID is invalid.');
+      const optionId = text(String(payload.optionId || ''), 'Provider option ID', 80);
+      const request = await records.get({ context, productKey: PRODUCT_KEY, recordId: requestId });
+      if (!request || request.record_type !== PROVIDER_REQUEST_TYPE ||
+          request.status !== 'options_presented') {
+        throw new Error('Provider options are no longer available for approval.');
+      }
+      const option = request.result?.options?.find(item => item.optionId === optionId);
+      if (!option || !futureExpiry(option.expiresAt, clock())) {
+        throw new Error('The selected provider quote is missing or expired; request fresh options.');
+      }
+      const approvedAt = new Date(clock()).toISOString();
+      const updated = await records.transition({
+        context, productKey: PRODUCT_KEY, recordId: requestId,
+        fromStatuses: ['options_presented'], toStatus: 'customer_approved',
+        result: { ...request.result, selectedOptionId: optionId, customerApprovedAt: approvedAt,
+          providerBindingCreated: false }
+      });
+      return { approved: true, providerBindingCreated: false, request: updated };
+    }
+\n    throw new Error('Unsupported media action.');
   }
   return Object.freeze({ handle });
 }
