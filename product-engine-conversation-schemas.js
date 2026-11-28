@@ -52,6 +52,17 @@ const schemas = [
     confirmation(),
     idempotency()
   ], 'contextual'),
+  defineAction('media', 'request_provider_options', [
+    field('capability', 'text', { min: 1, max: 120 }),
+    field('territory', 'country_code'),
+    field('requirements', 'text', { required: false, max: 500 }),
+    idempotency()
+  ]),
+  defineAction('media', 'approve_provider_option', [
+    field('requestId', 'text', { min: 1, max: 32 }),
+    field('optionId', 'text', { min: 1, max: 80 }),
+    confirmation()
+  ], 'contextual'),
 
   defineAction('topups', 'browse_offers', [
     field('query', 'text', { required: false, max: 80 })
