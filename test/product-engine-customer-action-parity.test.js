@@ -26,6 +26,7 @@ test('the complete nine-engine customer action inventory remains explicit and sc
   const engines = new Map(listProductEngines().map(engine => [engine.productKey, engine]));
   const expected = [
     'media:search_catalog', 'media:view_details', 'media:request_access',
+    'media:request_provider_options', 'media:approve_provider_option',
     'topups:browse_offers', 'topups:request_quote', 'topups:confirm_order',
     'topups:track_order', 'topups:request_refund',
     'store:browse_products', 'store:view_cart', 'store:add_to_cart',
