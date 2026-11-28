@@ -2,6 +2,7 @@
 
 const { createCustomerBot } = require('./customer-bot');
 const { safeErrorSummary } = require('./lib/safe-error-summary');
+const { createTelegramCorrelationId } = require('./lib/telegram-correlation-id');
 
 function createTelegramUpdateHandler({
   pool,
@@ -45,6 +46,7 @@ function createTelegramUpdateHandler({
   return async function handleTelegramUpdate(job, context = {}) {
     const botId = Number(job.payload?.botId);
     const updateId = Number(job.payload?.updateId);
+    const correlationId = createTelegramCorrelationId({ botId, updateId });
     const workerId = context.workerId || job.locked_by;
     const activeLeaseSeconds = context.leaseSeconds ?? leaseSeconds;
     const jobId = job.id;
@@ -205,7 +207,7 @@ function createTelegramUpdateHandler({
         RETURNING inbound.id
       `, [botId, updateId, workerId, jobId, activeLeaseSeconds]);
       if (!saved.rowCount) throw new Error('Telegram update lease was lost before completion');
-      return { processed: true, botId, updateId };
+      return { processed: true, botId, updateId, correlationId };
     } catch (error) {
       clearInterval(heartbeat);
       if (heartbeatInFlight) await heartbeatInFlight;
