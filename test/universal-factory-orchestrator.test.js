@@ -38,6 +38,7 @@ test('enabled flag only enables dry-run planning and never dispatches', () => {
   });
   assert.equal(plan.featureState, 'enabled_for_dry_run');
   assert.equal(plan.approvalState, 'customer_approved');
+  assert.equal(plan.route, 'collect_requirements');
   assert.equal(plan.dispatchAllowed, false);
   assert.deepEqual(plan.sideEffects, []);
 });
