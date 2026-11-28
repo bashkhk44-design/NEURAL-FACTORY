@@ -247,8 +247,8 @@ test('failed Telegram clarification delivery is marked and does not leave an act
   const { runtime, bot, calls } = makeRuntime();
   const webhook = await runtime.createWebhookRuntime({ token: 'test-token' });
   const original = bot.api.sendMessage;
-  bot.api.sendMessage = async () => { throw new Error('Telegram unavailable'); };
-  await assert.rejects(
+  bot.api.sendMessage = async () => { throw new Error('Telegram unavailable SECRET_VALUE'); };
+  const deliveryError = await assert.rejects(
     () => runtime.sendProjectClarificationToClient({
       projectId: 31,
       specVersion: 5,
@@ -258,8 +258,10 @@ test('failed Telegram clarification delivery is marked and does not leave an act
     }),
     /تعذر إرسال السؤال/
   );
+  assert.doesNotMatch(deliveryError.message, /SECRET_VALUE|Telegram unavailable/);
   assert.equal(calls.deliveryFailures.length, 1);
   assert.equal(calls.deliveryFailures[0].requestId, 71);
+  assert.equal(calls.deliveryFailures[0].reason, 'Telegram clarification delivery failed');
   bot.api.sendMessage = original;
   await webhook.stop();
 });
