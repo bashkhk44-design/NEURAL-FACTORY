@@ -7,7 +7,7 @@ module.exports = defineProductEngine({
   displayName: 'مكتبة الأفلام والمسلسلات',
   implementationStatus: 'contract_only',
   customerFlows: ["browse_catalog","search_titles","view_details","request_access"],
-  customerActions: ["search_catalog","request_access"],
+  customerActions: ["search_catalog","view_details","request_access"],
   privilegedActions: [],
   internalActions: [],
   requiredIntegrations: ["licensed_catalog_source"],
