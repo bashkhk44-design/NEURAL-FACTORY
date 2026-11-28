@@ -58,7 +58,8 @@ function createLocalMediaAdapter({ assets = [], clock = () => Date.now() } = {})
         summary: asset.summary || '',
         sourceId: asset.sourceId,
         sourceName: asset.source.name,
-        accessType: asset.accessType === 'paid' ? 'paid' : 'free'
+        accessType: asset.accessType === 'paid' ? 'paid' : 'free',
+        source: { ...asset.source, sourceId: asset.sourceId }
       };
     },
     async resolveAuthorizedAsset({ context, itemId, sourceId, territory }) {
