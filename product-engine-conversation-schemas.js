@@ -41,6 +41,10 @@ const schemas = [
     field('query', 'text', { min: 1, max: 120 }),
     field('territory', 'country_code')
   ]),
+  defineAction('media', 'view_details', [
+    serverRef('itemId', 'catalog_item'),
+    field('territory', 'country_code')
+  ], 'contextual'),
   defineAction('media', 'request_access', [
     serverRef('itemId', 'catalog_item'),
     serverRef('sourceId', 'catalog_source'),
