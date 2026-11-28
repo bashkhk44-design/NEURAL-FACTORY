@@ -101,6 +101,16 @@ test('media provider discovery, retry, tenant isolation, and explicit approval p
       payload: { requestId: String(discovered.request.id), optionId: 'option-' + suffix, confirmed: true }
     }), /no longer available for approval/);
 
+    const otherActorContext = {
+      ...context,
+      actor: { telegramUserId: String(Number(ownerTelegramUserId) + 2) }
+    };
+    await assert.rejects(workflow.handle({
+      action: 'approve_provider_option',
+      context: otherActorContext,
+      payload: { requestId: String(discovered.request.id), optionId: 'option-' + suffix, confirmed: true }
+    }), /Only the customer who requested/);
+
     await assert.rejects(workflow.handle({
       action: 'approve_provider_option',
       context,
