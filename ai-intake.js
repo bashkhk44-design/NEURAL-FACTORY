@@ -1,6 +1,7 @@
 'use strict';
 
 const { generateText } = require('./ai-router');
+const { ENGINE_KEYS } = require('./universal-factory-orchestrator');
 
 // Platform-wide defaults: each project may later select a concrete target during deployment planning.
 const FACTORY_ARCHITECTURE = Object.freeze({
@@ -94,7 +95,24 @@ function normalizeIntakeResult(raw, currentData = {}) {
       ? 'بقيت نقطة تحتاج توضيحاً: ' + modelMissingItems[0] + '. ما التفاصيل التي تفضلها؟'
       : rawAssistantMessage;
 
-  return { data, assistantMessage, readyForReview, missingItems };
+  // Capability classification is advisory metadata for the dry-run planner.
+  // Never accept model-invented engine names or expose internal keys to customers.
+  const capabilityCandidates = Array.isArray(raw.capability_candidates)
+    ? [...new Set(raw.capability_candidates
+      .filter(item => typeof item === 'string')
+      .map(item => item.trim())
+      .filter(item => ENGINE_KEYS.includes(item)))].slice(0, ENGINE_KEYS.length)
+    : [];
+  const orchestrationAnalysis = Object.freeze({
+    summary: typeof raw.summary === 'string' && raw.summary.trim()
+      ? raw.summary.trim().slice(0, 1200)
+      : String(data.description || '').slice(0, 1200),
+    capabilityCandidates: Object.freeze(capabilityCandidates),
+    missingRequirements: Object.freeze([...missingItems]),
+    requiresCustomBuild: raw.requires_custom_build === true
+  });
+
+  return { data, assistantMessage, readyForReview, missingItems, orchestrationAnalysis };
 }
 
 async function processIntakeTurn({ project, currentData = {}, userMessage = '', history = [] }) {
@@ -150,10 +168,18 @@ async function processIntakeTurn({ project, currentData = {}, userMessage = '', 
 - لا تطلب كل الأقسام دفعة واحدة. سؤال واحد واضح في كل مرة.
 - إذا اكتملت المعلومات الأساسية، اعرض رسالة تفيد أن جمع المتطلبات اكتمل وأن العميل يستطيع مراجعة الملخص؛ عندها فقط اجعل ready_for_review=true.
 - إذا قال العميل إنه لا يريد ميزة معينة، سجّل "لا يوجد" أو "غير مطلوب" في الحقل المناسب ولا تواصل السؤال عنها.
+- صنّف فكرة العميل داخلياً إلى واحدة أو أكثر من القدرات المعتمدة فقط: media, topups, store, restaurant, booking, services, support, payments, custom.
+- لا تعرض أسماء القدرات أو تفاصيل التوجيه التقني للعميل؛ هذه بيانات داخلية للمخطط فقط.
+- اختر capability_candidates بناءً على الوظائف المطلوبة فعلياً، لا على نوع النشاط وحده. يمكن تركها فارغة إذا لم تتضح القدرة.
+- اجعل requires_custom_build=true إذا كانت الفكرة تحتاج نظاماً خاصاً لا تغطيه القدرات المعروفة أو تحتاج بناءً مخصصاً؛ لا تعتبر مجرد نقص المعلومات سبباً للبناء المخصص.
+- لا تصنّف مزود الخدمة كقدرة مستقلة، ولا تفترض وجود مزود أو موافقة على استخدامه.
 
 أخرج JSON صالحاً فقط، بلا Markdown أو نص خارجه، بالشكل:
 {
   "assistant_message": "السؤال التالي أو رسالة اكتمال جمع المتطلبات",
+  "summary": "ملخص داخلي قصير لفكرة العميل",
+  "capability_candidates": ["store"],
+  "requires_custom_build": false,
   "fields": {
     "description": "وصف الهدف وطريقة العمل بعد تحديثه",
     "features": "الميزات المطلوبة",
