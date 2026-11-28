@@ -149,9 +149,11 @@ function createMediaWorkflow({ records, media = null, providerDirectory = null, 
       const territory = text(String(payload.territory || ''), 'Territory', 2).toUpperCase();
       if (!/^[A-Z]{2}$/.test(territory)) throw new TypeError('Territory must be an ISO alpha-2 code.');
       const requirements = typeof payload.requirements === 'string' ? payload.requirements.trim().slice(0, 500) : '';
+      const requesterTelegramUserId = String(context?.actor?.telegramUserId || '');
+      if (!/^\\d+$/.test(requesterTelegramUserId)) throw new TypeError('Verified requesting customer identity is required.');
       const idempotencyKey = text(String(payload.idempotencyKey || ''), 'Idempotency key', 120);
       if (!KEY.test(idempotencyKey)) throw new TypeError('Idempotency key is invalid.');
-      const requestPayload = { capability, territory, requirements };
+      const requestPayload = { capability, territory, requirements, requesterTelegramUserId };
       const existing = await records.findByIdempotencyKey({
         context, productKey: PRODUCT_KEY, recordType: PROVIDER_REQUEST_TYPE,
         idempotencyKey, payload: requestPayload
@@ -230,6 +232,9 @@ function createMediaWorkflow({ records, media = null, providerDirectory = null, 
       if (!request || request.record_type !== PROVIDER_REQUEST_TYPE ||
           request.status !== 'options_presented') {
         throw new Error('Provider options are no longer available for approval.');
+      }
+      if (String(context?.actor?.telegramUserId || '') !== String(request.payload?.requesterTelegramUserId || '')) {
+        throw new Error('Only the customer who requested these provider options may approve them.');
       }
       const option = request.result?.options?.find(item => item.optionId === optionId);
       if (!option || !futureExpiry(option.expiresAt, clock())) {
