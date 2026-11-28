@@ -51,6 +51,7 @@ test('conversation outbox dispatch keeps the bot owner separate from the Telegra
     actorTelegramUserId: '90001',
     projectId: '41',
     botId: '77',
+    correlationId: 'tg:77:123',
     productKey: 'store',
     action: 'view_cart',
     payload: {}
@@ -61,6 +62,7 @@ test('conversation outbox dispatch keeps the bot owner separate from the Telegra
     actorTelegramUserId: '90001',
     projectId: '41',
     botId: '77',
+    correlationId: 'tg:77:123',
     productKey: 'store',
     action: 'view_cart',
     payload: {}
