@@ -1,5 +1,7 @@
 'use strict';
 
+const { safeErrorSummary } = require('./lib/safe-error-summary');
+
 const FREE_GEMINI_MODELS = new Set(['gemini-3.8-flash']);
 
 function getGeminiModel() {
@@ -28,10 +30,6 @@ function providers() {
   }
 
   return list;
-}
-
-function messageOf(error) {
-  return String(error && (error.message || error) || 'Unknown AI error');
 }
 
 async function callGemini(provider, systemInstruction, input, timeoutMs) {
@@ -152,7 +150,7 @@ async function generateText({
       console.log('AI ROUTER: stage=' + stage + ' completed by ' + provider.id);
       return { ...result, provider: provider.id, stage };
     } catch (error) {
-      const detail = messageOf(error).slice(0, 450);
+      const detail = safeErrorSummary(error, provider.id.toUpperCase() + ' request failed');
       failures.push(provider.id + ': ' + detail);
       console.error('AI ROUTER: ' + provider.id + ' failed: ' + detail);
     }
