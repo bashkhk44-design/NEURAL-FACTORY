@@ -248,16 +248,20 @@ test('failed Telegram clarification delivery is marked and does not leave an act
   const webhook = await runtime.createWebhookRuntime({ token: 'test-token' });
   const original = bot.api.sendMessage;
   bot.api.sendMessage = async () => { throw new Error('Telegram unavailable SECRET_VALUE'); };
-  const deliveryError = await assert.rejects(
-    () => runtime.sendProjectClarificationToClient({
+  let deliveryError;
+  try {
+    await runtime.sendProjectClarificationToClient({
       projectId: 31,
       specVersion: 5,
       questionIndex: 0,
       question: 'هل يوجد توصيل؟',
       adminTelegramId: '7001'
-    }),
-    /تعذر إرسال السؤال/
-  );
+    });
+    assert.fail('clarification delivery should fail');
+  } catch (error) {
+    deliveryError = error;
+  }
+  assert.match(deliveryError.message, /تعذر إرسال السؤال/);
   assert.doesNotMatch(deliveryError.message, /SECRET_VALUE|Telegram unavailable/);
   assert.equal(calls.deliveryFailures.length, 1);
   assert.equal(calls.deliveryFailures[0].requestId, 71);
