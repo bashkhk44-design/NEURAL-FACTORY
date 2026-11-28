@@ -83,3 +83,21 @@ test('provider discovery fails closed when no optional provider directory is con
  const {workflow}=fixture();
  await assert.rejects(workflow.handle({action:'request_provider_options',context,payload:{capability:'transcoding',territory:'TR',idempotencyKey:'media-provider-0002'}}),/no external provider has been selected or connected/);
 });
+
+test('provider discovery can be retried after a recorded provider failure using the same idempotency key',async()=>{
+ let calls=0;
+ const providerDirectory={discoverOptions:async()=> {
+  calls++;
+  if(calls===1) throw new Error('directory temporarily unavailable');
+  return [{optionId:'option-b',providerId:'provider-b',providerName:'Provider B',capability:'subtitles',amountMinor:0,currency:'USD',priceUnit:'per-title',expiresAt:'2026-06-02T00:00:00Z'}];
+ }};
+ const {workflow,store}=fixture({providerDirectory});
+ const payload={capability:'subtitles',territory:'TR',idempotencyKey:'media-provider-retry-01'};
+ await assert.rejects(workflow.handle({action:'request_provider_options',context,payload}),/directory temporarily unavailable/);
+ const failed=[...store.values()][0];
+ assert.equal(failed.status,'discovery_failed');
+ const retried=await workflow.handle({action:'request_provider_options',context,payload});
+ assert.equal(retried.created,true);
+ assert.equal(retried.request.status,'options_presented');
+ assert.equal(calls,2);
+});
