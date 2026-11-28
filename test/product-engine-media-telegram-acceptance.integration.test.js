@@ -164,9 +164,9 @@ test('Telegram media catalog search enforces approved rights and persists the Po
 
     await bot.handleUpdate(update(935000006, '/media-access ' + itemId));
     assert.equal(replies.at(-1), 'ما الدولة أو المنطقة المطلوبة؟');
-    await bot.handleUpdate(update(935000005, 'TR'));
+    await bot.handleUpdate(update(935000007, 'TR'));
     assert.match(replies.at(-1), /أرسل «تأكيد» للموافقة/);
-    await bot.handleUpdate(update(935000006, 'تأكيد'));
+    await bot.handleUpdate(update(935000008, 'تأكيد'));
     assert.equal(replies.at(-1), 'تم تسجيل طلبك في طابور التنفيذ.');
 
     const accessSession = await conversationRepository.getSession(scope);
