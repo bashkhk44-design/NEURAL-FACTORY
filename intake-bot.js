@@ -284,6 +284,7 @@ async function runInteractiveIntake(ctx, session, userMessage = '') {
     const readyForReview = result.readyForReview && missingItems.length === 0;
     const data = {
       ...result.data,
+      orchestrationAnalysis: result.orchestrationAnalysis,
       aiIntakeTurns: (Number(session.data?.aiIntakeTurns) || 0) + (userMessage ? 1 : 0),
       aiIntakeMissing: missingItems
     };
@@ -317,6 +318,8 @@ async function runInteractiveIntake(ctx, session, userMessage = '') {
       { ...(session.data || {}), aiFallback: true },
       userMessage
     );
+    // The failed AI turn may have changed the request; do not retain stale routing metadata.
+    delete fallback.data.orchestrationAnalysis;
     await saveIntakeSession({ telegramUserId: ctx.from.id, projectId: session.project_id, step: 'ai_intake', data: fallback.data });
     const notice = '⚠️ المحلل الذكي غير متاح مؤقتاً بسبب حد الاستخدام أو مشكلة اتصال. حفظنا إجابتك وسنكمل جمع المواصفات بأسئلة واضحة دون فقدان ما سبق.\n\n';
     await saveMessage(ctx.from.id, session.project_id, 'assistant', notice + fallback.assistantMessage, ctx.update?.update_id);

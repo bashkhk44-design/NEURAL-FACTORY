@@ -162,3 +162,57 @@ test('AI intake always applies the platform hybrid hosting and optional admin po
   });
   assert.deepEqual(result.data.factoryArchitecture, FACTORY_ARCHITECTURE);
 });
+
+
+test('AI intake emits allowlisted orchestration candidates and preserves missing requirements', () => {
+  const result = normalizeIntakeResult({
+    assistant_message: 'ما سياسة التوصيل؟',
+    summary: 'متجر إلكتروني لبيع الملابس',
+    capability_candidates: ['store', 'payments', 'games', 'made_up', 'store', 42],
+    requires_custom_build: false,
+    fields: {
+      description: 'متجر إلكتروني لبيع الملابس',
+      features: 'عرض المنتجات واستقبال الطلبات',
+      buttons: 'تصفح المنتجات وإتمام الطلب'
+    },
+    missing_items: ['تحديد سياسة التوصيل'],
+    ready_for_review: false
+  });
+
+  assert.deepEqual(result.orchestrationAnalysis, {
+    summary: 'متجر إلكتروني لبيع الملابس',
+    capabilityCandidates: ['store', 'payments'],
+    missingRequirements: ['تحديد سياسة التوصيل'],
+    requiresCustomBuild: false
+  });
+});
+
+test('AI intake defaults to no inferred engine and allows explicit custom-build classification', () => {
+  const result = normalizeIntakeResult({
+    assistant_message: 'ما تفاصيل النظام الخاص؟',
+    requires_custom_build: true,
+    fields: { description: 'نظام داخلي خاص', features: 'سير عمل مخصص', buttons: 'إدخال البيانات ومراجعتها' },
+    missing_items: [],
+    ready_for_review: false
+  });
+
+  assert.deepEqual(result.orchestrationAnalysis.capabilityCandidates, []);
+  assert.equal(result.orchestrationAnalysis.requiresCustomBuild, true);
+});
+
+test('AI intake ignores malformed orchestration metadata without weakening intake validation', () => {
+  const result = normalizeIntakeResult({
+    assistant_message: 'ما الهدف الأساسي؟',
+    summary: 123,
+    capability_candidates: 'store',
+    requires_custom_build: 'true',
+    fields: {},
+    missing_items: [],
+    ready_for_review: true
+  });
+
+  assert.equal(result.orchestrationAnalysis.summary, '');
+  assert.deepEqual(result.orchestrationAnalysis.capabilityCandidates, []);
+  assert.equal(result.orchestrationAnalysis.requiresCustomBuild, false);
+  assert.equal(result.readyForReview, false);
+});
