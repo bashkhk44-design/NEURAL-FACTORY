@@ -44,6 +44,13 @@ test('local media fixture only exposes currently approved territorial rights and
   assert.equal('accessUrl' in details, false);
   await assert.rejects(adapter.getCatalogItem({ context, itemId: asset.itemId, territory: 'SY' }),
     /no currently valid, rights-approved catalog item/);
+  const expired = createLocalMediaAdapter({
+    assets: [{ ...asset, expiresAt: new Date(now - 1).toISOString() }],
+    clock: () => now
+  });
+  assert.deepEqual(await expired.searchCatalog({ context, query: 'licensed', territory: 'TR' }), []);
+  await assert.rejects(expired.getCatalogItem({ context, itemId: asset.itemId, territory: 'TR' }),
+    /no currently valid, rights-approved catalog item/);
   const resolved = await adapter.resolveAuthorizedAsset({
     context, itemId: asset.itemId, sourceId: asset.sourceId, territory: 'TR'
   });
