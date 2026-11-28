@@ -586,7 +586,8 @@ function createProductEngineConversationRepository({ pool, clock = () => new Dat
     }
     const serializedNotification = serializeObject(payload, 'notification payload');
     const keys = Object.keys(payload).sort();
-    if (keys.join(',') !== 'message,resultId,status' ||
+    if (keys.join(',') !== 'correlationId,message,resultId,status' ||
+        typeof payload.correlationId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(payload.correlationId) ||
         typeof payload.resultId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(payload.resultId) ||
         !['succeeded', 'rejected', 'needs_customer_action', 'failed'].includes(payload.status) ||
         typeof payload.message !== 'string' || !payload.message.trim() || payload.message.length > 3500) {
