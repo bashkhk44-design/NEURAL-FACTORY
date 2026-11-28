@@ -103,3 +103,27 @@ test('injected intake webhook runtime handles updates without starting polling o
   assert.equal(stopCalls, 0, 'webhook cleanup must not call the polling stop lifecycle');
   assertRuntimeDependenciesAreUnloaded('must stay unloaded when dependencies are injected');
 });
+
+
+test('intake orchestration plan remains dry-run and approval-gated with the feature flag off', () => {
+  const { createIntakeOrchestrationPlan } = require('../intake-bot');
+  const plan = createIntakeOrchestrationPlan({
+    summary: 'متجر إلكتروني',
+    capabilityCandidates: ['store'],
+    missingRequirements: [],
+    requiresCustomBuild: false
+  }, { enabled: false });
+
+  assert.equal(plan.mode, 'dry_run');
+  assert.equal(plan.featureState, 'disabled');
+  assert.equal(plan.requiresCustomerApproval, true);
+  assert.equal(plan.dispatchAllowed, false);
+  assert.deepEqual(plan.sideEffects, []);
+  assert.equal(plan.route, 'ready_product_capabilities');
+});
+
+test('intake orchestration plan returns null when no normalized analyst analysis exists', () => {
+  const { createIntakeOrchestrationPlan } = require('../intake-bot');
+  assert.equal(createIntakeOrchestrationPlan(null), null);
+  assert.equal(createIntakeOrchestrationPlan([]), null);
+});
