@@ -64,8 +64,10 @@ test('platform worker refuses missing or disabled webhook mode', () => {
 
 test('platform worker claims only master and intake update job types', async () => {
   const seen = [];
+  const metricCalls = [];
+  const metrics = { increment(name, amount) { metricCalls.push([name, amount]); }, observe() {} };
   const queueApi = {
-    async recoverExpiredPlatformJobs(_pool, _lease, types) { seen.push(['recover', types]); return []; },
+    async recoverExpiredPlatformJobs(_pool, _lease, types) { seen.push(['recover', types]); return [{}]; },
     async claimPlatformJob(_pool, _worker, types) { seen.push(['claim', types]); return null; }
   };
   const worker = createPlatformWorker({
@@ -75,9 +77,11 @@ test('platform worker claims only master and intake update job types', async () 
       intake: { handleUpdate: async () => {} }
     },
     queueApi,
+    metrics,
     logger: { log() {}, warn() {}, error() {} }
   });
   await worker.processOne();
+  assert.deepEqual(metricCalls, [['queue.jobs.recovered', 1]]);
   assert.deepEqual(seen.map(item => item[0]), ['recover', 'claim']);
   for (const [, types] of seen) {
     assert.deepEqual(types.sort(), ['telegram.intake.update', 'telegram.master.update']);

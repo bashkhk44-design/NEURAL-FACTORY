@@ -3,6 +3,7 @@
 const { randomUUID } = require('node:crypto');
 const queue = require('./platform-queue');
 const { safeErrorSummary } = require('./lib/safe-error-summary');
+const { NOOP_METRICS, incrementMetric, observeMetric } = require('./lib/metrics');
 
 function createQueueWorker({
   pool,
@@ -12,7 +13,9 @@ function createQueueWorker({
   leaseSeconds = 120,
   leaseRenewalIntervalMs,
   logger = console,
-  queueApi = queue
+  queueApi = queue,
+  metrics = NOOP_METRICS,
+  clock = () => Date.now()
 }) {
   if (!pool || typeof pool.query !== 'function') throw new TypeError('PostgreSQL pool is required');
   if (!handlers || typeof handlers !== 'object' || Object.keys(handlers).length < 1) throw new TypeError('A non-empty job handler map is required');
@@ -22,6 +25,8 @@ function createQueueWorker({
     ? Math.max(1000, Math.floor(leaseSeconds * 1000 / 3))
     : leaseRenewalIntervalMs;
   if (!Number.isInteger(heartbeatIntervalMs) || heartbeatIntervalMs < 100) throw new RangeError('leaseRenewalIntervalMs must be at least 100ms');
+
+  if (typeof clock !== 'function') throw new TypeError('clock must be a function');
 
   let stopping = false;
   let loopPromise = null;
@@ -45,21 +50,28 @@ function createQueueWorker({
 
   async function processOne({ shouldStop = () => false } = {}) {
     const expired = await queueApi.recoverExpiredPlatformJobs(pool, leaseSeconds, Object.keys(handlers));
-    if (expired.length) logger.warn(`Recovered expired jobs: ${expired.length}`);
+    if (expired.length) {
+      logger.warn(`Recovered expired jobs: ${expired.length}`);
+      incrementMetric(metrics, 'queue.jobs.recovered', expired.length);
+    }
 
     // Do not claim another job when shutdown was requested during recovery.
     if (shouldStop()) return false;
     const job = await queueApi.claimPlatformJob(pool, workerId, Object.keys(handlers));
     if (!job) return false;
 
+    const startedAt = clock();
     const handler = handlers[job.job_type];
     if (typeof handler !== 'function') {
-      await queueApi.failPlatformJob(pool, {
+      const failure = await queueApi.failPlatformJob(pool, {
         jobId: job.id,
         workerId,
         error: new Error(`No handler registered for job type: ${job.job_type}`),
         retryDelaySeconds: 300
       });
+      incrementMetric(metrics, 'queue.jobs.failed');
+      incrementMetric(metrics, failure?.status === 'dead_letter' ? 'queue.jobs.dead_lettered' : 'queue.jobs.retried');
+      observeMetric(metrics, 'queue.jobs.duration_ms', Math.max(0, clock() - startedAt));
       logger.error(`No handler for job type: ${job.job_type}`);
       return true;
     }
@@ -100,6 +112,8 @@ function createQueueWorker({
       if (heartbeatInFlight) await heartbeatInFlight;
 
       if (leaseLost) {
+        incrementMetric(metrics, 'queue.jobs.lease_lost');
+        observeMetric(metrics, 'queue.jobs.duration_ms', Math.max(0, clock() - startedAt));
         logger.warn(`Not recording failure after lease loss: ${job.id}`);
         return true;
       }
@@ -107,12 +121,15 @@ function createQueueWorker({
       const attempts = Number(job.attempts) || 1;
       const delay = Math.min(300, 2 ** Math.min(attempts, 8));
 
-      await queueApi.failPlatformJob(pool, {
+      const failure = await queueApi.failPlatformJob(pool, {
         jobId: job.id,
         workerId,
         error,
         retryDelaySeconds: delay
       });
+      incrementMetric(metrics, 'queue.jobs.failed');
+      incrementMetric(metrics, failure?.status === 'dead_letter' ? 'queue.jobs.dead_lettered' : 'queue.jobs.retried');
+      observeMetric(metrics, 'queue.jobs.duration_ms', Math.max(0, clock() - startedAt));
 
       logger.error(`Job failed: ${job.id} (${job.job_type}): ${safeErrorSummary(error, 'Job execution failed')}`);
       return true;
@@ -122,6 +139,8 @@ function createQueueWorker({
     if (heartbeatInFlight) await heartbeatInFlight;
 
     if (leaseLost) {
+      incrementMetric(metrics, 'queue.jobs.lease_lost');
+      observeMetric(metrics, 'queue.jobs.duration_ms', Math.max(0, clock() - startedAt));
       logger.warn(`Skipping completion after lease loss: ${job.id}`);
       return true;
     }
@@ -134,6 +153,8 @@ function createQueueWorker({
       result: result === undefined ? {} : result
     });
 
+    incrementMetric(metrics, 'queue.jobs.completed');
+    observeMetric(metrics, 'queue.jobs.duration_ms', Math.max(0, clock() - startedAt));
     logger.log(`Job completed: ${job.id} (${job.job_type})`);
     return true;
   }

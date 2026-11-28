@@ -13,6 +13,7 @@ test('supervisor runs both durable product-engine workers and awaits them on shu
     }
   });
   const options = [];
+  const metrics = { increment() {}, observe() {} };
   const runtime = {
     createConversationOutboxWorker(input) {
       options.push(input);
@@ -28,7 +29,8 @@ test('supervisor runs both durable product-engine workers and awaits them on shu
     workerId: 'test-worker',
     pollIntervalMs: 10,
     errorRetryMs: 10,
-    logger: { error() {} }
+    logger: { error() {} },
+    metrics
   });
 
   await supervisor.start();
@@ -39,8 +41,8 @@ test('supervisor runs both durable product-engine workers and awaits them on shu
   await new Promise(resolve => setTimeout(resolve, 25));
 
   assert.deepEqual(options, [
-    { workerId: 'test-worker:conversation' },
-    { workerId: 'test-worker:notifications' }
+    { workerId: 'test-worker:conversation', metrics },
+    { workerId: 'test-worker:notifications', metrics }
   ]);
   assert.ok(completedAtStop.conversation >= 2);
   assert.ok(completedAtStop.notifications >= 2);

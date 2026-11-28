@@ -7,6 +7,7 @@ const PRODUCT_KEYS = new Set([
 const SECRET_FIELD = /(?:token|secret|password|api[_-]?key|authorization|private[_-]?key|credential|card[_-]?number|cvv)/i;
 const { safeErrorSummary } = require('./lib/safe-error-summary');
 const { isCorrelationId } = require('./lib/telegram-correlation-id');
+const { NOOP_METRICS, incrementMetric, observeMetric } = require('./lib/metrics');
 
 function assertNoSecretMaterial(value, path = 'payload', depth = 0) {
   if (depth > 20) throw new TypeError(path + ' exceeds the maximum nesting depth');
@@ -67,8 +68,11 @@ function createProductEngineConversationOutboxWorker({
   retryBaseSeconds = 5,
   retryMaxSeconds = 900,
   formatResultNotification = null,
-  logger = console
+  logger = console,
+  metrics = NOOP_METRICS,
+  clock = () => Date.now()
 } = {}) {
+  if (typeof clock !== 'function') throw new TypeError('clock must be a function');
   if (!repository ||
       typeof repository.claimOutboxBatch !== 'function' ||
       typeof repository.renewOutboxLease !== 'function' ||
@@ -102,10 +106,21 @@ function createProductEngineConversationOutboxWorker({
   }
 
   async function processRecord(record) {
+    const startedAt = clock();
     const id = String(record?.id || '');
     const generation = String(record?.lease_generation || '');
     if (!/^\d+$/.test(id) || !/^\d+$/.test(generation) || BigInt(generation) < 1n) {
       throw new TypeError('Claimed conversation outbox record has no valid fencing identity');
+    }
+
+    function finish(status, extra = {}) {
+      if (status === 'delivered') incrementMetric(metrics, 'outbox.events.delivered');
+      else if (status === 'pending') incrementMetric(metrics, 'outbox.events.retried');
+      else if (status === 'dead_letter') incrementMetric(metrics, 'outbox.events.dead_lettered');
+      else if (status === 'lease_lost') incrementMetric(metrics, 'outbox.events.lease_lost');
+      else if (status === 'persistence_error') incrementMetric(metrics, 'outbox.events.persistence_error');
+      observeMetric(metrics, 'outbox.events.duration_ms', Math.max(0, clock() - startedAt));
+      return { id, status, ...extra };
     }
 
     let lost = false;
@@ -155,7 +170,7 @@ function createProductEngineConversationOutboxWorker({
         correlationId: event.correlationId
       });
 
-      if (lost) return { id, status: 'lease_lost' };
+      if (lost) return finish('lease_lost');
       let completed;
       let notificationId = null;
       if (formatResultNotification) {
@@ -180,10 +195,10 @@ function createProductEngineConversationOutboxWorker({
           leaseSeconds
         });
       }
-      if (!completed) return { id, status: 'lease_lost' };
-      return { id, status: 'delivered', notificationId, result };
+      if (!completed) return finish('lease_lost');
+      return finish('delivered', { notificationId, result });
     } catch (error) {
-      if (lost) return { id, status: 'lease_lost' };
+      if (lost) return finish('lease_lost');
       const attempts = Number(record.attempts);
       const exponent = Number.isInteger(attempts) && attempts > 0 ? attempts - 1 : 0;
       const retryDelaySeconds = Math.min(retryMaxSeconds, retryBaseSeconds * (2 ** Math.min(exponent, 20)));
@@ -196,15 +211,15 @@ function createProductEngineConversationOutboxWorker({
           retryDelaySeconds,
           leaseSeconds
         });
-        if (!failed) return { id, status: 'lease_lost' };
+        if (!failed) return finish('lease_lost');
         logger.error('CONVERSATION OUTBOX DELIVERY FAILED id=' + id +
           ' event=' + String(record.event_type || '') +
           ' state=' + failed.status + ': ' + safeErrorSummary(error, 'Outbox delivery failed'));
-        return { id, status: failed.status, error: safeErrorSummary(error, 'Outbox delivery failed') };
+        return finish(failed.status, { error: safeErrorSummary(error, 'Outbox delivery failed') });
       } catch (persistenceError) {
         logger.error('CONVERSATION OUTBOX FAILURE STATE PERSISTENCE FAILED id=' + id + ': ' +
           safeErrorSummary(persistenceError, 'Outbox failure persistence failed'));
-        return { id, status: 'persistence_error' };
+        return finish('persistence_error');
       }
     } finally {
       stopped = true;

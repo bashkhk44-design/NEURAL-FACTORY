@@ -1,6 +1,7 @@
 'use strict';
 
 const { safeErrorSummary } = require('./lib/safe-error-summary');
+const { NOOP_METRICS, incrementMetric, observeMetric } = require('./lib/metrics');
 
 const SECRET_FIELD = /(?:token|secret|password|api[_-]?key|authorization|private[_-]?key|credential)/i;
 
@@ -63,8 +64,11 @@ function createProductEngineResultNotificationWorker({
   heartbeatIntervalMs = 15000,
   retryBaseSeconds = 5,
   retryMaxSeconds = 900,
-  logger = console
+  logger = console,
+  metrics = NOOP_METRICS,
+  clock = () => Date.now()
 } = {}) {
+  if (typeof clock !== 'function') throw new TypeError('clock must be a function');
   if (!repository ||
       typeof repository.claimNotificationBatch !== 'function' ||
       typeof repository.renewNotificationLease !== 'function' ||
@@ -92,10 +96,21 @@ function createProductEngineResultNotificationWorker({
   }
 
   async function processRecord(record) {
+    const startedAt = clock();
     const id = String(record?.id || '');
     const generation = String(record?.lease_generation || '');
     if (!/^\d+$/.test(id) || !/^\d+$/.test(generation) || BigInt(generation) < 1n) {
       throw new TypeError('Claimed notification has no valid fencing identity');
+    }
+
+    function finish(status) {
+      if (status === 'delivered') incrementMetric(metrics, 'notifications.delivered');
+      else if (status === 'pending') incrementMetric(metrics, 'notifications.retried');
+      else if (status === 'dead_letter') incrementMetric(metrics, 'notifications.dead_lettered');
+      else if (status === 'lease_lost') incrementMetric(metrics, 'notifications.lease_lost');
+      else if (status === 'persistence_error') incrementMetric(metrics, 'notifications.persistence_error');
+      observeMetric(metrics, 'notifications.duration_ms', Math.max(0, clock() - startedAt));
+      return { id, status };
     }
 
     let lost = false;
@@ -138,13 +153,13 @@ function createProductEngineResultNotificationWorker({
           telegramUserId: String(record.telegram_user_id)
         })
       });
-      if (lost) return { id, status: 'lease_lost' };
+      if (lost) return finish('lease_lost');
       const completed = await repository.completeNotification({
         id, workerId, leaseGeneration: generation, leaseSeconds
       });
-      return completed ? { id, status: 'delivered' } : { id, status: 'lease_lost' };
+      return completed ? finish('delivered') : finish('lease_lost');
     } catch (error) {
-      if (lost) return { id, status: 'lease_lost' };
+      if (lost) return finish('lease_lost');
       const attempts = Number(record.attempts);
       const exponent = Number.isInteger(attempts) && attempts > 0 ? attempts - 1 : 0;
       const exponentialDelay = Math.min(retryMaxSeconds,
@@ -157,16 +172,16 @@ function createProductEngineResultNotificationWorker({
         const failed = await repository.failNotification({
           id, workerId, leaseGeneration: generation, error, retryDelaySeconds, leaseSeconds
         });
-        if (!failed) return { id, status: 'lease_lost' };
+        if (!failed) return finish('lease_lost');
         const rawCode = String(error?.code || 'DELIVERY_FAILED').toUpperCase();
         const safeCode = /^[A-Z0-9_]{1,64}$/.test(rawCode) ? rawCode : 'DELIVERY_FAILED';
         logger.error('RESULT NOTIFICATION DELIVERY FAILED id=' + id + ' code=' + safeCode);
-        return { id, status: failed.status };
+        return finish(failed.status);
       } catch (persistenceError) {
         const rawCode = String(persistenceError?.code || 'PERSISTENCE_FAILED').toUpperCase();
         const safeCode = /^[A-Z0-9_]{1,64}$/.test(rawCode) ? rawCode : 'PERSISTENCE_FAILED';
         logger.error('RESULT NOTIFICATION FAILURE STATE PERSISTENCE FAILED id=' + id + ' code=' + safeCode);
-        return { id, status: 'persistence_error' };
+        return finish('persistence_error');
       }
     } finally {
       stopped = true;

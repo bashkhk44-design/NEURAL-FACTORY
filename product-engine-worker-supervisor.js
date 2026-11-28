@@ -1,13 +1,15 @@
 'use strict';
 
 const { safeErrorSummary } = require('./lib/safe-error-summary');
+const { NOOP_METRICS } = require('./lib/metrics');
 
 function createProductEngineWorkerSupervisor({
   runtime,
   workerId,
   pollIntervalMs = 1000,
   errorRetryMs = 5000,
-  logger = console
+  logger = console,
+  metrics = NOOP_METRICS
 } = {}) {
   if (!runtime ||
       typeof runtime.createConversationOutboxWorker !== 'function' ||
@@ -64,10 +66,12 @@ function createProductEngineWorkerSupervisor({
     stopped = false;
     workers = [
       ['conversation-outbox', runtime.createConversationOutboxWorker({
-        workerId: workerId + ':conversation'
+        workerId: workerId + ':conversation',
+        metrics
       })],
       ['result-notification', runtime.createResultNotificationWorker({
-        workerId: workerId + ':notifications'
+        workerId: workerId + ':notifications',
+        metrics
       })]
     ];
     for (const [name, worker] of workers) {

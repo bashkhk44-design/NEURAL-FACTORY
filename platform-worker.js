@@ -6,6 +6,7 @@ const { createQueueWorker } = require('./queue-worker');
 const { createPlatformBotUpdateHandler } = require('./platform-bot-update-handler');
 const { JOB_TYPES } = require('./platform-bot-update-handler');
 const { safeErrorSummary } = require('./lib/safe-error-summary');
+const { NOOP_METRICS } = require('./lib/metrics');
 
 function validatePlatformWorkerEnvironment(env = process.env) {
   if (env.BOSS_DATABASE_TARGET !== 'staging') {
@@ -38,7 +39,8 @@ function createPlatformWorker({
   leaseSeconds = 120,
   workerId,
   logger = console,
-  queueApi
+  queueApi,
+  metrics = NOOP_METRICS
 }) {
   const handleUpdate = createPlatformBotUpdateHandler({ pool, runtimes, leaseSeconds });
   const options = {
@@ -49,14 +51,15 @@ function createPlatformWorker({
     },
     pollIntervalMs,
     leaseSeconds,
-    logger
+    logger,
+    metrics
   };
   if (workerId) options.workerId = workerId;
   if (queueApi) options.queueApi = queueApi;
   return createQueueWorker(options);
 }
 
-async function main() {
+async function main({ metrics = NOOP_METRICS } = {}) {
   validatePlatformWorkerEnvironment();
   const db = require('./db');
   const { createMasterRuntime } = require('./telegram-master');
@@ -77,7 +80,8 @@ async function main() {
     pool: db.pool,
     runtimes: { master: masterWebhook, intake: intakeWebhook },
     pollIntervalMs: Number(process.env.QUEUE_POLL_INTERVAL_MS || 1000),
-    leaseSeconds
+    leaseSeconds,
+    metrics
   });
 
   let stopping = false;
