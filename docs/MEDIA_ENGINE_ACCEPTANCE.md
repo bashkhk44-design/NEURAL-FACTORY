@@ -22,9 +22,9 @@ This record deliberately does not promote Media to customer-ready. PR #87 added 
 | Owner-only source registration and approval | `media-catalog.js`, `product-engine-telegram-authorizers.js`, `product-engine-media-owner-telegram.js` | Implemented; PR #88 CI pending |
 | Tenant/project isolation | `test/media-catalog.integration.test.js` (disposable PostgreSQL) | Existing integration coverage |
 | Search and details hide private URLs | `product-engine-workflows/media.js`, `test/product-engine-media.test.js` | Unit and PostgreSQL coverage |
-| Rights/territory/expiry checks | `media-catalog.js`, `product-engine-workflows/media.js` | Existing coverage; expand edge cases |
+| Rights/territory/expiry checks | `media-catalog.js`, `product-engine-workflows/media.js`, `test/media-catalog.integration.test.js` now verifies expired PostgreSQL assets disappear from resolution/search | **Unit and PostgreSQL coverage added** |
 | Authorized free access and idempotent replay | `test/media-catalog.integration.test.js`, `test/product-engine-media.test.js` | Existing coverage |
-| Paid access | Workflow rejects paid assets without verified payment | Safely blocked; not an accepted paid flow |
+| Paid access | Unit and PostgreSQL integration assert paid assets are rejected until verified payment exists | **Safely blocked; not an accepted paid flow** |
 | Provider discovery, quote presentation, explicit customer consent and retry | Optional `mediaProviders.discoverOptions`, idempotent `request_provider_options`, `approve_provider_option`, retry from `discovery_failed`; unit/schema/notification tests plus `test/media-provider-consent.integration.test.js` for persistence, tenant and requester isolation, retry, and no-bind behavior | **Implemented behind optional adapter; CI execution pending** |
 | Provider connection/binding and live provider failure/retry | No live provider adapter or binding/credential workflow; no real provider used | **Not implemented; intentionally no automatic binding** |
 | Customer Telegram full journey on PostgreSQL/outbox | `test/product-engine-media-telegram-acceptance.integration.test.js` covers search, details, confirmed access, provider options, requester-bound approval, and notification delivery through the durable outbox | **Expanded; final CI pending** |
