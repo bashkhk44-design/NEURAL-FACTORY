@@ -174,6 +174,7 @@ test('customer bot routes private Telegram text updates into the durable convers
     botId: '17', projectId: '8', clientId: '9', telegramUserId: '10'
   });
   assert.equal(calls[0].input.updateId, '901');
+  assert.equal(calls[0].input.correlationId, 'tg:17:901');
   assert.equal(calls[0].input.value, 'movie');
   assert.match(replies[0], /الدولة أو المنطقة/);
 });
