@@ -19,7 +19,8 @@ test('conversation outbox dispatch binds verified tenant identity and routes thr
     botId: '92',
     productKey: 'store',
     action: 'browse_products',
-    payload: { category: 'books' }
+    payload: { category: 'books' },
+    correlationId: 'tg:92:17'
   });
   assert.deepEqual(result, { accepted: true });
   assert.deepEqual(calls, [{
@@ -29,7 +30,8 @@ test('conversation outbox dispatch binds verified tenant identity and routes thr
     botId: '92',
     productKey: 'store',
     action: 'browse_products',
-    payload: { category: 'books' }
+    payload: { category: 'books' },
+    correlationId: 'tg:92:17'
   }]);
 });
 
