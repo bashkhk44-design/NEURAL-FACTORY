@@ -8,7 +8,7 @@ const { listProductEngines } = require('../product-engine-registry');
 
 const WORKFLOW_ACTIONS = Object.freeze({
   media: {
-    customer: ['search_catalog', 'request_access'],
+    customer: ['search_catalog', 'view_details', 'request_access'],
     privileged: [],
     internal: []
   },
