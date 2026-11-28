@@ -104,7 +104,8 @@ test('outbox worker dispatches with database-owned tenant scope and completes un
     botId: '3',
     productKey: 'store',
     action: 'request_checkout_quote',
-    payload: { items: [{ productId: 'sku-1', quantity: 1 }], idempotencyKey: 'checkout-0001' }
+    payload: { items: [{ productId: 'sku-1', quantity: 1 }], idempotencyKey: 'checkout-0001' },
+    correlationId: 'legacy-outbox:41'
   });
   assert.equal(calls.filter(call => call.method === 'completeOutbox').length, 1);
   assert.equal(calls.find(call => call.method === 'completeOutbox').args.leaseGeneration, '2');
