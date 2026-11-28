@@ -62,7 +62,7 @@ const schemas = [
     field('requestId', 'text', { min: 1, max: 32 }),
     field('optionId', 'text', { min: 1, max: 80 }),
     confirmation()
-  ], 'contextual'),
+  ]),
 
   defineAction('topups', 'browse_offers', [
     field('query', 'text', { required: false, max: 80 })
