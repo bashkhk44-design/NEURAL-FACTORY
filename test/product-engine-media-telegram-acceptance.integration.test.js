@@ -16,6 +16,7 @@ test('Telegram media catalog search enforces approved rights and persists the Po
   const { createConversationOutboxDispatch } = require('../product-engine-telegram-runtime');
   const { formatProductEngineResultNotification } = require('../product-engine-result-notification-format');
   const { registerCustomerBotHandlers } = require('../customer-bot');
+  const { createConversationServerValueResolver } = require('../customer-bot-worker');
   const { stableJson, sha256 } = require('../product-engine-runtime');
 
   const suffix = String(Date.now()) + String(Math.floor(Math.random() * 100000));
@@ -113,19 +114,7 @@ test('Telegram media catalog search enforces approved rights and persists the Po
     const conversationRepository = createProductEngineConversationRepository({ pool: verifiedPool });
     const conversations = createProductEngineConversationController({
       repository: conversationRepository,
-      resolveServerValues: async ({ scope, schema, serverContext = {} }) => {
-        if (schema.productKey !== 'media' || schema.action !== 'request_access') return {};
-        const itemId = String(serverContext.itemId || serverContext.previousServerValues?.itemId || '');
-        const mediaContext = {
-          tenant: { clientId: scope.clientId, telegramUserId: scope.telegramUserId },
-          project: { id: scope.projectId }
-        };
-        const matches = await service.mediaCatalog.searchCatalog({
-          context: mediaContext, query: '', territory: 'TR'
-        });
-        const item = matches.find(candidate => candidate.itemId === itemId);
-        return item ? { itemId: item.itemId, sourceId: item.sourceId } : {};
-      }
+      resolveServerValues: createConversationServerValueResolver({ pool: verifiedPool })
     });
     registerCustomerBotHandlers(bot, {
       id: Number(botId), project_id: Number(projectId), client_id: Number(clientId),
@@ -160,7 +149,20 @@ test('Telegram media catalog search enforces approved rights and persists the Po
     assert.equal(searchBatch.delivered, 1);
     assert.equal(searchBatch.retried, 0);
 
-    await bot.handleUpdate(update(935000004, '/media-access ' + itemId));
+    await bot.handleUpdate(update(935000004, '/media-details ' + itemId));
+    assert.equal(replies.at(-1), 'ما الدولة أو المنطقة المطلوبة؟');
+    await bot.handleUpdate(update(935000005, 'TR'));
+    assert.equal(replies.at(-1), 'تم تسجيل طلبك في طابور التنفيذ.');
+    const detailsSession = await conversationRepository.getSession(scope);
+    assert.equal(detailsSession.status, 'completed');
+    assert.equal(detailsSession.state.action, 'view_details');
+    assert.equal(detailsSession.state.serverValues.itemId, itemId);
+    const detailsBatch = await worker.processBatch();
+    assert.equal(detailsBatch.claimed, 1);
+    assert.equal(detailsBatch.delivered, 1);
+    assert.equal(detailsBatch.retried, 0);
+
+    await bot.handleUpdate(update(935000006, '/media-access ' + itemId));
     assert.equal(replies.at(-1), 'ما الدولة أو المنطقة المطلوبة؟');
     await bot.handleUpdate(update(935000005, 'TR'));
     assert.match(replies.at(-1), /أرسل «تأكيد» للموافقة/);
@@ -184,15 +186,17 @@ test('Telegram media catalog search enforces approved rights and persists the Po
     assert.equal(records.rows[0].count, 1, 'confirmed media access must create one authorization record');
     const outbox = await pool.query(
       'SELECT status, attempts FROM product_engine_conversation_outbox WHERE bot_id = $1', [botId]);
-    assert.equal(outbox.rowCount, 2);
+    assert.equal(outbox.rowCount, 3);
     assert.ok(outbox.rows.every(row => row.status === 'delivered'));
     assert.ok(outbox.rows.every(row => Number(row.attempts) === 1));
     const notifications = await pool.query(
       'SELECT notification_kind, payload, status FROM product_engine_result_notifications WHERE bot_id = $1', [botId]);
-    assert.equal(notifications.rowCount, 2);
+    assert.equal(notifications.rowCount, 3);
     assert.ok(notifications.rows.every(row => row.notification_kind === 'execution_result' && row.status === 'pending'));
     assert.ok(notifications.rows.some(row => /Authorized acceptance film/.test(row.payload.message)));
     assert.ok(notifications.rows.some(row => /تم التحقق من صلاحية الوصول/.test(row.payload.message)));
+    assert.ok(notifications.rows.some(row => /تفاصيل العنصر: Authorized acceptance film/.test(row.payload.message)));
+    assert.ok(notifications.rows.some(row => /رابط الوصول: https:\/\/media\.example\.test\/access\//.test(row.payload.message)));
   } finally {
     if (botId) {
       await pool.query('DELETE FROM product_engine_result_notifications WHERE bot_id = $1', [botId]);
