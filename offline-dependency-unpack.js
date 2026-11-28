@@ -127,7 +127,7 @@ function parseTarArchive(gzipBytes, destination, limits, budget) {
   try {
     tarBytes = zlib.gunzipSync(gzipBytes, { maxOutputLength: limits.maxExpandedBytes });
   } catch (error) {
-    fail('Dependency archive gzip stream is invalid or exceeds expansion limits: ' + error.message);
+    fail('Dependency archive gzip stream is invalid or exceeds expansion limits');
   }
   let offset = 0;
   let pendingPax = {};
