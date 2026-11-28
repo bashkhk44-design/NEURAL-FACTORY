@@ -70,12 +70,12 @@ test('master and intake Telegram handlers do not log, persist, or reply with raw
     const source = fs.readFileSync(path.join(__dirname, '..', filename), 'utf8');
     assert.doesNotMatch(
       source,
-      /\\b(?:error|err|runtimeError|notifyError|deliveryError|fatalError|recoveryError|databaseError|lockError|startupError)\\.message\\b/,
+      /\b(?:error|err|runtimeError|notifyError|deliveryError|fatalError|recoveryError|databaseError|lockError|startupError)\.message\b/,
       filename + ' must not access raw error.message'
     );
     assert.doesNotMatch(
       source,
-      /reason\\s*:\\s*(?:error|err)\\.message/,
+      /reason\s*:\s*(?:error|err)\.message/,
       filename + ' must not persist raw error messages'
     );
   }
