@@ -2,7 +2,7 @@
 
 const { Bot } = require('grammy');
 const { safeErrorSummary } = require('./lib/safe-error-summary');
-const { createTelegramCorrelationId } = require('./lib/telegram-correlation-id');
+const { createTelegramCorrelationId, getTelegramCorrelationId } = require('./lib/telegram-correlation-id');
 const { listProductEngines, getProductEngine } = require('./product-engine-registry');
 const { isProductEngineRuntimeReady } = require('./product-engine-readiness');
 const { getConversationActionSchema } = require('./product-engine-conversation-schemas');
@@ -74,7 +74,12 @@ function formatPrompt(prompt) {
 function correlationIdFor(record, ctx) {
   const updateId = ctx?.update?.update_id;
   if (!Number.isSafeInteger(updateId) || updateId < 0) return undefined;
-  return createTelegramCorrelationId({ botId: record.id, updateId });
+  const expected = createTelegramCorrelationId({ botId: record.id, updateId });
+  const attached = getTelegramCorrelationId(ctx.update);
+  if (attached !== undefined && attached !== expected) {
+    throw new TypeError('Telegram update correlation context does not match its identity');
+  }
+  return attached || expected;
 }
 
 function registerCustomerBotHandlers(clientBot, record, {
