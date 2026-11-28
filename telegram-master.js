@@ -487,7 +487,7 @@ bot.callbackQuery(/^bot:(start|stop|restart):(\d+)$/, async (ctx) => {
     return ctx.reply('🔄 أُعيد تشغيل البوت رقم ' + botId + '.');
   } catch (error) {
     console.error('CUSTOMER BOT MANAGEMENT ERROR:', botId, safeErrorSummary(error, 'Customer bot management failed'));
-    return ctx.reply('❌ تعذر تنفيذ الأمر للبوت رقم ' + botId + ': ' + تعذر تنفيذ العملية. حاول لاحقاً أو راجع سجل الإدارة.);
+    return ctx.reply('❌ تعذر تنفيذ الأمر للبوت رقم ' + botId + '. حاول لاحقاً أو راجع سجل الإدارة.');
   }
 });
 
@@ -642,7 +642,7 @@ bot.callbackQuery(/^project:capabilities:create:(\d+)$/, async (ctx) => {
     });
     return showCapabilityDraft(ctx, profile.id);
   } catch (error) {
-    return ctx.reply('تعذر إنشاء مسودة القدرات: ' + تعذر إنشاء مسودة القدرات. حاول لاحقاً.);
+    return ctx.reply('تعذر إنشاء مسودة القدرات. حاول لاحقاً.');
   }
 });
 
@@ -663,7 +663,7 @@ bot.callbackQuery(/^project:cap:add:(\d+):(\d+):([01])$/, async (ctx) => {
     return ctx.reply('أرسل إعدادات ' + allowed.capability_key +
       ' ككائن JSON.\nلا ترسل أي أسرار. مثال: {"mode":"basic"}\nللإلغاء أرسل: إلغاء');
   } catch (error) {
-    return ctx.reply('تعذر بدء إعداد القدرة: ' + تعذر تنفيذ العملية. حاول لاحقاً.);
+    return ctx.reply('تعذر بدء إعداد القدرة. حاول لاحقاً.');
   }
 });
 
@@ -677,7 +677,7 @@ bot.callbackQuery(/^project:capabilities:approve:(\d+)$/, async (ctx) => {
       '\nالبصمة SHA-256: ' + approved.snapshot_sha256 +
       '\nالملف ثابت الآن. لم يتم تفعيل النشر أو التشغيل.');
   } catch (error) {
-    return ctx.reply('لم يتم اعتماد ملف القدرات: ' + تعذر اعتماد ملف القدرات. حاول لاحقاً.);
+    return ctx.reply('لم يتم اعتماد ملف القدرات. حاول لاحقاً.');
   }
 });
 
@@ -795,7 +795,7 @@ bot.callbackQuery(/^project:clarify:(\d+):(\d+):(\d+)$/, async (ctx) => {
   } catch (error) {
     console.error('PROJECT CLARIFICATION START ERROR:', safeErrorSummary(error, 'Project clarification failed'));
     await ctx.answerCallbackQuery({ text: 'تعذر إرسال السؤال.' });
-    return ctx.reply('❌ لم يتم إرسال السؤال: ' + تعذر حفظ الإعداد. حاول لاحقاً.);
+    return ctx.reply('❌ لم يتم إرسال السؤال. حاول لاحقاً.');
   }
 });
 
@@ -916,7 +916,7 @@ bot.callbackQuery(/^project:approve:(points|design):(\d+):(\d+)$/, async (ctx) =
     );
   } catch (error) {
     console.error('PROJECT APPROVAL ERROR:', safeErrorSummary(error, 'Project approval failed'));
-    await ctx.reply('❌ لم يتم حفظ الاعتماد: ' + تعذر حفظ الاعتماد. حاول لاحقاً.);
+    await ctx.reply('❌ لم يتم حفظ الاعتماد. حاول لاحقاً.');
   }
 });
 
@@ -989,8 +989,7 @@ bot.callbackQuery(/^project:pipeline:(\d+)$/, async (ctx) => {
   } catch (error) {
     console.error('PROJECT PIPELINE ERROR:', safeErrorSummary(error, 'Project pipeline failed'));
     await ctx.reply(
-      '❌ تعذر إكمال التنفيذ: ' +
-      تعذر إكمال التنفيذ. راجع سجل الإدارة وحاول لاحقاً.
+      '❌ تعذر إكمال التنفيذ. راجع سجل الإدارة وحاول لاحقاً.'
     );
   }
 });
@@ -1039,7 +1038,7 @@ bot.callbackQuery(/^project:release:customer:(approved|rejected):(\d+)$/, async 
       await ctx.api.sendMessage(adminId, '❌ رفض العميل الإصدار R' + decision.release_version + ' للمشروع #' + decision.project_id + '.');
     }
   } catch (error) {
-    await ctx.answerCallbackQuery({ text: تعذر تنفيذ العملية. حاول لاحقاً. });
+    await ctx.answerCallbackQuery({ text: 'تعذر تنفيذ العملية. حاول لاحقاً.' });
   }
 });
 
@@ -1080,7 +1079,7 @@ bot.callbackQuery(/^project:release:manager:(approved|rejected):(\d+)$/, async (
       console.error('RELEASE CUSTOMER FINAL NOTIFICATION ERROR:', safeErrorSummary(notifyError, 'Customer notification failed'));
     }
   } catch (error) {
-    await ctx.answerCallbackQuery({ text: تعذر تنفيذ العملية. حاول لاحقاً. });
+    await ctx.answerCallbackQuery({ text: 'تعذر تنفيذ العملية. حاول لاحقاً.' });
   }
 });
 
@@ -1106,7 +1105,7 @@ bot.callbackQuery(/^project:deploy-auth:authorize:(\d+)$/, async (ctx) => {
       }
     );
   } catch (error) {
-    await ctx.answerCallbackQuery({ text: تعذر تنفيذ العملية. حاول لاحقاً. });
+    await ctx.answerCallbackQuery({ text: 'تعذر تنفيذ العملية. حاول لاحقاً.' });
   }
 });
 
@@ -1140,7 +1139,7 @@ bot.callbackQuery(/^project:deploy:readiness:(\d+)$/, async (ctx) => {
     await ctx.reply(message, { reply_markup: keyboard });
   } catch (error) {
     console.error('DEPLOYMENT READINESS TELEGRAM REVIEW ERROR:', safeErrorSummary(error, 'Readiness review failed'));
-    await ctx.answerCallbackQuery({ text: تعذر تنفيذ العملية. حاول لاحقاً. });
+    await ctx.answerCallbackQuery({ text: 'تعذر تنفيذ العملية. حاول لاحقاً.' });
   }
 });
 
@@ -1182,7 +1181,7 @@ bot.callbackQuery(/^project:deploy:preflight:(\d+)$/, async (ctx) => {
     });
   } catch (error) {
     console.error('DEPLOYMENT PREFLIGHT QUEUE ERROR:', safeErrorSummary(error, 'Preflight queue failed'));
-    await ctx.answerCallbackQuery({ text: تعذر تنفيذ العملية. حاول لاحقاً. });
+    await ctx.answerCallbackQuery({ text: 'تعذر تنفيذ العملية. حاول لاحقاً.' });
   }
 });
 
@@ -1207,7 +1206,7 @@ bot.callbackQuery(/^project:deploy:preflight-status:(\d+)$/, async (ctx) => {
     });
   } catch (error) {
     console.error('DEPLOYMENT PREFLIGHT STATUS ERROR:', safeErrorSummary(error, 'Preflight status failed'));
-    await ctx.answerCallbackQuery({ text: تعذر تنفيذ العملية. حاول لاحقاً. });
+    await ctx.answerCallbackQuery({ text: 'تعذر تنفيذ العملية. حاول لاحقاً.' });
   }
 });
 
@@ -1414,7 +1413,7 @@ bot.on('message:text', async (ctx) => {
           });
           return showCapabilityDraft(ctx, capabilityPending.profileId);
         } catch (error) {
-          return ctx.reply('تعذر حفظ إعداد القدرة: ' + تعذر حفظ الإعداد. حاول لاحقاً.);
+          return ctx.reply('تعذر حفظ إعداد القدرة. حاول لاحقاً.');
         }
       }
       if (capabilityPending.step === 'rejection_reason') {
@@ -1423,7 +1422,7 @@ bot.on('message:text', async (ctx) => {
           await rejectCapabilityProfile(capabilityPending.profileId, text.trim());
           return ctx.reply('تم رفض ملف القدرات وتسجيل سبب الرفض في سجل أحداث المشروع.');
         } catch (error) {
-          return ctx.reply('تعذر رفض ملف القدرات: ' + تعذر تنفيذ العملية. حاول لاحقاً.);
+          return ctx.reply('تعذر رفض ملف القدرات. حاول لاحقاً.');
         }
       }
     }
@@ -1642,7 +1641,7 @@ bot.callbackQuery(/^bot:assign-project:(\d+):(\d+)$/, async (ctx) => {
       '. التشغيل لن يبدأ إلا بعد امتلاك العامل للـ lease والتحقق من التفويض.', { reply_markup: menu() });
   } catch (error) {
     console.error('BOT PROJECT ASSIGNMENT ERROR:', safeErrorSummary(error, 'Bot project assignment failed'));
-    return ctx.reply('تعذر ربط البوت: ' + تعذر ربط البوت. تحقق من حالة المشروع وحاول لاحقاً.,
+    return ctx.reply('تعذر ربط البوت. تحقق من حالة المشروع وحاول لاحقاً.',
       { reply_markup: menu() });
   }
 });
