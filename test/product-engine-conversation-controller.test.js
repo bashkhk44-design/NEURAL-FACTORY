@@ -202,7 +202,8 @@ test('Store checkout confirmation revalidates the shopper-owned quoted order bef
   assert.deepEqual(repository.transitions.at(-1).outboxEvent.payload, {
     productKey: 'store',
     action: 'confirm_checkout',
-    payload: { confirmed: true, orderId: '77' }
+    payload: { confirmed: true, orderId: '77' },
+    correlationId: 'tg:7:203'
   });
 });
 
@@ -250,7 +251,8 @@ test('Store payment conversation revalidates its server order reference at confi
   assert.deepEqual(final.outboxEvent.payload, {
     productKey: 'store',
     action: 'create_payment',
-    payload: { confirmed: true, orderId: '77' }
+    payload: { confirmed: true, orderId: '77' },
+    correlationId: 'tg:7:201'
   });
 });
 
