@@ -33,7 +33,7 @@ function parseDispatchEvent(record) {
   const keys = Object.keys(event).sort();
   if (keys.join(',') !== 'action,correlationId,payload,productKey' &&
       keys.join(',') !== 'action,payload,productKey') {
-    throw new TypeError('Conversation outbox payload has an invalid shape');
+    throw new TypeError('Conversation outbox payload must contain only productKey, action, and payload, with optional correlationId');
   }
   const correlationId = event.correlationId === undefined
     ? 'legacy-outbox:' + String(record.id || '') : event.correlationId;
