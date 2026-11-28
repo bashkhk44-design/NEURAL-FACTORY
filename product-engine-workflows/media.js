@@ -224,7 +224,7 @@ function createMediaWorkflow({ records, media = null, providerDirectory = null, 
         throw new Error('Explicit customer approval is required before a provider option can be selected.');
       }
       const requestId = text(String(payload.requestId || ''), 'Provider request ID', 32);
-      if (!/^\\d+$/.test(requestId)) throw new TypeError('Provider request ID is invalid.');
+      if (!/^\d+$/.test(requestId)) throw new TypeError('Provider request ID is invalid.');
       const optionId = text(String(payload.optionId || ''), 'Provider option ID', 80);
       const request = await records.get({ context, productKey: PRODUCT_KEY, recordId: requestId });
       if (!request || request.record_type !== PROVIDER_REQUEST_TYPE ||
