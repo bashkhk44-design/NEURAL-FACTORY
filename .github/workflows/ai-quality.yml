@@ -217,6 +217,8 @@ jobs:
         run: node --test test/media-catalog.integration.test.js
       - name: Exercise owner Telegram media catalog administration on disposable PostgreSQL
         run: node --test test/media-owner-telegram.integration.test.js
+      - name: Exercise media provider consent and retry on disposable PostgreSQL
+        run: node --test test/media-provider-consent.integration.test.js
       - name: Exercise manual top-up fulfilment and refund queue on disposable PostgreSQL
         run: node --test test/topups-catalog.integration.test.js
       - name: Exercise support tickets and staff authorization on disposable PostgreSQL
