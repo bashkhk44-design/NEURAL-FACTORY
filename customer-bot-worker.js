@@ -20,6 +20,55 @@ function createConversationServerValueResolver({ pool } = {}) {
     const telegramUserId = String(scope?.telegramUserId || '');
     const botId = String(scope?.botId || '');
 
+    if (schema.productKey === 'media' && schema.action === 'view_details' &&
+        required.length === 1 && required[0].name === 'itemId') {
+      if (!/^\\d{1,20}$/.test(projectId) || !/^\\d{1,20}$/.test(clientId) ||
+          !/^\\d{1,20}$/.test(telegramUserId) || !/^\\d{1,20}$/.test(botId)) {
+        throw new TypeError('Verified media customer scope is required');
+      }
+      const beforeDispatch = serverContext.phase === 'before_dispatch';
+      const requestedItemId = String(beforeDispatch
+        ? serverContext.previousServerValues?.itemId || ''
+        : serverContext.itemId || '');
+      const territory = beforeDispatch ? String(answers.territory || '').toUpperCase() : null;
+      if (!/^[A-Za-z0-9_-]{1,100}$/.test(requestedItemId) ||
+          (territory !== null && !/^[A-Z]{2}$/.test(territory))) {
+        throw new TypeError('A valid selected media item and territory are required');
+      }
+      const found = await pool.query(`
+        SELECT a.item_code AS "itemId"
+        FROM media_assets a
+        JOIN media_sources s
+          ON s.project_id = a.project_id
+         AND s.client_id = a.client_id
+         AND s.source_code = a.source_code
+        JOIN telegram_bots b
+          ON b.id = $4
+         AND b.project_id = a.project_id
+         AND b.client_id = a.client_id
+         AND b.active = TRUE
+        JOIN clients c ON c.id = a.client_id AND c.telegram_user_id = $3
+        WHERE a.project_id = $1
+          AND a.client_id = $2
+          AND a.item_code = $5
+          AND a.is_active = TRUE
+          AND a.expires_at > NOW()
+          AND s.status = 'approved'
+          AND s.rights_basis = ANY(ARRAY['owned','licensed','customer_authorized']::text[])
+          AND s.rights_reference IS NOT NULL
+          AND length(btrim(s.rights_reference)) > 0
+          AND cardinality(s.allowed_territories) > 0
+          AND (s.valid_from IS NULL OR s.valid_from <= NOW())
+          AND (s.valid_until IS NULL OR s.valid_until > NOW())
+          AND ($6::text IS NULL OR $6 = ANY(s.allowed_territories))
+        LIMIT 1
+      `, [projectId, clientId, telegramUserId, botId, requestedItemId, territory]);
+      if (found.rowCount !== 1) {
+        throw new Error('Selected media item is unavailable, outside approved rights, or belongs to another project');
+      }
+      return { itemId: String(found.rows[0].itemId) };
+    }
+
     if (schema.productKey === 'media' && schema.action === 'request_access' &&
         required.length === 2 &&
         required.some(field => field.name === 'itemId') &&
