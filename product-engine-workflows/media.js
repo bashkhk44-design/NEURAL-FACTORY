@@ -98,7 +98,7 @@ function createMediaWorkflow({ records, media = null, clock = () => Date.now() }
       if (!item || item.itemId !== itemId) {
         throw new Error('Media item is unavailable under current approved territorial rights.');
       }
-      return publicItem({ ...item, sourceId: item.sourceId, sourceName: item.sourceName });
+      return { ...publicItem(item), sourceName: text(String(item.sourceName || ''), 'Media source name', 160) };
     }
     if (action === 'request_access') {
       if (payload.confirmed !== true) throw new Error('Explicit customer confirmation is required before requesting media access.');
