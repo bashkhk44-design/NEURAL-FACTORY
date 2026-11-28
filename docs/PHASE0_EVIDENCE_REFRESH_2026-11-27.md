@@ -1,4 +1,4 @@
-# Phase 0 evidence refresh — 2026-11-28
+# Phase 0 evidence refresh and formal closure — 2026-11-28
 
 ## Scope and baseline
 
@@ -34,13 +34,11 @@ These are CI results for the listed PR heads, not a new CI run on this documenta
 
 ## Phase 0 disposition
 
-**Technical implementation and automated evidence for the identified Phase 0 gaps are now present on `main`. Formal Phase 0 closure remains pending review and merge of this evidence refresh.**
-
-Closure review must confirm:
-1. The evidence above matches the current source and exact historical CI heads.
-2. The nine engines remain fail-closed and no engine was promoted during Phase 0.
-3. No live-provider, shared Neon, staging, or production readiness is inferred from fake-provider/disposable-PostgreSQL tests.
-4. The next implementation scope is Media only, after the closure decision is recorded.
+**Phase 0 is formally closed as of the successful review and merge of PR #85** (`5521efd7c7fea91f1929d92f56588e8103a235de`). The evidence refresh is on the canonical `main` branch. The closure review confirmed:
+1. The evidence matches the checked-in source and the exact historical CI heads listed above.
+2. All nine engines remain fail-closed; none was promoted during Phase 0.
+3. Fake-provider and disposable-PostgreSQL tests are not treated as live-provider, shared Neon, staging, or production readiness.
+4. The next product-engine scope is Media, subject to the separate shared engine-readiness foundation gate in `docs/NINE_ENGINE_PRODUCTION_READINESS_PLAN.md`.
 
 ## Explicit non-claims
 
