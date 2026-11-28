@@ -1,5 +1,7 @@
 'use strict';
 
+const { safeErrorSummary } = require('./lib/safe-error-summary');
+
 const { validateBundle } = require('./ai-builder');
 const { validateManifest } = require('./ai-tester');
 
@@ -37,7 +39,7 @@ function prepareDeployment({
 
     add('package-json', true);
   } catch (error) {
-    add('package-json', false, error.message);
+    add('package-json', false, safeErrorSummary(error, 'Package metadata validation failed'));
   }
 
   try {
@@ -48,7 +50,7 @@ function prepareDeployment({
     manifest = validateManifest(testResult.manifest, packageData);
     add('manifest', true);
   } catch (error) {
-    add('manifest', false, error.message);
+    add('manifest', false, safeErrorSummary(error, 'Deployment manifest validation failed'));
   }
 
   const startScript = manifest
