@@ -7,6 +7,7 @@ This record deliberately does not promote Media to customer-ready. PR #87 added 
 ## Current native capability
 
 - The native PostgreSQL catalog is the default `media` adapter in `product-engine-service.js`; no external provider credential is required to register, search, or inspect owner-curated assets.
+- Optional provider discovery is isolated behind `mediaProviders.discoverOptions`. The workflow validates and presents bounded cost/expiry/limitations, stores an idempotent request, and requires explicit customer confirmation before recording `customer_approved`. Customer approval does not bind or connect an account; a separately authorized binding workflow and credentials are still required.
 - Owners register sources with an explicit rights basis, evidence reference, territory list, and validity window. Sources start `pending` and must be approved before catalog visibility.
 - Assets are tenant/project scoped, HTTPS-only, and have a mandatory future expiry.
 - Customer search, details, and access resolution re-check source approval, rights basis, rights reference, territory, validity window, asset activation, and expiry.
@@ -24,7 +25,8 @@ This record deliberately does not promote Media to customer-ready. PR #87 added 
 | Rights/territory/expiry checks | `media-catalog.js`, `product-engine-workflows/media.js` | Existing coverage; expand edge cases |
 | Authorized free access and idempotent replay | `test/media-catalog.integration.test.js`, `test/product-engine-media.test.js` | Existing coverage |
 | Paid access | Workflow rejects paid assets without verified payment | Safely blocked; not an accepted paid flow |
-| Provider failure/retry and provider-independent request negotiation | No provider quote/selection/consent workflow yet | **Not implemented** |
+| Provider discovery, quote presentation, explicit customer consent | Optional `mediaProviders.discoverOptions`, `request_provider_options`, `approve_provider_option`; unit/schema/notification tests added | **Implemented behind optional adapter; CI pending** |
+| Provider connection/binding and live provider failure/retry | No live provider adapter or binding/credential workflow; no real provider used | **Not implemented; intentionally no automatic binding** |
 | Customer Telegram full journey on PostgreSQL/outbox | Existing media Telegram acceptance test covers catalog search; access/detail path coverage is partial | **Incomplete** |
 | Owner Telegram PostgreSQL integration | Added `test/media-owner-telegram.integration.test.js` against disposable PostgreSQL; validates source registration, approval, asset persistence, private URL redaction, and outsider rejection | **Added; CI execution pending** |
 | Independent acceptance evidence and readiness promotion | No complete acceptance bundle | **Not accepted** |
@@ -38,7 +40,7 @@ A request that cannot be fulfilled by the native catalog must not silently selec
 ## Required before changing readiness
 
 1. Complete and pass PR #88, including owner authorization tests and disposable PostgreSQL integration for source creation, approval, and asset registration.
-2. Add a customer-facing provider capability/quote/approval workflow with explicit consent and no automatic binding.
+2. Add a separately authorized provider-binding workflow only when a customer explicitly requests it and an owner-approved provider credential path exists.
 3. Add deterministic tests for provider unavailable/timeout/retry, URL expiry, paid-access denial, and idempotent replay after asset/rights changes.
 4. Complete PostgreSQL-backed Telegram tests for search, details, access confirmation, authorization, and notification delivery.
 5. Record exact CI run IDs and head SHA for all four required checks.
