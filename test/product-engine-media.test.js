@@ -27,7 +27,8 @@ test('view_details returns only the selected tenant-authorized catalog details',
  const detail={itemId:'movie-1',title:'Example Film',kind:'movie',summary:'A licensed film',sourceId:'licensed-1',sourceName:'Authorized Catalog',accessType:'free',source:{...source,name:'Authorized Catalog'}};
  const{workflow}=fixture({detail});
  const result=await workflow.handle({action:'view_details',context,payload:{itemId:'movie-1',territory:'TR'}});
- const {source: _source, ...expected}=detail;
+ const expected={...detail};
+ delete expected.source;
  assert.deepEqual(result,expected);
  assert.equal('accessUrl' in result,false);
  const denied=fixture({detail:{...detail,source:{...detail.source,status:'pending'}}});
