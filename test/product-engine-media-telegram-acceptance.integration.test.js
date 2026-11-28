@@ -194,7 +194,7 @@ test('Telegram media catalog search enforces approved rights and persists the Po
     assert.equal(notifications.rowCount, 3);
     assert.ok(notifications.rows.every(row => row.notification_kind === 'execution_result' && row.status === 'pending'));
     assert.ok(notifications.rows.some(row => /Authorized acceptance film/.test(row.payload.message)));
-    assert.ok(notifications.rows.some(row => /تم التحقق من صلاحية الوصول/.test(row.payload.message)));
+    assert.ok(notifications.rows.some(row => /تم التحقق من حقوق الوصول وإصدار رابط مؤقت/.test(row.payload.message)));
     assert.ok(notifications.rows.some(row => /تفاصيل العنصر: Authorized acceptance film/.test(row.payload.message)));
     assert.ok(notifications.rows.some(row => /رابط الوصول: https:\/\/media\.example\.test\/access\//.test(row.payload.message)));
   } finally {
