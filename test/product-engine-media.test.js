@@ -10,7 +10,8 @@ function fixture({rows=[],resolved,detail,providerDirectory=null}={}) {
  const records={
   async findByIdempotencyKey(x){return [...store.values()].find(r=>r.idempotency_key===x.idempotencyKey)||null;},
   async create(x){const record={id:String(id++),record_type:x.recordType,product_key:x.productKey,project_id:context.project.id,client_id:context.tenant.clientId,status:x.status,idempotency_key:x.idempotencyKey,payload:x.payload,result:x.result};store.set(record.id,record);return{created:true,record};},
-  async get(x){return store.get(String(x.recordId))||null;},\n  async transition(x){const r=store.get(String(x.recordId));if(!r||!x.fromStatuses.includes(r.status))throw Error('Invalid state transition');r.status=x.toStatus;r.result=x.result;return r;}
+  async get(x){return store.get(String(x.recordId))||null;},
+  async transition(x){const r=store.get(String(x.recordId));if(!r||!x.fromStatuses.includes(r.status))throw Error('Invalid state transition');r.status=x.toStatus;r.result=x.result;return r;}
  };
  return {workflow:createMediaWorkflow({records,media:{searchCatalog:async()=>rows,getCatalogItem:async({itemId})=>detail||rows.find(row=>row.itemId===itemId)||null,resolveAuthorizedAsset:async()=>resolved},providerDirectory,clock:()=>Date.parse('2026-06-01T00:00:00Z')}),store};
 }
