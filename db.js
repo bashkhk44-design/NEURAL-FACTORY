@@ -1,6 +1,7 @@
 const { Pool } = require('pg');
 const crypto = require('crypto');
 const { getPostgresSslConfig } = require('./postgres-ssl');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 
 const databaseConfig = require('./database-config');
 const databaseUrl = databaseConfig.getDatabaseUrl(process.env);
@@ -22,11 +23,11 @@ const lockPool = new Pool({
 });
 
 pool.on('error', (err) => {
-  console.error('POSTGRES IDLE CLIENT ERROR:', err.message);
+  console.error('POSTGRES IDLE CLIENT ERROR:', safeErrorSummary(err, 'PostgreSQL idle client error'));
 });
 
 lockPool.on('error', (err) => {
-  console.error('POSTGRES LOCK POOL ERROR:', err.message);
+  console.error('POSTGRES LOCK POOL ERROR:', safeErrorSummary(err, 'PostgreSQL lock pool error'));
 });
 
 function getEncryptionKey() {
@@ -388,7 +389,7 @@ function notifyRuntimeLockFailure(client, err) {
     : new Error(String(err || 'Telegram runtime lock connection lost'));
   runtimeLockFailureError = error;
 
-  console.error('TELEGRAM RUNTIME LOCK FAILURE:', error.message);
+  console.error('TELEGRAM RUNTIME LOCK FAILURE:', safeErrorSummary(error, 'Telegram runtime lock failed'));
 
   try {
     client.release(error);
@@ -398,7 +399,7 @@ function notifyRuntimeLockFailure(client, err) {
     Promise.resolve()
       .then(() => runtimeLockFailureHandler(error))
       .catch(handlerError => {
-        console.error('RUNTIME LOCK FAILURE HANDLER ERROR:', handlerError.message);
+        console.error('RUNTIME LOCK FAILURE HANDLER ERROR:', safeErrorSummary(handlerError, 'Runtime lock failure handler failed'));
       });
   }
 }
@@ -505,13 +506,13 @@ async function releaseTelegramRuntimeLock() {
     }
   } catch (err) {
     releaseError = err;
-    console.error('RUNTIME LOCK UNLOCK ERROR:', err.message);
+    console.error('RUNTIME LOCK UNLOCK ERROR:', safeErrorSummary(err, 'Runtime lock unlock failed'));
   } finally {
     if (client) {
       try {
         client.release(releaseError || undefined);
       } catch (err) {
-        console.error('RUNTIME LOCK CLIENT RELEASE ERROR:', err.message);
+        console.error('RUNTIME LOCK CLIENT RELEASE ERROR:', safeErrorSummary(err, 'Runtime lock client release failed'));
       }
     }
 
