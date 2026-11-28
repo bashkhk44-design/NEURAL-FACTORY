@@ -18,6 +18,7 @@ const { testProjectBundle } = require('./ai-tester');
 const { fixProject, canAttemptFix } = require('./ai-fixer');
 const { prepareDeployment } = require('./ai-deployer');
 const { buildReleaseReport, createReleaseCandidate } = require('./project-release');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 
 async function runStage({
   projectId,
@@ -74,20 +75,21 @@ async function runStage({
 
     return result;
   } catch (error) {
+    const safeMessage = safeErrorSummary(error, 'Project pipeline stage failed');
     try {
       await failProjectAiJobAttempt(
         attempt.id,
         job.id,
-        error.message
+        safeMessage
       );
     } catch (saveError) {
       console.error(
         'PIPELINE FAILURE SAVE ERROR:',
-        saveError.message
+        safeErrorSummary(saveError, 'Failure state persistence failed')
       );
     }
 
-    throw error;
+    throw new Error(safeMessage);
   }
 }
 
