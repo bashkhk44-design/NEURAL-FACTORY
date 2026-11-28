@@ -852,7 +852,7 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
         }
       } catch (error) {
         console.error('CLIENT CLARIFICATION ANSWER ERROR:', safeErrorSummary(error, 'Clarification answer failed'));
-        await ctx.reply('لم نتمكن من حفظ الإجابة: ' + 'لم نتمكن من حفظ الإجابة. تحقق من حالة المشروع وحاول لاحقاً.');
+        await ctx.reply('لم نتمكن من حفظ الإجابة. تحقق من حالة المشروع وحاول لاحقاً.');
       }
       return;
     }
