@@ -48,7 +48,9 @@ function createUniversalFactoryOrchestrator({
     const blockedCapabilities = candidates.filter(key => !readyCapabilities.includes(key));
     const requiresCustomBuild = analysis.requiresCustomBuild === true || candidates.length === 0 ||
       (candidates.length > 0 && readyCapabilities.length === 0);
-    const route = requiresCustomBuild ? 'existing_custom_project_pipeline' : 'ready_product_capabilities';
+    const route = missingRequirements.length > 0
+      ? 'collect_requirements'
+      : requiresCustomBuild ? 'existing_custom_project_pipeline' : 'ready_product_capabilities';
     const approvalState = customerApproved === true ? 'customer_approved' : 'awaiting_customer_approval';
     const featureState = enabled ? 'enabled_for_dry_run' : 'disabled';
 
