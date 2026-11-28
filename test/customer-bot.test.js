@@ -205,6 +205,7 @@ test('customer bot uses explicit confirmation handler and preserves update ident
   await listeners.get('message:text')(ctx);
   assert.equal(calls[0].method, 'confirm');
   assert.equal(calls[0].input.updateId, '902');
+  assert.equal(calls[0].input.correlationId, 'tg:17:902');
   assert.deepEqual(calls[0].input.updatePayload, ctx.update);
 });
 
