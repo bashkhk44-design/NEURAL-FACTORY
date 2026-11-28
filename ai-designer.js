@@ -116,7 +116,7 @@ async function designProject({ project, analysis }) {
       source
     );
   } catch (error) {
-    throw new Error('رفض التحقق من وثيقة AI DESIGNER: ' + error.message);
+    throw new Error('AI DESIGNER artifact validation failed');
   }
 
   return {
