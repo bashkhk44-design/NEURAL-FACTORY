@@ -198,7 +198,7 @@ function createProductEngineRuntime({
         specVersion: Number(record.spec_version)
       }),
       botId: botId === null ? null : String(botId),
-      correlationId,
+      ...(correlationId === null ? {} : { correlationId }),
       profile: Object.freeze({
         id: String(record.capability_profile_id),
         productKey: record.product_key,
