@@ -3,6 +3,7 @@
 const { randomUUID } = require('node:crypto');
 const queue = require('./platform-queue');
 const { safeErrorSummary } = require('./lib/safe-error-summary');
+const { createWorkerMetrics } = require('./lib/worker-metrics');
 
 function createQueueWorker({
   pool,
@@ -12,7 +13,9 @@ function createQueueWorker({
   leaseSeconds = 120,
   leaseRenewalIntervalMs,
   logger = console,
-  queueApi = queue
+  queueApi = queue,
+  metrics = null,
+  clock = () => Date.now()
 }) {
   if (!pool || typeof pool.query !== 'function') throw new TypeError('PostgreSQL pool is required');
   if (!handlers || typeof handlers !== 'object' || Object.keys(handlers).length < 1) throw new TypeError('A non-empty job handler map is required');
@@ -22,6 +25,8 @@ function createQueueWorker({
     ? Math.max(1000, Math.floor(leaseSeconds * 1000 / 3))
     : leaseRenewalIntervalMs;
   if (!Number.isInteger(heartbeatIntervalMs) || heartbeatIntervalMs < 100) throw new RangeError('leaseRenewalIntervalMs must be at least 100ms');
+  if (typeof clock !== 'function') throw new TypeError('clock must be a function');
+  const metricsClient = createWorkerMetrics(metrics);
 
   let stopping = false;
   let loopPromise = null;
@@ -52,14 +57,18 @@ function createQueueWorker({
     const job = await queueApi.claimPlatformJob(pool, workerId, Object.keys(handlers));
     if (!job) return false;
 
+    const metricStartedAt = Number(clock());
+    let metricOutcome = 'failure';
+    try {
     const handler = handlers[job.job_type];
     if (typeof handler !== 'function') {
-      await queueApi.failPlatformJob(pool, {
+      const failed = await queueApi.failPlatformJob(pool, {
         jobId: job.id,
         workerId,
         error: new Error(`No handler registered for job type: ${job.job_type}`),
         retryDelaySeconds: 300
       });
+      metricOutcome = failed?.status === 'dead_letter' ? 'dead_letter' : 'retry';
       logger.error(`No handler for job type: ${job.job_type}`);
       return true;
     }
@@ -100,6 +109,7 @@ function createQueueWorker({
       if (heartbeatInFlight) await heartbeatInFlight;
 
       if (leaseLost) {
+        metricOutcome = 'lease_lost';
         logger.warn(`Not recording failure after lease loss: ${job.id}`);
         return true;
       }
@@ -107,12 +117,13 @@ function createQueueWorker({
       const attempts = Number(job.attempts) || 1;
       const delay = Math.min(300, 2 ** Math.min(attempts, 8));
 
-      await queueApi.failPlatformJob(pool, {
+      const failed = await queueApi.failPlatformJob(pool, {
         jobId: job.id,
         workerId,
         error,
         retryDelaySeconds: delay
       });
+      metricOutcome = failed?.status === 'dead_letter' ? 'dead_letter' : 'retry';
 
       logger.error(`Job failed: ${job.id} (${job.job_type}): ${safeErrorSummary(error, 'Job execution failed')}`);
       return true;
@@ -122,6 +133,7 @@ function createQueueWorker({
     if (heartbeatInFlight) await heartbeatInFlight;
 
     if (leaseLost) {
+      metricOutcome = 'lease_lost';
       logger.warn(`Skipping completion after lease loss: ${job.id}`);
       return true;
     }
@@ -135,7 +147,15 @@ function createQueueWorker({
     });
 
     logger.log(`Job completed: ${job.id} (${job.job_type})`);
+    metricOutcome = 'success';
     return true;
+    } finally {
+      metricsClient.record({
+        worker: 'platform_queue',
+        outcome: metricOutcome,
+        durationMs: Math.max(0, Number(clock()) - metricStartedAt)
+      });
+    }
   }
 
   async function run() {
