@@ -25,7 +25,7 @@ This record deliberately does not promote Media to customer-ready. PR #87 added 
 | Rights/territory/expiry checks | `media-catalog.js`, `product-engine-workflows/media.js` | Existing coverage; expand edge cases |
 | Authorized free access and idempotent replay | `test/media-catalog.integration.test.js`, `test/product-engine-media.test.js` | Existing coverage |
 | Paid access | Workflow rejects paid assets without verified payment | Safely blocked; not an accepted paid flow |
-| Provider discovery, quote presentation, explicit customer consent | Optional `mediaProviders.discoverOptions`, `request_provider_options`, `approve_provider_option`; unit/schema/notification tests added | **Implemented behind optional adapter; CI pending** |
+| Provider discovery, quote presentation, explicit customer consent and retry | Optional `mediaProviders.discoverOptions`, idempotent `request_provider_options`, `approve_provider_option`, and retry from `discovery_failed`; unit/schema/notification tests added | **Implemented behind optional adapter; CI pending** |
 | Provider connection/binding and live provider failure/retry | No live provider adapter or binding/credential workflow; no real provider used | **Not implemented; intentionally no automatic binding** |
 | Customer Telegram full journey on PostgreSQL/outbox | Existing media Telegram acceptance test covers catalog search; access/detail path coverage is partial | **Incomplete** |
 | Owner Telegram PostgreSQL integration | Added `test/media-owner-telegram.integration.test.js` against disposable PostgreSQL; validates source registration, approval, asset persistence, private URL redaction, and outsider rejection | **Added; CI execution pending** |
