@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createTelegramUpdateHandler } = require('../telegram-update-handler');
+const { getTelegramCorrelationId } = require('../lib/telegram-correlation-id');
 
 test('Telegram update handler claims, dispatches, and marks an update processed', async () => {
   const calls = [];
@@ -36,6 +37,7 @@ test('Telegram update handler claims, dispatches, and marks an update processed'
         assert.equal(record.name, 'Test bot');
         assert.equal(token, 'test-token');
         assert.equal(update.update_id, 77);
+        assert.equal(getTelegramCorrelationId(update), 'tg:5:77');
         handled = true;
       }
     })
