@@ -35,6 +35,7 @@ test('shared customer bot factory registers start, help, and products commands',
   assert.match(replies[1], /\/products/);
   assert.match(replies[1], /\/confirm/);
   assert.match(replies[1], /\/track/);
+  assert.match(replies[1], /\/media-details/);
   assert.match(replies[2], /قيد الإعداد/);
   assert.match(replies[2], /لن تظهر أي خدمة/);
 });
@@ -441,4 +442,32 @@ test('customer bot logs a fixed safe summary instead of provider-controlled erro
   assert.equal(captured[0][0], 'CUSTOMER BOT 901 UPDATE ERROR:');
   assert.equal(captured[0][1], 'Customer bot update failed');
   assert.doesNotMatch(JSON.stringify(captured), /SECRET_VALUE/);
+});
+
+
+test('customer media details command is registered and remains fail-closed before engine acceptance', async () => {
+  const commands = new Map();
+  let started = false;
+  const bot = {
+    command(name, handler) { commands.set(name, handler); return this; },
+    on() { return this; },
+    catch() { return this; }
+  };
+  registerCustomerBotHandlers(bot, {
+    id: 17, project_id: 8, client_id: 9, name: 'Media Bot'
+  }, {
+    productEngineTelegramRuntime: {
+      conversations: { async start() { started = true; } },
+      service: { engineReadiness: [{ productKey: 'media', ready: true, missing: [] }] }
+    }
+  });
+  const replies = [];
+  await commands.get('media-details')({
+    match: 'movie_42',
+    update: { update_id: 922, message: { text: '/media-details movie_42' } },
+    from: { id: 10 }, chat: { id: 10, type: 'private' },
+    reply: async value => replies.push(value)
+  });
+  assert.equal(started, false);
+  assert.match(replies[0], /غير جاهز/);
 });
