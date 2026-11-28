@@ -44,7 +44,7 @@ test('Telegram update handler claims, dispatches, and marks an update processed'
   const result = await handler({ id: 1, locked_by: 'test-worker', payload: { botId: 5, updateId: 77 } }, { workerId: 'test-worker' });
   assert.equal(handled, true);
   assert.deepEqual(order, ['init', 'handle']);
-  assert.deepEqual(result, { processed: true, botId: 5, updateId: 77 });
+  assert.deepEqual(result, { processed: true, botId: 5, updateId: 77, correlationId: 'tg:5:77' });
   assert.equal(calls.length, 2);
   assert.match(calls[0].sql, /bot\.active = TRUE/);
   assert.match(calls[0].sql, /bot\.update_transport = 'webhook'/);
@@ -218,7 +218,7 @@ test('Telegram update handler evicts a bot whose initialization fails so a retry
   );
   const recovered = await handler({ id: 1, locked_by: 'test-worker', payload: { botId: 22, updateId: 202 } }, { workerId: 'test-worker' });
 
-  assert.deepEqual(recovered, { processed: true, botId: 22, updateId: 202 });
+  assert.deepEqual(recovered, { processed: true, botId: 22, updateId: 202, correlationId: 'tg:22:202' });
   assert.equal(factoryCalls, 2);
   assert.equal(initCalls, 2);
 });
@@ -251,7 +251,7 @@ test('Telegram update handler renews the inbox lease using the queue worker leas
     { workerId: 'heartbeat-worker', leaseSeconds: 10 }
   );
 
-  assert.deepEqual(result, { processed: true, botId: 31, updateId: 301 });
+  assert.deepEqual(result, { processed: true, botId: 31, updateId: 301, correlationId: 'tg:31:301' });
   assert.ok(calls.some(sql => sql.includes('RETURNING inbound.id')));
   assert.ok(calls.some(sql => sql.includes("SET state = 'processed'")));
 });
@@ -333,6 +333,6 @@ test('webhook Telegram updates inject the canonical product-engine runtime into 
     payload: { botId: 90, updateId: 901 }
   }, { workerId: 'webhook-engine-worker' });
 
-  assert.deepEqual(result, { processed: true, botId: 90, updateId: 901 });
+  assert.deepEqual(result, { processed: true, botId: 90, updateId: 901, correlationId: 'tg:90:901' });
   assert.equal(receivedOptions.productEngineTelegramRuntime, productEngineTelegramRuntime);
 });
