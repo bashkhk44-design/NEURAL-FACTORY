@@ -176,9 +176,9 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
           (option?.expiresAt ? ' — صالح حتى ' + String(option.expiresAt).slice(0, 32) : '');
       });
       message = 'وجد المصنع خيارات مزود خارجية. هذه عروض فقط ولا يتم الربط تلقائياً:' +
-        '\\n' + lines.join('\\n') +
-        '\\nرقم الطلب: ' + String(request.id || '') +
-        '\\nللموافقة الصريحة أرسل /engine media approve_provider_option ثم أدخل رقم الطلب ورمز الخيار وأكد الموافقة.';
+        '\n' + lines.join('\n') +
+        '\nرقم الطلب: ' + String(request.id || '') +
+        '\nللموافقة الصريحة أرسل /engine media approve_provider_option ثم أدخل رقم الطلب ورمز الخيار وأكد الموافقة.';
     }
   }
 
