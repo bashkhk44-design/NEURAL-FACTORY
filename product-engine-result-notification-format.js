@@ -135,7 +135,47 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
       message = 'نتائج البحث المتاحة وفق حقوق الاستخدام:';
       if (lines.length) message += '\n' + lines.join('\n');
       if (result.length > items.length) message += '\nتم عرض أول ' + items.length + ' نتائج فقط.';
-      message += '\nلطلب الوصول إلى عنصر، أرسل /media-access متبوعاً برمزه.';
+      message += '\nلعرض التفاصيل أرسل /media-details متبوعاً برمز العنصر، ولطلب الوصول أرسل /media-access متبوعاً برمزه.';
+    }
+  }
+
+  if (event?.productKey === 'media' && event.action === 'view_details') {
+    outcome = 'succeeded';
+    const item = result && typeof result === 'object' && !Array.isArray(result) ? result : {};
+    const title = String(item.title || 'عنصر وسائط').slice(0, 160);
+    const itemId = String(item.itemId || '').slice(0, 100);
+    const kind = String(item.kind || 'other').slice(0, 24);
+    const sourceName = String(item.sourceName || '').slice(0, 100);
+    const summary = String(item.summary || '').slice(0, 700);
+    const accessType = item.accessType === 'paid' ? 'مدفوع' : 'مجاني';
+    message = 'تفاصيل العنصر: ' + title +
+      '\nالنوع: ' + kind +
+      '\nالمصدر: ' + (sourceName || 'غير محدد') +
+      '\nنوع الوصول: ' + accessType +
+      (summary ? '\nالوصف: ' + summary : '') +
+      (itemId ? '\nلطلب الوصول أرسل /media-access ' + itemId + '.' : '');
+  }
+
+  if (event?.productKey === 'media' && event.action === 'request_access') {
+    const access = result?.access;
+    const accessResult = access?.result;
+    const accessUrl = typeof accessResult?.accessUrl === 'string' ? accessResult.accessUrl : '';
+    const expiresAt = typeof accessResult?.expiresAt === 'string' ? accessResult.expiresAt : '';
+    let safeUrl = null;
+    try {
+      const parsed = new URL(accessUrl);
+      if (parsed.protocol === 'https:' && parsed.hostname && !parsed.username && !parsed.password &&
+          parsed.toString().length <= 2000) safeUrl = parsed.toString();
+    } catch (_) {}
+    if (access?.status === 'authorized' && accessResult?.accessType !== 'paid' &&
+        safeUrl && Number.isFinite(Date.parse(expiresAt)) && Date.parse(expiresAt) > Date.now()) {
+      outcome = 'succeeded';
+      message = 'تم التحقق من حقوق الوصول وإصدار رابط مؤقت للعنصر.' +
+        '\nرابط الوصول: ' + safeUrl +
+        '\nصالح حتى: ' + new Date(expiresAt).toISOString();
+    } else {
+      outcome = 'failed';
+      message = 'لم يتم إصدار رابط وصول. تحقق من صلاحية الحقوق أو من اكتمال الدفع إذا كان المحتوى مدفوعاً.';
     }
   }
 
