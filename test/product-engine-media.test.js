@@ -2,7 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {createMediaWorkflow}=require('../product-engine-workflows/media');
-const context={tenant:{clientId:'9',telegramUserId:'7001'},project:{id:'41'}};
+const context={tenant:{clientId:'9',telegramUserId:'7001'},actor:{telegramUserId:'7001'},project:{id:'41'}};
 const source={sourceId:'licensed-1',name:'Authorized Catalog',status:'approved',rightsBasis:'licensed',
  rightsReference:'license-contract-2026',allowedTerritories:['TR'],validFrom:'2026-01-01T00:00:00Z',validUntil:'2027-01-01T00:00:00Z'};
 function fixture({rows=[],resolved,detail,providerDirectory=null}={}) {
@@ -110,4 +110,16 @@ test('provider discovery rejects expired or malformed cost options before presen
  const {workflow,store}=fixture({providerDirectory});
  await assert.rejects(workflow.handle({action:'request_provider_options',context,payload:{capability:'transcoding',territory:'TR',idempotencyKey:'media-provider-expired-01'}}),/invalid or expired provider quote/);
  assert.equal([...store.values()][0].status,'discovery_failed');
+});
+
+test('provider options can only be approved by the requesting Telegram customer',async()=>{
+ const providerDirectory={discoverOptions:async()=>[
+  {optionId:'owner-only',providerId:'provider-a',providerName:'Provider A',capability:'transcoding',amountMinor:100,currency:'USD',priceUnit:'per-job',expiresAt:'2026-06-02T00:00:00Z'}
+ ]};
+ const {workflow}=fixture({providerDirectory});
+ const found=await workflow.handle({action:'request_provider_options',context,payload:{capability:'transcoding',territory:'TR',idempotencyKey:'media-provider-owner-01'}});
+ const otherActorContext={...context,actor:{telegramUserId:'7002'}};
+ await assert.rejects(workflow.handle({action:'approve_provider_option',context:otherActorContext,payload:{requestId:found.request.id,optionId:'owner-only',confirmed:true}}),/Only the customer who requested/);
+ const approved=await workflow.handle({action:'approve_provider_option',context,payload:{requestId:found.request.id,optionId:'owner-only',confirmed:true}});
+ assert.equal(approved.request.status,'customer_approved');
 });
