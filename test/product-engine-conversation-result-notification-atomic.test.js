@@ -35,6 +35,7 @@ function createPool({ dispatchRow = true } = {}) {
 
 const payload = {
   resultId: 'dispatch-41',
+  correlationId: 'tg:3:77',
   status: 'succeeded',
   message: 'تم تنفيذ طلبك بنجاح.'
 };
