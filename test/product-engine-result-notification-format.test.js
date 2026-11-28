@@ -289,7 +289,7 @@ test('provider options show quoted costs and never imply an external provider wa
  });
  assert.equal(formatted.payload.status, 'needs_customer_action');
  assert.match(formatted.payload.message, /1250 USD/);
- assert.match(formatted.payload.message, /لم يتم ربط/);
+ assert.match(formatted.payload.message, /لا يتم الربط/);
 });
 test('provider approval notification states that binding remains a separate step', () => {
  const formatted = formatProductEngineResultNotification({
