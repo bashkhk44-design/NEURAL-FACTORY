@@ -48,6 +48,19 @@ function createLocalMediaAdapter({ assets = [], clock = () => Date.now() } = {})
           source: { ...asset.source, sourceId: asset.sourceId }
         }));
     },
+    async getCatalogItem({ context, itemId, territory }) {
+      const asset = assets.find(item => matching(item, context, itemId, item.sourceId, territory));
+      if (!asset) throw new Error('Local media fixture has no currently valid, rights-approved catalog item.');
+      return {
+        itemId: asset.itemId,
+        title: asset.title,
+        kind: asset.kind || 'other',
+        summary: asset.summary || '',
+        sourceId: asset.sourceId,
+        sourceName: asset.source.name,
+        accessType: asset.accessType === 'paid' ? 'paid' : 'free'
+      };
+    },
     async resolveAuthorizedAsset({ context, itemId, sourceId, territory }) {
       const asset = assets.find(item => matching(item, context, itemId, sourceId, territory));
       if (!asset || typeof asset.accessUrl !== 'string' ||
