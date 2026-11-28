@@ -66,7 +66,7 @@ test('manual operation handlers redact database and operation errors', async () 
 
 
 test('master and intake Telegram handlers do not log, persist, or reply with raw error messages', () => {
-  for (const filename of ['telegram-master.js', 'intake-bot.js', 'project-pipeline.js', 'ai-designer.js', 'db.js', 'ai-builder.js', 'ai-deployer.js', 'ai-tester.js', 'offline-dependency-unpack.js']) {
+  for (const filename of ['telegram-master.js', 'intake-bot.js', 'project-pipeline.js', 'ai-designer.js', 'db.js', 'ai-builder.js', 'ai-deployer.js', 'ai-tester.js', 'offline-dependency-unpack.js', 'runtime-dependency-tree.js']) {
     const source = fs.readFileSync(path.join(__dirname, '..', filename), 'utf8');
     assert.doesNotMatch(
       source,
@@ -77,6 +77,11 @@ test('master and intake Telegram handlers do not log, persist, or reply with raw
       source,
       /reason\s*:\s*(?:error|err)\.message/,
       filename + ' must not persist raw error messages'
+    );
+    assert.doesNotMatch(
+      source,
+      /console\.error\(\s*(?:error|err)\s*\)/,
+      filename + ' must not log raw error objects'
     );
   }
 });
