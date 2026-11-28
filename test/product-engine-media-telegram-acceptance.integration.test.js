@@ -234,7 +234,12 @@ test('Telegram media catalog search enforces approved rights and persists the Po
     assert.equal(providerApprovalBatch.claimed, 1);
     assert.equal(providerApprovalBatch.delivered, 1);
     assert.equal(providerApprovalBatch.retried, 0);
-    assert.match(replies.at(-1), /لم يتم ربط حساب أو تفعيل مزود/);
+    const providerApprovalNotifications = await pool.query(
+      'SELECT payload FROM product_engine_result_notifications WHERE bot_id = $1',
+      [botId]);
+    assert.ok(providerApprovalNotifications.rows.some(row =>
+      /لم يتم ربط حساب أو تفعيل مزود/.test(row.payload.message)),
+    'customer approval result must be persisted without connecting the provider');
     assert.equal(providerBindCalls, 0);
 
     const providerRecord = await pool.query(
