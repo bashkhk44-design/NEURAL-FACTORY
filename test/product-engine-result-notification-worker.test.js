@@ -45,6 +45,7 @@ test('notification parser accepts only bounded result messages', () => {
   assert.equal(result.resultId, 'result-700');
   assert.equal(result.status, 'succeeded');
   assert.equal(result.message, 'تم تنفيذ طلبك بنجاح.');
+  assert.equal(result.correlationId, 'legacy-notification:81');
 });
 
 test('notification parser rejects unsupported statuses, oversized messages and credentials', () => {
