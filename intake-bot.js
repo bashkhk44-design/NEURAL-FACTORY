@@ -1,5 +1,7 @@
 'use strict';
 
+const { safeErrorSummary } = require('./lib/safe-error-summary');
+
 function createIntakeRuntime({ dependencies = null, createBot = null } = {}) {
   const runtimeDependencies = dependencies || (() => {
     const { Bot, InlineKeyboard } = require('grammy');
@@ -67,10 +69,9 @@ function createIntakeRuntime({ dependencies = null, createBot = null } = {}) {
       return request;
     } catch (error) {
       await markClientClarificationDeliveryFailed({
-        pool, requestId: request.requestId, reason: error.message
+        pool, requestId: request.requestId, reason: 'Telegram clarification delivery failed'
       });
-      throw new Error('تعذر إرسال السؤال إلى العميل عبر Telegram: ' +
-        String(error.message || error).slice(0, 180));
+      throw new Error('تعذر إرسال السؤال إلى العميل عبر Telegram.');
     }
   }
 
@@ -311,7 +312,7 @@ async function runInteractiveIntake(ctx, session, userMessage = '') {
 
     await ctx.reply(result.assistantMessage);
   } catch (error) {
-    console.error('INTERACTIVE AI INTAKE ERROR:', error.message);
+    console.error('INTERACTIVE AI INTAKE ERROR:', safeErrorSummary(error, 'Interactive AI intake failed'));
     const fallback = advanceFallbackIntake(
       { ...(session.data || {}), aiFallback: true },
       userMessage
@@ -653,7 +654,7 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
           });
           adminNotified = true;
         } catch (notifyError) {
-          console.error('ADMIN PROJECT NOTIFICATION ERROR:', notifyError.message);
+          console.error('ADMIN PROJECT NOTIFICATION ERROR:', safeErrorSummary(notifyError, 'Admin project notification failed'));
         }
       }
 
@@ -668,7 +669,7 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
           : 'تم حفظ طلبك، وسيتمكن المدير من مراجعته من قاعدة البيانات.')
       );
     } catch (error) {
-      console.error('Project approval error:', error.message);
+      console.error('Project approval error:', safeErrorSummary(error, 'Project approval failed'));
       await ctx.answerCallbackQuery({
         text: 'تعذر اعتماد الطلب، حاول لاحقاً.',
         show_alert: true
@@ -846,12 +847,12 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
                 .text('إعادة تحليل الإصدار الجديد', 'project:ai:' + saved.projectId) }
             });
           } catch (notifyError) {
-            console.error('CLIENT CLARIFICATION ADMIN NOTIFICATION ERROR:', notifyError.message);
+            console.error('CLIENT CLARIFICATION ADMIN NOTIFICATION ERROR:', safeErrorSummary(notifyError, 'Clarification notification failed'));
           }
         }
       } catch (error) {
-        console.error('CLIENT CLARIFICATION ANSWER ERROR:', error.message);
-        await ctx.reply('لم نتمكن من حفظ الإجابة: ' + String(error.message || error).slice(0, 220));
+        console.error('CLIENT CLARIFICATION ANSWER ERROR:', safeErrorSummary(error, 'Clarification answer failed'));
+        await ctx.reply('لم نتمكن من حفظ الإجابة. تحقق من حالة المشروع وحاول لاحقاً.');
       }
       return;
     }
@@ -1014,7 +1015,7 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
   });
 
   intakeBot.catch((err) => {
-    console.error('Intake bot error:', err.message);
+    console.error('Intake bot error:', safeErrorSummary(err, 'Intake update failed'));
   });
 
   const currentBot = intakeBot;
@@ -1051,7 +1052,7 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
     Promise.resolve()
       .then(() => onFatal(err))
       .catch(error => {
-        console.error('INTAKE FATAL HANDLER ERROR:', error.message);
+        console.error('INTAKE FATAL HANDLER ERROR:', safeErrorSummary(error, 'Intake fatal handler failed'));
       });
   };
 
@@ -1068,7 +1069,7 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
       reportFatal(new Error('Intake bot polling stopped unexpectedly'));
     }
   }).catch((err) => {
-    console.error('INTAKE BOT POLLING ERROR:', err.message);
+    console.error('INTAKE BOT POLLING ERROR:', safeErrorSummary(err, 'Intake bot polling failed'));
 
     if (!ready) {
       rejectReady(err);
@@ -1116,7 +1117,7 @@ async function stopIntakeBot() {
   try {
     await currentBot.stop();
   } catch (error) {
-    console.error('INTAKE BOT STOP ERROR:', error.message);
+    console.error('INTAKE BOT STOP ERROR:', safeErrorSummary(error, 'Intake bot stop failed'));
   }
 
   const currentPolling = pollingPromise;

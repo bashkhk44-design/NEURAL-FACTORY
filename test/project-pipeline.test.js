@@ -52,8 +52,9 @@ function loadPipeline(overrides = {}) {
         state.calls.push('complete-attempt');
         return true;
       },
-      failProjectAiJobAttempt: async () => {
+      failProjectAiJobAttempt: async (_attemptId, _jobId, reason) => {
         state.calls.push('fail-attempt');
+        state.failureReason = reason;
         return true;
       },
       acquireProjectPipelineLock: async () => {
@@ -214,12 +215,14 @@ test('pipeline does not prepare deployment or create a release when sandbox test
 
 test('pipeline releases its lock and records the failed stage when a build throws', async () => {
   const { runProjectPipeline, state } = loadPipeline({
-    buildError: new Error('synthetic build failure')
+    buildError: new Error('synthetic build failure SECRET_VALUE')
   });
   await assert.rejects(
     runProjectPipeline({ project: validProject(), adminTelegramId: '123' }),
-    /synthetic build failure/
+    /Project pipeline stage failed/
   );
+  assert.equal(state.failureReason, 'Project pipeline stage failed');
+  assert.doesNotMatch(state.failureReason, /SECRET_VALUE|synthetic build failure/);
   assert.equal(state.calls.includes('fail-attempt'), true);
   assert.equal(state.lockReleased, 1);
   assert.equal(state.deploymentPrepared, 0);

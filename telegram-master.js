@@ -1,3 +1,5 @@
+const { safeErrorSummary } = require('./lib/safe-error-summary');
+
 function createMasterRuntime(options = {}) {
 const env = options.env || (typeof process !== 'undefined' ? process.env : {});
 const runtimeDependencies = options.dependencies || (() => {
@@ -484,8 +486,8 @@ bot.callbackQuery(/^bot:(start|stop|restart):(\d+)$/, async (ctx) => {
     await startBotById(botId);
     return ctx.reply('🔄 أُعيد تشغيل البوت رقم ' + botId + '.');
   } catch (error) {
-    console.error('CUSTOMER BOT MANAGEMENT ERROR:', botId, error.message);
-    return ctx.reply('❌ تعذر تنفيذ الأمر للبوت رقم ' + botId + ': ' + String(error.message || error).slice(0, 500));
+    console.error('CUSTOMER BOT MANAGEMENT ERROR:', botId, safeErrorSummary(error, 'Customer bot management failed'));
+    return ctx.reply('❌ تعذر تنفيذ الأمر للبوت رقم ' + botId + '. حاول لاحقاً أو راجع سجل الإدارة.');
   }
 });
 
@@ -609,7 +611,7 @@ bot.callbackQuery(/^project:capabilities:(\d+)$/, async (ctx) => {
       'لا يمكن إنشاء ملف قبل تسجيل قدرات فعلية لهذا المنتج.');
     return ctx.reply(lines.join('\n'), { reply_markup: keyboard });
   } catch (error) {
-    console.error('PROJECT CAPABILITY REVIEW ERROR:', error.message);
+    console.error('PROJECT CAPABILITY REVIEW ERROR:', safeErrorSummary(error, 'Capability review failed'));
     return ctx.reply('تعذر قراءة سجل القدرات لهذا المشروع. لم يتم إجراء أي تعديل.');
   }
 });
@@ -640,7 +642,7 @@ bot.callbackQuery(/^project:capabilities:create:(\d+)$/, async (ctx) => {
     });
     return showCapabilityDraft(ctx, profile.id);
   } catch (error) {
-    return ctx.reply('تعذر إنشاء مسودة القدرات: ' + String(error.message || error).slice(0, 200));
+    return ctx.reply('تعذر إنشاء مسودة القدرات. حاول لاحقاً.');
   }
 });
 
@@ -661,7 +663,7 @@ bot.callbackQuery(/^project:cap:add:(\d+):(\d+):([01])$/, async (ctx) => {
     return ctx.reply('أرسل إعدادات ' + allowed.capability_key +
       ' ككائن JSON.\nلا ترسل أي أسرار. مثال: {"mode":"basic"}\nللإلغاء أرسل: إلغاء');
   } catch (error) {
-    return ctx.reply('تعذر بدء إعداد القدرة: ' + String(error.message || error).slice(0, 180));
+    return ctx.reply('تعذر بدء إعداد القدرة. حاول لاحقاً.');
   }
 });
 
@@ -675,7 +677,7 @@ bot.callbackQuery(/^project:capabilities:approve:(\d+)$/, async (ctx) => {
       '\nالبصمة SHA-256: ' + approved.snapshot_sha256 +
       '\nالملف ثابت الآن. لم يتم تفعيل النشر أو التشغيل.');
   } catch (error) {
-    return ctx.reply('لم يتم اعتماد ملف القدرات: ' + String(error.message || error).slice(0, 240));
+    return ctx.reply('لم يتم اعتماد ملف القدرات. حاول لاحقاً.');
   }
 });
 
@@ -740,7 +742,7 @@ bot.callbackQuery(/^project:ai:(\d+)$/, async (ctx) => {
       '\nسيعالج العامل المهمة ويحفظ النتيجة ويرسل التقرير عند اكتمالها.'
     );
   } catch (error) {
-    console.error('PROJECT AI HANDLER ERROR:', error.message);
+    console.error('PROJECT AI HANDLER ERROR:', safeErrorSummary(error, 'Project analysis failed'));
     await ctx.reply('❌ تعذر تجهيز مهمة التحليل. تحقق من قاعدة البيانات وحالة اعتماد المشروع.');
   }
 });
@@ -791,9 +793,9 @@ bot.callbackQuery(/^project:clarify:(\d+):(\d+):(\d+)$/, async (ctx) => {
       '\n\nسيُحفظ جواب العميل في إصدار جديد، ولن يُستخدم التحليل القديم للتصميم.'
     );
   } catch (error) {
-    console.error('PROJECT CLARIFICATION START ERROR:', error.message);
+    console.error('PROJECT CLARIFICATION START ERROR:', safeErrorSummary(error, 'Project clarification failed'));
     await ctx.answerCallbackQuery({ text: 'تعذر إرسال السؤال.' });
-    return ctx.reply('❌ لم يتم إرسال السؤال: ' + String(error.message || error).slice(0, 220));
+    return ctx.reply('❌ لم يتم إرسال السؤال. حاول لاحقاً.');
   }
 });
 
@@ -841,7 +843,7 @@ bot.callbackQuery(/^project:design:(\d+)$/, async (ctx) => {
       '. سيبدأ بعد التحقق من نتيجة ANALYST الحالية.'
     );
   } catch (error) {
-    console.error('PROJECT DESIGN HANDLER ERROR:', error.message);
+    console.error('PROJECT DESIGN HANDLER ERROR:', safeErrorSummary(error, 'Project design failed'));
     await ctx.reply('❌ تعذر تجهيز مهمة التصميم. تحقق من قاعدة البيانات وحالة التحليل.');
   }
 });
@@ -874,7 +876,7 @@ bot.callbackQuery(/^project:design:review:(\d+):(\d+)$/, async (ctx) => {
     await ctx.answerCallbackQuery({ text: 'تم تحميل وثيقة التصميم.' });
     await sendProjectApprovalPanel(ctx, projectId, result.rows[0]);
   } catch (error) {
-    console.error('PROJECT DESIGN REVIEW ERROR:', error.message);
+    console.error('PROJECT DESIGN REVIEW ERROR:', safeErrorSummary(error, 'Design review failed'));
     await ctx.answerCallbackQuery({ text: 'تعذر تحميل التصميم.' });
     await ctx.reply('تعذر تحميل لوحة اعتماد التصميم.');
   }
@@ -913,8 +915,8 @@ bot.callbackQuery(/^project:approve:(points|design):(\d+):(\d+)$/, async (ctx) =
       { reply_markup: projectApprovalKeyboard(projectId, designJobId, approved) }
     );
   } catch (error) {
-    console.error('PROJECT APPROVAL ERROR:', error.message);
-    await ctx.reply('❌ لم يتم حفظ الاعتماد: ' + String(error.message || error).slice(0, 1000));
+    console.error('PROJECT APPROVAL ERROR:', safeErrorSummary(error, 'Project approval failed'));
+    await ctx.reply('❌ لم يتم حفظ الاعتماد. حاول لاحقاً.');
   }
 });
 
@@ -981,14 +983,13 @@ bot.callbackQuery(/^project:pipeline:(\d+)$/, async (ctx) => {
           .text('❌ أرفض الإصدار', 'project:release:customer:rejected:' + release.id) }
       );
     } catch (deliveryError) {
-      console.error('RELEASE CUSTOMER DELIVERY ERROR:', deliveryError.message);
+      console.error('RELEASE CUSTOMER DELIVERY ERROR:', safeErrorSummary(deliveryError, 'Customer delivery failed'));
       await ctx.reply('⚠️ تم حفظ الإصدار، لكن تعذر إرسال طلب الموافقة إلى العميل عبر Telegram. لم يتم النشر.');
     }
   } catch (error) {
-    console.error('PROJECT PIPELINE ERROR:', error);
+    console.error('PROJECT PIPELINE ERROR:', safeErrorSummary(error, 'Project pipeline failed'));
     await ctx.reply(
-      '❌ تعذر إكمال التنفيذ: ' +
-      String(error.message || error).slice(0, 2000)
+      '❌ تعذر إكمال التنفيذ. راجع سجل الإدارة وحاول لاحقاً.'
     );
   }
 });
@@ -1031,13 +1032,13 @@ bot.callbackQuery(/^project:release:customer:(approved|rejected):(\d+)$/, async 
             .text('❌ رفض الإصدار', 'project:release:manager:rejected:' + decision.id) }
         );
       } catch (notifyError) {
-        console.error('RELEASE MANAGER NOTIFICATION ERROR:', notifyError.message);
+        console.error('RELEASE MANAGER NOTIFICATION ERROR:', safeErrorSummary(notifyError, 'Manager notification failed'));
       }
     } else {
       await ctx.api.sendMessage(adminId, '❌ رفض العميل الإصدار R' + decision.release_version + ' للمشروع #' + decision.project_id + '.');
     }
   } catch (error) {
-    await ctx.answerCallbackQuery({ text: String(error.message || error).slice(0, 180) });
+    await ctx.answerCallbackQuery({ text: 'تعذر تنفيذ العملية. حاول لاحقاً.' });
   }
 });
 
@@ -1075,10 +1076,10 @@ bot.callbackQuery(/^project:release:manager:(approved|rejected):(\d+)$/, async (
         '\nلم يتم تنفيذ أي نشر تلقائي.'
       );
     } catch (notifyError) {
-      console.error('RELEASE CUSTOMER FINAL NOTIFICATION ERROR:', notifyError.message);
+      console.error('RELEASE CUSTOMER FINAL NOTIFICATION ERROR:', safeErrorSummary(notifyError, 'Customer notification failed'));
     }
   } catch (error) {
-    await ctx.answerCallbackQuery({ text: String(error.message || error).slice(0, 180) });
+    await ctx.answerCallbackQuery({ text: 'تعذر تنفيذ العملية. حاول لاحقاً.' });
   }
 });
 
@@ -1104,7 +1105,7 @@ bot.callbackQuery(/^project:deploy-auth:authorize:(\d+)$/, async (ctx) => {
       }
     );
   } catch (error) {
-    await ctx.answerCallbackQuery({ text: String(error.message || error).slice(0, 180) });
+    await ctx.answerCallbackQuery({ text: 'تعذر تنفيذ العملية. حاول لاحقاً.' });
   }
 });
 
@@ -1137,8 +1138,8 @@ bot.callbackQuery(/^project:deploy:readiness:(\d+)$/, async (ctx) => {
     await ctx.answerCallbackQuery({ text: 'اكتملت مراجعة المتطلبات.' });
     await ctx.reply(message, { reply_markup: keyboard });
   } catch (error) {
-    console.error('DEPLOYMENT READINESS TELEGRAM REVIEW ERROR:', error.message);
-    await ctx.answerCallbackQuery({ text: String(error.message || error).slice(0, 180) });
+    console.error('DEPLOYMENT READINESS TELEGRAM REVIEW ERROR:', safeErrorSummary(error, 'Readiness review failed'));
+    await ctx.answerCallbackQuery({ text: 'تعذر تنفيذ العملية. حاول لاحقاً.' });
   }
 });
 
@@ -1179,8 +1180,8 @@ bot.callbackQuery(/^project:deploy:preflight:(\d+)$/, async (ctx) => {
         .text('📋 مراجعة متطلبات الجاهزية', 'project:deploy:readiness:' + release.id)
     });
   } catch (error) {
-    console.error('DEPLOYMENT PREFLIGHT QUEUE ERROR:', error.message);
-    await ctx.answerCallbackQuery({ text: String(error.message || error).slice(0, 180) });
+    console.error('DEPLOYMENT PREFLIGHT QUEUE ERROR:', safeErrorSummary(error, 'Preflight queue failed'));
+    await ctx.answerCallbackQuery({ text: 'تعذر تنفيذ العملية. حاول لاحقاً.' });
   }
 });
 
@@ -1204,8 +1205,8 @@ bot.callbackQuery(/^project:deploy:preflight-status:(\d+)$/, async (ctx) => {
         .text('📋 مراجعة متطلبات الجاهزية', 'project:deploy:readiness:' + release.id)
     });
   } catch (error) {
-    console.error('DEPLOYMENT PREFLIGHT STATUS ERROR:', error.message);
-    await ctx.answerCallbackQuery({ text: String(error.message || error).slice(0, 180) });
+    console.error('DEPLOYMENT PREFLIGHT STATUS ERROR:', safeErrorSummary(error, 'Preflight status failed'));
+    await ctx.answerCallbackQuery({ text: 'تعذر تنفيذ العملية. حاول لاحقاً.' });
   }
 });
 
@@ -1264,7 +1265,7 @@ bot.callbackQuery(/^settings:(main|database|security|services|gemini|gemini:test
         ' UTC'
       );
     } catch (error) {
-      console.error('SETTINGS DATABASE CHECK:', error.message);
+      console.error('SETTINGS DATABASE CHECK:', safeErrorSummary(error, 'Database check failed'));
       return showSettingsResult(
         ctx,
         '🗄️ فحص قاعدة البيانات\n\n❌ تعذر الاتصال بقاعدة البيانات. راجع إعداد اتصال قاعدة البيانات وإعدادات الخدمة وسجلات التشغيل.'
@@ -1358,7 +1359,7 @@ bot.callbackQuery(/^settings:(main|database|security|services|gemini|gemini:test
         '🧠 اختبار Gemini\n\n✅ اتصال API ناجح واستلمنا رداً من النموذج.\nالنموذج: ' + model
       );
     } catch (error) {
-      console.error('SETTINGS GEMINI TEST:', error.name, error.message, error.status || '');
+      console.error('SETTINGS GEMINI TEST:', safeErrorSummary(error, 'Gemini connectivity test failed'));
       return showSettingsResult(
         ctx,
         '🧠 اختبار Gemini\n\n❌ فشل اختبار الاتصال. تحقق من المفتاح واسم النموذج وحالة الخدمة في إعدادات Render.'
@@ -1412,7 +1413,7 @@ bot.on('message:text', async (ctx) => {
           });
           return showCapabilityDraft(ctx, capabilityPending.profileId);
         } catch (error) {
-          return ctx.reply('تعذر حفظ إعداد القدرة: ' + String(error.message || error).slice(0, 220));
+          return ctx.reply('تعذر حفظ إعداد القدرة. حاول لاحقاً.');
         }
       }
       if (capabilityPending.step === 'rejection_reason') {
@@ -1421,7 +1422,7 @@ bot.on('message:text', async (ctx) => {
           await rejectCapabilityProfile(capabilityPending.profileId, text.trim());
           return ctx.reply('تم رفض ملف القدرات وتسجيل سبب الرفض في سجل أحداث المشروع.');
         } catch (error) {
-          return ctx.reply('تعذر رفض ملف القدرات: ' + String(error.message || error).slice(0, 180));
+          return ctx.reply('تعذر رفض ملف القدرات. حاول لاحقاً.');
         }
       }
     }
@@ -1485,7 +1486,7 @@ bot.on('message:text', async (ctx) => {
             const state = await startBotById(saved.id);
             runtimeMessage = '🟢 ' + (state.status === 'running' ? 'يعمل الآن' : 'بدأ التشغيل وحالته: ' + state.status);
           } catch (runtimeError) {
-            console.error('NEW CUSTOMER BOT START ERROR:', saved.id, runtimeError.message);
+            console.error('NEW CUSTOMER BOT START ERROR:', saved.id, safeErrorSummary(runtimeError, 'Customer bot startup failed'));
           }
 
           pendingAdds.delete(userId);
@@ -1515,7 +1516,7 @@ bot.on('message:text', async (ctx) => {
             );
           }
 
-          console.error('Bot registration failed:', err.code || 'unknown');
+          console.error('Bot registration failed:', safeErrorSummary(err, 'Bot registration failed'));
 
           return ctx.reply(
             '❌ تعذر حفظ البوت. تحقق من إعدادات التشفير وقاعدة البيانات.',
@@ -1602,7 +1603,7 @@ bot.callbackQuery(/^bot:add-project:(\d+)$/, async (ctx) => {
       const state = await startBotById(saved.id);
       runtimeMessage = state.status === 'running' ? 'يعمل الآن' : 'حالة التشغيل: ' + state.status;
     } catch (runtimeError) {
-      console.error('NEW CUSTOMER BOT START ERROR:', saved.id, runtimeError.message);
+      console.error('NEW CUSTOMER BOT START ERROR:', saved.id, safeErrorSummary(runtimeError, 'Customer bot startup failed'));
     }
     return ctx.reply(
       'تم تسجيل البوت وربطه بالمشروع المعتمد.\n' +
@@ -1616,7 +1617,7 @@ bot.callbackQuery(/^bot:add-project:(\d+)$/, async (ctx) => {
     );
   } catch (error) {
     pendingAdds.delete(userId);
-    console.error('BOT PROJECT ASSIGNMENT ERROR:', error.code || '', error.message);
+    console.error('BOT PROJECT ASSIGNMENT ERROR:', safeErrorSummary(error, 'Bot project assignment failed'));
     if (error.code === '23505') return ctx.reply('هذا البوت مسجل مسبقاً.', { reply_markup: menu() });
     return ctx.reply('تعذر تسجيل البوت. قد يكون المشروع فقد اعتماده أو تصريح تشغيله. لم يتم تجاوز شروط الملكية والاعتماد.', { reply_markup: menu() });
   }
@@ -1639,14 +1640,14 @@ bot.callbackQuery(/^bot:assign-project:(\d+):(\d+)$/, async (ctx) => {
     return ctx.reply('تم ربط البوت #' + assigned.id + ' بالمشروع #' + assigned.project_id +
       '. التشغيل لن يبدأ إلا بعد امتلاك العامل للـ lease والتحقق من التفويض.', { reply_markup: menu() });
   } catch (error) {
-    console.error('BOT PROJECT ASSIGNMENT ERROR:', error.message);
-    return ctx.reply('تعذر ربط البوت: ' + String(error.message || error).slice(0, 400),
+    console.error('BOT PROJECT ASSIGNMENT ERROR:', safeErrorSummary(error, 'Bot project assignment failed'));
+    return ctx.reply('تعذر ربط البوت. تحقق من حالة المشروع وحاول لاحقاً.',
       { reply_markup: menu() });
   }
 });
 
 bot.catch((err) => {
-  console.error('Telegram error:', err.message);
+  console.error('Telegram error:', safeErrorSummary(err, 'Telegram update failed'));
 });
 
 
@@ -1667,13 +1668,13 @@ async function stopTelegramServicesForRecovery() {
     try {
       await stopIntakeBot();
     } catch (err) {
-      console.error('RECOVERY INTAKE STOP ERROR:', err.message);
+      console.error('RECOVERY INTAKE STOP ERROR:', safeErrorSummary(err, 'Intake bot stop failed'));
     }
 
     try {
       await bot.stop();
     } catch (err) {
-      console.error('RECOVERY MASTER STOP ERROR:', err.message);
+      console.error('RECOVERY MASTER STOP ERROR:', safeErrorSummary(err, 'Master bot stop failed'));
     }
 
     const currentPolling = masterPollingPromise;
@@ -1681,7 +1682,7 @@ async function stopTelegramServicesForRecovery() {
       try {
         await currentPolling;
       } catch (err) {
-        console.error('RECOVERY MASTER POLLING WAIT ERROR:', err.message);
+        console.error('RECOVERY MASTER POLLING WAIT ERROR:', safeErrorSummary(err, 'Master polling wait failed'));
       }
     }
 
@@ -1689,7 +1690,7 @@ async function stopTelegramServicesForRecovery() {
       try {
         await stopBotRuntime();
       } catch (err) {
-        console.error('RECOVERY CUSTOMER BOTS STOP ERROR:', err.message);
+        console.error('RECOVERY CUSTOMER BOTS STOP ERROR:', safeErrorSummary(err, 'Customer bots stop failed'));
       }
     }
   } finally {
@@ -1722,8 +1723,8 @@ function startMasterPolling() {
       }
 
       if (!shuttingDown && !stoppingForRecovery) {
-        console.error('MASTER POLLING ERROR:', err.message);
-        void recoverTelegramRuntime(new Error('Master polling failed: ' + err.message));
+        console.error('MASTER POLLING ERROR:', safeErrorSummary(err, 'Master polling failed'));
+        void recoverTelegramRuntime(new Error('Master polling failed'));
       }
     }).finally(() => {
       if (masterPollingPromise === polling) {
@@ -1763,7 +1764,7 @@ async function startTelegramServices() {
       await bot.api.sendMessage(adminId, text, extra);
     },
     (fatalError) => recoverTelegramRuntime(
-      new Error('Intake bot polling failed: ' + fatalError.message)
+      new Error('Intake bot polling failed')
     )
   );
 
@@ -1785,7 +1786,7 @@ async function recoverTelegramRuntime(err) {
 
   console.error(
     'WARNING: Telegram polling/runtime failed. Stopping Telegram services and attempting safe recovery.',
-    err?.message || err || ''
+    safeErrorSummary(err, 'Telegram runtime failed')
   );
 
   // During initial startup, the startup loop already owns recovery.
@@ -1826,7 +1827,7 @@ async function recoverTelegramRuntime(err) {
         console.log('Telegram runtime recovered successfully without exiting the service.');
         return;
       } catch (recoveryError) {
-        console.error('RUNTIME LOCK RECOVERY ATTEMPT FAILED:', recoveryError.message);
+        console.error('RUNTIME LOCK RECOVERY ATTEMPT FAILED:', safeErrorSummary(recoveryError, 'Runtime lock recovery failed'));
         runtimeRecoveryRequested = true;
         await stopTelegramServicesForRecovery();
 
@@ -1854,7 +1855,7 @@ async function start() {
         await verifyDatabaseSchema();
         databaseReady = true;
       } catch (databaseError) {
-        console.error('DATABASE INITIALIZATION FAILED; retrying in 10 seconds:', databaseError.message);
+        console.error('DATABASE INITIALIZATION FAILED; retrying in 10 seconds:', safeErrorSummary(databaseError, 'Database initialization failed'));
         await recoveryDelay(10000);
       }
     }
@@ -1869,7 +1870,7 @@ async function start() {
       try {
         locked = await acquireTelegramRuntimeLock();
       } catch (lockError) {
-        console.error('INITIAL RUNTIME LOCK ERROR:', lockError.message);
+        console.error('INITIAL RUNTIME LOCK ERROR:', safeErrorSummary(lockError, 'Runtime lock acquisition failed'));
         await recoveryDelay(5000);
         continue;
       }
@@ -1912,7 +1913,7 @@ async function start() {
         const lockStillHeld = await isTelegramRuntimeLockHeld().catch(() => false);
         console.error(
           'TELEGRAM SERVICE STARTUP FAILED; retrying in 5 seconds:',
-          startupError.message
+          safeErrorSummary(startupError, 'Telegram startup failed')
         );
 
         if (runtimeRecoveryRequested || !lockStillHeld) {
@@ -1947,33 +1948,33 @@ async function shutdown(signal, exitCode = 0) {
   try {
     await stopIntakeBot();
   } catch (err) {
-    console.error('INTAKE BOT STOP ERROR:', err.message);
+    console.error('INTAKE BOT STOP ERROR:', safeErrorSummary(err, 'Intake bot stop failed'));
   }
 
   try {
     await bot.stop();
   } catch (err) {
-    console.error('MASTER BOT STOP ERROR:', err.message);
+    console.error('MASTER BOT STOP ERROR:', safeErrorSummary(err, 'Master bot stop failed'));
   }
 
   if (!CUSTOMER_BOT_WORKER_MODE) {
     try {
       await stopBotRuntime();
     } catch (err) {
-      console.error('CUSTOMER BOTS STOP ERROR:', err.message);
+      console.error('CUSTOMER BOTS STOP ERROR:', safeErrorSummary(err, 'Customer bots stop failed'));
     }
   }
 
   try {
     await releaseTelegramRuntimeLock();
   } catch (err) {
-    console.error('RUNTIME LOCK RELEASE ERROR:', err.message);
+    console.error('RUNTIME LOCK RELEASE ERROR:', safeErrorSummary(err, 'Runtime lock release failed'));
   }
 
   try {
     await pool.end();
   } catch (err) {
-    console.error('DATABASE SHUTDOWN ERROR:', err.message);
+    console.error('DATABASE SHUTDOWN ERROR:', safeErrorSummary(err, 'Database shutdown failed'));
   }
 
   process.exit(exitCode);
@@ -1986,7 +1987,7 @@ async function startRuntime() {
   return start().catch(async (err) => {
     console.error(
       'فشل تشغيل قاعدة البيانات أو البوت:',
-      err.message
+      safeErrorSummary(err, 'Telegram runtime startup failed')
     );
 
     await shutdown('STARTUP_ERROR', 1);

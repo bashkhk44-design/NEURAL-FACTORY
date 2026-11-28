@@ -1,5 +1,7 @@
 'use strict';
 
+const { safeErrorSummary } = require('./lib/safe-error-summary');
+
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -88,7 +90,7 @@ async function testProjectBundle({ bundle, dependencyArtifactDir, designArtifact
     validated = validateBundle(bundle);
     add('bundle-validation', true);
   } catch (error) {
-    add('bundle-validation', false, error.message);
+    add('bundle-validation', false, safeErrorSummary(error, 'Bundle validation failed'));
     return { passed: false, checks, summary: 'فشل التحقق من حزمة المشروع.' };
   }
 
@@ -119,7 +121,7 @@ async function testProjectBundle({ bundle, dependencyArtifactDir, designArtifact
       }
       add('package-json', true);
     } catch (error) {
-      add('package-json', false, error.message);
+      add('package-json', false, safeErrorSummary(error, 'Package metadata validation failed'));
       return { passed: false, checks, summary: 'ملف package.json غير صالح.' };
     }
 
@@ -139,7 +141,7 @@ async function testProjectBundle({ bundle, dependencyArtifactDir, designArtifact
           designContract.mappedFiles + ' generated files; ' +
           designContract.acceptanceTestCases.length + ' executable acceptance cases declared.');
       } catch (error) {
-        add('design-to-file-map', false, error.message);
+        add('design-to-file-map', false, safeErrorSummary(error, 'Design map validation failed'));
       }
     } else {
       add('design-to-file-map', false,
@@ -156,7 +158,7 @@ async function testProjectBundle({ bundle, dependencyArtifactDir, designArtifact
         const preflight = validateDependencyPreflight({ packageData, lockData });
         add('dependency-preflight', preflight.passed, preflight.errors.join('; '));
       } catch (error) {
-        add('dependency-preflight', false, 'ملف package-lock.json غير صالح: ' + error.message);
+        add('dependency-preflight', false, safeErrorSummary(error, 'Dependency lockfile validation failed'));
       }
     }
 
@@ -169,7 +171,7 @@ async function testProjectBundle({ bundle, dependencyArtifactDir, designArtifact
       add('manifest-environment-names', true);
       add('manifest-start-script', true);
     } catch (error) {
-      add('boss-manifest', false, error.message);
+      add('boss-manifest', false, safeErrorSummary(error, 'Build manifest validation failed'));
     }
 
     const javascriptFiles = validated.files.filter(file => /\.(?:js|cjs|mjs)$/.test(file.path));
@@ -181,7 +183,7 @@ async function testProjectBundle({ bundle, dependencyArtifactDir, designArtifact
       if (result.error || result.status !== 0) {
         syntaxPassed = false;
         add('javascript:' + file.path, false,
-          (result.stderr || result.error?.message || 'فشل الفحص').slice(0, 2000));
+          'JavaScript syntax check failed');
       } else add('javascript:' + file.path, true);
     }
     if (javascriptFiles.length === 0) {
@@ -196,7 +198,7 @@ async function testProjectBundle({ bundle, dependencyArtifactDir, designArtifact
         add('json:' + file.path, true);
       } catch (error) {
         jsonPassed = false;
-        add('json:' + file.path, false, error.message);
+        add('json:' + file.path, false, safeErrorSummary(error, 'Generated JSON validation failed'));
       }
     }
 
@@ -264,7 +266,7 @@ async function testProjectBundle({ bundle, dependencyArtifactDir, designArtifact
           sandbox = {
             status: 'failed', executionStatus: 'not_confirmed',
             repairable: false, passed: false,
-            details: 'Verified dependency runtime preparation failed: ' + error.message
+            details: 'Verified dependency runtime preparation failed'
           };
         }
       }

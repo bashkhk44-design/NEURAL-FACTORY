@@ -71,7 +71,7 @@ function validateBuildDesignContract({ bundle, designArtifact }) {
   if (!mapFile) throw new Error('الحزمة لا تحتوي على boss-design-map.json.');
   let map;
   try { map = JSON.parse(mapFile.content); }
-  catch (error) { throw new Error('خريطة التصميم ليست JSON صالحاً: ' + error.message); }
+  catch (_) { throw new Error('Design map JSON validation failed'); }
   return validateDesignMap({
     map,
     designArtifact,
