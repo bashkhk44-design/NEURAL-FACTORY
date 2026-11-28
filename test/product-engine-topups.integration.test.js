@@ -41,6 +41,8 @@ test('top-ups workflow persists tenant-scoped lifecycle and audit events on disp
       actor: null
     };
     const providerCalls = [];
+    let timeoutAfterAcceptance = false;
+    let acceptedOrderId = null;
     const provider = {
       async quote(input) {
         providerCalls.push({ method: 'quote', input });
@@ -54,7 +56,18 @@ test('top-ups workflow persists tenant-scoped lifecycle and audit events on disp
       },
       async submit(input) {
         providerCalls.push({ method: 'submit', input });
+        if (timeoutAfterAcceptance) {
+          // Simulate a provider-side accepted side effect followed by a lost response.
+          acceptedOrderId = input.order.id;
+          throw new Error('Synthetic provider timeout after acceptance');
+        }
         return { status: 'fulfilled', providerReference: 'ci-provider-' + suffix };
+      },
+      async getStatus(input) {
+        providerCalls.push({ method: 'getStatus', input });
+        return acceptedOrderId
+          ? { status: 'fulfilled', providerReference: 'ci-accepted-' + suffix }
+          : { status: 'pending', providerReference: null };
       }
     };
     const workflow = createTopupsWorkflow({ records, provider });
@@ -140,6 +153,83 @@ test('top-ups workflow persists tenant-scoped lifecycle and audit events on disp
     assert.equal(events.rows[2].details.toStatus, 'submitting');
     assert.equal(events.rows[3].details.toStatus, 'fulfilled');
     assert.equal(events.rows[3].details.actorTelegramUserId, telegramUserId);
+
+    // A provider can accept the order while its response is lost. Reconciliation
+    // must recover the accepted result without ever submitting the same order again.
+    const timeoutIdempotencyKey = 'ci-topup-timeout-' + suffix;
+    const timeoutQuote = await workflow.handle({
+      action: 'request_quote',
+      context,
+      payload: { ...quotePayload, idempotencyKey: timeoutIdempotencyKey }
+    });
+    assert.equal(timeoutQuote.created, true);
+    assert.equal(timeoutQuote.order.status, 'quoted');
+
+    timeoutAfterAcceptance = true;
+    await assert.rejects(
+      workflow.handle({
+        action: 'confirm_order',
+        context,
+        payload: { orderId: String(timeoutQuote.order.id), confirmed: true }
+      }),
+      /Synthetic provider timeout after acceptance/
+    );
+
+    const ambiguous = await records.get({
+      context, productKey: 'topups', recordId: String(timeoutQuote.order.id)
+    });
+    assert.equal(ambiguous.status, 'reconciliation_required');
+    assert.equal(ambiguous.result.reconciliationRequired, true);
+    assert.equal(acceptedOrderId, String(timeoutQuote.order.id));
+
+    const recovered = await workflow.handle({
+      action: 'track_order',
+      context,
+      payload: { orderId: String(timeoutQuote.order.id) }
+    });
+    assert.equal(recovered.status, 'fulfilled');
+    assert.equal(recovered.result.providerReference, 'ci-accepted-' + suffix);
+
+    const statusCallsAfterRecovery = providerCalls.filter(call => call.method === 'getStatus');
+    assert.equal(statusCallsAfterRecovery.length, 1);
+    assert.equal(statusCallsAfterRecovery[0].input.idempotencyKey, timeoutIdempotencyKey);
+
+    const repeatedTrack = await workflow.handle({
+      action: 'track_order',
+      context,
+      payload: { orderId: String(timeoutQuote.order.id) }
+    });
+    assert.equal(repeatedTrack.status, 'fulfilled');
+    assert.equal(providerCalls.filter(call => call.method === 'getStatus').length, 1);
+
+    await assert.rejects(
+      workflow.handle({
+        action: 'confirm_order',
+        context,
+        payload: { orderId: String(timeoutQuote.order.id), confirmed: true }
+      }),
+      /Only a quoted top-up order can be confirmed/
+    );
+
+    const timeoutSubmitCalls = providerCalls.filter(call =>
+      call.method === 'submit' && call.input.order.id === String(timeoutQuote.order.id));
+    assert.equal(timeoutSubmitCalls.length, 1, 'the accepted provider operation must never be submitted twice');
+
+    const timeoutEvents = await pool.query(
+      `SELECT details->>'toStatus' AS to_status
+       FROM project_events
+       WHERE project_id = $1
+         AND details->>'recordId' = $2
+         AND event_type = 'product_engine.record_transitioned'
+       ORDER BY id`,
+      [projectId, String(timeoutQuote.order.id)]
+    );
+    assert.deepEqual(timeoutEvents.rows.map(row => row.to_status), [
+      'quoted',
+      'submitting',
+      'reconciliation_required',
+      'fulfilled'
+    ]);
   } finally {
     if (clientId) {
       await pool.query('DELETE FROM clients WHERE id = $1', [clientId]);
