@@ -82,7 +82,7 @@ test('media provider discovery, retry, tenant isolation, and explicit approval p
     const failed = await records.findByIdempotencyKey({
       context, productKey: 'media', recordType: 'media_provider_request',
       idempotencyKey: payload.idempotencyKey,
-      payload: { capability: payload.capability, territory: payload.territory, requirements: payload.requirements }
+      payload: { capability: payload.capability, territory: payload.territory, requirements: payload.requirements, requesterTelegramUserId: ownerTelegramUserId }
     });
     assert.equal(failed.status, 'discovery_failed');
 
