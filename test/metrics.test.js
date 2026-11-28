@@ -22,7 +22,7 @@ function metricSink() {
 
 const quietLogger = { log() {}, warn() {}, error() {} };
 
-test('metrics adapter bounds metric names and isolates backend failures', () => {
+test('metrics adapter bounds metric names and isolates backend failures', async () => {
   const metrics = createMetricsAdapter({
     counter() { throw new Error('metrics backend unavailable'); },
     histogram() { throw new Error('metrics backend unavailable'); }
