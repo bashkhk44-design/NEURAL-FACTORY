@@ -233,7 +233,13 @@ function createMediaCatalog({ pool, authorizeOwner = null, clock = () => Date.no
     const row = result.rows[0];
     return {
       itemId: row.itemId, title: row.title, kind: row.kind, summary: row.summary,
-      sourceId: row.sourceId, sourceName: row.sourceName, accessType: row.accessType
+      sourceId: row.sourceId, sourceName: row.sourceName, accessType: row.accessType,
+      source: {
+        sourceId: row.sourceId, name: row.sourceName, status: row.sourceStatus,
+        rightsBasis: row.rightsBasis, rightsReference: row.rightsReference,
+        allowedTerritories: row.allowedTerritories,
+        validFrom: row.validFrom, validUntil: row.validUntil
+      }
     };
   }
 
