@@ -68,6 +68,31 @@ test('queue worker records deterministic success and handler failure outcomes', 
   assert.deepEqual(sink.histograms.at(-1), ['queue.jobs.duration_ms', 35]);
 });
 
+test('queue worker records lease loss and duration without completing the job', async () => {
+  const sink = metricSink();
+  let now = 400;
+  let renewalStarted;
+  const renewal = new Promise(resolve => { renewalStarted = resolve; });
+  let completed = 0;
+  const queueApi = {
+    async recoverExpiredPlatformJobs() { return []; },
+    async claimPlatformJob() { return { id: 9, job_type: 'test.lease', attempts: 1 }; },
+    async renewPlatformJobLease() { renewalStarted(); return false; },
+    async completePlatformJob() { completed++; },
+    async failPlatformJob() { assert.fail('lease-lost jobs must not be marked failed'); }
+  };
+  const worker = createQueueWorker({
+    pool: { query() {} }, queueApi, workerId: 'metrics-lease-worker',
+    handlers: { 'test.lease': async () => { await renewal; now = 450; return { ok: true }; } },
+    metrics: sink.metrics, clock: () => now, leaseSeconds: 10,
+    leaseRenewalIntervalMs: 100, logger: quietLogger
+  });
+  await worker.processOne();
+  assert.equal(completed, 0);
+  assert.ok(sink.counters.some(([name]) => name === 'queue.jobs.lease_lost'));
+  assert.deepEqual(sink.histograms.at(-1), ['queue.jobs.duration_ms', 50]);
+});
+
 test('conversation outbox records delivered, retry and duration metrics', async () => {
   const sink = metricSink();
   let now = 200;
