@@ -43,7 +43,7 @@ test('media owner commands register source, approval and asset operations', asyn
     async createAsset(input) { calls.push(['asset', input]); return { itemId: input.itemId }; }
   } };
   const bot = fakeBot();
-  createMediaOwnerTelegram({ pool, service, logger: { error() {} } }).register(bot);
+  createMediaOwnerTelegram({ pool, service, authorizeOwner: async ({ context, actorTelegramUserId }) => actorTelegramUserId === context.tenant.telegramUserId, logger: { error() {} } }).register(bot);
 
   const source = fakeContext('7|src1|Library|licensed|license-ref|US,TR|none');
   await bot.commands.get('media-source')(source);
@@ -68,6 +68,7 @@ test('media owner commands reject group chats before reading project context', a
   createMediaOwnerTelegram({
     pool: { async query() { queried = true; return { rowCount: 0, rows: [] }; } },
     service: { mediaCatalog: {} },
+    authorizeOwner: async () => true,
     logger: { error() {} }
   }).register(bot);
   const ctx = fakeContext('7|src1', 123, 'group');
@@ -82,9 +83,26 @@ test('media owner commands reject malformed project IDs without querying', async
   createMediaOwnerTelegram({
     pool: { async query() { queried = true; return { rowCount: 0, rows: [] }; } },
     service: { mediaCatalog: {} },
+    authorizeOwner: async () => true,
     logger: { error() {} }
   }).register(bot);
   const ctx = fakeContext('bad-id|src1');
   await bot.commands.get('media-approve')(ctx);
   assert.equal(queried, false);
+});
+
+
+test('media owner commands reject an actor who is not the project owner', async () => {
+  let invoked = false;
+  const bot = fakeBot();
+  createMediaOwnerTelegram({
+    pool: { async query() { return { rowCount: 1, rows: [{ project_id: '7', client_id: '9', telegram_user_id: '999' }] }; } },
+    service: { mediaCatalog: { async approveSource() { invoked = true; return { sourceId: 'src1' }; } } },
+    authorizeOwner: async ({ context, actorTelegramUserId }) => actorTelegramUserId === context.tenant.telegramUserId,
+    logger: { error() {} }
+  }).register(bot);
+  const ctx = fakeContext('7|src1', 123);
+  await bot.commands.get('media-approve')(ctx);
+  assert.equal(invoked, false);
+  assert.match(ctx.replies[0], /تعذر تنفيذ/);
 });
