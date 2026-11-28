@@ -2,7 +2,7 @@
 
 **Status: NOT ACCEPTED — `contract_only`, `ready=false`.**
 
-This record deliberately does not promote Media to customer-ready. PR #87 added customer catalog details and authorized free-access delivery. PR #88 adds owner Telegram catalog administration. Neither change proves a live external content provider, a provider quote/approval workflow, or production delivery.
+This record deliberately does not promote Media to customer-ready. PR #87 added customer catalog details and authorized free-access delivery. PR #88 adds owner Telegram catalog administration. Neither change proves a live external content provider, an actual provider binding, or production delivery.
 
 ## Current native capability
 
