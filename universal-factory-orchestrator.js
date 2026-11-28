@@ -20,7 +20,7 @@ function cleanStrings(value, limit, maxLength) {
 function createUniversalFactoryOrchestrator({
   enabled = process.env[FEATURE_FLAG] === 'true',
   engines = listProductEngines(),
-  readiness = isProductEngineRuntimeReady
+  readiness = engine => engine?.ready === true || isProductEngineRuntimeReady(engine)
 } = {}) {
   if (typeof enabled !== 'boolean' || !Array.isArray(engines) || typeof readiness !== 'function') {
     throw new TypeError('Universal orchestrator configuration is invalid.');
