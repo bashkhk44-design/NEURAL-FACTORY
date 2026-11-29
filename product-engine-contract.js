@@ -30,6 +30,7 @@ function defineProductEngine(definition) {
     internalActions = [],
     requiredIntegrations,
     safetyRules,
+    actionDescriptions,
     acceptanceEvidence = []
   } = definition;
 
@@ -64,6 +65,22 @@ function defineProductEngine(definition) {
     throw new TypeError('Customer, privileged, and internal actions must be disjoint.');
   }
 
+  if (!actionDescriptions || typeof actionDescriptions !== 'object' || Array.isArray(actionDescriptions)) {
+    throw new TypeError('actionDescriptions must describe every declared action.');
+  }
+  const actionKeys = Object.keys(actionDescriptions).sort();
+  const expectedActionKeys = [...allActions].sort();
+  if (actionKeys.length !== expectedActionKeys.length || actionKeys.some((key, index) => key !== expectedActionKeys[index])) {
+    throw new TypeError('actionDescriptions must match all declared actions exactly.');
+  }
+  const cleanActionDescriptions = {};
+  for (const [action, description] of Object.entries(actionDescriptions)) {
+    if (!ACTION.test(action) || typeof description !== 'string' || !description.trim() || description.trim().length > 500) {
+      throw new TypeError('Each action description must be a non-empty string of at most 500 characters.');
+    }
+    cleanActionDescriptions[action] = description.trim();
+  }
+
   if (!['contract_only', 'implemented'].includes(definition.implementationStatus)) {
     throw new TypeError('Engine implementation status must be contract_only or implemented.');
   }
@@ -88,6 +105,7 @@ function defineProductEngine(definition) {
     customerActions: cleanCustomerActions,
     privilegedActions: cleanPrivilegedActions,
     internalActions: cleanInternalActions,
+    actionDescriptions: Object.freeze(cleanActionDescriptions),
     requiredIntegrations: Object.freeze([...requiredIntegrations]),
     safetyRules: Object.freeze([...safetyRules])
   });

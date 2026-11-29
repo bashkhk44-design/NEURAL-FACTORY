@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { createUniversalCapabilityAdapter } = require('../universal-capability-adapter');
 
 const runtimeDependencies = [
   '../db',
@@ -109,7 +110,7 @@ test('intake orchestration plan remains dry-run and approval-gated with the feat
   const { createIntakeOrchestrationPlan } = require('../intake-bot');
   const plan = createIntakeOrchestrationPlan({
     summary: 'متجر إلكتروني',
-    capabilityCandidates: ['store'],
+    requestedCapabilityKeys: ['product.store.browse_products'],
     missingRequirements: [],
     requiresCustomBuild: false
   }, { enabled: false });
@@ -120,6 +121,36 @@ test('intake orchestration plan remains dry-run and approval-gated with the feat
   assert.equal(plan.dispatchAllowed, false);
   assert.deepEqual(plan.sideEffects, []);
   assert.equal(plan.route, 'existing_custom_project_pipeline');
+});
+
+
+test('intake planning uses the shared runtime capability adapter instead of the default registry snapshot', () => {
+  const { createIntakeOrchestrationPlan } = require('../intake-bot');
+  const capabilityAdapter = createUniversalCapabilityAdapter({
+    engines: [{
+      productKey: 'store',
+      implementationStatus: 'implemented',
+      customerActions: ['browse_products'],
+      privilegedActions: [],
+      internalActions: [],
+      actionDescriptions: { browse_products: 'Browse products.' },
+      requiredIntegrations: ['catalog'],
+      acceptanceEvidence: ['store.catalog.acceptance']
+    }],
+    readiness: () => true
+  });
+  const plan = createIntakeOrchestrationPlan({
+    summary: 'Online store',
+    requestedCapabilityKeys: ['product.store.browse_products'],
+    missingRequirements: [],
+    requiresCustomBuild: false
+  }, { enabled: true, capabilityAdapter });
+
+  assert.equal(plan.route, 'ready_product_capabilities');
+  assert.deepEqual(plan.readyCapabilities, ['product.store.browse_products']);
+  assert.deepEqual(plan.blockedCapabilities, []);
+  assert.equal(plan.dispatchAllowed, false);
+  assert.deepEqual(plan.sideEffects, []);
 });
 
 test('intake orchestration plan returns null when no normalized analyst analysis exists', () => {
