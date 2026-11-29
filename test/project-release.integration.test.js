@@ -90,20 +90,9 @@ test('PostgreSQL release handoff enforces customer then manager approval and imm
     };
     const design = {
       text: 'Approved design fixture',
-      artifact: { specVersion: 1, sourceFingerprint: 'b'.repeat(64) }
-    };
-    const testResult = {
-      passed: true,
-      sandbox: {
-        executionStatus: 'completed',
-        testSummary: { tests: 1, passed: 1, failed: 0, skipped: 0, todo: 0, cancelled: 0 },
-        acceptanceTests: [{ acceptanceTestId: 'main', passed: true }]
-      }
-    };
-    const report = buildReleaseReport({
-      project: releaseProject,
-      spec: {
-        description: 'approved fixture',
+      artifact: {
+        specVersion: 1,
+        sourceFingerprint: 'b'.repeat(64),
         requiredComponents: ['telegram_bot', 'website', 'database'],
         projectArchitecture: {
           hostingPlacement: 'split',
@@ -123,11 +112,31 @@ test('PostgreSQL release handoff enforces customer then manager approval and imm
           adminSurface: 'telegram_only',
           adminReason: 'Telegram is sufficient for project administration.'
         }
+      }
+    };
+    const testResult = {
+      passed: true,
+      sandbox: {
+        executionStatus: 'completed',
+        testSummary: { tests: 1, passed: 1, failed: 0, skipped: 0, todo: 0, cancelled: 0 },
+        acceptanceTests: [{ acceptanceTestId: 'main', passed: true }]
+      }
+    };
+    const report = buildReleaseReport({
+      project: releaseProject,
+      spec: {
+        description: 'approved fixture',
+        // Deliberately conflicting legacy spec data: approved design is authoritative.
+        requiredComponents: ['website'],
+        projectArchitecture: { hostingPlacement: 'undecided' }
       },
       design,
       testResult,
       deployment: { ready: false, checks: [{ name: 'hosting', passed: false, details: 'Not connected' }] }
     });
+    assert.equal(report.projectArchitecture.ready, true);
+    assert.deepEqual(report.projectArchitecture.requiredComponents, ['database', 'telegram_bot', 'website']);
+    assert.equal(report.projectArchitecture.architecture.hostingPlacement, 'split');
     // Release creation must re-check the current approved spec and both
     // manager milestones in the database, not trust the caller's report.
     await pool.query(

@@ -27,6 +27,7 @@ on:
       - main
       - audit-hardening
       - feat/runtime-health-monitor
+      - feat/release-project-architecture-gate
       - 'nine-engine-*'
       - 'phase0/**'
       - 'test/**'
