@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { COMPONENT_IDS, evaluateProjectArchitectureReadiness } = require('./project-architecture');
 
 const SOURCE_FIELDS = [
   ['description', 'هدف المشروع وطريقة عمله'],
@@ -234,11 +235,29 @@ function normalizeDesignArtifact(raw, source) {
     throw new Error('قائمة الأسئلة المفتوحة غير صالحة.');
   }
 
+  if (!Array.isArray(raw.requiredComponents) || !raw.requiredComponents.length ||
+      raw.requiredComponents.length > COMPONENT_IDS.length ||
+      raw.requiredComponents.some((item) => !COMPONENT_IDS.includes(item)) ||
+      new Set(raw.requiredComponents).size !== raw.requiredComponents.length) {
+    throw new Error('قائمة مكونات المشروع المطلوبة غير صالحة أو غير مكتملة.');
+  }
+  if (!raw.projectArchitecture || typeof raw.projectArchitecture !== 'object' ||
+      Array.isArray(raw.projectArchitecture)) {
+    throw new Error('قرارات معمارية المشروع غير موجودة في وثيقة التصميم.');
+  }
+  const projectArchitectureReadiness = evaluateProjectArchitectureReadiness(
+    raw.projectArchitecture,
+    { requiredComponents: raw.requiredComponents }
+  );
+
   return {
     schemaVersion: 1,
     specVersion: source.specVersion,
     sourceFingerprint: source.sourceFingerprint,
     sourceRequirements: requirements,
+    projectArchitecture: projectArchitectureReadiness.architecture,
+    requiredComponents: [...new Set(raw.requiredComponents)].sort(),
+    projectArchitectureBlockers: projectArchitectureReadiness.blockers,
     flows,
     states,
     transitions,
@@ -294,6 +313,25 @@ function renderDesignDocument(artifact) {
     }
     if (!items.length) lines.push('- لا يوجد عنصر في هذا القسم وفق المواصفات المعتمدة.');
   }
+
+  lines.push(
+    '',
+    '## قرارات معمارية المشروع',
+    '- الاستضافة: ' + artifact.projectArchitecture.hostingPlacement,
+    '- المكونات المطلوبة: ' + artifact.requiredComponents.join(', '),
+    '- توزيع المكونات: ' + artifact.projectArchitecture.componentHosts.map(item => item.component + '=' + item.placement).join(', '),
+    '- مالك الحساب: ' + artifact.projectArchitecture.accountOwner,
+    '- مالك البيانات: ' + artifact.projectArchitecture.dataOwner,
+    '- مالك الأسرار: ' + artifact.projectArchitecture.secretsOwner,
+    '- مسؤول التشغيل: ' + artifact.projectArchitecture.operationsOwner,
+    '- مسؤول الدعم: ' + artifact.projectArchitecture.supportOwner,
+    '- مسؤول المراقبة: ' + artifact.projectArchitecture.monitoringOwner,
+    '- مسؤول النسخ الاحتياطي: ' + artifact.projectArchitecture.backupOwner,
+    '- مسؤول التراجع: ' + artifact.projectArchitecture.rollbackOwner,
+    '- واجهة الإدارة: ' + artifact.projectArchitecture.adminSurface,
+    '- سبب قرار واجهة الإدارة: ' + artifact.projectArchitecture.adminReason,
+    '- عوائق الجاهزية المعمارية: ' + (artifact.projectArchitectureBlockers.length ? artifact.projectArchitectureBlockers.join(', ') : 'لا توجد')
+  );
 
   lines.push('', '## أسئلة ونواقص تحتاج توضيحاً');
   for (const question of artifact.openQuestions) lines.push('- ' + question);
