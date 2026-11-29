@@ -21,7 +21,7 @@ function isPlainObject(value) {
 }
 
 function requireIsoTimestamp(value, label) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\\.\d{3}Z$/.test(value)) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) {
     throw new TypeError(label + ' must be a normalized UTC timestamp.');
   }
   const timestamp = new Date(value);
