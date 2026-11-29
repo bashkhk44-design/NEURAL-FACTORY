@@ -193,6 +193,102 @@ function projectMediaAccess(result, now = Date.now()) {
   };
 }
 
+
+function projectRecordTimestamp(value, label) {
+  if (value === undefined || value === null) return undefined;
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) throw new TypeError(label + ' is invalid.');
+  return date.toISOString();
+}
+
+function projectSupportRecord(record, expectedType) {
+  if (!isPlainObject(record) ||
+      !/^[1-9]\\d{0,18}$/.test(String(record.id || '')) ||
+      record.record_type !== expectedType ||
+      typeof record.status !== 'string' ||
+      !/^[a-z][a-z0-9_]{0,63}$/.test(record.status) ||
+      !isPlainObject(record.payload) ||
+      !isPlainObject(record.result)) {
+    throw new TypeError('Support record output is invalid.');
+  }
+  const projected = { id: String(record.id), status: record.status };
+  const createdAt = projectRecordTimestamp(record.created_at, 'Support record created_at');
+  const updatedAt = projectRecordTimestamp(record.updated_at, 'Support record updated_at');
+  if (createdAt !== undefined) projected.createdAt = createdAt;
+  if (updatedAt !== undefined) projected.updatedAt = updatedAt;
+
+  if (expectedType === 'support_ticket') {
+    if (typeof record.payload.subject !== 'string' || !record.payload.subject.trim() ||
+        record.payload.subject.length > 160 ||
+        !['account', 'technical', 'billing', 'order', 'other'].includes(record.payload.category)) {
+      throw new TypeError('Support ticket customer fields are invalid.');
+    }
+    projected.payload = {
+      subject: record.payload.subject,
+      category: record.payload.category
+    };
+    if (record.result.messageCount !== undefined) {
+      if (!Number.isSafeInteger(record.result.messageCount) || record.result.messageCount < 0) {
+        throw new TypeError('Support ticket message count is invalid.');
+      }
+      projected.result = { messageCount: record.result.messageCount };
+    }
+    return projected;
+  }
+
+  if (!/^\\d+$/.test(String(record.payload.ticketId || '')) ||
+      !['customer', 'staff'].includes(record.payload.senderType) ||
+      typeof record.payload.body !== 'string' ||
+      !record.payload.body.trim() || record.payload.body.length > 4000) {
+    throw new TypeError('Support message customer fields are invalid.');
+  }
+  projected.payload = {
+    ticketId: String(record.payload.ticketId),
+    senderType: record.payload.senderType,
+    body: record.payload.body
+  };
+  return projected;
+}
+
+function projectSupportOutput(action, result) {
+  if (action === 'open_ticket') {
+    if (!isPlainObject(result) || typeof result.created !== 'boolean') {
+      throw new TypeError('Support ticket creation output is invalid.');
+    }
+    return {
+      created: result.created,
+      ticket: projectSupportRecord(result.ticket, 'support_ticket')
+    };
+  }
+  if (action === 'list_tickets') {
+    if (!Array.isArray(result) || result.length > 50) {
+      throw new TypeError('Support ticket list output is invalid.');
+    }
+    return result.map(item => projectSupportRecord(item, 'support_ticket'));
+  }
+  if (action === 'get_ticket') {
+    if (!isPlainObject(result) || !Array.isArray(result.messages) || result.messages.length > 50) {
+      throw new TypeError('Support ticket detail output is invalid.');
+    }
+    return {
+      ticket: projectSupportRecord(result.ticket, 'support_ticket'),
+      messages: result.messages.map(item => projectSupportRecord(item, 'support_message'))
+    };
+  }
+  if (action === 'reply') {
+    if (!isPlainObject(result) || typeof result.created !== 'boolean' ||
+        !/^\\d+$/.test(String(result.ticketId || ''))) {
+      throw new TypeError('Support reply output is invalid.');
+    }
+    return {
+      created: result.created,
+      message: projectSupportRecord(result.message, 'support_message'),
+      ticketId: String(result.ticketId)
+    };
+  }
+  return null;
+}
+
 function projectCustomerOutput(productKey, action, result, options = {}) {
   const key = String(productKey) + '.' + String(action);
   if (key === 'booking.search_availability') return projectBookingAvailability(result);
@@ -201,6 +297,7 @@ function projectCustomerOutput(productKey, action, result, options = {}) {
     return projectPaymentCreation(result);
   }
   if (key === 'media.request_access') return projectMediaAccess(result, options.now);
+  if (key.startsWith('support.')) return projectSupportOutput(action, result);
   return null;
 }
 
@@ -210,5 +307,6 @@ module.exports = {
   projectStoreCart,
   projectPaymentCreation,
   projectMediaAccess,
+  projectSupportOutput,
   projectCustomerOutput
 };
