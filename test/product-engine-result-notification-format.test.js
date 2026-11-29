@@ -68,9 +68,9 @@ test('uses only explicitly whitelisted status locations and rejects missing disp
 test('recognizes media access results and delivers only validated temporary HTTPS links', () => {
   const event = { productKey: 'media', action: 'request_access' };
   const authorized = formatProductEngineResultNotification({
-    result: { access: { status: 'authorized', result: {
+    result: { access: { id: '91', status: 'authorized', result: {
       accessType: 'free', accessUrl: 'https://private.example/file',
-      expiresAt: '2099-01-01T00:00:00.000Z'
+      expiresAt: '2099-01-01T00:00:00.000Z', sourceRightsReference: 'must-not-leak'
     } } },
     event, record
   });
@@ -122,6 +122,39 @@ test('includes only validated HTTPS checkout links for pending payments', () => 
   }
 });
 
+
+
+test('payment notification consumes a safe projection and never exposes provider references', () => {
+  const checkoutUrl = 'https://pay.example/checkout/session-42';
+  const formatted = formatProductEngineResultNotification({
+    result: { created: true, payment: { id: '42', status: 'pending', result: {
+      checkoutUrl, providerReference: 'private-provider-ref'
+    }, client_id: 'private-tenant' } },
+    event: { productKey: 'payments', action: 'create_payment' },
+    record
+  });
+  assert.equal(formatted.payload.status, 'needs_customer_action');
+  assert.ok(formatted.payload.message.includes(checkoutUrl));
+  assert.doesNotMatch(formatted.payload.message, /private-provider-ref|private-tenant/);
+});
+
+test('payment and media notifications fail closed on unsafe capability URLs', () => {
+  assert.throws(() => formatProductEngineResultNotification({
+    result: { created: true, payment: { id: '42', status: 'pending', result: {
+      checkoutUrl: 'https://user:password@pay.example/checkout'
+    } } },
+    event: { productKey: 'payments', action: 'create_payment' },
+    record
+  }), /checkout URL/i);
+  assert.throws(() => formatProductEngineResultNotification({
+    result: { created: true, access: { id: '91', status: 'authorized', result: {
+      accessType: 'free', accessUrl: 'http://cdn.example/file',
+      expiresAt: '2099-01-01T00:00:00.000Z'
+    } } },
+    event: { productKey: 'media', action: 'request_access' },
+    record
+  }), /HTTPS/i);
+});
 
 test('formats media catalog search results without exposing access URLs', () => {
   const formatted = formatProductEngineResultNotification({
