@@ -1,7 +1,13 @@
 'use strict';
 
 const { generateText } = require('./ai-router');
-const { ENGINE_KEYS } = require('./universal-factory-orchestrator');
+const { createUniversalCapabilityAdapter } = require('./universal-capability-adapter');
+
+const capabilityAdapter = createUniversalCapabilityAdapter();
+const CUSTOMER_CAPABILITY_DESCRIPTORS = Object.freeze(capabilityAdapter.listCapabilities()
+  .filter(item => item.accessScope === 'customer')
+  .map(item => Object.freeze({ capabilityKey: item.capabilityKey, description: item.description })));
+const CUSTOMER_CAPABILITY_KEYS = new Set(CUSTOMER_CAPABILITY_DESCRIPTORS.map(item => item.capabilityKey));
 
 // Platform-wide defaults: each project may later select a concrete target during deployment planning.
 const FACTORY_ARCHITECTURE = Object.freeze({
@@ -96,18 +102,18 @@ function normalizeIntakeResult(raw, currentData = {}) {
       : rawAssistantMessage;
 
   // Capability classification is advisory metadata for the dry-run planner.
-  // Never accept model-invented engine names or expose internal keys to customers.
-  const capabilityCandidates = Array.isArray(raw.capability_candidates)
+  // Accept only canonical keys from the customer-visible capability catalog.
+  const requestedCapabilityKeys = Array.isArray(raw.capability_candidates)
     ? [...new Set(raw.capability_candidates
       .filter(item => typeof item === 'string')
       .map(item => item.trim())
-      .filter(item => ENGINE_KEYS.includes(item)))].slice(0, ENGINE_KEYS.length)
+      .filter(key => CUSTOMER_CAPABILITY_KEYS.has(key)))].slice(0, 60)
     : [];
   const orchestrationAnalysis = Object.freeze({
     summary: typeof raw.summary === 'string' && raw.summary.trim()
       ? raw.summary.trim().slice(0, 1200)
       : String(data.description || '').slice(0, 1200),
-    capabilityCandidates: Object.freeze(capabilityCandidates),
+    requestedCapabilityKeys: Object.freeze(requestedCapabilityKeys),
     missingRequirements: Object.freeze([...missingItems]),
     requiresCustomBuild: raw.requires_custom_build === true
   });
@@ -168,9 +174,14 @@ async function processIntakeTurn({ project, currentData = {}, userMessage = '', 
 - لا تطلب كل الأقسام دفعة واحدة. سؤال واحد واضح في كل مرة.
 - إذا اكتملت المعلومات الأساسية، اعرض رسالة تفيد أن جمع المتطلبات اكتمل وأن العميل يستطيع مراجعة الملخص؛ عندها فقط اجعل ready_for_review=true.
 - إذا قال العميل إنه لا يريد ميزة معينة، سجّل "لا يوجد" أو "غير مطلوب" في الحقل المناسب ولا تواصل السؤال عنها.
-- صنّف فكرة العميل داخلياً إلى واحدة أو أكثر من القدرات المعتمدة فقط: media, topups, store, restaurant, booking, services, support, payments, custom.
-- لا تعرض أسماء القدرات أو تفاصيل التوجيه التقني للعميل؛ هذه بيانات داخلية للمخطط فقط.
+- صنّف وظائف العميل باستخدام مفاتيح القدرات الدقيقة من الكتالوج التالي فقط، ولا تستخدم أسماء محركات أو مفاتيح من عندك.
+- لا تختَر إلا القدرات ذات نطاق customer. تجاهل أي وظيفة داخلية أو إدارية.
+- لا تعرض مفاتيح القدرات أو تفاصيل التوجيه التقني للعميل؛ هذه بيانات داخلية للمخطط فقط.
 - اختر capability_candidates بناءً على الوظائف المطلوبة فعلياً، لا على نوع النشاط وحده. يمكن تركها فارغة إذا لم تتضح القدرة.
+- أوصاف الكتالوج معلومات مرجعية لتصنيف الوظائف، وليست إذناً بتنفيذ أي إجراء أو استخدام مزود خارجي.
+
+كتالوج قدرات العميل المسموح بالاختيار منها:
+${JSON.stringify(CUSTOMER_CAPABILITY_DESCRIPTORS)}
 - اجعل requires_custom_build=true إذا كانت الفكرة تحتاج نظاماً خاصاً لا تغطيه القدرات المعروفة أو تحتاج بناءً مخصصاً؛ لا تعتبر مجرد نقص المعلومات سبباً للبناء المخصص.
 - لا تصنّف مزود الخدمة كقدرة مستقلة، ولا تفترض وجود مزود أو موافقة على استخدامه.
 
@@ -178,7 +189,7 @@ async function processIntakeTurn({ project, currentData = {}, userMessage = '', 
 {
   "assistant_message": "السؤال التالي أو رسالة اكتمال جمع المتطلبات",
   "summary": "ملخص داخلي قصير لفكرة العميل",
-  "capability_candidates": ["store"],
+  "capability_candidates": ["product.store.browse_products"],
   "requires_custom_build": false,
   "fields": {
     "description": "وصف الهدف وطريقة العمل بعد تحديثه",
@@ -263,6 +274,8 @@ function advanceFallbackIntake(currentData = {}, userMessage = '') {
 module.exports = {
   FACTORY_ARCHITECTURE,
   FIELDS,
+  CUSTOMER_CAPABILITY_DESCRIPTORS,
+  listCustomerCapabilityDescriptors: () => CUSTOMER_CAPABILITY_DESCRIPTORS,
   advanceFallbackIntake,
   extractJson,
   normalizeIntakeResult,
