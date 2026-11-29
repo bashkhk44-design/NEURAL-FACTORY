@@ -78,12 +78,9 @@ function findStatus(result) {
 }
 
 function formatProductEngineResultNotification({ result, record, event } = {}) {
-  if ((event?.productKey === 'payments' || event?.productKey === 'store') && event.action === 'create_payment') {
-    result = projectCustomerOutput(event.productKey, event.action, result);
-  } else if (event?.productKey === 'media' && event.action === 'request_access') {
-    result = projectCustomerOutput(event.productKey, event.action, result);
-  } else if (event?.productKey === 'support' && ['open_ticket', 'list_tickets', 'get_ticket', 'reply'].includes(event.action)) {
-    result = projectCustomerOutput(event.productKey, event.action, result);
+  if (event?.productKey && event?.action) {
+    const projected = projectCustomerOutput(event.productKey, event.action, result);
+    if (projected !== null) result = projected;
   }
   const status = findStatus(result);
   let outcome = 'needs_customer_action';

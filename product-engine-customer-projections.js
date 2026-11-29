@@ -1,5 +1,7 @@
 'use strict';
 
+const { projectRemainingCustomerOutput } = require('./product-engine-remaining-customer-projections');
+
 const CUSTOMER_PROJECTIONS = Object.freeze({
   'booking.search_availability': Object.freeze({
     kind: 'array',
@@ -301,8 +303,10 @@ function projectCustomerOutput(productKey, action, result, options = {}) {
     return projectPaymentCreation(result);
   }
   if (key === 'media.request_access') return projectMediaAccess(result, options.now);
-  if (key.startsWith('support.')) return projectSupportOutput(action, result);
-  return null;
+  if (['open_ticket', 'list_tickets', 'get_ticket', 'reply'].includes(action) && key.startsWith('support.')) {
+    return projectSupportOutput(action, result);
+  }
+  return projectRemainingCustomerOutput(productKey, action, result);
 }
 
 module.exports = {
