@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createProjectAnalysisWorker, buildAnalysisReplyMarkup } = require('../project-ai-worker');
 
-function createWorkerPool({ currentVersion = 4, queuedJob = true, expiredJobs = [], nextAttempt = 1, cycleAttempts = 0, lostAttempt = false, jobType = 'analysis' } = {}) {
+function createWorkerPool({ currentVersion = 4, queuedJob = true, expiredJobs = [], nextAttempt = 1, cycleAttempts = 0, lostAttempt = false, jobType = 'analysis', analysis = { readiness: 'ready_for_design', text: 'approved analysis' } } = {}) {
   const statements = [];
   const writes = [];
   const client = {
@@ -57,7 +57,7 @@ function createWorkerPool({ currentVersion = 4, queuedJob = true, expiredJobs = 
             status: 'spec_approved', telegram_user_id: '9001',
             telegram_username: null, first_name: 'Client',
             spec_version: 4, spec: { requirements: [] },
-            analysis: { readiness: 'ready_for_design', text: 'approved analysis' }
+            analysis
           }] };
         }
         throw new Error('Unexpected pool SQL: ' + q);
@@ -91,8 +91,25 @@ test('claims and completes one analysis job using the current approved spec', as
 });
 
 
+test('passes the shared runtime capability adapter to ANALYST', async () => {
+  const { pool } = createWorkerPool();
+  const capabilityAdapter = { listCapabilities: () => [], planSelection: () => ({ selected: [], blocked: [], unknown: [] }) };
+  let receivedAdapter;
+  const worker = createProjectAnalysisWorker({
+    pool, capabilityAdapter,
+    analyze: async ({ orchestrationOptions }) => {
+      receivedAdapter = orchestrationOptions.capabilityAdapter;
+      return { readiness: 'ready_for_design', text: 'Report', orchestrationPlan: { mode: 'dry_run', dispatchAllowed: false, sideEffects: [] } };
+    },
+    logger: { info() {}, error() {} }, notifyAdmin: async () => {}
+  });
+  assert.equal(await worker.processOne(), true);
+  assert.equal(receivedAdapter, capabilityAdapter);
+});
+
 test('claims and completes AI DESIGNER asynchronously after a ready analyst result', async () => {
-  const { pool, statements } = createWorkerPool({ jobType: 'design' });
+  const savedAssessment = { mode: 'dry_run', dispatchAllowed: false, sideEffects: [], blockedCapabilities: ['product.store.browse_products'] };
+  const { pool, statements } = createWorkerPool({ jobType: 'design', analysis: { readiness: 'ready_for_design', orchestrationPlan: savedAssessment } });
   const notices = [];
   let designed = 0;
   const worker = createProjectAnalysisWorker({
@@ -102,6 +119,7 @@ test('claims and completes AI DESIGNER asynchronously after a ready analyst resu
       designed += 1;
       assert.equal(project.project_id, 31);
       assert.equal(analysis.readiness, 'ready_for_design');
+      assert.equal(analysis.orchestrationPlan, savedAssessment);
       return { text: 'Design document', model: 'test-model', artifact: { specVersion: 4 } };
     },
     logger: { info() {}, error() {} },

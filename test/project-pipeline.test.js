@@ -12,6 +12,7 @@ function loadPipeline(overrides = {}) {
     lockReleased: 0,
     releaseCreated: 0,
     deploymentPrepared: 0,
+    analysisOptions: null,
     ...overrides.state
   };
   const designJob = overrides.designJob === undefined ? {
@@ -68,7 +69,8 @@ function loadPipeline(overrides = {}) {
       getProjectSecretNames: async () => []
     },
     './gemini-analyst': {
-      analyzeProject: async () => {
+      analyzeProject: async options => {
+        state.analysisOptions = options;
         state.calls.push('analysis');
         if (overrides.analysisError) throw overrides.analysisError;
         return { summary: 'analysis-ok' };
@@ -194,6 +196,17 @@ test('pipeline builds, tests, prepares a non-deployed release and always release
   assert.equal(state.deploymentPrepared, 1);
   assert.equal(state.releaseCreated, 1);
   assert.equal(state.lockReleased, 1);
+});
+
+test('pipeline forwards the live capability adapter into post-approval analysis', async () => {
+  const { runProjectPipeline, state } = loadPipeline();
+  const capabilityAdapter = { listCapabilities: () => [], planSelection: () => ({ selected: [], blocked: [], unknown: [] }) };
+  await runProjectPipeline({
+    project: validProject({ spec: { description: 'Test project', orchestrationAnalysis: { requestedCapabilityKeys: ['product.store.browse_products'] } } }),
+    adminTelegramId: '123',
+    capabilityAdapter
+  });
+  assert.equal(state.analysisOptions.orchestrationOptions.capabilityAdapter, capabilityAdapter);
 });
 
 test('pipeline does not prepare deployment or create a release when sandbox tests fail', async () => {

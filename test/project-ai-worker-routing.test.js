@@ -66,6 +66,16 @@ test('worker process runs the project AI worker and stops it with the platform w
   assert.match(source, /Promise\.all\(\[\s*worker\.stop\(\),\s*projectAnalysisWorker\.stop\(\),\s*productEngineWorkerSupervisor\.stop\(\)\s*\]\)/);
 });
 
+test('production worker injects the shared product-engine runtime capability adapter into ANALYST', () => {
+  const source = read('worker.js');
+  assert.match(source, /capabilityAdapter:\s*productEngineTelegramRuntime\.service\.capabilityAdapter/);
+});
+
+test('direct master pipeline passes the shared capability adapter into post-approval analysis', () => {
+  const source = read('telegram-master.js');
+  assert.match(source, /capabilityAdapter:\s*manualOperationsService\?\.capabilityAdapter\s*\|\|\s*null/);
+});
+
 test('project AI worker fences heartbeat, completion, and failure to the latest attempt', () => {
   const source = read('project-ai-worker.js');
   assert.match(source, /newer\.id > a\.id/);

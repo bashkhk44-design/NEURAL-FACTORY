@@ -96,7 +96,8 @@ async function runStage({
 async function runProjectPipeline({
   project,
   adminTelegramId,
-  onProgress
+  onProgress,
+  capabilityAdapter = null
 }) {
   if (!project || !project.project_id || !project.spec) {
     throw new Error('المشروع غير مكتمل أو لا يملك مواصفات معتمدة.');
@@ -144,7 +145,10 @@ async function runProjectPipeline({
       });
 
     const analysis = await stage('analysis', () =>
-      analyzeProject({ project })
+      analyzeProject({
+        project,
+        orchestrationOptions: capabilityAdapter ? { capabilityAdapter } : {}
+      })
     );
 
     const design = designJob.analysis;

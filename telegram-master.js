@@ -950,6 +950,7 @@ bot.callbackQuery(/^project:pipeline:(\d+)$/, async (ctx) => {
     const result = await runProjectPipeline({
       project,
       adminTelegramId: ctx.from.id,
+      capabilityAdapter: manualOperationsService?.capabilityAdapter || null,
       onProgress: async (message) => {
         await ctx.reply('⚙️ ' + message);
       }
