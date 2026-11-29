@@ -21,6 +21,7 @@ on:
       - 'cloudflare-*'
       - 'factory-*'
       - 'phase0/**'
+      - 'test/**'
   pull_request:
     branches:
       - main
@@ -28,6 +29,7 @@ on:
       - feat/runtime-health-monitor
       - 'nine-engine-*'
       - 'phase0/**'
+      - 'test/**'
 
 permissions:
   contents: read
