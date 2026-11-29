@@ -15,7 +15,7 @@ test('adapter exposes existing engine actions as versioned capability contracts'
   });
   const capabilities = adapter.listCapabilities();
 
-  assert.ok(capabilities.length > 0);
+  assert.equal(capabilities.length, 49);
   assert.ok(capabilities.every(item => item.contractVersion === CONTRACT_VERSION));
   assert.ok(capabilities.some(item =>
     item.capabilityKey === 'product.store.browse_products' &&
