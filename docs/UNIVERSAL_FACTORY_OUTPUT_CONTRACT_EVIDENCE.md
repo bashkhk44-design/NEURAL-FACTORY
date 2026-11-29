@@ -61,6 +61,10 @@ The workflow's returned record is an internal service result. A separate custome
 | `payments.create_payment` | `{created:boolean, payment: PaymentRecord}` | Payment record result may include provider reference, checkout URL and provider status. Checkout URL is sensitive and must be exposed only through an approved payment projection. |
 | `payments.reconcile_payment` | Payment `Record` | Returns current or transitioned payment record; linked Store order may also be transitioned atomically. |
 
+| `custom.submit_requirements` | `{created:boolean, request: Record}` | New or idempotently recovered custom request; initial status is collecting requirements. |
+| `custom.update_requirements` | Custom request `Record` | Transition result; updated requirements are stored in `record.result.updatedRequirements`. |
+| `custom.submit_specification` | Custom request `Record` | Transition result; result contains the specification, SHA-256 digest, spec version and approval-required flag. |
+
 ## Contract gaps that block strict runtime output schemas
 
 1. `store.add_to_cart` and `store.remove_from_cart` directly return adapter values. The adapter contract and all concrete adapter implementations must be inspected before defining their output schema.
