@@ -1,5 +1,7 @@
 'use strict';
 
+const { getActionOutputSchema } = require('./product-engine-output-schemas');
+
 const OUTPUT_CONTRACT_VERSION = '1.0.0';
 const PROJECTION_STATUS = Object.freeze({
   PENDING: 'pending',
@@ -23,6 +25,8 @@ function defineContract(productKey, action, workflowResult, notes = {}) {
     sensitivePaths,
     customerProjection: null,
     customerProjectionStatus: PROJECTION_STATUS.PENDING,
+    outputSchema: getActionOutputSchema(productKey, action),
+    outputSchemaStatus: getActionOutputSchema(productKey, action) ? 'defined' : 'not_defined',
     evidenceStatus: 'source_observed',
     ...notes
   });
