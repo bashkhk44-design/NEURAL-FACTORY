@@ -90,7 +90,29 @@ test('PostgreSQL release handoff enforces customer then manager approval and imm
     };
     const design = {
       text: 'Approved design fixture',
-      artifact: { specVersion: 1, sourceFingerprint: 'b'.repeat(64) }
+      artifact: {
+        specVersion: 1,
+        sourceFingerprint: 'b'.repeat(64),
+        requiredComponents: ['telegram_bot', 'website', 'database'],
+        projectArchitecture: {
+          hostingPlacement: 'split',
+          componentHosts: [
+            { component: 'telegram_bot', placement: 'factory' },
+            { component: 'website', placement: 'customer' },
+            { component: 'database', placement: 'customer' }
+          ],
+          accountOwner: 'customer',
+          dataOwner: 'customer',
+          secretsOwner: 'customer',
+          operationsOwner: 'factory operations',
+          supportOwner: 'factory support',
+          monitoringOwner: 'factory monitoring',
+          backupOwner: 'customer backup',
+          rollbackOwner: 'customer',
+          adminSurface: 'telegram_only',
+          adminReason: 'Telegram is sufficient for project administration.'
+        }
+      }
     };
     const testResult = {
       passed: true,
@@ -102,11 +124,51 @@ test('PostgreSQL release handoff enforces customer then manager approval and imm
     };
     const report = buildReleaseReport({
       project: releaseProject,
-      spec: { description: 'approved fixture' },
+      spec: {
+        description: 'approved fixture',
+        // Deliberately conflicting legacy spec data: approved design is authoritative.
+        requiredComponents: ['website'],
+        projectArchitecture: { hostingPlacement: 'undecided' }
+      },
       design,
       testResult,
       deployment: { ready: false, checks: [{ name: 'hosting', passed: false, details: 'Not connected' }] }
     });
+    assert.equal(report.projectArchitecture.ready, true);
+    assert.deepEqual(report.projectArchitecture.requiredComponents, ['database', 'telegram_bot', 'website']);
+    assert.equal(report.projectArchitecture.architecture.hostingPlacement, 'split');
+    // Release creation must re-check the current approved spec and both
+    // manager milestones in the database, not trust the caller's report.
+    await pool.query(
+      'UPDATE project_build_approvals SET construction_points_approved = FALSE WHERE project_id = $1 AND design_job_id = $2',
+      [projectId, designJobId]
+    );
+    await assert.rejects(
+      createReleaseCandidate({
+        project: releaseProject,
+        designJobId,
+        adminTelegramId: managerTelegramId,
+        report,
+        bundle: { files: [{ path: 'index.js', content: "console.log('release');" }] }
+      }),
+      /المواصفات أو التصميم أو اعتمادات المدير/
+    );
+    await pool.query(
+      'UPDATE project_build_approvals SET construction_points_approved = TRUE WHERE project_id = $1 AND design_job_id = $2',
+      [projectId, designJobId]
+    );
+
+    await assert.rejects(
+      createReleaseCandidate({
+        project: { ...releaseProject, spec_version: 2 },
+        designJobId,
+        adminTelegramId: managerTelegramId,
+        report,
+        bundle: { files: [{ path: 'index.js', content: "console.log('release');" }] }
+      }),
+      /المواصفات أو التصميم أو اعتمادات المدير/
+    );
+
     const candidate = await createReleaseCandidate({
       project: releaseProject,
       designJobId,
@@ -116,6 +178,15 @@ test('PostgreSQL release handoff enforces customer then manager approval and imm
     });
 
     assert.equal(candidate.status, 'awaiting_customer');
+    const persistedArtifact = await pool.query(
+      'SELECT artifact FROM project_release_candidates WHERE id = $1',
+      [candidate.id]
+    );
+    assert.equal(persistedArtifact.rows[0].artifact.report.projectArchitecture.ready, true);
+    assert.deepEqual(
+      persistedArtifact.rows[0].artifact.report.projectArchitecture.requiredComponents,
+      ['database', 'telegram_bot', 'website']
+    );
     const duplicateCandidate = await createReleaseCandidate({
       project: releaseProject,
       designJobId,
