@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   FACTORY_ARCHITECTURE,
+  listCustomerCapabilityDescriptors,
   extractJson,
   normalizeIntakeResult
 } = require('../ai-intake');
@@ -168,7 +169,7 @@ test('AI intake emits allowlisted orchestration candidates and preserves missing
   const result = normalizeIntakeResult({
     assistant_message: 'ما سياسة التوصيل؟',
     summary: 'متجر إلكتروني لبيع الملابس',
-    capability_candidates: ['store', 'payments', 'games', 'made_up', 'store', 42],
+    capability_candidates: ['product.store.browse_products', 'product.payments.create_payment', 'store', 'product.support.staff_reply', 'made_up', 'product.store.browse_products', 42],
     requires_custom_build: false,
     fields: {
       description: 'متجر إلكتروني لبيع الملابس',
@@ -181,7 +182,7 @@ test('AI intake emits allowlisted orchestration candidates and preserves missing
 
   assert.deepEqual(result.orchestrationAnalysis, {
     summary: 'متجر إلكتروني لبيع الملابس',
-    capabilityCandidates: ['store', 'payments'],
+    requestedCapabilityKeys: ['product.store.browse_products', 'product.payments.create_payment'],
     missingRequirements: ['تحديد سياسة التوصيل'],
     requiresCustomBuild: false
   });
@@ -196,7 +197,7 @@ test('AI intake defaults to no inferred engine and allows explicit custom-build 
     ready_for_review: false
   });
 
-  assert.deepEqual(result.orchestrationAnalysis.capabilityCandidates, []);
+  assert.deepEqual(result.orchestrationAnalysis.requestedCapabilityKeys, []);
   assert.equal(result.orchestrationAnalysis.requiresCustomBuild, true);
 });
 
@@ -212,7 +213,16 @@ test('AI intake ignores malformed orchestration metadata without weakening intak
   });
 
   assert.equal(result.orchestrationAnalysis.summary, '');
-  assert.deepEqual(result.orchestrationAnalysis.capabilityCandidates, []);
+  assert.deepEqual(result.orchestrationAnalysis.requestedCapabilityKeys, []);
   assert.equal(result.orchestrationAnalysis.requiresCustomBuild, false);
   assert.equal(result.readyForReview, false);
+});
+
+
+test('AI intake catalog contains only customer-scope capabilities with semantic descriptions', () => {
+  const descriptors = listCustomerCapabilityDescriptors();
+  assert.ok(descriptors.length > 0);
+  assert.ok(descriptors.every(item => item.capabilityKey.startsWith('product.')));
+  assert.ok(descriptors.every(item => typeof item.description === 'string' && item.description.length > 0));
+  assert.equal(descriptors.some(item => item.capabilityKey.includes('staff_reply')), false);
 });
