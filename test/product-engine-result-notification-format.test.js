@@ -333,6 +333,59 @@ test('provider approval notification states that binding remains a separate step
  assert.match(formatted.payload.message, /لم يتم ربط حساب/);
 });
 
+
+function supportTicketFixture() {
+  return {
+    id: '71', record_type: 'support_ticket', status: 'open',
+    payload: { subject: 'Cannot access account', category: 'account' },
+    result: { messageCount: 1, privateStaffNote: 'do not expose' },
+    client_id: 'private-client', project_id: 'private-project',
+    bot_id: 'private-bot', idempotency_key: 'private-ticket-key'
+  };
+}
+
+function supportMessageFixture() {
+  return {
+    id: '72', record_type: 'support_message', status: 'recorded',
+    payload: { ticketId: '71', senderType: 'customer', body: 'Login fails' },
+    result: { internalDeliveryId: 'private-delivery' },
+    client_id: 'private-client', project_id: 'private-project',
+    bot_id: 'private-bot', idempotency_key: 'private-message-key'
+  };
+}
+
+test('support notifications consume customer-safe ticket and message projections', () => {
+  const ticket = supportTicketFixture();
+  const message = supportMessageFixture();
+  const cases = [
+    { action: 'open_ticket', result: { created: true, ticket } },
+    { action: 'list_tickets', result: [ticket] },
+    { action: 'get_ticket', result: { ticket, messages: [message] } },
+    { action: 'reply', result: { created: true, message, ticketId: '71' } }
+  ];
+  for (const item of cases) {
+    const formatted = formatProductEngineResultNotification({
+      result: item.result, record,
+      event: { productKey: 'support', action: item.action }
+    });
+    assert.doesNotMatch(JSON.stringify(formatted),
+      /private-client|private-project|private-bot|idempotency|privateStaffNote|private-delivery/);
+  }
+});
+
+test('support notification projection rejects malformed ticket and message records', () => {
+  assert.throws(() => formatProductEngineResultNotification({
+    result: [{ ...supportTicketFixture(), payload: { subject: 'Bad', category: 'internal' } }],
+    event: { productKey: 'support', action: 'list_tickets' }, record
+  }), /customer fields are invalid/);
+  assert.throws(() => formatProductEngineResultNotification({
+    result: { ticket: supportTicketFixture(), messages: [{
+      ...supportMessageFixture(), payload: { ticketId: '71', senderType: 'system', body: 'hidden' }
+    }] },
+    event: { productKey: 'support', action: 'get_ticket' }, record
+  }), /customer fields are invalid/);
+});
+
 test('booking result formatting fails closed when a projected slot is malformed', () => {
   assert.throws(() => formatProductEngineResultNotification({
     result: [{ slotId: 'bad/id', startsAt: '2026-11-26T10:00:00.000Z',

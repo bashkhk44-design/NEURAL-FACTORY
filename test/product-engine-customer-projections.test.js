@@ -8,6 +8,7 @@ const {
   projectStoreCart,
   projectPaymentCreation,
   projectMediaAccess,
+  projectSupportOutput,
   projectCustomerOutput
 } = require('../product-engine-customer-projections');
 
@@ -200,14 +201,81 @@ test('media access projection rejects expired or unsafe free access links and wi
   assert.doesNotMatch(JSON.stringify(paid), /must-not-leak/);
 });
 
+
+function supportTicket(overrides = {}) {
+  return {
+    id: '71', record_type: 'support_ticket', status: 'open',
+    payload: { subject: 'Cannot access account', category: 'account' },
+    result: { messageCount: 2, privateStaffNote: 'do not expose' },
+    client_id: 'private-client', project_id: 'private-project',
+    bot_id: 'private-bot', idempotency_key: 'private-idempotency',
+    created_at: new Date('2026-11-28T10:00:00.000Z'),
+    updated_at: new Date('2026-11-28T11:00:00.000Z'),
+    ...overrides
+  };
+}
+
+function supportMessage(overrides = {}) {
+  return {
+    id: '72', record_type: 'support_message', status: 'recorded',
+    payload: { ticketId: '71', senderType: 'customer', body: 'Login fails' },
+    result: { internalDeliveryId: 'private-delivery' },
+    client_id: 'private-client', project_id: 'private-project',
+    bot_id: 'private-bot', idempotency_key: 'private-message-key',
+    created_at: new Date('2026-11-28T10:05:00.000Z'),
+    updated_at: new Date('2026-11-28T10:05:00.000Z'),
+    ...overrides
+  };
+}
+
+test('support ticket and message projections expose only tenant-safe customer fields', () => {
+  const ticket = supportTicket();
+  const message = supportMessage();
+  const opened = projectSupportOutput('open_ticket', { created: true, ticket });
+  assert.deepEqual(opened.ticket, {
+    id: '71', status: 'open',
+    createdAt: '2026-11-28T10:00:00.000Z',
+    updatedAt: '2026-11-28T11:00:00.000Z',
+    payload: { subject: 'Cannot access account', category: 'account' },
+    result: { messageCount: 2 }
+  });
+  const listed = projectSupportOutput('list_tickets', [ticket]);
+  assert.equal(listed.length, 1);
+  const detail = projectSupportOutput('get_ticket', { ticket, messages: [message] });
+  assert.equal(detail.messages[0].payload.body, 'Login fails');
+  const reply = projectSupportOutput('reply', { created: true, message, ticketId: '71' });
+  assert.equal(reply.message.payload.senderType, 'customer');
+  assert.equal(reply.ticketId, '71');
+  assert.doesNotMatch(JSON.stringify([opened, listed, detail, reply]),
+    /private-client|private-project|private-bot|idempotency|privateStaffNote|private-delivery/);
+});
+
+test('support projections reject malformed ticket/message records and oversized collections', () => {
+  assert.throws(() => projectSupportOutput('list_tickets', Array(51).fill(supportTicket())));
+  assert.throws(() => projectSupportOutput('list_tickets', [supportTicket({
+    payload: { subject: 'Bad category', category: 'internal' }
+  })]));
+  assert.throws(() => projectSupportOutput('get_ticket', {
+    ticket: supportTicket(),
+    messages: [supportMessage({ payload: { ticketId: '71', senderType: 'system', body: 'hidden' } })]
+  }));
+  assert.throws(() => projectSupportOutput('reply', {
+    created: true, ticketId: '71', message: supportMessage({
+      payload: { ticketId: '71', senderType: 'customer', body: 'x'.repeat(4001) }
+    })
+  }));
+});
+
 test('customer projection lookup is explicit and leaves unsupported actions pending', () => {
   assert.deepEqual(projectCustomerOutput('booking', 'search_availability', []), []);
   assert.deepEqual(projectCustomerOutput('store', 'view_cart', { revision: 0, items: [] }), { revision: 0, items: [] });
   assert.deepEqual(projectCustomerOutput('payments', 'create_payment', { created: true, payment: { id: '1', status: 'pending', result: {} } }), { created: true, payment: { id: '1', status: 'pending', result: {} } });
   assert.deepEqual(projectCustomerOutput('media', 'request_access', { created: true, access: { id: '1', status: 'authorization_failed', result: {} } }), { created: true, access: { id: '1', status: 'authorization_failed', result: {} } });
+  assert.deepEqual(projectCustomerOutput('support', 'list_tickets', []), []);
   assert.equal(projectCustomerOutput('services', 'submit_request', {}), null);
   assert.deepEqual(Object.keys(CUSTOMER_PROJECTIONS).sort(), [
     'booking.search_availability', 'media.request_access', 'payments.create_payment',
-    'store.create_payment', 'store.view_cart'
+    'store.create_payment', 'store.view_cart', 'support.get_ticket', 'support.list_tickets',
+    'support.open_ticket', 'support.reply'
   ]);
 });
