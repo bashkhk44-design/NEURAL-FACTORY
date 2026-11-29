@@ -68,9 +68,9 @@ const definitions = [
   defineContract('services', 'accept_delivery', { kind: 'record' }),
 
   defineContract('support', 'open_ticket', { kind: 'envelope', fields: ['created', 'ticket'], recordFields: ['ticket'] }),
-  defineContract('support', 'list_tickets', { kind: 'record_array' }),
+  defineContract('support', 'list_tickets', { kind: 'array', itemKind: 'persisted_record' }),
   defineContract('support', 'get_ticket', { kind: 'object', fields: ['ticket', 'messages'], recordFields: ['ticket', 'messages[]'] }),
-  defineContract('support', 'reply', { kind: 'envelope', fields: ['created', 'message', 'ticketId'], recordFields: ['message'] }),
+  defineContract('support', 'reply', { kind: 'object', fields: ['ticketId'], messageSpread: true, messageSource: 'persisted_record' }),
   defineContract('support', 'escalate', { kind: 'record' }),
   defineContract('support', 'close_ticket', { kind: 'record' }),
 
