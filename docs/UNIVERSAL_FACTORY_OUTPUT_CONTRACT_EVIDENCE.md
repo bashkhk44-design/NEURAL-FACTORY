@@ -156,3 +156,15 @@ The branch `feat/customer-safe-output-projections` adds `product-engine-customer
 The Telegram result formatter now consumes these projections for the corresponding actions and fails closed on malformed data. The Universal Capability Adapter distinguishes these two defined projections from the remaining pending actions. This does not make the entire 45-action catalog safe, does not define a strict JSON Schema, and does not project payment/media access URLs or persisted-record envelopes.
 
 The next safe-projection work should prioritize record-based actions with explicit per-record allowlists, beginning with payment and media outputs. Never expose provider references, raw payment records, media access URLs, tenant identifiers, or arbitrary payload/result objects by generic serialization.
+
+
+## Payment and media access customer-safe projections
+
+The branch `feat/payment-media-customer-safe-projections` extends the explicit projection layer to three sensitive customer actions:
+
+- `payments.create_payment` and `store.create_payment`: preserve only the envelope's `created` flag and payment record `id`/ `status`. A checkout URL is included only when it is a bounded, parseable HTTPS URL without embedded credentials. Provider references, payment payloads, tenant/client fields, and all other record result fields are discarded.
+- `media.request_access`: preserve only the envelope's `created` flag and access record `id`/ `status`. For an authorized free asset, include only a valid HTTPS access URL and a future expiry normalized to UTC. Paid access never exposes a URL. Rights references, source identifiers, raw payloads, and other persisted result fields are discarded.
+
+The Telegram result formatter now consumes these projections before status detection or message construction. Invalid envelopes, malformed URLs, credential-bearing URLs, and expired free-media links fail closed. The output-contract registry marks only these three additional actions as `customer_projection_defined`; all other unprojected customer actions remain pending. This is still not a complete 45-action customer serializer or strict output JSON Schema.
+
+The checkout and media access URLs are capability-bearing links: they are intentionally exposed only in the corresponding customer notification after validation. They must not be copied into generic logs, analytics, or unrelated result payloads. No provider connection, payment request, media-provider call, Neon write, or deployment is part of this projection work.

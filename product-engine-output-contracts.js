@@ -31,7 +31,7 @@ function defineContract(productKey, action, workflowResult, notes = {}) {
 const definitions = [
   defineContract('media', 'search_catalog', { kind: 'array', itemFields: ['itemId', 'title', 'kind', 'summary', 'sourceId', 'accessType', 'sourceName'] }),
   defineContract('media', 'view_details', { kind: 'object', fields: ['itemId', 'title', 'kind', 'summary', 'sourceId', 'accessType', 'sourceName'] }),
-  defineContract('media', 'request_access', { kind: 'envelope', fields: ['created', 'access'], recordFields: ['access'], sensitivePaths: ['access.result.accessUrl'] }),
+  defineContract('media', 'request_access', { kind: 'envelope', fields: ['created', 'access'], recordFields: ['access'], sensitivePaths: ['access.result.accessUrl'] }, { customerProjection: { kind: 'envelope', fields: ['created', 'access'], accessFields: ['id', 'status'], accessResultFields: ['accessType', 'accessUrl', 'expiresAt'] }, customerProjectionStatus: PROJECTION_STATUS.DEFINED }),
   defineContract('media', 'request_provider_options', { kind: 'envelope', fields: ['created', 'request'], recordFields: ['request'] }),
   defineContract('media', 'approve_provider_option', { kind: 'envelope', fields: ['approved', 'providerBindingCreated', 'request'], recordFields: ['request'] }),
 
@@ -47,7 +47,7 @@ const definitions = [
   defineContract('store', 'remove_from_cart', { kind: 'object', fields: ['items', 'revision', 'updatedAt'], itemFields: ['productId', 'quantity'] }),
   defineContract('store', 'request_checkout_quote', { kind: 'envelope', fields: ['created', 'order', 'pending'], recordFields: ['order'] }),
   defineContract('store', 'confirm_checkout', { kind: 'record' }),
-  defineContract('store', 'create_payment', { kind: 'envelope', fields: ['created', 'payment'], recordFields: ['payment'], sensitivePaths: ['payment.result.checkoutUrl', 'payment.result.providerReference'] }),
+  defineContract('store', 'create_payment', { kind: 'envelope', fields: ['created', 'payment'], recordFields: ['payment'], sensitivePaths: ['payment.result.checkoutUrl', 'payment.result.providerReference'] }, { customerProjection: { kind: 'envelope', fields: ['created', 'payment'], paymentFields: ['id', 'status'], paymentResultFields: ['checkoutUrl'] }, customerProjectionStatus: PROJECTION_STATUS.DEFINED }),
   defineContract('store', 'cancel_order', { kind: 'record' }),
   defineContract('store', 'track_order', { kind: 'record' }),
 
@@ -76,7 +76,7 @@ const definitions = [
   defineContract('support', 'escalate', { kind: 'record' }),
   defineContract('support', 'close_ticket', { kind: 'record' }),
 
-  defineContract('payments', 'create_payment', { kind: 'envelope', fields: ['created', 'payment'], recordFields: ['payment'], sensitivePaths: ['payment.result.checkoutUrl', 'payment.result.providerReference'] }),
+  defineContract('payments', 'create_payment', { kind: 'envelope', fields: ['created', 'payment'], recordFields: ['payment'], sensitivePaths: ['payment.result.checkoutUrl', 'payment.result.providerReference'] }, { customerProjection: { kind: 'envelope', fields: ['created', 'payment'], paymentFields: ['id', 'status'], paymentResultFields: ['checkoutUrl'] }, customerProjectionStatus: PROJECTION_STATUS.DEFINED }),
   defineContract('payments', 'reconcile_payment', { kind: 'record' }),
 
   defineContract('custom', 'submit_requirements', { kind: 'envelope', fields: ['created', 'request'], recordFields: ['request'] }),
