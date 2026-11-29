@@ -57,7 +57,7 @@ function validArtifact() {
 test('builds a bounded planning-only assessment and never trusts dispatch fields', () => {
   const context = buildOrchestrationDesignContext({
     route: 'ready_product_capabilities',
-    approvalState: 'approved',
+    approvalState: 'customer_approved',
     requestedCapabilityKeys: ['product.store.browse_products', 'product.store.browse_products', 7],
     readyCapabilities: ['product.store.browse_products'],
     blockedCapabilities: [],
@@ -93,7 +93,7 @@ test('passes the structured approved orchestration assessment separately to AI D
     text: 'تقرير المحلل مع تقييم تخطيطي.',
     orchestrationPlan: {
       route: 'existing_custom_project_pipeline',
-      approvalState: 'approved',
+      approvalState: 'customer_approved',
       requestedCapabilityKeys: ['product.store.browse_products', 'product.games.play'],
       readyCapabilities: [],
       blockedCapabilities: ['product.store.browse_products'],
@@ -149,7 +149,7 @@ test('normalizes the real engine customer_approved state to the designer approve
   };
   const realPlan = createApprovedOrchestrationPlan(spec, { enabled: true });
   assert.ok(realPlan);
-  assert.equal(realPlan.approvalState, 'approved');
+  assert.equal(realPlan.approvalState, 'customer_approved');
   assert.equal(realPlan.mode, 'dry_run');
   assert.equal(realPlan.dispatchAllowed, false);
 
@@ -232,7 +232,7 @@ test('customer journey integrates intake, requirements analysis, pending approva
     })
   });
 
-  assert.equal(analysis.orchestrationPlan.approvalState, 'approved');
+  assert.equal(analysis.orchestrationPlan.approvalState, 'customer_approved');
   assert.equal(analysis.orchestrationPlan.mode, 'dry_run');
   assert.equal(analysis.orchestrationPlan.dispatchAllowed, false);
   assert.deepEqual(analysis.orchestrationPlan.sideEffects, []);
