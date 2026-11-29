@@ -4,10 +4,13 @@ const { generateText } = require('./ai-router');
 const { createUniversalCapabilityAdapter } = require('./universal-capability-adapter');
 
 const capabilityAdapter = createUniversalCapabilityAdapter();
-const CUSTOMER_CAPABILITY_DESCRIPTORS = Object.freeze(capabilityAdapter.listCapabilities()
+const CAPABILITY_CATALOG = capabilityAdapter.listCapabilities();
+const CUSTOMER_CAPABILITY_DESCRIPTORS = Object.freeze(CAPABILITY_CATALOG
   .filter(item => item.accessScope === 'customer')
   .map(item => Object.freeze({ capabilityKey: item.capabilityKey, description: item.description })));
 const CUSTOMER_CAPABILITY_KEYS = new Set(CUSTOMER_CAPABILITY_DESCRIPTORS.map(item => item.capabilityKey));
+const ALL_CAPABILITY_KEYS = new Set(CAPABILITY_CATALOG.map(item => item.capabilityKey));
+const UNREGISTERED_CUSTOMER_CAPABILITY_KEY = /^product\.[a-z][a-z0-9_]{1,63}\.[a-z][a-z0-9_]{1,63}$/;
 
 // Platform-wide defaults: each project may later select a concrete target during deployment planning.
 const FACTORY_ARCHITECTURE = Object.freeze({
@@ -102,12 +105,15 @@ function normalizeIntakeResult(raw, currentData = {}) {
       : rawAssistantMessage;
 
   // Capability classification is advisory metadata for the dry-run planner.
-  // Accept only canonical keys from the customer-visible capability catalog.
+  // Keep known customer keys and well-formed, unregistered customer candidates so
+  // unsupported requests reach the custom-build planner. Never forward known
+  // privileged/internal keys or malformed model output.
   const requestedCapabilityKeys = Array.isArray(raw.capability_candidates)
     ? [...new Set(raw.capability_candidates
       .filter(item => typeof item === 'string')
       .map(item => item.trim())
-      .filter(key => CUSTOMER_CAPABILITY_KEYS.has(key)))].slice(0, 60)
+      .filter(key => CUSTOMER_CAPABILITY_KEYS.has(key) ||
+        (!ALL_CAPABILITY_KEYS.has(key) && UNREGISTERED_CUSTOMER_CAPABILITY_KEY.test(key))))].slice(0, 60)
     : [];
   const orchestrationAnalysis = Object.freeze({
     summary: typeof raw.summary === 'string' && raw.summary.trim()

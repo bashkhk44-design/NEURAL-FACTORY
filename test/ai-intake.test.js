@@ -165,11 +165,11 @@ test('AI intake always applies the platform hybrid hosting and optional admin po
 });
 
 
-test('AI intake emits allowlisted orchestration candidates and preserves missing requirements', () => {
+test('AI intake preserves known and safe unregistered customer candidates while rejecting restricted or malformed keys', () => {
   const result = normalizeIntakeResult({
     assistant_message: 'ما سياسة التوصيل؟',
     summary: 'متجر إلكتروني لبيع الملابس',
-    capability_candidates: ['product.store.browse_products', 'product.payments.create_payment', 'store', 'product.support.staff_reply', 'made_up', 'product.store.browse_products', 42],
+    capability_candidates: ['product.store.browse_products', 'product.payments.create_payment', 'product.custom_ai.generate_report', 'store', 'product.support.staff_reply', 'made_up', 'product.bad', 'product.store.browse_products', 42],
     requires_custom_build: false,
     fields: {
       description: 'متجر إلكتروني لبيع الملابس',
@@ -182,7 +182,7 @@ test('AI intake emits allowlisted orchestration candidates and preserves missing
 
   assert.deepEqual(result.orchestrationAnalysis, {
     summary: 'متجر إلكتروني لبيع الملابس',
-    requestedCapabilityKeys: ['product.store.browse_products', 'product.payments.create_payment'],
+    requestedCapabilityKeys: ['product.store.browse_products', 'product.payments.create_payment', 'product.custom_ai.generate_report'],
     missingRequirements: ['تحديد سياسة التوصيل'],
     requiresCustomBuild: false
   });
