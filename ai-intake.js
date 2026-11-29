@@ -10,7 +10,7 @@ const CUSTOMER_CAPABILITY_DESCRIPTORS = Object.freeze(CAPABILITY_CATALOG
   .map(item => Object.freeze({ capabilityKey: item.capabilityKey, description: item.description })));
 const CUSTOMER_CAPABILITY_KEYS = new Set(CUSTOMER_CAPABILITY_DESCRIPTORS.map(item => item.capabilityKey));
 const ALL_CAPABILITY_KEYS = new Set(CAPABILITY_CATALOG.map(item => item.capabilityKey));
-const UNREGISTERED_CUSTOMER_CAPABILITY_KEY = /^product\\.[a-z][a-z0-9_]{1,63}\\.[a-z][a-z0-9_]{1,63}$/;
+const UNREGISTERED_CUSTOMER_CAPABILITY_KEY = /^product\.[a-z][a-z0-9_]{1,63}\.[a-z][a-z0-9_]{1,63}$/;
 
 // Platform-wide defaults: each project may later select a concrete target during deployment planning.
 const FACTORY_ARCHITECTURE = Object.freeze({
