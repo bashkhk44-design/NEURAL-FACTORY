@@ -32,13 +32,13 @@ function fixture() {
     artifact_sha256: 'a'.repeat(64),
     artifact: {
       report: {
+        projectArchitecture: {
+          ready: true,
+          blockers: [],
+          requiredComponents: ['telegram_bot', 'website', 'database'],
+          architecture: completeArchitecture()
+        },
         tests: {
-          projectArchitecture: {
-            ready: true,
-            blockers: [],
-            requiredComponents: ['telegram_bot', 'website', 'database'],
-            architecture: completeArchitecture()
-          },
           status: 'passed',
           executionStatus: 'completed',
           summary: {
