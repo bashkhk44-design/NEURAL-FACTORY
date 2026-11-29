@@ -122,22 +122,20 @@ test('partially ready capability selections route unresolved actions to the buil
       acceptanceEvidence: ['test.store.browse']
     },
     {
-      productKey: 'store', implementationStatus: 'contract_only',
-      customerActions: ['checkout'], privilegedActions: [], internalActions: [],
-      actionDescriptions: { checkout: 'إتمام الشراء.' }, requiredIntegrations: [], acceptanceEvidence: []
+      productKey: 'payments', implementationStatus: 'implemented',
+      customerActions: ['create_payment'], privilegedActions: [], internalActions: [],
+      actionDescriptions: { create_payment: 'إنشاء طلب دفع.' }, requiredIntegrations: [],
+      acceptanceEvidence: ['test.payments.create']
     }
   ];
-  const mergedEngine = {
-    ...engines[0], customerActions: ['browse_products', 'checkout'],
-    actionDescriptions: { ...engines[0].actionDescriptions, checkout: 'إتمام الشراء.' }
-  };
   const capabilityAdapter = createUniversalCapabilityAdapter({
-    engines: [mergedEngine], readiness: () => false
+    engines, readiness: engine => engine.productKey === 'store'
   });
   const orchestrator = createUniversalFactoryOrchestrator({ enabled: true, capabilityAdapter });
   const plan = orchestrator.plan({
-    analysis: analysis(['product.store.browse_products', 'product.store.checkout'])
+    analysis: analysis(['product.store.browse_products', 'product.payments.create_payment'])
   });
-  assert.deepEqual(plan.blockedCapabilities, ['product.store.browse_products', 'product.store.checkout']);
+  assert.deepEqual(plan.readyCapabilities, ['product.store.browse_products']);
+  assert.deepEqual(plan.blockedCapabilities, ['product.payments.create_payment']);
   assert.equal(plan.route, 'existing_custom_project_pipeline');
 });
