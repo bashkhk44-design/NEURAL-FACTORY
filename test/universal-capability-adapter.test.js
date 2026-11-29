@@ -110,3 +110,25 @@ test('adapter rejects invalid engine lists and malformed capability requests', (
   const adapter = createUniversalCapabilityAdapter({ engines: [] });
   assert.throws(() => adapter.planSelection({ requestedCapabilityKeys: [''] }), /string array/);
 });
+
+
+test('semantic catalog exposes a validated description for every action without inventing schemas', () => {
+  const capabilities = createUniversalCapabilityAdapter({ readiness: () => false }).listCapabilities();
+  assert.ok(capabilities.length > 0);
+  assert.ok(capabilities.every(item => typeof item.description === 'string' && item.description.length > 0));
+  assert.ok(capabilities.every(item => item.schemaStatus === 'not_defined'));
+  assert.ok(capabilities.every(item => item.inputSchema === null && item.outputSchema === null));
+  assert.ok(capabilities.every(item => item.dispatchAllowed === false));
+});
+
+test('engine contract rejects missing or extra action descriptions', () => {
+  const { defineProductEngine } = require('../product-engine-contract');
+  const base = {
+    productKey: 'catalog', displayName: 'Catalog', implementationStatus: 'contract_only',
+    customerFlows: ['search'], customerActions: ['search'], privilegedActions: [], internalActions: [],
+    requiredIntegrations: ['catalog_source'], safetyRules: ['tenant scoped']
+  };
+  assert.throws(() => defineProductEngine(base), /actionDescriptions/);
+  assert.throws(() => defineProductEngine({ ...base, actionDescriptions: { search: 'Search', extra: 'Extra' } }), /match all declared actions/);
+  assert.throws(() => defineProductEngine({ ...base, actionDescriptions: { search: '' } }), /non-empty string/);
+});
