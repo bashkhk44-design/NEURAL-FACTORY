@@ -2038,7 +2038,10 @@ async function closeWebhookResources() {
   return webhookResourcesClosePromise;
 }
 
-return { bot, start: startRuntime, shutdown, createWebhookRuntime, closeWebhookResources };
+return {
+  bot, start: startRuntime, shutdown, createWebhookRuntime, closeWebhookResources,
+  getCapabilityAdapter: () => manualOperationsService?.capabilityAdapter || null
+};
 }
 
 module.exports = { createMasterRuntime };
