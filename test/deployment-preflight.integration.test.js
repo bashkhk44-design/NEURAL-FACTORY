@@ -16,6 +16,22 @@ test('deployment preflight starts the artifact and probes its health route in th
   const artifact = {
     schemaVersion: 1,
     report: {
+      projectArchitecture: {
+        ready: true,
+        blockers: [],
+        requiredComponents: ['telegram_bot', 'website', 'database'],
+        architecture: {
+          hostingPlacement: 'split',
+          componentHosts: [
+            { component: 'telegram_bot', placement: 'factory' },
+            { component: 'website', placement: 'customer' },
+            { component: 'database', placement: 'customer' }
+          ],
+          accountOwner: 'customer', dataOwner: 'customer', secretsOwner: 'customer',
+          operationsOwner: 'factory support with customer ownership', rollbackOwner: 'customer',
+          adminSurface: 'telegram_only', adminReason: 'Telegram is sufficient.'
+        }
+      },
       tests: {
         status: 'passed',
         executionStatus: 'completed',
