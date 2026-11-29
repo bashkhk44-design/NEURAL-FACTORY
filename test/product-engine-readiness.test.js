@@ -13,6 +13,7 @@ function definition(overrides = {}) {
     acceptanceEvidence: ['test.product-engine.store.checkout'],
     customerFlows: ['browse_products'],
     customerActions: ['browse_products'],
+    actionDescriptions: { browse_products: 'عرض المنتجات المتاحة.' },
     requiredIntegrations: ['tenant_scoped_catalog', 'inventory_reservation'],
     safetyRules: ['tenant isolation'],
     ...overrides
