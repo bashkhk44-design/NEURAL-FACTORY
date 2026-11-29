@@ -188,7 +188,7 @@ test('formats Store cart mutation outcomes without claiming payment or order com
 
 test('formats an empty Store cart explicitly', () => {
   const formatted = formatProductEngineResultNotification({
-    result: { items: [] },
+    result: { revision: 0, items: [] },
     event: { productKey: 'store', action: 'view_cart' },
     record
   });
