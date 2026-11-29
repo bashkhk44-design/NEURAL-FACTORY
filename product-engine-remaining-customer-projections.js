@@ -26,6 +26,8 @@ const RECORD_TYPES = Object.freeze({
   'services.confirm_quote': 'service_request',
   'services.track_request': 'service_request',
   'services.accept_delivery': 'service_request',
+  'support.escalate': 'support_ticket',
+  'support.close_ticket': 'support_ticket',
   'payments.reconcile_payment': 'payment',
   'custom.submit_requirements': 'custom_project_request',
   'custom.update_requirements': 'custom_project_request',
