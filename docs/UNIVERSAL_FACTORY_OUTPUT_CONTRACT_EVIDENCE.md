@@ -168,3 +168,19 @@ The branch `feat/payment-media-customer-safe-projections` extends the explicit p
 The Telegram result formatter now consumes these projections before status detection or message construction. Invalid envelopes, malformed URLs, credential-bearing URLs, and expired free-media links fail closed. The output-contract registry marks only these three additional actions as `customer_projection_defined`; all other unprojected customer actions remain pending. This is still not a complete 45-action customer serializer or strict output JSON Schema.
 
 The checkout and media access URLs are capability-bearing links: they are intentionally exposed only in the corresponding customer notification after validation. They must not be copied into generic logs, analytics, or unrelated result payloads. No provider connection, payment request, media-provider call, Neon write, or deployment is part of this projection work.
+
+
+## Support ticket and message customer-safe projections
+
+The branch `feat/support-customer-safe-output-projections` adds explicit allowlist projections for four support customer actions:
+
+- `support.open_ticket`: preserve the creation flag and a ticket projection containing only ID, status, subject, category, message count, and normalized creation/update timestamps when present.
+- `support.list_tickets`: accept at most 50 persisted support-ticket records and project only the same customer-facing ticket fields.
+- `support.get_ticket`: project one ticket and at most 50 messages. Message projections contain only ID, status, ticket ID, sender type, body, and normalized timestamps.
+- `support.reply`: preserve the creation flag, safe message projection, and ticket ID.
+
+The projection rejects wrong record types, invalid IDs/statuses, invalid ticket categories, malformed message bodies/sender types, and oversized collections. It strips tenant/client/project/bot identifiers, idempotency keys, raw result metadata, and unrelated persisted fields. The result notification formatter consumes these projections before status detection. Other support actions, including escalation and closure, remain pending; this does not establish a generic serializer for all persisted records or all 45 customer actions.
+
+Source evidence: `product-engine-workflows/support.js` defines the support ticket/message record types, the exact customer payload fields, and the list/detail/reply return shapes. `product-engine-records.js` confirms that persisted records also contain tenant identifiers, bot identifiers, idempotency keys, raw payload/result JSON, and timestamps; these are not safe to expose wholesale. Unit and formatter tests exercise allowlisting, invalid record rejection, collection bounds, and removal of internal fields.
+
+No database schema or records were changed. No Neon DDL/DML/GRANT/migrations, production writes, provider calls, or deployment are part of this work.
