@@ -71,7 +71,7 @@ test('record envelopes and sensitive result paths are explicitly distinguished f
   assert.equal(payment.customerProjectionStatus, PROJECTION_STATUS.DEFINED);
   assert.deepEqual(payment.customerProjection.paymentResultFields, ['checkoutUrl']);
   assert.deepEqual(storeCart.workflowResult.itemFields, ['productId', 'quantity']);
-  assert.equal(storeCart.customerProjectionStatus, PROJECTION_STATUS.PENDING);
+  assert.equal(storeCart.customerProjectionStatus, PROJECTION_STATUS.DEFINED);
   assert.equal(storeViewCart.customerProjectionStatus, PROJECTION_STATUS.DEFINED);
   assert.deepEqual(storeViewCart.customerProjection.fields, ['revision', 'items']);
   const booking = getActionOutputContract('booking', 'search_availability');
