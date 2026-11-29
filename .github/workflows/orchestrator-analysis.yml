@@ -33,10 +33,5 @@ jobs:
           node --check gemini-analyst.js
           node --check test/approved-orchestration-plan.test.js
           node --check test/gemini-analyst-orchestration.test.js
-      - name: Run orchestration and analyst routing tests
-        run: |
-          node --require ./test/no-dotenv.js --test \
-            test/approved-orchestration-plan.test.js \
-            test/gemini-analyst-orchestration.test.js \
-            test/project-ai-worker-routing.test.js \
-            test/project-analysis-contract.test.js
+      - name: Run complete test suite
+        run: npm test
