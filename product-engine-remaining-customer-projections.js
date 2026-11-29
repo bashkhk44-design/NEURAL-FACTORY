@@ -7,6 +7,8 @@ const RECORD_TYPES = Object.freeze({
   'topups.confirm_order': 'topup_order',
   'topups.track_order': 'topup_order',
   'topups.request_refund': 'topup_order',
+  'store.add_to_cart': 'store_cart',
+  'store.remove_from_cart': 'store_cart',
   'store.request_checkout_quote': 'store_order',
   'store.confirm_checkout': 'store_order',
   'store.cancel_order': 'store_order',
@@ -113,8 +115,31 @@ function projectRemainingCustomerOutput(productKey, action, result) {
     const rows = projectCatalogArray([result], 'media.search_catalog');
     return rows[0];
   }
+  if (key === 'store.add_to_cart' || key === 'store.remove_from_cart') {
+    if (!plain(result) || !Array.isArray(result.items) || result.items.length > 20 ||
+        !Number.isSafeInteger(result.revision) || result.revision < 0) {
+      throw new TypeError('Store cart mutation output is invalid.');
+    }
+    const seen = new Set();
+    const items = result.items.map(item => {
+      if (!plain(item) || typeof item.productId !== 'string' ||
+          !/^[A-Za-z0-9_-]{1,80}$/.test(item.productId) || seen.has(item.productId) ||
+          !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > 99) {
+        throw new TypeError('Store cart mutation item is invalid.');
+      }
+      seen.add(item.productId);
+      return { productId: item.productId, quantity: item.quantity };
+    });
+    const output = { items, revision: result.revision };
+    if (result.updatedAt !== undefined && result.updatedAt !== null) {
+      const date = result.updatedAt instanceof Date ? result.updatedAt : new Date(result.updatedAt);
+      if (!Number.isFinite(date.getTime())) throw new TypeError('Store cart mutation timestamp is invalid.');
+      output.updatedAt = date.toISOString();
+    } else output.updatedAt = null;
+    return output;
+  }
   const recordType = RECORD_TYPES[key];
-  if (!recordType) return null;
+  if (!recordType || recordType === 'store_cart') return null;
   if (key === 'media.approve_provider_option') {
     if (!plain(result) || typeof result.approved !== 'boolean' ||
         typeof result.providerBindingCreated !== 'boolean') {
