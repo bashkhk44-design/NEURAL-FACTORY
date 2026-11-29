@@ -125,7 +125,7 @@ test('semantic catalog reuses every customer conversation input schema and leave
     assert.equal(item.inputSchemaStatus, 'defined');
     assert.equal(item.schemaStatus, 'input_defined_output_pending');
     assert.ok(item.outputContract);
-    const projectionDefined = ['booking.search_availability', 'store.view_cart', 'payments.create_payment', 'store.create_payment', 'media.request_access'].includes(
+    const projectionDefined = ['booking.search_availability', 'store.view_cart', 'payments.create_payment', 'store.create_payment', 'media.request_access', 'support.open_ticket', 'support.list_tickets', 'support.get_ticket', 'support.reply'].includes(
       item.productKey + '.' + item.action
     );
     assert.equal(item.outputContractStatus,
