@@ -316,7 +316,7 @@ test('formats Store catalog truncation notice on a real new line', () => {
 test('provider options show quoted costs and never imply an external provider was connected', () => {
  const formatted = formatProductEngineResultNotification({
   result: { created: true, request: { id: '52', record_type: 'media_provider_request', status: 'options_presented', result: { options: [
-   { optionId: 'option-a', providerName: 'Provider A', amountMinor: 1250, currency: 'USD', priceUnit: 'per-job', expiresAt: '2026-06-02T00:00:00.000Z' }
+   { optionId: 'option-a', providerName: 'Provider A', capability: 'catalog', amountMinor: 1250, currency: 'USD', priceUnit: 'per-job', expiresAt: '2026-06-02T00:00:00.000Z' }
   ] } } },
   record, event: { productKey: 'media', action: 'request_provider_options' }
  });
