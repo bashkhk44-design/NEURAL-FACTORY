@@ -24,7 +24,7 @@ function buildOrchestrationDesignContext(plan) {
   return Object.freeze({
     mode: 'dry_run',
     route: routes.has(plan.route) ? plan.route : 'existing_custom_project_pipeline',
-    approvalState: plan.approvalState === 'customer_approved' ? 'customer_approved' : 'unknown',
+    approvalState: plan.approvalState === 'customer_approved' ? 'approved' : 'unknown',
     requestedCapabilityKeys: Object.freeze(cleanCapabilityKeys(plan.requestedCapabilityKeys)),
     readyCapabilities: Object.freeze(cleanCapabilityKeys(plan.readyCapabilities)),
     blockedCapabilities: Object.freeze(cleanCapabilityKeys(plan.blockedCapabilities)),
