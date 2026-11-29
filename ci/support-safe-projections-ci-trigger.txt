@@ -1,0 +1,1 @@
+Temporary CI-only trigger for validating PR #106 stacked changes against main. This file is not part of the support projection implementation.
