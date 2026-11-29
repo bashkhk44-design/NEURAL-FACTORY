@@ -46,7 +46,7 @@ test('versioned output registry has exactly one evidence-backed entry for every 
     assert.ok(contract.capabilityKey.startsWith('product.'));
     assert.ok(['array', 'object', 'record', 'record_array', 'envelope'].includes(contract.workflowResult.kind));
     assert.ok(!keys.has(contract.capabilityKey), 'duplicate output contract: ' + contract.capabilityKey);
-    assert.equal(contract.outputSchema, getActionOutputSchema(contract.productKey, contract.action));
+    assert.deepEqual(contract.outputSchema, getActionOutputSchema(contract.productKey, contract.action));
     keys.add(contract.capabilityKey);
   }
 
