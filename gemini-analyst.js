@@ -84,7 +84,7 @@ async function analyzeProject({ project }) {
 
   const structured = normalizeProjectAnalysis(extractAnalysisJson(response.text), project.spec);
   return {
-    text: [renderProjectAnalysis(structured), renderApprovedOrchestrationPlan(orchestrationPlan)].filter(Boolean).join('\\n\\n'),
+    text: [renderProjectAnalysis(structured), renderApprovedOrchestrationPlan(orchestrationPlan)].filter(Boolean).join('\n\n'),
     structured,
     orchestrationPlan,
     readiness: structured.readiness,
