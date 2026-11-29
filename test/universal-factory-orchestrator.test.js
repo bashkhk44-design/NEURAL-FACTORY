@@ -111,3 +111,33 @@ test('planner rejects execution mode and invalid analyst payloads', () => {
   assert.throws(() => orchestrator.plan({ analysis: null }), /normalized analyst result/);
   assert.throws(() => createUniversalFactoryOrchestrator({ capabilityAdapter: {} }), /configuration is invalid/);
 });
+
+
+test('partially ready capability selections route unresolved actions to the build pipeline', () => {
+  const engines = [
+    {
+      productKey: 'store', implementationStatus: 'implemented',
+      customerActions: ['browse_products'], privilegedActions: [], internalActions: [],
+      actionDescriptions: { browse_products: 'عرض المنتجات.' }, requiredIntegrations: [],
+      acceptanceEvidence: ['test.store.browse']
+    },
+    {
+      productKey: 'store', implementationStatus: 'contract_only',
+      customerActions: ['checkout'], privilegedActions: [], internalActions: [],
+      actionDescriptions: { checkout: 'إتمام الشراء.' }, requiredIntegrations: [], acceptanceEvidence: []
+    }
+  ];
+  const mergedEngine = {
+    ...engines[0], customerActions: ['browse_products', 'checkout'],
+    actionDescriptions: { ...engines[0].actionDescriptions, checkout: 'إتمام الشراء.' }
+  };
+  const capabilityAdapter = createUniversalCapabilityAdapter({
+    engines: [mergedEngine], readiness: () => false
+  });
+  const orchestrator = createUniversalFactoryOrchestrator({ enabled: true, capabilityAdapter });
+  const plan = orchestrator.plan({
+    analysis: analysis(['product.store.browse_products', 'product.store.checkout'])
+  });
+  assert.deepEqual(plan.blockedCapabilities, ['product.store.browse_products', 'product.store.checkout']);
+  assert.equal(plan.route, 'existing_custom_project_pipeline');
+});
