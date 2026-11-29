@@ -30,7 +30,7 @@ function createUniversalFactoryOrchestrator({
       throw new TypeError('A normalized analyst result is required.');
     }
 
-    const requested = cleanStrings(analysis.requestedCapabilityKeys, MAX_CANDIDATES, 128);
+    const requested = cleanStrings(analysis.requestedCapabilityKeys, MAX_CANDIDATES, 160);
     const missingRequirements = cleanStrings(analysis.missingRequirements, MAX_MISSING_REQUIREMENTS, 240);
     const customerKeys = new Set(capabilityAdapter.listCapabilities()
       .filter(item => item && item.accessScope === 'customer')
