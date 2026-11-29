@@ -207,7 +207,7 @@ function projectRecordTimestamp(value, label) {
 
 function projectSupportRecord(record, expectedType) {
   if (!isPlainObject(record) ||
-      !/^[1-9]\\d{0,18}$/.test(String(record.id || '')) ||
+      !/^[1-9]\d{0,18}$/.test(String(record.id || '')) ||
       record.record_type !== expectedType ||
       typeof record.status !== 'string' ||
       !/^[a-z][a-z0-9_]{0,63}$/.test(record.status) ||
@@ -240,7 +240,7 @@ function projectSupportRecord(record, expectedType) {
     return projected;
   }
 
-  if (!/^\\d+$/.test(String(record.payload.ticketId || '')) ||
+  if (!/^\d+$/.test(String(record.payload.ticketId || '')) ||
       !['customer', 'staff'].includes(record.payload.senderType) ||
       typeof record.payload.body !== 'string' ||
       !record.payload.body.trim() || record.payload.body.length > 4000) {
@@ -281,7 +281,7 @@ function projectSupportOutput(action, result) {
   }
   if (action === 'reply') {
     if (!isPlainObject(result) || typeof result.created !== 'boolean' ||
-        !/^\\d+$/.test(String(result.ticketId || ''))) {
+        !/^\d+$/.test(String(result.ticketId || ''))) {
       throw new TypeError('Support reply output is invalid.');
     }
     return {
