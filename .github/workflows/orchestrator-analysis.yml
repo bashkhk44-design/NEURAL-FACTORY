@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - 'feat/**'
+      - 'test/**'
   pull_request:
     branches:
       - 'fix/**'
+      - 'feat/**'
 
 permissions:
   contents: read

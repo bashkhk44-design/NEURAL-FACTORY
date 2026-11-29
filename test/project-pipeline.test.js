@@ -12,6 +12,8 @@ function loadPipeline(overrides = {}) {
     lockReleased: 0,
     releaseCreated: 0,
     deploymentPrepared: 0,
+    buildInput: null,
+    testInput: null,
     analysisOptions: null,
     ...overrides.state
   };
@@ -19,6 +21,7 @@ function loadPipeline(overrides = {}) {
     id: 31,
     spec_version: 3,
     analysis: {
+      text: 'approved design document',
       artifact: {
         specVersion: 3,
         sourceFingerprint: 'a'.repeat(64)
@@ -77,15 +80,17 @@ function loadPipeline(overrides = {}) {
       }
     },
     './ai-builder': {
-      buildProject: async () => {
+      buildProject: async input => {
         state.calls.push('build');
+        state.buildInput = input;
         if (overrides.buildError) throw overrides.buildError;
         return { files: [{ path: 'index.js', content: 'ok' }] };
       }
     },
     './ai-tester': {
-      testProjectBundle: async () => {
+      testProjectBundle: async input => {
         state.calls.push('test');
+        state.testInput = input;
         return overrides.testResult || { passed: true, sandbox: { executionStatus: 'completed' } };
       }
     },
@@ -132,6 +137,7 @@ function loadPipeline(overrides = {}) {
     delete require.cache[target];
     if (previousCached) require.cache[target] = previousCached;
   }
+  state.designJob = designJob;
   return { ...pipeline, state };
 }
 
@@ -189,6 +195,12 @@ test('pipeline builds, tests, prepares a non-deployed release and always release
   assert.equal(result.completed, true);
   assert.equal(result.deployed, false);
   assert.equal(result.releaseCandidate.id, 99);
+  assert.equal(state.buildInput.project.project_id, 7);
+  assert.equal(state.buildInput.design, state.designJob?.analysis);
+  assert.equal(state.buildInput.design.artifact.specVersion, 3);
+  assert.equal(state.buildInput.design.artifact.sourceFingerprint, 'a'.repeat(64));
+  assert.equal(state.testInput.designArtifact, state.buildInput.design.artifact);
+  assert.equal(state.testInput.bundle, result.build);
   assert.deepEqual(
     state.calls.filter(call => ['analysis', 'build', 'test', 'prepare-deployment', 'create-release'].includes(call)),
     ['analysis', 'build', 'test', 'prepare-deployment', 'create-release']
