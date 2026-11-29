@@ -7,6 +7,35 @@ const {
   renderDesignDocument
 } = require('./design-artifact');
 
+function cleanCapabilityKeys(value) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value
+    .filter(item => typeof item === 'string' && item.trim())
+    .map(item => item.trim().slice(0, 160)))].slice(0, 60);
+}
+
+function buildOrchestrationDesignContext(plan) {
+  if (!plan || typeof plan !== 'object' || Array.isArray(plan)) return null;
+  const routes = new Set([
+    'collect_requirements',
+    'existing_custom_project_pipeline',
+    'ready_product_capabilities'
+  ]);
+  return Object.freeze({
+    mode: 'dry_run',
+    route: routes.has(plan.route) ? plan.route : 'existing_custom_project_pipeline',
+    approvalState: plan.approvalState === 'customer_approved' ? 'approved' : 'unknown',
+    requestedCapabilityKeys: Object.freeze(cleanCapabilityKeys(plan.requestedCapabilityKeys)),
+    readyCapabilities: Object.freeze(cleanCapabilityKeys(plan.readyCapabilities)),
+    blockedCapabilities: Object.freeze(cleanCapabilityKeys(plan.blockedCapabilities)),
+    unknownCandidates: Object.freeze(cleanCapabilityKeys(plan.unknownCandidates)),
+    missingRequirements: Object.freeze(cleanCapabilityKeys(plan.missingRequirements)),
+    requiresCapabilityBuild: plan.requiresCapabilityBuild === true,
+    dispatchAllowed: false,
+    sideEffects: Object.freeze([])
+  });
+}
+
 function parseDesignJson(text) {
   const cleaned = String(text || '')
     .trim()
@@ -15,7 +44,7 @@ function parseDesignJson(text) {
   return JSON.parse(cleaned);
 }
 
-async function designProject({ project, analysis }) {
+async function designProject({ project, analysis, generateTextImpl = generateText }) {
   if (!project || !project.spec || !analysis || !analysis.text) {
     throw new Error('يلزم وجود مواصفات معتمدة وتقرير تحليل مكتمل.');
   }
@@ -27,6 +56,7 @@ async function designProject({ project, analysis }) {
     project.spec,
     project.spec_version
   );
+  const orchestrationAssessment = buildOrchestrationDesignContext(analysis.orchestrationPlan);
 
   const systemInstruction = [
     "أنت AI DESIGNER في منصة BOSS BOT MASTER.",
@@ -43,6 +73,10 @@ async function designProject({ project, analysis }) {
     "- القناة المستهدفة حالياً: " + selectedPlatform + ". صمم القناة المحددة فقط. إذا تطلبت المواصفات قناة غير مفعلة تقنياً، وضح في openQuestions أنها تحتاج تكامل القناة قبل التشغيل.",
     "- لا تطلب كلمات مرور أو رموز تحقق أو أسرار العملاء.",
     "- اجعل الحالات والانتقالات متسقة: from وto يجب أن يكونا من معرفات states.",
+    "- تقييم العقل المركزي المرفق بيانات تخطيط منفصلة، وليس متطلباً معتمداً أو إذناً بالتنفيذ.",
+    "- القدرات الجاهزة مرشحات لإعادة الاستخدام فقط؛ لا تدّعِ أنها نُشرت أو نُفذت لهذا المشروع.",
+    "- القدرات المحجوبة أو المجهولة لا تُعرض كوظائف متاحة؛ أضف سؤالاً مفتوحاً عند تأثيرها على متطلب معتمد.",
+    "- لا تستنتج ميزة أو تكاملاً من تقييم القدرات إذا لم يرد في approvedRequirements.",
     "- لا تدّعِ أن التكاملات أو النشر أو التشغيل تمت فعلياً.",
     "- لا تكتب كوداً.",
     "- أخرج JSON صالحاً فقط، دون Markdown أو نص خارجه.",
@@ -99,10 +133,11 @@ async function designProject({ project, analysis }) {
       specVersion: source.specVersion
     },
     approvedRequirements: source.requirements,
-    analystReport: analysis.text
+    analystReport: analysis.text,
+    approvedOrchestrationAssessment: orchestrationAssessment
   });
 
-  const response = await generateText({
+  const response = await generateTextImpl({
     systemInstruction,
     input,
     stage: 'design',
@@ -128,4 +163,4 @@ async function designProject({ project, analysis }) {
   };
 }
 
-module.exports = { designProject, parseDesignJson };
+module.exports = { designProject, parseDesignJson, buildOrchestrationDesignContext };
