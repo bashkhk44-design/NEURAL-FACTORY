@@ -107,6 +107,38 @@ test('PostgreSQL release handoff enforces customer then manager approval and imm
       testResult,
       deployment: { ready: false, checks: [{ name: 'hosting', passed: false, details: 'Not connected' }] }
     });
+    // Release creation must re-check the current approved spec and both
+    // manager milestones in the database, not trust the caller's report.
+    await pool.query(
+      'UPDATE project_build_approvals SET construction_points_approved = FALSE WHERE project_id = $1 AND design_job_id = $2',
+      [projectId, designJobId]
+    );
+    await assert.rejects(
+      createReleaseCandidate({
+        project: releaseProject,
+        designJobId,
+        adminTelegramId: managerTelegramId,
+        report,
+        bundle: { files: [{ path: 'index.js', content: "console.log('release');" }] }
+      }),
+      /المواصفات أو التصميم أو اعتمادات المدير/
+    );
+    await pool.query(
+      'UPDATE project_build_approvals SET construction_points_approved = TRUE WHERE project_id = $1 AND design_job_id = $2',
+      [projectId, designJobId]
+    );
+
+    await assert.rejects(
+      createReleaseCandidate({
+        project: { ...releaseProject, spec_version: 2 },
+        designJobId,
+        adminTelegramId: managerTelegramId,
+        report,
+        bundle: { files: [{ path: 'index.js', content: "console.log('release');" }] }
+      }),
+      /المواصفات أو التصميم أو اعتمادات المدير/
+    );
+
     const candidate = await createReleaseCandidate({
       project: releaseProject,
       designJobId,
