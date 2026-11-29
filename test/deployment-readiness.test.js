@@ -7,6 +7,24 @@ const {
   evaluateDeploymentReadiness
 } = require('../deployment-readiness');
 
+function completeArchitecture() {
+  return {
+    hostingPlacement: 'split',
+    componentHosts: [
+      { component: 'telegram_bot', placement: 'factory' },
+      { component: 'website', placement: 'customer' },
+      { component: 'database', placement: 'customer' }
+    ],
+    accountOwner: 'customer',
+    dataOwner: 'customer',
+    secretsOwner: 'customer',
+    operationsOwner: 'factory support with customer ownership',
+    rollbackOwner: 'customer',
+    adminSurface: 'telegram_only',
+    adminReason: 'Telegram is sufficient for project administration.'
+  };
+}
+
 function fixture() {
   const release = {
     id: '41',
@@ -15,6 +33,12 @@ function fixture() {
     artifact: {
       report: {
         tests: {
+          projectArchitecture: {
+            ready: true,
+            blockers: [],
+            requiredComponents: ['telegram_bot', 'website', 'database'],
+            architecture: completeArchitecture()
+          },
           status: 'passed',
           executionStatus: 'completed',
           summary: {
@@ -143,6 +167,23 @@ test('readiness fingerprint binds approval identities and test evidence', () => 
   });
   const after = evaluateDeploymentReadiness(input);
   assert.notEqual(before.readinessSha256, after.readinessSha256);
+});
+
+test('readiness fails closed when immutable release architecture evidence is missing', () => {
+  const input = fixture();
+  delete input.release.artifact.report.projectArchitecture;
+  const result = evaluateDeploymentReadiness(input);
+  assert.ok(result.blockers.includes('project_architecture_missing'));
+  assert.equal(result.readyForManualExecutionReview, false);
+});
+
+test('readiness recomputes project architecture and rejects unresolved required components', () => {
+  const input = fixture();
+  input.release.artifact.report.projectArchitecture.architecture.componentHosts = [];
+  const result = evaluateDeploymentReadiness(input);
+  assert.ok(result.blockers.includes('project_architecture_unresolved'));
+  assert.ok(result.blockers.includes('project_architecture:component_host_missing:website'));
+  assert.equal(result.readyForManualExecutionReview, false);
 });
 
 test('readiness never authorizes or performs deployment', () => {
