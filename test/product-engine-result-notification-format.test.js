@@ -204,12 +204,12 @@ test('formats Store cart viewing with safe product labels and quantities', () =>
 
 test('formats Store cart mutation outcomes without claiming payment or order completion', () => {
   const added = formatProductEngineResultNotification({
-    result: { items: [{ productId: 'sku-1', quantity: 2 }] },
+    result: { items: [{ productId: 'sku-1', quantity: 2 }], revision: 1, updatedAt: null },
     event: { productKey: 'store', action: 'add_to_cart' },
     record
   });
   const removed = formatProductEngineResultNotification({
-    result: { items: [] },
+    result: { items: [], revision: 2, updatedAt: null },
     event: { productKey: 'store', action: 'remove_from_cart' },
     record
   });
@@ -230,7 +230,7 @@ test('formats an empty Store cart explicitly', () => {
 
 test('quoted Store order notification directs the same customer to confirm the order', () => {
   const formatted = formatProductEngineResultNotification({
-    result: { created: true, order: { id: '88', status: 'quoted' } },
+    result: { created: true, order: { id: '88', record_type: 'store_order', status: 'quoted' } },
     event: { productKey: 'store', action: 'request_checkout_quote' },
     record
   });
@@ -315,7 +315,7 @@ test('formats Store catalog truncation notice on a real new line', () => {
 
 test('provider options show quoted costs and never imply an external provider was connected', () => {
  const formatted = formatProductEngineResultNotification({
-  result: { created: true, request: { id: '52', status: 'options_presented', result: { options: [
+  result: { created: true, request: { id: '52', record_type: 'media_provider_request', status: 'options_presented', result: { options: [
    { optionId: 'option-a', providerName: 'Provider A', amountMinor: 1250, currency: 'USD', priceUnit: 'per-job', expiresAt: '2026-06-02T00:00:00.000Z' }
   ] } } },
   record, event: { productKey: 'media', action: 'request_provider_options' }
@@ -326,7 +326,7 @@ test('provider options show quoted costs and never imply an external provider wa
 });
 test('provider approval notification states that binding remains a separate step', () => {
  const formatted = formatProductEngineResultNotification({
-  result: { approved: true, providerBindingCreated: false, request: { status: 'customer_approved', result: { providerBindingCreated: false } } },
+  result: { approved: true, providerBindingCreated: false, request: { id: '52', record_type: 'media_provider_request', status: 'customer_approved', result: { providerBindingCreated: false } } },
   record, event: { productKey: 'media', action: 'approve_provider_option' }
  });
  assert.equal(formatted.payload.status, 'needs_customer_action');
