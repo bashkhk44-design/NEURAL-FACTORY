@@ -28,6 +28,6 @@ This module is a deterministic contract only. It does not provision infrastructu
 
 ## Integration status
 
-The release pipeline now normalizes `spec.projectArchitecture` and `spec.requiredComponents` into the immutable release report. Missing or unresolved decisions remain explicit blockers; unsupported required component identifiers reject report construction.
+The design contract now requires `projectArchitecture` and a non-empty `requiredComponents` inventory. AI DESIGNER records project-specific placement, component mapping, ownership, operations, rollback, and admin-surface decisions without selecting providers or inventing unresolved owners. Unresolved choices remain explicit blockers in the design artifact. The manager-approved design artifact is the primary source for the immutable release report; the approved specification is retained only as a backward-compatible fallback. Missing or unresolved decisions remain explicit blockers; unsupported required component identifiers reject report construction.
 
 Deployment readiness recomputes the architecture result from the immutable report rather than trusting a caller-supplied `ready` flag. Missing, malformed, or unresolved architecture evidence blocks manual execution review and is included in the readiness fingerprint. The Docker preflight worker consumes this evidence through the release artifact; it still cannot authorize or execute deployment.

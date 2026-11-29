@@ -59,6 +59,22 @@ function validArtifact() {
       expected: 'تظهر المنتجات المتاحة فقط',
       requirementRefs: ['SPEC_FEATURES']
     }],
+    projectArchitecture: {
+      hostingPlacement: 'split',
+      componentHosts: [
+        { component: 'telegram_bot', placement: 'factory' },
+        { component: 'website', placement: 'customer' },
+        { component: 'database', placement: 'customer' }
+      ],
+      accountOwner: 'customer',
+      dataOwner: 'customer',
+      secretsOwner: 'customer',
+      operationsOwner: 'factory support with customer ownership',
+      rollbackOwner: 'customer',
+      adminSurface: 'telegram_only',
+      adminReason: 'Telegram is sufficient for this project.'
+    },
+    requiredComponents: ['telegram_bot', 'website', 'database'],
     openQuestions: []
   };
 }
@@ -153,4 +169,49 @@ test('rejects design collections that are not arrays', () => {
     () => normalizeDesignArtifact(artifact, source),
     /قائمة عناصر التصميم غير صالحة/
   );
+});
+
+test('requires explicit project architecture and a non-empty supported component inventory', () => {
+  const source = buildDesignSourceRequirements({
+    description: 'متجر ملابس',
+    features: 'عرض المنتجات',
+    buttons: 'قائمة المنتجات'
+  }, 1);
+  const missingArchitecture = validArtifact();
+  delete missingArchitecture.projectArchitecture;
+  assert.throws(
+    () => normalizeDesignArtifact(missingArchitecture, source),
+    /قرارات معمارية المشروع غير موجودة/
+  );
+
+  const invalidComponents = validArtifact();
+  invalidComponents.requiredComponents = [];
+  assert.throws(
+    () => normalizeDesignArtifact(invalidComponents, source),
+    /مكونات المشروع المطلوبة غير صالحة/
+  );
+});
+
+test('preserves unresolved project architecture as explicit blockers instead of silently approving it', () => {
+  const source = buildDesignSourceRequirements({
+    description: 'بوت تيليغرام',
+    features: 'الرد على العملاء'
+  }, 1);
+  const raw = validArtifact();
+  raw.requiredComponents = ['telegram_bot'];
+  raw.projectArchitecture = {
+    hostingPlacement: 'undecided',
+    componentHosts: [],
+    accountOwner: 'undecided',
+    dataOwner: 'undecided',
+    secretsOwner: 'undecided',
+    operationsOwner: 'undecided',
+    rollbackOwner: 'undecided',
+    adminSurface: 'undecided',
+    adminReason: 'undecided'
+  };
+  const artifact = normalizeDesignArtifact(raw, source);
+  assert.ok(artifact.projectArchitectureBlockers.includes('hosting_placement_unresolved'));
+  assert.ok(artifact.projectArchitectureBlockers.includes('component_host_missing:telegram_bot'));
+  assert.equal(artifact.projectArchitecture.hostingPlacement, 'undecided');
 });
