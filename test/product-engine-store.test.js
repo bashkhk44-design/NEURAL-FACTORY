@@ -109,6 +109,73 @@ test('browse products exposes only validated public catalog fields', async () =>
   }]);
 });
 
+test('cart actions normalize timestamps and strip adapter-only fields', async () => {
+  const { workflow } = fixture({
+    catalog: {
+      setCartItem: async () => ({
+        items: [{ productId: 'shirt-blue', quantity: 2, providerSecret: 'hidden' }],
+        revision: 4,
+        updatedAt: new Date('2026-11-29T10:00:00.000Z'),
+        providerReference: 'internal'
+      }),
+      getCart: async () => ({
+        items: [{ productId: 'shirt-blue', quantity: 2, providerSecret: 'hidden' }],
+        revision: 4,
+        updatedAt: '2026-11-29T10:00:00.000Z',
+        providerReference: 'internal'
+      }),
+      listProducts: async () => [{
+        productId: 'shirt-blue', title: 'Blue shirt',
+        priceMinor: 500, currency: 'TRY', inStock: true
+      }],
+      removeCartItem: async () => ({
+        items: [], revision: 5, updatedAt: null, providerReference: 'internal'
+      })
+    }
+  });
+
+  const added = await workflow.handle({
+    action: 'add_to_cart', context,
+    payload: { productId: 'shirt-blue', quantity: 2 }
+  });
+  assert.deepEqual(added, {
+    items: [{ productId: 'shirt-blue', quantity: 2 }],
+    revision: 4,
+    updatedAt: '2026-11-29T10:00:00.000Z'
+  });
+
+  const viewed = await workflow.handle({ action: 'view_cart', context });
+  assert.deepEqual(viewed.items, [{
+    productId: 'shirt-blue', title: 'Blue shirt', quantity: 2,
+    unitAmountMinor: 500, currency: 'TRY', inStock: true
+  }]);
+
+  const removed = await workflow.handle({
+    action: 'remove_from_cart', context,
+    payload: { productId: 'shirt-blue' }
+  });
+  assert.deepEqual(removed, { items: [], revision: 5, updatedAt: null });
+});
+
+test('cart actions reject malformed adapter snapshots instead of returning untyped data', async () => {
+  const invalidSnapshots = [
+    { items: 'not-an-array', revision: 1 },
+    { items: [{ productId: 'shirt-blue', quantity: 0 }], revision: 1 },
+    { items: [{ productId: 'shirt-blue', quantity: 1 }, { productId: 'shirt-blue', quantity: 2 }], revision: 1 },
+    { items: [], revision: -1 },
+    { items: [], revision: 1, updatedAt: 'not-a-date' }
+  ];
+  for (const snapshot of invalidSnapshots) {
+    const { workflow } = fixture({
+      catalog: { setCartItem: async () => snapshot }
+    });
+    await assert.rejects(workflow.handle({
+      action: 'add_to_cart', context,
+      payload: { productId: 'shirt-blue', quantity: 1 }
+    }), /Store catalog returned an invalid cart/);
+  }
+});
+
 test('customer can add, view, and remove durable cart items through Store workflow actions', async () => {
   const calls = [];
   const { workflow } = fixture({
