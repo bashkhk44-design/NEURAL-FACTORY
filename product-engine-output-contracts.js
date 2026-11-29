@@ -13,12 +13,14 @@ function freezeDeep(value) {
 }
 
 function defineContract(productKey, action, workflowResult, notes = {}) {
+  const { sensitivePaths = [], ...resultShape } = workflowResult;
   return freezeDeep({
     contractVersion: OUTPUT_CONTRACT_VERSION,
     capabilityKey: 'product.' + productKey + '.' + action,
     productKey,
     action,
-    workflowResult,
+    workflowResult: resultShape,
+    sensitivePaths,
     customerProjection: null,
     customerProjectionStatus: PROJECTION_STATUS.PENDING,
     evidenceStatus: 'source_observed',
