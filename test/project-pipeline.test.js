@@ -236,7 +236,7 @@ test('pipeline invokes fixer only for completed repairable sandbox failures and 
   const fixedBundle = { files: [{ path: 'index.js', content: 'fixed' }] };
   const fixTest = {
     passed: false,
-    sandbox: { status: 'failed', executionStatus: 'completed', repairable: false },
+    sandbox: { status: 'failed', executionStatus: 'completed', repairable: true },
     checks: [{ name: 'runtime-tests', passed: false }],
     designFingerprint: 'a'.repeat(64)
   };
