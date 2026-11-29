@@ -9,7 +9,11 @@ function createIntakeOrchestrationPlan(analysis, options = {}) {
     ...(typeof options.enabled === 'boolean' ? { enabled: options.enabled } : {}),
     ...(options.capabilityAdapter ? { capabilityAdapter: options.capabilityAdapter } : {})
   });
-  return orchestrator.plan({ analysis, customerApproved: false, dryRun: true });
+  return orchestrator.plan({
+    analysis,
+    customerApproved: options.customerApproved === true,
+    dryRun: true
+  });
 }
 
 function createIntakeRuntime({ dependencies = null, createBot = null, capabilityAdapter = null } = {}) {
@@ -633,10 +637,18 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
     }
 
     try {
+      const approvedSpec = { ...session.data };
+      if (approvedSpec.orchestrationAnalysis) {
+        approvedSpec.orchestrationPlan = createIntakeOrchestrationPlan(
+          approvedSpec.orchestrationAnalysis,
+          { customerApproved: true, capabilityAdapter }
+        );
+      }
+
       const result = await approveProjectSpec({
         telegramUserId: ctx.from.id,
         projectId: session.project_id,
-        spec: session.data
+        spec: approvedSpec
       });
 
       let adminNotified = false;

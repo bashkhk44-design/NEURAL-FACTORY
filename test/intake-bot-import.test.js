@@ -158,3 +158,21 @@ test('intake orchestration plan returns null when no normalized analyst analysis
   assert.equal(createIntakeOrchestrationPlan(null), null);
   assert.equal(createIntakeOrchestrationPlan([]), null);
 });
+
+
+test('approved intake orchestration plan records customer approval without enabling dispatch', () => {
+  const { createIntakeOrchestrationPlan } = require('../intake-bot');
+  const plan = createIntakeOrchestrationPlan({
+    summary: 'متجر إلكتروني',
+    requestedCapabilityKeys: ['product.store.browse_products'],
+    missingRequirements: [],
+    requiresCustomBuild: false
+  }, { enabled: false, customerApproved: true });
+
+  assert.equal(plan.mode, 'dry_run');
+  assert.equal(plan.featureState, 'disabled');
+  assert.equal(plan.approvalState, 'customer_approved');
+  assert.equal(plan.requiresCustomerApproval, false);
+  assert.equal(plan.dispatchAllowed, false);
+  assert.deepEqual(plan.sideEffects, []);
+});
