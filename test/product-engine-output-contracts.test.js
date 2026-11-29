@@ -52,6 +52,8 @@ test('record envelopes and sensitive result paths are explicitly distinguished f
   const mediaAccess = getActionOutputContract('media', 'request_access');
   const payment = getActionOutputContract('payments', 'create_payment');
   const storeCart = getActionOutputContract('store', 'add_to_cart');
+  const supportList = getActionOutputContract('support', 'list_tickets');
+  const supportReply = getActionOutputContract('support', 'reply');
 
   assert.deepEqual(mediaAccess.workflowResult.recordFields, ['access']);
   assert.deepEqual(mediaAccess.sensitivePaths, ['access.result.accessUrl']);
@@ -62,6 +64,11 @@ test('record envelopes and sensitive result paths are explicitly distinguished f
   assert.equal(mediaAccess.customerProjectionStatus, PROJECTION_STATUS.PENDING);
   assert.equal(payment.customerProjectionStatus, PROJECTION_STATUS.PENDING);
   assert.deepEqual(storeCart.workflowResult.itemFields, ['productId', 'quantity']);
+  assert.equal(supportList.workflowResult.kind, 'array');
+  assert.equal(supportList.workflowResult.itemKind, 'persisted_record');
+  assert.equal(supportReply.workflowResult.kind, 'object');
+  assert.equal(supportReply.workflowResult.messageSpread, true);
+  assert.deepEqual(supportReply.workflowResult.fields, ['ticketId']);
 });
 
 test('unknown and non-customer actions have no output contract', () => {
