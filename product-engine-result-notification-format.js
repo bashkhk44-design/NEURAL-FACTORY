@@ -1,5 +1,7 @@
 'use strict';
 
+const { projectCustomerOutput } = require('./product-engine-customer-projections');
+
 const STATUS_PATHS = Object.freeze([
   ['status'],
   ['order', 'status'],
@@ -214,7 +216,7 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
   }
 
   if (event?.productKey === 'booking' && event.action === 'search_availability') {
-    const slots = Array.isArray(result) ? result.slice(0, 10) : [];
+    const slots = projectCustomerOutput('booking', 'search_availability', result).slice(0, 10);
     outcome = 'succeeded';
     if (!slots.length) {
       message = 'لا توجد مواعيد متاحة ضمن الفترة المحددة حالياً.';
@@ -280,7 +282,8 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
   }
 
   if (event?.productKey === 'store' && event.action === 'view_cart') {
-    const items = Array.isArray(result?.items) ? result.items : [];
+    const projectedCart = projectCustomerOutput('store', 'view_cart', result);
+    const items = projectedCart.items;
     outcome = 'succeeded';
     if (!items.length) {
       message = 'سلتك فارغة حالياً. تصفح المنتجات وأضف ما تريد شراءه.';

@@ -122,9 +122,9 @@ This is evidence of notification-level redaction, not proof that all 45 raw work
 
 The branch `feat/versioned-customer-output-contract-registry` introduces `product-engine-output-contracts.js`, version `1.0.0`, with one machine-readable workflow-return descriptor for each of the 45 customer actions. The registry is deliberately limited to source-observed return shapes: arrays and their projected item fields, plain objects, record results, record arrays, and record envelopes.
 
-This registry is not presented as a strict JSON Schema and does not claim that a raw workflow result is safe to serialize to a customer. Each entry explicitly sets `customerProjection: null` and `customerProjectionStatus: pending`. Record envelopes remain distinct from safe customer projections. Sensitive paths are called out for media access URLs and payment checkout/provider references.
+The registry does not claim that a raw workflow result is safe to serialize to a customer. Two actions now have explicitly defined customer projections: `booking.search_availability` and `store.view_cart`. The remaining 43 actions retain `customerProjection: null` and `customerProjectionStatus: pending`. Record envelopes remain distinct from safe customer projections. Sensitive paths are called out for media access URLs and payment checkout/provider references.
 
-The Universal Capability Adapter now exposes the matching `outputContract` and `outputContractStatus: observed_shape_projection_pending` for customer capabilities. It intentionally keeps `outputSchema: null` and `outputSchemaStatus: not_defined`: strict output validation and customer-safe projections are not yet implemented. Privileged/internal capabilities receive no customer output contract.
+The Universal Capability Adapter exposes the matching `outputContract` and reports `customer_projection_defined` only for those two validated projections; other customer capabilities remain `observed_shape_projection_pending`. It intentionally keeps `outputSchema: null` and `outputSchemaStatus: not_defined`: strict JSON Schema output validation is not implemented. Privileged/internal capabilities receive no customer output contract.
 
 The new parity tests assert exactly 45 contracts, one for each customer conversation action, and ensure privileged/internal actions are excluded. This is the first registry layer; it does not close the safe-projection or strict-runtime-validation gaps.
 
@@ -144,3 +144,15 @@ The new parity tests assert exactly 45 contracts, one for each customer conversa
 4. Add parity tests proving every customer action has exactly one output contract and that internal/privileged actions do not enter the customer registry.
 5. Add safe customer projection tests proving secrets and provider-only values are not serialized.
 6. Run the full GitHub Actions matrix on the exact head SHA. No Neon writes, production calls, deployment, or provider configuration are part of this work.
+
+
+## Initial reusable customer-safe projections
+
+The branch `feat/customer-safe-output-projections` adds `product-engine-customer-projections.js` and begins with two narrow, source-backed projections:
+
+- `booking.search_availability`: accepts at most 100 normalized slots; validates slot IDs, canonical UTC timestamps, chronological start/end, ISO currency codes, and non-negative safe-integer minor-unit amounts. Returns only `slotId`, `startsAt`, `endsAt`, `currency`, and `amountMinor`.
+- `store.view_cart`: validates revision and a maximum of 20 unique items, validates quantities and any supplied display/price/availability fields, and returns only the explicit customer-facing allowlist. Adapter-only properties are discarded.
+
+The Telegram result formatter now consumes these projections for the corresponding actions and fails closed on malformed data. The Universal Capability Adapter distinguishes these two defined projections from the remaining pending actions. This does not make the entire 45-action catalog safe, does not define a strict JSON Schema, and does not project payment/media access URLs or persisted-record envelopes.
+
+The next safe-projection work should prioritize record-based actions with explicit per-record allowlists, beginning with payment and media outputs. Never expose provider references, raw payment records, media access URLs, tenant identifiers, or arbitrary payload/result objects by generic serialization.

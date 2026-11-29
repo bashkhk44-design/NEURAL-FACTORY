@@ -26,8 +26,12 @@ test('versioned output registry has exactly one evidence-backed entry for every 
   for (const contract of contracts) {
     assert.equal(contract.contractVersion, OUTPUT_CONTRACT_VERSION);
     assert.equal(contract.evidenceStatus, 'source_observed');
-    assert.equal(contract.customerProjection, null);
-    assert.equal(contract.customerProjectionStatus, PROJECTION_STATUS.PENDING);
+    const projectionDefined = ['booking.search_availability', 'store.view_cart'].includes(
+      contract.productKey + '.' + contract.action
+    );
+    assert.equal(contract.customerProjectionStatus,
+      projectionDefined ? PROJECTION_STATUS.DEFINED : PROJECTION_STATUS.PENDING);
+    assert.equal(contract.customerProjection !== null, projectionDefined);
     assert.ok(contract.capabilityKey.startsWith('product.'));
     assert.ok(['array', 'object', 'record', 'record_array', 'envelope'].includes(contract.workflowResult.kind));
     assert.ok(!keys.has(contract.capabilityKey), 'duplicate output contract: ' + contract.capabilityKey);
@@ -52,6 +56,7 @@ test('record envelopes and sensitive result paths are explicitly distinguished f
   const mediaAccess = getActionOutputContract('media', 'request_access');
   const payment = getActionOutputContract('payments', 'create_payment');
   const storeCart = getActionOutputContract('store', 'add_to_cart');
+  const storeViewCart = getActionOutputContract('store', 'view_cart');
   const supportList = getActionOutputContract('support', 'list_tickets');
   const supportReply = getActionOutputContract('support', 'reply');
 
@@ -64,6 +69,13 @@ test('record envelopes and sensitive result paths are explicitly distinguished f
   assert.equal(mediaAccess.customerProjectionStatus, PROJECTION_STATUS.PENDING);
   assert.equal(payment.customerProjectionStatus, PROJECTION_STATUS.PENDING);
   assert.deepEqual(storeCart.workflowResult.itemFields, ['productId', 'quantity']);
+  assert.equal(storeCart.customerProjectionStatus, PROJECTION_STATUS.PENDING);
+  assert.equal(storeViewCart.customerProjectionStatus, PROJECTION_STATUS.DEFINED);
+  assert.deepEqual(storeViewCart.customerProjection.fields, ['revision', 'items']);
+  const booking = getActionOutputContract('booking', 'search_availability');
+  assert.equal(booking.customerProjectionStatus, PROJECTION_STATUS.DEFINED);
+  assert.deepEqual(booking.customerProjection.itemFields,
+    ['slotId', 'startsAt', 'endsAt', 'currency', 'amountMinor']);
   assert.equal(supportList.workflowResult.kind, 'array');
   assert.equal(supportList.workflowResult.itemKind, 'persisted_record');
   assert.equal(supportReply.workflowResult.kind, 'object');
