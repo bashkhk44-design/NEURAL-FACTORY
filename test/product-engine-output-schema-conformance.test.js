@@ -51,7 +51,7 @@ function assertSchema(schema, value, path = '$') {
     if (schema.enum) assert.ok(schema.enum.includes(value), path + ' is not an allowed enum value');
     if (schema.format === 'date-time') {
       const date = new Date(value);
-      assert.ok(Number.isFinite(date.getTime()) && /^\\d{4}-\\d{2}-\\d{2}T/.test(value),
+      assert.ok(Number.isFinite(date.getTime()) && /^\d{4}-\d{2}-\d{2}T/.test(value),
         path + ' is not a date-time');
     }
     if (schema.format === 'uri') {
