@@ -6,12 +6,13 @@ function createIntakeOrchestrationPlan(analysis, options = {}) {
   if (!analysis || typeof analysis !== 'object' || Array.isArray(analysis)) return null;
   const { createUniversalFactoryOrchestrator } = require('./universal-factory-orchestrator');
   const orchestrator = createUniversalFactoryOrchestrator({
-    ...(typeof options.enabled === 'boolean' ? { enabled: options.enabled } : {})
+    ...(typeof options.enabled === 'boolean' ? { enabled: options.enabled } : {}),
+    ...(options.capabilityAdapter ? { capabilityAdapter: options.capabilityAdapter } : {})
   });
   return orchestrator.plan({ analysis, customerApproved: false, dryRun: true });
 }
 
-function createIntakeRuntime({ dependencies = null, createBot = null } = {}) {
+function createIntakeRuntime({ dependencies = null, createBot = null, capabilityAdapter = null } = {}) {
   const runtimeDependencies = dependencies || (() => {
     const { Bot, InlineKeyboard } = require('grammy');
     const { pool } = require('./db');
@@ -291,7 +292,7 @@ async function runInteractiveIntake(ctx, session, userMessage = '') {
 
     const missingItems = result.missingItems || [];
     const readyForReview = result.readyForReview && missingItems.length === 0;
-    const orchestrationPlan = createIntakeOrchestrationPlan(result.orchestrationAnalysis);
+    const orchestrationPlan = createIntakeOrchestrationPlan(result.orchestrationAnalysis, { capabilityAdapter });
     const data = {
       ...result.data,
       orchestrationAnalysis: result.orchestrationAnalysis,
