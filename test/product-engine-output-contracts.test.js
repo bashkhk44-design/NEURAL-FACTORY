@@ -26,7 +26,7 @@ test('versioned output registry has exactly one evidence-backed entry for every 
   for (const contract of contracts) {
     assert.equal(contract.contractVersion, OUTPUT_CONTRACT_VERSION);
     assert.equal(contract.evidenceStatus, 'source_observed');
-    const projectionDefined = ['booking.search_availability', 'store.view_cart', 'payments.create_payment', 'store.create_payment', 'media.request_access'].includes(
+    const projectionDefined = ['booking.search_availability', 'store.view_cart', 'payments.create_payment', 'store.create_payment', 'media.request_access', 'support.open_ticket', 'support.list_tickets', 'support.get_ticket', 'support.reply'].includes(
       contract.productKey + '.' + contract.action
     );
     assert.equal(contract.customerProjectionStatus,
@@ -83,6 +83,12 @@ test('record envelopes and sensitive result paths are explicitly distinguished f
   assert.equal(supportReply.workflowResult.kind, 'object');
   assert.equal(supportReply.workflowResult.messageSpread, true);
   assert.deepEqual(supportReply.workflowResult.fields, ['ticketId']);
+  assert.equal(supportList.customerProjectionStatus, PROJECTION_STATUS.DEFINED);
+  assert.deepEqual(supportList.customerProjection.payloadFields, ['subject', 'category']);
+  const supportDetail = getActionOutputContract('support', 'get_ticket');
+  assert.equal(supportDetail.customerProjectionStatus, PROJECTION_STATUS.DEFINED);
+  assert.deepEqual(supportDetail.customerProjection.messagePayloadFields, ['ticketId', 'senderType', 'body']);
+  assert.equal(supportReply.customerProjectionStatus, PROJECTION_STATUS.DEFINED);
 });
 
 test('unknown and non-customer actions have no output contract', () => {
