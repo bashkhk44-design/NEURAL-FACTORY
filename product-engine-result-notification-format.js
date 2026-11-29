@@ -78,6 +78,11 @@ function findStatus(result) {
 }
 
 function formatProductEngineResultNotification({ result, record, event } = {}) {
+  if ((event?.productKey === 'payments' || event?.productKey === 'store') && event.action === 'create_payment') {
+    result = projectCustomerOutput(event.productKey, event.action, result);
+  } else if (event?.productKey === 'media' && event.action === 'request_access') {
+    result = projectCustomerOutput(event.productKey, event.action, result);
+  }
   const status = findStatus(result);
   let outcome = 'needs_customer_action';
   let message = 'تم تسجيل طلبك، لكن لم نتأكد بعد من نتيجته النهائية. يمكنك متابعة حالته من البوت.';

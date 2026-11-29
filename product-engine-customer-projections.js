@@ -12,7 +12,10 @@ const CUSTOMER_PROJECTIONS = Object.freeze({
       'productId', 'title', 'quantity', 'unitAmountMinor',
       'currency', 'inStock', 'unavailable'
     ])
-  })
+  }),
+  'payments.create_payment': Object.freeze({ kind: 'envelope', fields: Object.freeze(['created', 'payment']) }),
+  'store.create_payment': Object.freeze({ kind: 'envelope', fields: Object.freeze(['created', 'payment']) }),
+  'media.request_access': Object.freeze({ kind: 'envelope', fields: Object.freeze(['created', 'access']) })
 });
 
 function isPlainObject(value) {
@@ -113,10 +116,91 @@ function projectStoreCart(result) {
   return { revision: result.revision, items };
 }
 
-function projectCustomerOutput(productKey, action, result) {
+function projectPaymentCreation(result) {
+  if (!isPlainObject(result) || typeof result.created !== 'boolean' ||
+      !isPlainObject(result.payment) ||
+      !/^[1-9]\d{0,18}$/.test(String(result.payment.id || '')) ||
+      typeof result.payment.status !== 'string' ||
+      !/^[a-z][a-z0-9_]{0,63}$/.test(result.payment.status) ||
+      !isPlainObject(result.payment.result)) {
+    throw new TypeError('Payment creation output is invalid.');
+  }
+  const safeResult = {};
+  const checkoutUrl = result.payment.result.checkoutUrl;
+  if (checkoutUrl !== undefined && checkoutUrl !== null) {
+    if (typeof checkoutUrl !== 'string' || checkoutUrl.length > 2000) {
+      throw new TypeError('Payment checkout URL is invalid.');
+    }
+    let parsed;
+    try { parsed = new URL(checkoutUrl); }
+    catch (_) { throw new TypeError('Payment checkout URL must be a valid HTTPS URL.'); }
+    if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) {
+      throw new TypeError('Payment checkout URL must use HTTPS without embedded credentials.');
+    }
+    safeResult.checkoutUrl = parsed.toString();
+  }
+  return {
+    created: result.created,
+    payment: {
+      id: String(result.payment.id),
+      status: result.payment.status,
+      result: safeResult
+    }
+  };
+}
+
+function projectMediaAccess(result, now = Date.now()) {
+  if (!isPlainObject(result) || typeof result.created !== 'boolean' ||
+      !isPlainObject(result.access) ||
+      !/^[1-9]\d{0,18}$/.test(String(result.access.id || '')) ||
+      typeof result.access.status !== 'string' ||
+      !/^[a-z][a-z0-9_]{0,63}$/.test(result.access.status) ||
+      !isPlainObject(result.access.result)) {
+    throw new TypeError('Media access output is invalid.');
+  }
+  const safeResult = {};
+  if (result.access.status === 'authorized') {
+    const accessType = result.access.result.accessType;
+    if (!['free', 'paid'].includes(accessType)) {
+      throw new TypeError('Media access type is invalid.');
+    }
+    safeResult.accessType = accessType;
+    if (accessType === 'free') {
+      const expiresAt = result.access.result.expiresAt;
+      const accessUrl = result.access.result.accessUrl;
+      const expiry = typeof expiresAt === 'string' ? Date.parse(expiresAt) : NaN;
+      if (!Number.isFinite(expiry) || expiry <= now ||
+          typeof accessUrl !== 'string' || accessUrl.length > 2000) {
+        throw new TypeError('Free media access URL or expiry is invalid.');
+      }
+      let parsed;
+      try { parsed = new URL(accessUrl); }
+      catch (_) { throw new TypeError('Media access URL must be a valid HTTPS URL.'); }
+      if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) {
+        throw new TypeError('Media access URL must use HTTPS without embedded credentials.');
+      }
+      safeResult.accessUrl = parsed.toString();
+      safeResult.expiresAt = new Date(expiry).toISOString();
+    }
+  }
+  return {
+    created: result.created,
+    access: {
+      id: String(result.access.id),
+      status: result.access.status,
+      result: safeResult
+    }
+  };
+}
+
+function projectCustomerOutput(productKey, action, result, options = {}) {
   const key = String(productKey) + '.' + String(action);
   if (key === 'booking.search_availability') return projectBookingAvailability(result);
   if (key === 'store.view_cart') return projectStoreCart(result);
+  if (key === 'payments.create_payment' || key === 'store.create_payment') {
+    return projectPaymentCreation(result);
+  }
+  if (key === 'media.request_access') return projectMediaAccess(result, options.now);
   return null;
 }
 
@@ -124,5 +208,7 @@ module.exports = {
   CUSTOMER_PROJECTIONS,
   projectBookingAvailability,
   projectStoreCart,
+  projectPaymentCreation,
+  projectMediaAccess,
   projectCustomerOutput
 };

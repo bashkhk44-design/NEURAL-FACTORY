@@ -26,7 +26,7 @@ test('versioned output registry has exactly one evidence-backed entry for every 
   for (const contract of contracts) {
     assert.equal(contract.contractVersion, OUTPUT_CONTRACT_VERSION);
     assert.equal(contract.evidenceStatus, 'source_observed');
-    const projectionDefined = ['booking.search_availability', 'store.view_cart'].includes(
+    const projectionDefined = ['booking.search_availability', 'store.view_cart', 'payments.create_payment', 'store.create_payment', 'media.request_access'].includes(
       contract.productKey + '.' + contract.action
     );
     assert.equal(contract.customerProjectionStatus,
@@ -66,8 +66,10 @@ test('record envelopes and sensitive result paths are explicitly distinguished f
     'payment.result.checkoutUrl',
     'payment.result.providerReference'
   ]);
-  assert.equal(mediaAccess.customerProjectionStatus, PROJECTION_STATUS.PENDING);
-  assert.equal(payment.customerProjectionStatus, PROJECTION_STATUS.PENDING);
+  assert.equal(mediaAccess.customerProjectionStatus, PROJECTION_STATUS.DEFINED);
+  assert.deepEqual(mediaAccess.customerProjection.accessResultFields, ['accessType', 'accessUrl', 'expiresAt']);
+  assert.equal(payment.customerProjectionStatus, PROJECTION_STATUS.DEFINED);
+  assert.deepEqual(payment.customerProjection.paymentResultFields, ['checkoutUrl']);
   assert.deepEqual(storeCart.workflowResult.itemFields, ['productId', 'quantity']);
   assert.equal(storeCart.customerProjectionStatus, PROJECTION_STATUS.PENDING);
   assert.equal(storeViewCart.customerProjectionStatus, PROJECTION_STATUS.DEFINED);

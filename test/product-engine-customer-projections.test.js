@@ -6,6 +6,8 @@ const {
   CUSTOMER_PROJECTIONS,
   projectBookingAvailability,
   projectStoreCart,
+  projectPaymentCreation,
+  projectMediaAccess,
   projectCustomerOutput
 } = require('../product-engine-customer-projections');
 
@@ -101,11 +103,111 @@ test('store cart projection accepts an empty cart and rejects malformed items', 
   }
 });
 
+
+test('payment creation projection exposes only a validated HTTPS checkout URL and safe record fields', () => {
+  const projected = projectPaymentCreation({
+    created: true,
+    payment: {
+      id: '42',
+      status: 'pending',
+      result: {
+        checkoutUrl: 'https://pay.example/checkout/42',
+        providerReference: 'provider-secret',
+        internalToken: 'must-not-leak'
+      },
+      payload: { amountMinor: 12500, currency: 'TRY' },
+      client_id: 'private-tenant'
+    }
+  });
+  assert.deepEqual(projected, {
+    created: true,
+    payment: {
+      id: '42',
+      status: 'pending',
+      result: { checkoutUrl: 'https://pay.example/checkout/42' }
+    }
+  });
+  assert.doesNotMatch(JSON.stringify(projected), /provider-secret|internalToken|private-tenant|amountMinor/);
+});
+
+test('payment creation projection rejects unsafe or malformed checkout URLs', () => {
+  const base = { created: true, payment: { id: '42', status: 'pending', result: {} } };
+  for (const checkoutUrl of [
+    'http://pay.example/checkout/42',
+    'https://user:pass@pay.example/checkout/42',
+    'javascript:alert(1)',
+    'not-a-url',
+    'x'.repeat(2001)
+  ]) {
+    assert.throws(() => projectPaymentCreation({
+      ...base, payment: { ...base.payment, result: { checkoutUrl } }
+    }), /checkout URL/i);
+  }
+  const stripped = projectPaymentCreation({
+    ...base, payment: { ...base.payment, providerReference: 'private' }
+  });
+  assert.doesNotMatch(JSON.stringify(stripped), /providerReference|private/);
+});
+
+test('media access projection exposes only active free HTTPS links and strips rights references', () => {
+  const projected = projectMediaAccess({
+    created: true,
+    access: {
+      id: '91',
+      status: 'authorized',
+      result: {
+        accessType: 'free',
+        accessUrl: 'https://cdn.example.test/temporary-token',
+        expiresAt: '2099-01-01T00:00:00.000Z',
+        sourceRightsReference: 'private-rights-reference'
+      },
+      payload: { sourceId: 'private-source' }
+    }
+  }, Date.parse('2026-11-29T00:00:00.000Z'));
+  assert.deepEqual(projected, {
+    created: true,
+    access: {
+      id: '91',
+      status: 'authorized',
+      result: {
+        accessType: 'free',
+        accessUrl: 'https://cdn.example.test/temporary-token',
+        expiresAt: '2099-01-01T00:00:00.000Z'
+      }
+    }
+  });
+  assert.doesNotMatch(JSON.stringify(projected), /private-rights-reference|private-source|payload/);
+});
+
+test('media access projection rejects expired or unsafe free access links and withholds paid links', () => {
+  const base = { created: true, access: { id: '91', status: 'authorized', result: {
+    accessType: 'free', accessUrl: 'https://cdn.example.test/file',
+    expiresAt: '2099-01-01T00:00:00.000Z', sourceRightsReference: 'secret'
+  } } };
+  assert.throws(() => projectMediaAccess(base, Date.parse('2100-01-01T00:00:00.000Z')), /expiry/i);
+  for (const accessUrl of ['http://cdn.example.test/file', 'https://user:pass@cdn.example.test/file', 'javascript:alert(1)']) {
+    assert.throws(() => projectMediaAccess({
+      ...base, access: { ...base.access, result: { ...base.access.result, accessUrl } }
+    }), /HTTPS/i);
+  }
+  const paid = projectMediaAccess({
+    ...base, access: { ...base.access, result: {
+      accessType: 'paid', accessUrl: 'https://must-not-leak.example/file',
+      expiresAt: '2099-01-01T00:00:00.000Z'
+    } }
+  });
+  assert.deepEqual(paid.access.result, { accessType: 'paid' });
+  assert.doesNotMatch(JSON.stringify(paid), /must-not-leak/);
+});
+
 test('customer projection lookup is explicit and leaves unsupported actions pending', () => {
   assert.deepEqual(projectCustomerOutput('booking', 'search_availability', []), []);
   assert.deepEqual(projectCustomerOutput('store', 'view_cart', { revision: 0, items: [] }), { revision: 0, items: [] });
-  assert.equal(projectCustomerOutput('payments', 'create_payment', {}), null);
+  assert.deepEqual(projectCustomerOutput('payments', 'create_payment', { created: true, payment: { id: '1', status: 'pending', result: {} } }), { created: true, payment: { id: '1', status: 'pending', result: {} } });
+  assert.deepEqual(projectCustomerOutput('media', 'request_access', { created: true, access: { id: '1', status: 'authorization_failed', result: {} } }), { created: true, access: { id: '1', status: 'authorization_failed', result: {} } });
+  assert.equal(projectCustomerOutput('services', 'submit_request', {}), null);
   assert.deepEqual(Object.keys(CUSTOMER_PROJECTIONS).sort(), [
-    'booking.search_availability', 'store.view_cart'
+    'booking.search_availability', 'media.request_access', 'payments.create_payment',
+    'store.create_payment', 'store.view_cart'
   ]);
 });

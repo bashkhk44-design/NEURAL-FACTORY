@@ -48,13 +48,13 @@ test('media access notification sends only a valid, unexpired HTTPS URL to the c
  const record={id:'91'};
  const event={productKey:'media',action:'request_access',correlationId:'tg:1:2'};
  const valid=formatProductEngineResultNotification({
-  result:{created:true,access:{status:'authorized',result:{accessType:'free',accessUrl:'https://cdn.example.test/temporary-token',expiresAt:'2099-01-01T00:00:00.000Z'}}},
+  result:{created:true,access:{id:'91',status:'authorized',result:{accessType:'free',accessUrl:'https://cdn.example.test/temporary-token',expiresAt:'2099-01-01T00:00:00.000Z',sourceRightsReference:'private-rights'}}},
   record,event
  });
  assert.equal(valid.payload.status,'succeeded');
  assert.match(valid.payload.message,/https:\/\/cdn\.example\.test\/temporary-token/);
  const invalid=formatProductEngineResultNotification({
-  result:{created:true,access:{status:'authorized',result:{accessType:'paid',accessUrl:'https://cdn.example.test/paid',expiresAt:'2099-01-01T00:00:00.000Z'}}},
+  result:{created:true,access:{id:'91',status:'authorized',result:{accessType:'paid',accessUrl:'https://cdn.example.test/paid',expiresAt:'2099-01-01T00:00:00.000Z',sourceRightsReference:'private-rights'}}},
   record,event
  });
  assert.equal(invalid.payload.status,'failed');
