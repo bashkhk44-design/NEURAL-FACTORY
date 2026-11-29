@@ -143,9 +143,10 @@ test('payment creation projection rejects unsafe or malformed checkout URLs', ()
       ...base, payment: { ...base.payment, result: { checkoutUrl } }
     }), /checkout URL/i);
   }
-  assert.throws(() => projectPaymentCreation({
+  const stripped = projectPaymentCreation({
     ...base, payment: { ...base.payment, providerReference: 'private' }
-  }), /invalid/);
+  });
+  assert.doesNotMatch(JSON.stringify(stripped), /providerReference|private/);
 });
 
 test('media access projection exposes only active free HTTPS links and strips rights references', () => {
