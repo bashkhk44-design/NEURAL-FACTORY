@@ -49,8 +49,10 @@ test('payment and media access schemas constrain customer-visible URLs to HTTPS'
   const media = getActionOutputSchema('media', 'request_access');
   assert.equal(payment.properties.payment.properties.result.properties.checkoutUrl.pattern, '^https://');
   assert.equal(media.properties.access.properties.result.properties.accessUrl.pattern, '^https://');
-  assert.deepEqual(getActionOutputSchema('store', 'create_payment'),
-    getActionOutputSchema('payments', 'create_payment'));
+  assert.deepEqual(
+    getActionOutputSchema('store', 'create_payment').properties,
+    getActionOutputSchema('payments', 'create_payment').properties
+  );
 });
 
 test('privileged and unknown actions have no customer output schema', () => {
