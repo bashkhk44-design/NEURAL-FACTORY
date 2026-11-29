@@ -9,6 +9,7 @@ on:
     branches:
       - 'fix/**'
       - 'feat/**'
+      - 'test/**'
 
 permissions:
   contents: read
