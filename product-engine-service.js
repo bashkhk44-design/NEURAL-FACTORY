@@ -4,6 +4,7 @@ const { createProductEngineRecords } = require('./product-engine-records');
 const { createProductEngineWorkflowHandlers } = require('./product-engine-workflow-handlers');
 const { createProductEngineRuntime, assertSafePayload } = require('./product-engine-runtime');
 const { isProductEngineRuntimeReady } = require('./product-engine-readiness');
+const { createUniversalCapabilityAdapter } = require('./universal-capability-adapter');
 const { listProductEngines } = require('./product-engine-registry');
 const { inspectProductEngineDependencies } = require('./product-engine-adapter-contracts');
 const { createStoreCatalog } = require('./store-catalog');
@@ -94,6 +95,7 @@ function createProductEngineService({
       unresolvedIntegrations: [...adapterReadiness.missing]
     };
   });
+  const capabilityAdapter = createUniversalCapabilityAdapter({ engines: engineDefinitions });
   const handlers = createProductEngineWorkflowHandlers({
     pool,
     records,
@@ -182,6 +184,7 @@ function createProductEngineService({
     paymentMode: paymentAdapter.providerMode || 'external_provider',
     providerMode: allowLocalSimulation ? 'local_simulation' : 'external_only',
     productKeys: Object.freeze(Object.keys(handlers)),
+    capabilityAdapter,
     engineReadiness: Object.freeze(engineDefinitions.map(engine => Object.freeze({
       productKey: engine.productKey,
       implementationStatus: engine.implementationStatus,
