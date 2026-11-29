@@ -93,6 +93,17 @@ All four validators construct fresh objects rather than returning arbitrary prov
 | `custom.update_requirements` | Custom request `Record` | Transition result; updated requirements are stored in `record.result.updatedRequirements`. |
 | `custom.submit_specification` | Custom request `Record` | Transition result; result contains the specification, SHA-256 digest, spec version and approval-required flag. |
 
+## Implemented Store cart output projection
+
+PR #99 adds `validateCartSnapshot` to `product-engine-workflows/store.js` and applies it to `store.add_to_cart`, `store.remove_from_cart`, and the cart read used by `store.view_cart`.
+
+The normalized cart snapshot is exactly:
+`{items:[{productId:string,quantity:integer}],revision:non-negative safe integer,updatedAt:ISO-8601 string|null}`.
+
+The validator enforces at most 20 unique products, product IDs matching the Store identifier format, quantities from 1 through 99, and a non-negative safe-integer revision. A missing/null timestamp becomes null; a valid Date/string is normalized to ISO-8601. It constructs a new allowlisted object, so adapter-only fields are not returned. Invalid adapter results fail closed with an error.
+
+Tests added in PR #99 cover Date/string timestamp normalization, null timestamps, adapter-field stripping, duplicate/invalid items, invalid revisions, and malformed timestamps. This closes the adapter-dependent output gap for the two cart mutation actions at the workflow boundary.
+
 ## Existing customer notification projection evidence
 
 `product-engine-result-notification-format.js` is an event-specific message formatter, not a reusable JSON output-schema registry. It reads selected status paths and constructs customer messages instead of serializing the workflow result wholesale.
@@ -108,7 +119,7 @@ This is evidence of notification-level redaction, not proof that all 45 raw work
 
 ## Contract gaps that block strict runtime output schemas
 
-1. `store.add_to_cart` and `store.remove_from_cart` directly return the catalog adapter values. The native default implementation is now evidenced, but injected `adapters.store` overrides are not checked against that shape; either formalize and test the override interface or block universal output validation when an override does not satisfy it.
+1. `store.add_to_cart` and `store.remove_from_cart` now pass adapter values through `validateCartSnapshot` at the workflow boundary. The validator enforces the shared cart shape (`items`, `revision`, `updatedAt`), normalizes timestamps to ISO-8601/null, and strips adapter-only fields. PR #99 adds tests for valid and malformed injected-adapter results.
 2. The complete `validateSlot` output and quote validators must be used as the source for nested slot/quote schemas; do not infer optional fields from notification formatting.
 3. Persisted record fields differ slightly by repository query. Define a minimal common record contract plus action-specific record-type payload/result contracts, rather than assuming every SELECT returns identical columns.
 4. A workflow result is not automatically a customer-visible response. Add explicit safe projections, especially for payment checkout URLs and media access URLs.
