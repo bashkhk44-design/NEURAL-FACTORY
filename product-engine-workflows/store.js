@@ -65,9 +65,13 @@ function validateCartSnapshot(value) {
   });
   let updatedAt = null;
   if (value.updatedAt !== undefined && value.updatedAt !== null) {
-    const timestamp = value.updatedAt instanceof Date
-      ? value.updatedAt
-      : new Date(value.updatedAt);
+    const isDate = value.updatedAt instanceof Date;
+    const isIsoTimestamp = typeof value.updatedAt === 'string' &&
+      /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value.updatedAt);
+    if (!isDate && !isIsoTimestamp) {
+      throw new Error('Store catalog returned an invalid cart timestamp.');
+    }
+    const timestamp = isDate ? value.updatedAt : new Date(value.updatedAt);
     if (!Number.isFinite(timestamp.getTime())) {
       throw new Error('Store catalog returned an invalid cart timestamp.');
     }
