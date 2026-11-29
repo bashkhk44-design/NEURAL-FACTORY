@@ -14,6 +14,21 @@ The shared repository in `product-engine-records.js` returns persisted record ob
 
 The workflow's returned record is an internal service result. A separate customer-safe projection must whitelist fields and redact secrets or provider-only data. In particular, `media.request_access` stores an authorized `accessUrl` inside `record.result`; this must never be exposed by a generic record serializer or logs.
 
+## Shared records repository method projections
+
+The workflow-level record envelopes depend on which repository method is called:
+
+| Repository method | Observed return |
+|---|---|
+| `create` | `{created:boolean,record:Record}`; on an idempotency collision, the existing record is returned with `created:false`. |
+| `findByIdempotencyKey` | `Record|null`. |
+| `get` | `Record|null`; its SQL explicitly casts `updated_at` to text. |
+| `list` | `Record[]`; bounded to 1–50 rows. |
+| `transition` | Updated `Record`; SQL returns the row after status/result transition. |
+| `transitionMany` | Updated `Record[]`; atomically transitions 2–10 records. |
+
+The repository SELECTs include identity, tenant/project scope, product and record type, status, idempotency key, payload/result, and timestamps. They also select `bot_id`; however, it is an internal isolation field and should not be part of a customer-facing record projection. Timestamp representation is not uniform: `get` casts `updated_at` to text, while the other methods return PostgreSQL timestamp values through the driver. Do not define one strict serialized timestamp type until the projection boundary normalizes it.
+
 ## Validated nested quote projections
 
 These are the normalized quote objects written into persisted `record.result.quote`; they are not standalone workflow return values.
