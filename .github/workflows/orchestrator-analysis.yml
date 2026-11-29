@@ -31,6 +31,8 @@ jobs:
         run: |
           node --check approved-orchestration-plan.js
           node --check gemini-analyst.js
+          node --check ai-designer.js
+          node --check test/ai-designer-orchestration.test.js
           node --check test/approved-orchestration-plan.test.js
           node --check test/gemini-analyst-orchestration.test.js
       - name: Run complete test suite
