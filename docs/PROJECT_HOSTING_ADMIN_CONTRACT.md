@@ -26,6 +26,8 @@ The validator never guesses an owner or fills an unresolved choice with a defaul
 
 This module is a deterministic contract only. It does not provision infrastructure, expose secrets, contact providers, enable webhooks, execute customer code, or deploy projects.
 
-## Integration sequence
+## Integration status
 
-The next integration step is to attach the normalized architecture record to the immutable design/release artifact, pass required components from the approved project specification, and include these blockers in deployment preflight evidence.
+The design contract now requires `projectArchitecture` and a non-empty `requiredComponents` inventory. AI DESIGNER records project-specific placement, component mapping, account/data/secrets ownership, operations, support, monitoring, backup, rollback, and admin-surface decisions without selecting providers or inventing unresolved owners. Unresolved choices remain explicit blockers in the design artifact. The manager-approved design artifact is the primary source for the immutable release report; the approved specification is retained only as a backward-compatible fallback. Missing or unresolved decisions remain explicit blockers; unsupported required component identifiers reject report construction.
+
+Deployment readiness recomputes the architecture result from the immutable report rather than trusting a caller-supplied `ready` flag. Missing, malformed, or unresolved architecture evidence blocks manual execution review and is included in the readiness fingerprint. The Docker preflight worker consumes this evidence through the release artifact; it still cannot authorize or execute deployment.

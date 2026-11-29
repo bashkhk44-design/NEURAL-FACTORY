@@ -61,6 +61,9 @@ function normalizeProjectArchitecture(raw = {}) {
     dataOwner: textOrUndecided(raw.dataOwner, 'dataOwner'),
     secretsOwner: textOrUndecided(raw.secretsOwner, 'secretsOwner'),
     operationsOwner: textOrUndecided(raw.operationsOwner, 'operationsOwner'),
+    supportOwner: textOrUndecided(raw.supportOwner, 'supportOwner'),
+    monitoringOwner: textOrUndecided(raw.monitoringOwner, 'monitoringOwner'),
+    backupOwner: textOrUndecided(raw.backupOwner, 'backupOwner'),
     rollbackOwner: textOrUndecided(raw.rollbackOwner, 'rollbackOwner'),
     adminSurface,
     adminReason: textOrUndecided(raw.adminReason, 'adminReason', 500)
@@ -82,7 +85,10 @@ function evaluateProjectArchitectureReadiness(raw, { requiredComponents = [] } =
   for (const component of [...new Set(requiredComponents)]) {
     if (!mapped.has(component)) blockers.push('component_host_missing:' + component);
   }
-  for (const field of ['accountOwner', 'dataOwner', 'secretsOwner', 'operationsOwner', 'rollbackOwner']) {
+  for (const field of [
+    'accountOwner', 'dataOwner', 'secretsOwner', 'operationsOwner',
+    'supportOwner', 'monitoringOwner', 'backupOwner', 'rollbackOwner'
+  ]) {
     if (architecture[field] === 'undecided') blockers.push(field.toLowerCase() + '_unresolved');
   }
   if (architecture.adminSurface === 'undecided') {

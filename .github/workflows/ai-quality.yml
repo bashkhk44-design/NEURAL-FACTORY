@@ -21,13 +21,16 @@ on:
       - 'cloudflare-*'
       - 'factory-*'
       - 'phase0/**'
+      - 'test/**'
   pull_request:
     branches:
       - main
       - audit-hardening
       - feat/runtime-health-monitor
+      - feat/release-project-architecture-gate
       - 'nine-engine-*'
       - 'phase0/**'
+      - 'test/**'
 
 permissions:
   contents: read
