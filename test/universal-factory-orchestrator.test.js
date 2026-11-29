@@ -40,6 +40,7 @@ test('universal orchestrator defaults off and produces a side-effect-free dry-ru
   assert.equal(plan.mode, 'dry_run');
   assert.equal(plan.route, 'ready_product_capabilities');
   assert.deepEqual(plan.readyCapabilities, ['product.store.browse_products']);
+  assert.deepEqual(plan.requestedCapabilityKeys, ['product.store.browse_products']);
   assert.equal(plan.requiresCustomerApproval, true);
   assert.equal(plan.dispatchAllowed, false);
   assert.deepEqual(plan.sideEffects, []);
