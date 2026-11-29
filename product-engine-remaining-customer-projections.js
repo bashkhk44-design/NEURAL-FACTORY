@@ -43,7 +43,7 @@ function recordTime(value, label) {
 }
 
 function projectRecord(record, expectedType) {
-  if (!plain(record) || !/^[1-9]\\d{0,18}$/.test(String(record.id || '')) ||
+  if (!plain(record) || !/^[1-9][0-9]{0,18}$/.test(String(record.id || '')) ||
       record.record_type !== expectedType ||
       typeof record.status !== 'string' || !/^[a-z][a-z0-9_]{0,63}$/.test(record.status)) {
     throw new TypeError('Customer workflow record is invalid.');
