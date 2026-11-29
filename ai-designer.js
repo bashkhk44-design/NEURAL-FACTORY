@@ -56,6 +56,7 @@ async function designProject({ project, analysis, generateTextImpl = generateTex
     project.spec,
     project.spec_version
   );
+  const orchestrationAssessment = buildOrchestrationDesignContext(analysis.orchestrationPlan);
 
   const systemInstruction = [
     "أنت AI DESIGNER في منصة BOSS BOT MASTER.",
@@ -132,7 +133,8 @@ async function designProject({ project, analysis, generateTextImpl = generateTex
       specVersion: source.specVersion
     },
     approvedRequirements: source.requirements,
-    analystReport: analysis.text
+    analystReport: analysis.text,
+    approvedOrchestrationAssessment: orchestrationAssessment
   });
 
   const response = await generateTextImpl({
