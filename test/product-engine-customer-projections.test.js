@@ -272,7 +272,8 @@ test('customer projection lookup is explicit and leaves unsupported actions pend
   assert.deepEqual(projectCustomerOutput('payments', 'create_payment', { created: true, payment: { id: '1', status: 'pending', result: {} } }), { created: true, payment: { id: '1', status: 'pending', result: {} } });
   assert.deepEqual(projectCustomerOutput('media', 'request_access', { created: true, access: { id: '1', status: 'authorization_failed', result: {} } }), { created: true, access: { id: '1', status: 'authorization_failed', result: {} } });
   assert.deepEqual(projectCustomerOutput('support', 'list_tickets', []), []);
-  assert.equal(projectCustomerOutput('services', 'submit_request', {}), null);
+  assert.throws(() => projectCustomerOutput('services', 'submit_request', {}), /invalid/);
+  assert.equal(projectCustomerOutput('services', 'unknown_action', {}), null);
   assert.deepEqual(Object.keys(CUSTOMER_PROJECTIONS).sort(), [
     'booking.search_availability', 'media.request_access', 'payments.create_payment',
     'store.create_payment', 'store.view_cart', 'support.get_ticket', 'support.list_tickets',
