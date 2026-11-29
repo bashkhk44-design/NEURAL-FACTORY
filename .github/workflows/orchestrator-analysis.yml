@@ -27,16 +27,16 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - name: Install dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Check changed JavaScript syntax
+      - name: Check JavaScript syntax
         run: |
           node --check approved-orchestration-plan.js
           node --check gemini-analyst.js
           node --check test/approved-orchestration-plan.test.js
-            test/gemini-analyst-orchestration.test.js \\
           node --check test/gemini-analyst-orchestration.test.js
       - name: Run orchestration and analyst routing tests
         run: |
           node --require ./test/no-dotenv.js --test \
             test/approved-orchestration-plan.test.js \
+            test/gemini-analyst-orchestration.test.js \
             test/project-ai-worker-routing.test.js \
             test/project-analysis-contract.test.js
