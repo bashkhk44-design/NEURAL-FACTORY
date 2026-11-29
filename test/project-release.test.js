@@ -45,7 +45,8 @@ function completeArchitecture() {
       { component: 'database', placement: 'customer' }
     ],
     accountOwner: 'customer', dataOwner: 'customer', secretsOwner: 'customer',
-    operationsOwner: 'factory support with customer ownership', rollbackOwner: 'customer',
+    operationsOwner: 'factory operations', supportOwner: 'factory support',
+    monitoringOwner: 'factory monitoring', backupOwner: 'customer backup', rollbackOwner: 'customer',
     adminSurface: 'telegram_only', adminReason: 'Telegram is sufficient.'
   };
 }
@@ -153,4 +154,28 @@ test('release artifact rejects Windows paths and duplicate paths', () => {
       { path: 'same.js', content: 'two' }
     ] }
   }), /مسار مكرر/);
+});
+
+test('release report takes project architecture from the manager-approved design artifact', () => {
+  const approvedDesign = {
+    ...design,
+    artifact: {
+      ...design.artifact,
+      requiredComponents: ['telegram_bot'],
+      projectArchitecture: completeArchitecture()
+    }
+  };
+  const report = buildReleaseReport({
+    project,
+    spec: {
+      requiredComponents: ['website'],
+      projectArchitecture: { hostingPlacement: 'undecided' }
+    },
+    design: approvedDesign,
+    testResult,
+    deployment: { ready: false, checks: [] }
+  });
+  assert.equal(report.projectArchitecture.ready, true);
+  assert.deepEqual(report.projectArchitecture.requiredComponents, ['telegram_bot']);
+  assert.equal(report.projectArchitecture.architecture.hostingPlacement, 'split');
 });

@@ -28,7 +28,11 @@ test('deployment preflight starts the artifact and probes its health route in th
             { component: 'database', placement: 'customer' }
           ],
           accountOwner: 'customer', dataOwner: 'customer', secretsOwner: 'customer',
-          operationsOwner: 'factory support with customer ownership', rollbackOwner: 'customer',
+          operationsOwner: 'factory operations',
+          supportOwner: 'factory support',
+          monitoringOwner: 'factory monitoring',
+          backupOwner: 'customer backup',
+          rollbackOwner: 'customer',
           adminSurface: 'telegram_only', adminReason: 'Telegram is sufficient.'
         }
       },

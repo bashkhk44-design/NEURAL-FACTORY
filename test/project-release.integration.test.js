@@ -90,7 +90,29 @@ test('PostgreSQL release handoff enforces customer then manager approval and imm
     };
     const design = {
       text: 'Approved design fixture',
-      artifact: { specVersion: 1, sourceFingerprint: 'b'.repeat(64) }
+      artifact: {
+        specVersion: 1,
+        sourceFingerprint: 'b'.repeat(64),
+        requiredComponents: ['telegram_bot', 'website', 'database'],
+        projectArchitecture: {
+          hostingPlacement: 'split',
+          componentHosts: [
+            { component: 'telegram_bot', placement: 'factory' },
+            { component: 'website', placement: 'customer' },
+            { component: 'database', placement: 'customer' }
+          ],
+          accountOwner: 'customer',
+          dataOwner: 'customer',
+          secretsOwner: 'customer',
+          operationsOwner: 'factory operations',
+          supportOwner: 'factory support',
+          monitoringOwner: 'factory monitoring',
+          backupOwner: 'customer backup',
+          rollbackOwner: 'customer',
+          adminSurface: 'telegram_only',
+          adminReason: 'Telegram is sufficient for project administration.'
+        }
+      }
     };
     const testResult = {
       passed: true,
@@ -104,27 +126,17 @@ test('PostgreSQL release handoff enforces customer then manager approval and imm
       project: releaseProject,
       spec: {
         description: 'approved fixture',
-        requiredComponents: ['telegram_bot', 'website', 'database'],
-        projectArchitecture: {
-          hostingPlacement: 'split',
-          componentHosts: [
-            { component: 'telegram_bot', placement: 'factory' },
-            { component: 'website', placement: 'customer' },
-            { component: 'database', placement: 'customer' }
-          ],
-          accountOwner: 'customer',
-          dataOwner: 'customer',
-          secretsOwner: 'customer',
-          operationsOwner: 'factory support with customer ownership',
-          rollbackOwner: 'customer',
-          adminSurface: 'telegram_only',
-          adminReason: 'Telegram is sufficient for project administration.'
-        }
+        // Deliberately conflicting legacy spec data: approved design is authoritative.
+        requiredComponents: ['website'],
+        projectArchitecture: { hostingPlacement: 'undecided' }
       },
       design,
       testResult,
       deployment: { ready: false, checks: [{ name: 'hosting', passed: false, details: 'Not connected' }] }
     });
+    assert.equal(report.projectArchitecture.ready, true);
+    assert.deepEqual(report.projectArchitecture.requiredComponents, ['database', 'telegram_bot', 'website']);
+    assert.equal(report.projectArchitecture.architecture.hostingPlacement, 'split');
     // Release creation must re-check the current approved spec and both
     // manager milestones in the database, not trust the caller's report.
     await pool.query(

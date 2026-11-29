@@ -58,11 +58,14 @@ function buildReleaseReport({ project, spec, design, testResult, deployment }) {
     : [];
 
   const failedChecks = checks.filter(item => !item.passed);
-  const requiredComponents = spec.requiredComponents === undefined
-    ? []
-    : spec.requiredComponents;
+  const requiredComponents = design.artifact.requiredComponents === undefined
+    ? (spec.requiredComponents === undefined ? [] : spec.requiredComponents)
+    : design.artifact.requiredComponents;
+  const architectureSource = design.artifact.projectArchitecture === undefined
+    ? (spec.projectArchitecture || {})
+    : design.artifact.projectArchitecture;
   const projectArchitecture = evaluateProjectArchitectureReadiness(
-    spec.projectArchitecture || {},
+    architectureSource,
     { requiredComponents }
   );
   const testSummary = testResult.sandbox.testSummary || {};
