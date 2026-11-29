@@ -14,6 +14,19 @@ The shared repository in `product-engine-records.js` returns persisted record ob
 
 The workflow's returned record is an internal service result. A separate customer-safe projection must whitelist fields and redact secrets or provider-only data. In particular, `media.request_access` stores an authorized `accessUrl` inside `record.result`; this must never be exposed by a generic record serializer or logs.
 
+## Validated nested quote projections
+
+These are the normalized quote objects written into persisted `record.result.quote`; they are not standalone workflow return values.
+
+| Workflow | Normalized quote projection | Validation evidence |
+|---|---|---|
+| Store | `{items:[{productId,title,quantity,unitAmountMinor,lineAmountMinor}],amountMinor,currency,expiresAt}` | `validateQuote` verifies requested item identity/quantity, safe-integer line arithmetic and total equality; expiration is normalized to ISO-8601. |
+| Restaurant | `{items:[{itemId,title,quantity,unitAmountMinor,lineAmountMinor}],amountMinor,currency,expiresAt}` | `validateQuote` verifies requested menu items/quantities, safe-integer line arithmetic and total equality; expiration is normalized to ISO-8601. |
+| Top-ups | `{offerId,title,amountMinor,currency,expiresAt}` | `validateQuote` binds the expected offer ID, validates positive safe-integer amount, currency and future expiry; title defaults to offer ID and is capped at 120 characters. |
+| Services | `{amountMinor,currency,summary,expiresAt}` | `validateQuote` validates non-negative safe-integer amount, currency, non-empty summary capped at 1000 characters, and future expiry. |
+
+All four validators construct fresh objects rather than returning arbitrary provider quote properties. Provider-only fields are therefore not part of these normalized quote projections.
+
 ## Action-by-action evidence
 
 | Capability action | Observed successful return shape | Evidence / qualification |
