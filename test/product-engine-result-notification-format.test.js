@@ -299,3 +299,20 @@ test('provider approval notification states that binding remains a separate step
  assert.equal(formatted.payload.status, 'needs_customer_action');
  assert.match(formatted.payload.message, /لم يتم ربط حساب/);
 });
+
+test('booking result formatting fails closed when a projected slot is malformed', () => {
+  assert.throws(() => formatProductEngineResultNotification({
+    result: [{ slotId: 'bad/id', startsAt: '2026-11-26T10:00:00.000Z',
+      endsAt: '2026-11-26T11:00:00.000Z', currency: 'TRY', amountMinor: 2500 }],
+    event: { productKey: 'booking', action: 'search_availability' },
+    record
+  }), /invalid slot/);
+});
+
+test('Store cart notification rejects malformed projected cart data', () => {
+  assert.throws(() => formatProductEngineResultNotification({
+    result: { revision: 1, items: [{ productId: 'sku-1', quantity: 0, title: 'Bad item' }] },
+    event: { productKey: 'store', action: 'view_cart' },
+    record
+  }), /invalid item/);
+});
