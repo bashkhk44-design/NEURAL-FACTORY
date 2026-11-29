@@ -69,10 +69,10 @@ const definitions = [
   defineContract('services', 'track_request', { kind: 'record' }),
   defineContract('services', 'accept_delivery', { kind: 'record' }),
 
-  defineContract('support', 'open_ticket', { kind: 'envelope', fields: ['created', 'ticket'], recordFields: ['ticket'] }),
-  defineContract('support', 'list_tickets', { kind: 'array', itemKind: 'persisted_record' }),
-  defineContract('support', 'get_ticket', { kind: 'object', fields: ['ticket', 'messages'], recordFields: ['ticket', 'messages[]'] }),
-  defineContract('support', 'reply', { kind: 'object', fields: ['ticketId'], messageSpread: true, messageSource: 'persisted_record' }),
+  defineContract('support', 'open_ticket', { kind: 'envelope', fields: ['created', 'ticket'], recordFields: ['ticket'] }, { customerProjection: { kind: 'envelope', fields: ['created', 'ticket'], ticketFields: ['id', 'status'], ticketPayloadFields: ['subject', 'category'], ticketResultFields: ['messageCount'] }, customerProjectionStatus: PROJECTION_STATUS.DEFINED }),
+  defineContract('support', 'list_tickets', { kind: 'array', itemKind: 'persisted_record' }, { customerProjection: { kind: 'array', itemFields: ['id', 'status'], payloadFields: ['subject', 'category'], resultFields: ['messageCount'] }, customerProjectionStatus: PROJECTION_STATUS.DEFINED }),
+  defineContract('support', 'get_ticket', { kind: 'object', fields: ['ticket', 'messages'], recordFields: ['ticket', 'messages[]'] }, { customerProjection: { kind: 'object', fields: ['ticket', 'messages'], ticketFields: ['id', 'status'], messageFields: ['id', 'status'], messagePayloadFields: ['ticketId', 'senderType', 'body'] }, customerProjectionStatus: PROJECTION_STATUS.DEFINED }),
+  defineContract('support', 'reply', { kind: 'object', fields: ['ticketId'], messageSpread: true, messageSource: 'persisted_record' }, { customerProjection: { kind: 'object', fields: ['created', 'message', 'ticketId'], messageFields: ['id', 'status'], messagePayloadFields: ['ticketId', 'senderType', 'body'] }, customerProjectionStatus: PROJECTION_STATUS.DEFINED }),
   defineContract('support', 'escalate', { kind: 'record' }),
   defineContract('support', 'close_ticket', { kind: 'record' }),
 

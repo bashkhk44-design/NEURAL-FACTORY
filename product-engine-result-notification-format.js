@@ -82,6 +82,8 @@ function formatProductEngineResultNotification({ result, record, event } = {}) {
     result = projectCustomerOutput(event.productKey, event.action, result);
   } else if (event?.productKey === 'media' && event.action === 'request_access') {
     result = projectCustomerOutput(event.productKey, event.action, result);
+  } else if (event?.productKey === 'support' && ['open_ticket', 'list_tickets', 'get_ticket', 'reply'].includes(event.action)) {
+    result = projectCustomerOutput(event.productKey, event.action, result);
   }
   const status = findStatus(result);
   let outcome = 'needs_customer_action';
