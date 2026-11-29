@@ -1,0 +1,79 @@
+# Universal Factory Output-Contract Evidence
+
+## Scope and rule
+
+This document records the return shapes observed in the workflow implementation at base commit `8421328b7919a17024cc3a0a2edffc597b10b864` (PR #97). It is an evidence inventory, not a claim that runtime output validation has already been implemented.
+
+The customer action inventory is 45 actions across the nine legacy capability domains. The Universal Factory Orchestrator consumes the capability layer; these domains remain reusable capability implementations, not independent customer-facing orchestrators.
+
+A return shape is marked **adapter-dependent** when the workflow returns a value directly from an injected adapter without validating or normalizing its structure. Such a shape must not be turned into a guessed public output schema. Errors/throws are not success outputs.
+
+## Shared persisted-record shape
+
+The shared repository in `product-engine-records.js` returns persisted record objects containing the record identity and tenant scope, `product_key`, `record_type`, `status`, `idempotency_key`, `payload`, `result`, and timestamps. The exact selected columns vary by repository method; do not require `bot_id` or a timestamp field unless the particular query guarantees it.
+
+The workflow's returned record is an internal service result. A separate customer-safe projection must whitelist fields and redact secrets or provider-only data. In particular, `media.request_access` stores an authorized `accessUrl` inside `record.result`; this must never be exposed by a generic record serializer or logs.
+
+## Action-by-action evidence
+
+| Capability action | Observed successful return shape | Evidence / qualification |
+|---|---|---|
+| `media.search_catalog` | Array of public media items: `itemId,title,kind,summary,sourceId,accessType,sourceName` | `media.js` filters rights-valid items and maps through `publicItem`. |
+| `media.view_details` | One public media item with the same public fields plus `sourceName` | `media.js` explicitly constructs this object. |
+| `media.request_access` | `{created:boolean, access: Record}` | Replay and new authorization paths both return an access record. Record result contains sensitive `accessUrl`; customer projection must be purpose-specific. |
+| `media.request_provider_options` | `{created:boolean, request: Record}` | Record result contains `options[]`; each option has `optionId,providerId,providerName,capability,amountMinor,currency,priceUnit,expiresAt,limitations[]`. Existing non-failed request returns `created:false`. |
+| `media.approve_provider_option` | `{approved:true, providerBindingCreated:false, request: Record}` | Explicitly does not create a provider binding. |
+| `topups.browse_offers` | Array of `{offerId,title,amountMinor,currency}` | Workflow validates and projects each provider offer. |
+| `topups.request_quote` | `{created:boolean, order: Record, pending:boolean}` | Existing/idempotent reservation and fresh quote paths. Record result contains quote data when quoted. |
+| `topups.confirm_order` | Top-up order `Record` | Returns the transitioned order record; status and provider reference are in the record. |
+| `topups.track_order` | Top-up order `Record` | Returns current or reconciled record; may be unchanged while provider status is pending. |
+| `topups.request_refund` | Top-up order `Record` | Returns the transitioned order record. |
+| `store.browse_products` | Array of `{productId,title,description,priceMinor,currency,inStock}` | Workflow validates and projects catalog products. |
+| `store.view_cart` | `{revision, items:[...]}` | Items contain product ID, title, quantity and, when product exists, unit amount/currency/stock; missing product is marked `unavailable:true`. |
+| `store.add_to_cart` | **Adapter-dependent** | Returns `catalog.setCartItem(...)` directly; no workflow-level output validation/projection. |
+| `store.remove_from_cart` | **Adapter-dependent** | Returns `catalog.removeCartItem(...)` directly; no workflow-level output validation/projection. |
+| `store.request_checkout_quote` | `{created:boolean, order: Record, pending:boolean}` | Quote is stored under `order.result.quote`; pending is derived from quoting/reconciliation statuses. |
+| `store.confirm_checkout` | Store order `Record` | Transition result; stock reservation may produce `awaiting_payment` or `failed`. |
+| `store.create_payment` | Shared Payments workflow result: `{created:boolean,payment: Record}` | Delegates to `payments.handle(create_payment)`; no separate Store result contract. |
+| `store.cancel_order` | Store order `Record` | Transition result; status may be cancelled or require reconciliation. |
+| `store.track_order` | Store order `Record` | Returns current/reconciled order record. |
+| `restaurant.browse_menu` | Array of `{itemId,title,description,priceMinor,currency,available}` | Workflow validates and projects menu entries. |
+| `restaurant.request_order_quote` | `{created:boolean, order: Record, pending:boolean}` | Quote is stored under `order.result.quote`. |
+| `restaurant.confirm_order` | Restaurant order `Record` | Transition result; status reflects accepted/rejected/reconciliation state. |
+| `restaurant.track_order` | Restaurant order `Record` | Returns current/reconciled record, including when no provider status change is observed. |
+| `restaurant.cancel_order` | Restaurant order `Record` | Transition result; may be cancellation-reconciliation-required. |
+| `booking.search_availability` | Array of slots: `{slotId,startsAt,endsAt,amountMinor,currency,...validated fields}` | Each item passes `validateSlot`; inspect that validator before freezing a strict complete property list. |
+| `booking.request_reservation` | `{created:boolean, reservation: Record, pending?:boolean}` | Idempotent replay includes pending; new reservation returns created and record. |
+| `booking.confirm_reservation` | Reservation `Record` | Transition result; may be confirmed, rejected, or confirmation-reconciliation-required. |
+| `booking.reconcile_reservation` | Reservation `Record` | Returns unchanged record for pending/not-found or a transitioned record otherwise. |
+| `booking.cancel_reservation` | Reservation `Record` | Transition result; may be cancelled, cancellation-rejected, or reconciliation-required. |
+| `services.submit_request` | `{created:boolean, request: Record}` | Existing idempotent request or newly created request. |
+| `services.request_quote` | Service request `Record` | Quote stored under `record.result.quote`. |
+| `services.confirm_quote` | Service request `Record` | Transition result; provider status determines resulting state. |
+| `services.track_request` | Service request `Record` | Returns unchanged record for pending/not-found or transitioned record otherwise. |
+| `services.accept_delivery` | Service request `Record` | Transitions delivered to completed and records customer acceptance. |
+| `support.open_ticket` | `{created:boolean, ticket: Record}` | Initial message is separately persisted; ticket record is returned. |
+| `support.list_tickets` | Array of ticket `Record` objects | Bounded list from records repository. |
+| `support.get_ticket` | `{ticket: Record, messages: MessageRecord[]}` | Messages are returned in chronological order. |
+| `support.reply` | `{created:boolean, message: MessageRecord, ticketId:string}` | Message creation/replay wrapper; ticket status update is a separate side effect. |
+| `support.escalate` | Ticket `Record` | Returns transitioned ticket record. |
+| `support.close_ticket` | Ticket `Record` | Returns transitioned ticket record. |
+| `payments.create_payment` | `{created:boolean, payment: PaymentRecord}` | Payment record result may include provider reference, checkout URL and provider status. Checkout URL is sensitive and must be exposed only through an approved payment projection. |
+| `payments.reconcile_payment` | Payment `Record` | Returns current or transitioned payment record; linked Store order may also be transitioned atomically. |
+
+## Contract gaps that block strict runtime output schemas
+
+1. `store.add_to_cart` and `store.remove_from_cart` directly return adapter values. The adapter contract and all concrete adapter implementations must be inspected before defining their output schema.
+2. The complete `validateSlot` output and quote validators must be used as the source for nested slot/quote schemas; do not infer optional fields from notification formatting.
+3. Persisted record fields differ slightly by repository query. Define a minimal common record contract plus action-specific record-type payload/result contracts, rather than assuming every SELECT returns identical columns.
+4. A workflow result is not automatically a customer-visible response. Add explicit safe projections, especially for payment checkout URLs and media access URLs.
+5. The customer action parity test covers the 45 customer actions. Internal actions such as payment webhooks, support staff replies, and custom specification approval are intentionally outside this customer output inventory.
+
+## Next implementation sequence
+
+1. Inspect and document adapter interfaces/concrete adapters for the two untyped cart actions.
+2. Inspect validators for booking slots and all quote/result payloads.
+3. Define a versioned output-contract registry for the 45 customer actions, with shared record schemas and action-specific envelope/array schemas.
+4. Add parity tests proving every customer action has exactly one output contract and that internal/privileged actions do not enter the customer registry.
+5. Add safe customer projection tests proving secrets and provider-only values are not serialized.
+6. Run the full GitHub Actions matrix on the exact head SHA. No Neon writes, production calls, deployment, or provider configuration are part of this work.
