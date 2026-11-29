@@ -70,7 +70,7 @@ async function main({ metrics = NOOP_METRICS } = {}) {
     adminId: process.env.TELEGRAM_ADMIN_ID
   });
   const masterWebhook = await master.createWebhookRuntime();
-  const intake = createIntakeRuntime();
+  const intake = createIntakeRuntime({ capabilityAdapter: master.getCapabilityAdapter() });
   const intakeWebhook = await intake.createWebhookRuntime({
     token: process.env.INTAKE_BOT_TOKEN
   });
