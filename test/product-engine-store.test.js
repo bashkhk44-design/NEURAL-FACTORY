@@ -163,7 +163,8 @@ test('cart actions reject malformed adapter snapshots instead of returning untyp
     { items: [{ productId: 'shirt-blue', quantity: 0 }], revision: 1 },
     { items: [{ productId: 'shirt-blue', quantity: 1 }, { productId: 'shirt-blue', quantity: 2 }], revision: 1 },
     { items: [], revision: -1 },
-    { items: [], revision: 1, updatedAt: 'not-a-date' }
+    { items: [], revision: 1, updatedAt: 'not-a-date' },
+    { items: [], revision: 1, updatedAt: 'November 29, 2026' }
   ];
   for (const snapshot of invalidSnapshots) {
     const { workflow } = fixture({
