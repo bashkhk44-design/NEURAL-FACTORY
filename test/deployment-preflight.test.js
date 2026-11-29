@@ -18,6 +18,23 @@ function makeArtifact() {
   return {
     schemaVersion: 1,
     report: {
+      projectArchitecture: {
+        ready: true,
+        blockers: [],
+        requiredComponents: ['telegram_bot', 'website', 'database'],
+        architecture: {
+          hostingPlacement: 'split',
+          componentHosts: [
+            { component: 'telegram_bot', placement: 'factory' },
+            { component: 'website', placement: 'customer' },
+            { component: 'database', placement: 'customer' }
+          ],
+          accountOwner: 'customer', dataOwner: 'customer', secretsOwner: 'customer',
+          operationsOwner: 'factory operations', supportOwner: 'factory support',
+          monitoringOwner: 'factory monitoring', backupOwner: 'customer backup', rollbackOwner: 'customer',
+          adminSurface: 'telegram_only', adminReason: 'Telegram is sufficient.'
+        }
+      },
       tests: {
         status: 'passed',
         executionStatus: 'completed',
@@ -181,6 +198,23 @@ test('complete preflight performs a real-contract health probe and never authori
   assert.equal(result.readiness.deployed, false);
   assert.equal(result.executionAllowed, false);
   assert.equal(result.deployed, false);
+});
+
+test('preflight blocks when required project architecture decisions are unresolved', () => {
+  const input = fixture();
+  input.release.artifact.report.projectArchitecture.architecture.rollbackOwner = 'undecided';
+  input.release.artifact_sha256 = sha256(stableJson(input.release.artifact));
+  input.target.artifactSha256 = input.release.artifact_sha256;
+  input.executionApproval.artifactSha256 = input.release.artifact_sha256;
+  input.executionApproval.approvalSha256 = computeExecutionApprovalDigest(input.executionApproval);
+  input.authorization.authorization_sha256 = computeDeploymentAuthorizationDigest({
+    release: input.release,
+    authorizedBy: input.authorization.authorized_by
+  });
+  const result = runDeploymentPreflight({ ...input, image: IMAGE, spawn: successfulDockerSpawn([]) });
+  assert.ok(result.readiness.blockers.includes('project_architecture_unresolved'));
+  assert.ok(result.readiness.blockers.includes('project_architecture:rollbackowner_unresolved'));
+  assert.equal(result.readiness.readyForManualExecutionReview, false);
 });
 
 test('preflight rejects a tampered immutable artifact and does not start Docker', () => {

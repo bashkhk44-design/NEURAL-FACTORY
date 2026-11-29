@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { evaluateProjectArchitectureReadiness } = require('./project-architecture');
 
 const REQUIRED_DEPLOYMENT_CHECKS = Object.freeze([
   'artifact_integrity',
@@ -62,6 +63,26 @@ function evaluateDeploymentReadiness({
 
   const report = release?.artifact?.report;
   const summary = report?.tests?.summary;
+  const architectureEvidence = report?.projectArchitecture;
+  let architectureReadiness = null;
+  if (!architectureEvidence || !architectureEvidence.architecture) {
+    blockers.push('project_architecture_missing');
+  } else {
+    try {
+      architectureReadiness = evaluateProjectArchitectureReadiness(
+        architectureEvidence.architecture,
+        { requiredComponents: architectureEvidence.requiredComponents || [] }
+      );
+      if (!architectureReadiness.ready) {
+        blockers.push('project_architecture_unresolved');
+        for (const blocker of architectureReadiness.blockers) {
+          blockers.push('project_architecture:' + blocker);
+        }
+      }
+    } catch (_) {
+      blockers.push('project_architecture_invalid');
+    }
+  }
   const validTestCounts = Boolean(summary) &&
     isNonNegativeSafeInteger(summary.tests) &&
     isNonNegativeSafeInteger(summary.passed) &&
@@ -140,6 +161,14 @@ function evaluateDeploymentReadiness({
       id: String(release?.id ?? ''),
       status: release?.status ?? null,
       artifactSha256: release?.artifact_sha256 || null,
+      projectArchitecture: architectureEvidence ? {
+        ready: architectureReadiness?.ready === true,
+        requiredComponents: Array.isArray(architectureEvidence.requiredComponents)
+          ? [...architectureEvidence.requiredComponents].sort()
+          : null,
+        architecture: architectureReadiness?.architecture || architectureEvidence.architecture || null,
+        blockers: architectureReadiness?.blockers || ['project_architecture_invalid']
+      } : null,
       testEvidence: {
         status: report?.tests?.status ?? null,
         executionStatus: report?.tests?.executionStatus ?? null,

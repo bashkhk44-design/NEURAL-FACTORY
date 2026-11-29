@@ -50,6 +50,25 @@ function validArtifact() {
       expected: 'تظهر المنتجات المتاحة',
       requirementRefs: ['SPEC_FEATURES']
     }],
+    projectArchitecture: {
+      hostingPlacement: 'split',
+      componentHosts: [
+        { component: 'telegram_bot', placement: 'factory' },
+        { component: 'website', placement: 'customer' },
+        { component: 'database', placement: 'customer' }
+      ],
+      accountOwner: 'customer',
+      dataOwner: 'customer',
+      secretsOwner: 'customer',
+      operationsOwner: 'factory operations',
+      supportOwner: 'factory support',
+      monitoringOwner: 'factory monitoring',
+      backupOwner: 'customer backup',
+      rollbackOwner: 'customer',
+      adminSurface: 'telegram_only',
+      adminReason: 'Telegram is sufficient for this project.'
+    },
+    requiredComponents: ['telegram_bot', 'website', 'database'],
     openQuestions: []
   };
 }

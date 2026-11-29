@@ -2,6 +2,7 @@
 
 const crypto = require('node:crypto');
 const { assertAuthorizedManager, assertTelegramUserId } = require('./project-authorization');
+const { evaluateProjectArchitectureReadiness } = require('./project-architecture');
 function getPool() { return require('./db').pool; }
 
 const MAX_ARTIFACT_BYTES = 4 * 1024 * 1024;
@@ -57,6 +58,16 @@ function buildReleaseReport({ project, spec, design, testResult, deployment }) {
     : [];
 
   const failedChecks = checks.filter(item => !item.passed);
+  const requiredComponents = design.artifact.requiredComponents === undefined
+    ? (spec.requiredComponents === undefined ? [] : spec.requiredComponents)
+    : design.artifact.requiredComponents;
+  const architectureSource = design.artifact.projectArchitecture === undefined
+    ? (spec.projectArchitecture || {})
+    : design.artifact.projectArchitecture;
+  const projectArchitecture = evaluateProjectArchitectureReadiness(
+    architectureSource,
+    { requiredComponents }
+  );
   const testSummary = testResult.sandbox.testSummary || {};
   const acceptanceTests = Array.isArray(testResult.sandbox.acceptanceTests)
     ? testResult.sandbox.acceptanceTests.map(item => ({
@@ -80,6 +91,12 @@ function buildReleaseReport({ project, spec, design, testResult, deployment }) {
       },
       managerConstructionPoints: 'approved',
       managerDesign: 'approved'
+    },
+    projectArchitecture: {
+      ready: projectArchitecture.ready,
+      blockers: projectArchitecture.blockers,
+      requiredComponents: [...new Set(requiredComponents)].sort(),
+      architecture: projectArchitecture.architecture
     },
     design: {
       specVersion: Number(design.artifact.specVersion),
