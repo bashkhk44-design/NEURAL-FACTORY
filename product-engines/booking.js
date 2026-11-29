@@ -17,6 +17,13 @@ module.exports = defineProductEngine({
     reconcile_reservation: "مطابقة حالة الحجز مع مصدر الحجز المعتمد لمعالجة حالات عدم اليقين.",
     cancel_reservation: "طلب إلغاء الحجز وفق سياسة الإلغاء."
   },
+  actionDescriptions: {
+    search_availability: "البحث عن المواعيد أو الفترات المتاحة وفق الخدمة والتوقيت المطلوب.",
+    request_reservation: "إنشاء طلب حجز مبدئي دون اعتباره حجزاً مؤكداً.",
+    confirm_reservation: "تأكيد الحجز بعد التحقق من توفر الفترة وموافقة العميل.",
+    reconcile_reservation: "مطابقة حالة الحجز مع مصدر الحجز المعتمد لمعالجة حالات عدم اليقين.",
+    cancel_reservation: "طلب إلغاء الحجز وفق سياسة الإلغاء."
+  },
   requiredIntegrations: ["conflict_safe_slots","cancellation_policy","timezone_aware_schedule"],
   safetyRules: ["حجز الموعد يجب أن يكون ذرياً لمنع الحجز المزدوج."]
 });
