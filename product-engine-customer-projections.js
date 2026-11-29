@@ -119,7 +119,7 @@ function projectStoreCart(result) {
 function projectPaymentCreation(result) {
   if (!isPlainObject(result) || typeof result.created !== 'boolean' ||
       !isPlainObject(result.payment) ||
-      !/^[1-9]\\d{0,18}$/.test(String(result.payment.id || '')) ||
+      !/^[1-9]\d{0,18}$/.test(String(result.payment.id || '')) ||
       typeof result.payment.status !== 'string' ||
       !/^[a-z][a-z0-9_]{0,63}$/.test(result.payment.status) ||
       !isPlainObject(result.payment.result)) {
@@ -152,7 +152,7 @@ function projectPaymentCreation(result) {
 function projectMediaAccess(result, now = Date.now()) {
   if (!isPlainObject(result) || typeof result.created !== 'boolean' ||
       !isPlainObject(result.access) ||
-      !/^[1-9]\\d{0,18}$/.test(String(result.access.id || '')) ||
+      !/^[1-9]\d{0,18}$/.test(String(result.access.id || '')) ||
       typeof result.access.status !== 'string' ||
       !/^[a-z][a-z0-9_]{0,63}$/.test(result.access.status) ||
       !isPlainObject(result.access.result)) {
