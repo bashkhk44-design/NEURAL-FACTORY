@@ -86,12 +86,14 @@ const mediaAccessEnvelope = object({
   access: object({
     id: string({ pattern: '^[1-9][0-9]{0,18}$' }),
     status: string({ pattern: '^[a-z][a-z0-9_]{0,63}$' }),
+    // Access details are status-dependent: denied results are empty, paid
+    // results expose only accessType, and active free results include URL/expiry.
     result: object({
       accessType: { type: 'string', enum: ['free', 'paid'] },
       accessUrl: string({ format: 'uri', maxLength: 2000, pattern: '^https://' }),
       expiresAt: string({ format: 'date-time' })
     }, [])
-  })
+  }, ['id', 'status', 'result'])
 });
 
 const catalogItem = (idField, fields) => object({
@@ -223,8 +225,8 @@ add('support.reply', object({
   message: supportMessage,
   ticketId: string({ pattern: '^\\d+$' })
 }));
-add('support.escalate', supportTicket);
-add('support.close_ticket', supportTicket);
+add('support.escalate', record);
+add('support.close_ticket', record);
 add('payments.create_payment', paymentEnvelope);
 add('payments.reconcile_payment', paymentRecord);
 add('custom.submit_requirements', recordEnvelope('request'));
