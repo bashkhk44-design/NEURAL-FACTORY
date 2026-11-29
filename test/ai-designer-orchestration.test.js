@@ -57,7 +57,7 @@ function validArtifact() {
 test('builds a bounded planning-only assessment and never trusts dispatch fields', () => {
   const context = buildOrchestrationDesignContext({
     route: 'ready_product_capabilities',
-    approvalState: 'customer_approved',
+    approvalState: 'approved',
     requestedCapabilityKeys: ['product.store.browse_products', 'product.store.browse_products', 7],
     readyCapabilities: ['product.store.browse_products'],
     blockedCapabilities: [],
@@ -70,7 +70,7 @@ test('builds a bounded planning-only assessment and never trusts dispatch fields
 
   assert.equal(context.mode, 'dry_run');
   assert.equal(context.route, 'ready_product_capabilities');
-  assert.equal(context.approvalState, 'customer_approved');
+  assert.equal(context.approvalState, 'approved');
   assert.deepEqual(context.requestedCapabilityKeys, ['product.store.browse_products']);
   assert.equal(context.dispatchAllowed, false);
   assert.deepEqual(context.sideEffects, []);
@@ -93,7 +93,7 @@ test('passes the structured approved orchestration assessment separately to AI D
     text: 'تقرير المحلل مع تقييم تخطيطي.',
     orchestrationPlan: {
       route: 'existing_custom_project_pipeline',
-      approvalState: 'customer_approved',
+      approvalState: 'approved',
       requestedCapabilityKeys: ['product.store.browse_products', 'product.games.play'],
       readyCapabilities: [],
       blockedCapabilities: ['product.store.browse_products'],
@@ -122,7 +122,7 @@ test('passes the structured approved orchestration assessment separately to AI D
   assert.deepEqual(input.approvedOrchestrationAssessment, {
     mode: 'dry_run',
     route: 'existing_custom_project_pipeline',
-    approvalState: 'customer_approved',
+    approvalState: 'approved',
     requestedCapabilityKeys: ['product.store.browse_products', 'product.games.play'],
     readyCapabilities: [],
     blockedCapabilities: ['product.store.browse_products'],
@@ -138,7 +138,7 @@ test('passes the structured approved orchestration assessment separately to AI D
   assert.match(result.text, /لا يبدأ البناء قبل اعتماد التصميم/);
 });
 
-test('passes the real approved orchestration plan into designer context without changing its approval state', () => {
+test('normalizes the real engine customer_approved state to the designer approved contract', () => {
   const spec = {
     orchestrationAnalysis: {
       summary: 'متجر يعرض المنتجات',
@@ -149,12 +149,13 @@ test('passes the real approved orchestration plan into designer context without 
   };
   const realPlan = createApprovedOrchestrationPlan(spec, { enabled: true });
   assert.ok(realPlan);
-  assert.equal(realPlan.approvalState, 'customer_approved');
+  assert.equal(realPlan.approvalState, 'approved');
   assert.equal(realPlan.mode, 'dry_run');
   assert.equal(realPlan.dispatchAllowed, false);
 
   const context = buildOrchestrationDesignContext(realPlan);
-  assert.equal(context.approvalState, 'customer_approved');
+  assert.equal(context.approvalState, 'approved');
+  assert.equal(buildOrchestrationDesignContext({ approvalState: 'awaiting_customer_approval' }).approvalState, 'unknown');
   assert.equal(context.mode, 'dry_run');
   assert.equal(context.dispatchAllowed, false);
   assert.deepEqual(context.sideEffects, []);
@@ -231,7 +232,7 @@ test('customer journey integrates intake, requirements analysis, pending approva
     })
   });
 
-  assert.equal(analysis.orchestrationPlan.approvalState, 'customer_approved');
+  assert.equal(analysis.orchestrationPlan.approvalState, 'approved');
   assert.equal(analysis.orchestrationPlan.mode, 'dry_run');
   assert.equal(analysis.orchestrationPlan.dispatchAllowed, false);
   assert.deepEqual(analysis.orchestrationPlan.sideEffects, []);
@@ -252,7 +253,7 @@ test('customer journey integrates intake, requirements analysis, pending approva
     }
   });
 
-  assert.equal(designerInput.approvedOrchestrationAssessment.approvalState, 'customer_approved');
+  assert.equal(designerInput.approvedOrchestrationAssessment.approvalState, 'approved');
   assert.equal(designerInput.approvedOrchestrationAssessment.dispatchAllowed, false);
   assert.deepEqual(designerInput.approvedOrchestrationAssessment.sideEffects, []);
   assert.equal(design.artifact.specVersion, 1);
