@@ -102,7 +102,25 @@ test('PostgreSQL release handoff enforces customer then manager approval and imm
     };
     const report = buildReleaseReport({
       project: releaseProject,
-      spec: { description: 'approved fixture' },
+      spec: {
+        description: 'approved fixture',
+        requiredComponents: ['telegram_bot', 'website', 'database'],
+        projectArchitecture: {
+          hostingPlacement: 'split',
+          componentHosts: [
+            { component: 'telegram_bot', placement: 'factory' },
+            { component: 'website', placement: 'customer' },
+            { component: 'database', placement: 'customer' }
+          ],
+          accountOwner: 'customer',
+          dataOwner: 'customer',
+          secretsOwner: 'customer',
+          operationsOwner: 'factory support with customer ownership',
+          rollbackOwner: 'customer',
+          adminSurface: 'telegram_only',
+          adminReason: 'Telegram is sufficient for project administration.'
+        }
+      },
       design,
       testResult,
       deployment: { ready: false, checks: [{ name: 'hosting', passed: false, details: 'Not connected' }] }
@@ -148,6 +166,15 @@ test('PostgreSQL release handoff enforces customer then manager approval and imm
     });
 
     assert.equal(candidate.status, 'awaiting_customer');
+    const persistedArtifact = await pool.query(
+      'SELECT artifact FROM project_release_candidates WHERE id = $1',
+      [candidate.id]
+    );
+    assert.equal(persistedArtifact.rows[0].artifact.report.projectArchitecture.ready, true);
+    assert.deepEqual(
+      persistedArtifact.rows[0].artifact.report.projectArchitecture.requiredComponents,
+      ['database', 'telegram_bot', 'website']
+    );
     const duplicateCandidate = await createReleaseCandidate({
       project: releaseProject,
       designJobId,

@@ -36,11 +36,28 @@ test('stable JSON produces deterministic key ordering', () => {
   assert.equal(stableJson({ z: 1, a: { y: 2, b: 3 } }), '{"a":{"b":3,"y":2},"z":1}');
 });
 
+function completeArchitecture() {
+  return {
+    hostingPlacement: 'split',
+    componentHosts: [
+      { component: 'telegram_bot', placement: 'factory' },
+      { component: 'website', placement: 'customer' },
+      { component: 'database', placement: 'customer' }
+    ],
+    accountOwner: 'customer', dataOwner: 'customer', secretsOwner: 'customer',
+    operationsOwner: 'factory support with customer ownership', rollbackOwner: 'customer',
+    adminSurface: 'telegram_only', adminReason: 'Telegram is sufficient.'
+  };
+}
+
 test('release report requires approved-version design and completed passing sandbox', () => {
   const report = buildReleaseReport({ project, spec: {}, design, testResult, deployment: { ready: false, checks: [] } });
   assert.equal(report.approvals.customerSpec.specVersion, 3);
   assert.equal(report.tests.status, 'passed');
   assert.equal(report.deployment.deployed, false);
+  assert.equal(report.projectArchitecture.ready, false);
+  assert.ok(report.projectArchitecture.blockers.includes('hosting_placement_unresolved'));
+  assert.deepEqual(report.projectArchitecture.requiredComponents, []);
   assert.throws(() => buildReleaseReport({
     project, design: { artifact: { specVersion: 2, sourceFingerprint: 'x' } },
     testResult, deployment: {}
@@ -49,6 +66,27 @@ test('release report requires approved-version design and completed passing sand
     project, design, testResult: { passed: false, sandbox: { executionStatus: 'completed' } },
     deployment: {}
   }), /نجاح اختبار مكتمل/);
+});
+
+test('release report stores normalized project architecture and required components immutably', () => {
+  const report = buildReleaseReport({
+    project, spec: {
+      projectArchitecture: completeArchitecture(),
+      requiredComponents: ['website', 'telegram_bot', 'database']
+    }, design, testResult, deployment: { ready: false, checks: [] }
+  });
+  assert.equal(report.projectArchitecture.ready, true);
+  assert.deepEqual(report.projectArchitecture.blockers, []);
+  assert.deepEqual(report.projectArchitecture.requiredComponents, ['database', 'telegram_bot', 'website']);
+  assert.deepEqual(report.projectArchitecture.architecture.componentHosts.map(item => item.component), [
+    'database', 'telegram_bot', 'website'
+  ]);
+});
+
+test('release report rejects unsupported required project components', () => {
+  assert.throws(() => buildReleaseReport({
+    project, spec: { requiredComponents: ['arbitrary_service'] }, design, testResult, deployment: {}
+  }), /Invalid required project components/);
 });
 
 test('release artifact hash is stable and independent of input file order', () => {
