@@ -186,6 +186,7 @@ async function main({ metrics = NOOP_METRICS } = {}) {
   });
   const projectAnalysisWorker = createProjectAnalysisWorker({
     pool,
+    capabilityAdapter: productEngineTelegramRuntime.service.capabilityAdapter,
     analyze: analyzeProject,
     design: designProject,
     pollIntervalMs: Number(process.env.PROJECT_AI_POLL_INTERVAL_MS || 1500),

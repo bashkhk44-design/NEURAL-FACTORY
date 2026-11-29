@@ -12,7 +12,8 @@ function createProjectAnalysisWorker({
   logger = console,
   analyze = analyzeProject,
   design = designProject,
-  notifyAdmin = defaultAdminNotifier
+  notifyAdmin = defaultAdminNotifier,
+  capabilityAdapter = null
 }) {
   let stopped = false;
   let loopPromise = null;
@@ -393,7 +394,10 @@ function createProjectAnalysisWorker({
       }
       const result = job.job_type === 'design'
         ? await design({ project, analysis: project.analysis })
-        : await analyze({ project });
+        : await analyze({
+          project,
+          ...(capabilityAdapter ? { orchestrationOptions: { capabilityAdapter } } : {})
+        });
       const accepted = await finish(job, result);
       logger.info('[project-ai-worker] job ' + job.id + (accepted ? ' completed' : ' superseded'));
       if (accepted !== null) {
