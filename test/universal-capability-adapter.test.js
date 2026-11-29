@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { listProductEngines } = require('../product-engine-registry');
+const { getConversationActionSchema, listConversationActionSchemas } = require('../product-engine-conversation-schemas');
 const {
   CONTRACT_VERSION,
   createUniversalCapabilityAdapter
@@ -112,12 +113,20 @@ test('adapter rejects invalid engine lists and malformed capability requests', (
 });
 
 
-test('semantic catalog exposes a validated description for every action without inventing schemas', () => {
+test('semantic catalog reuses every customer conversation input schema and leaves outputs explicitly undefined', () => {
   const capabilities = createUniversalCapabilityAdapter({ readiness: () => false }).listCapabilities();
-  assert.ok(capabilities.length > 0);
+  const customer = capabilities.filter(item => item.accessScope === 'customer');
+  const nonCustomer = capabilities.filter(item => item.accessScope !== 'customer');
+  const schemas = listConversationActionSchemas();
   assert.ok(capabilities.every(item => typeof item.description === 'string' && item.description.length > 0));
-  assert.ok(capabilities.every(item => item.schemaStatus === 'not_defined'));
-  assert.ok(capabilities.every(item => item.inputSchema === null && item.outputSchema === null));
+  assert.equal(customer.length, schemas.length);
+  for (const item of customer) {
+    assert.deepEqual(item.inputSchema, getConversationActionSchema(item.productKey, item.action));
+    assert.equal(item.inputSchemaStatus, 'defined');
+    assert.equal(item.schemaStatus, 'input_defined_output_pending');
+  }
+  assert.ok(nonCustomer.every(item => item.inputSchema === null && item.inputSchemaStatus === 'not_defined'));
+  assert.ok(capabilities.every(item => item.outputSchema === null && item.outputSchemaStatus === 'not_defined'));
   assert.ok(capabilities.every(item => item.dispatchAllowed === false));
 });
 
