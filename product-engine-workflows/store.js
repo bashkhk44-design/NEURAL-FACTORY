@@ -67,7 +67,7 @@ function validateCartSnapshot(value) {
   if (value.updatedAt !== undefined && value.updatedAt !== null) {
     const isDate = value.updatedAt instanceof Date;
     const isIsoTimestamp = typeof value.updatedAt === 'string' &&
-      /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value.updatedAt);
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(value.updatedAt);
     if (!isDate && !isIsoTimestamp) {
       throw new Error('Store catalog returned an invalid cart timestamp.');
     }
