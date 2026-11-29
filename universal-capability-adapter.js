@@ -2,6 +2,7 @@
 
 const { listProductEngines } = require('./product-engine-registry');
 const { isProductEngineRuntimeReady } = require('./product-engine-readiness');
+const { getConversationActionSchema } = require('./product-engine-conversation-schemas');
 
 const CONTRACT_VERSION = 1;
 const ACCESS_SCOPES = Object.freeze(['customer', 'privileged', 'internal']);
@@ -58,18 +59,25 @@ function createUniversalCapabilityAdapter({
       const engineReady = engine.implementationStatus === 'implemented' &&
         readiness(engine) === true;
       for (const { action, accessScope } of collectEngineActions(engine)) {
+        const conversationSchema = accessScope === 'customer'
+          ? getConversationActionSchema(engine.productKey, action)
+          : null;
+        const inputSchema = conversationSchema || null;
+        const actionReady = engineReady && (accessScope !== 'customer' || inputSchema !== null);
         capabilities.push(Object.freeze({
           capabilityKey: 'product.' + engine.productKey + '.' + action,
           contractVersion: CONTRACT_VERSION,
           productKey: engine.productKey,
           action,
           description: engine.actionDescriptions?.[action] || '',
-          inputSchema: null,
+          inputSchema,
           outputSchema: null,
-          schemaStatus: 'not_defined',
+          inputSchemaStatus: inputSchema ? 'defined' : 'not_defined',
+          outputSchemaStatus: 'not_defined',
+          schemaStatus: inputSchema ? 'input_defined_output_pending' : 'not_defined',
           accessScope,
           implementationStatus: engine.implementationStatus,
-          readiness: engineReady ? 'ready' : 'blocked',
+          readiness: actionReady ? 'ready' : 'blocked',
           requiredIntegrations: Object.freeze([...(engine.requiredIntegrations || [])]),
           acceptanceEvidence: Object.freeze([...(engine.acceptanceEvidence || [])]),
           dispatchAllowed: false
