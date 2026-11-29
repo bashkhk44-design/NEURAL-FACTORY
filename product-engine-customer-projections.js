@@ -15,7 +15,11 @@ const CUSTOMER_PROJECTIONS = Object.freeze({
   }),
   'payments.create_payment': Object.freeze({ kind: 'envelope', fields: Object.freeze(['created', 'payment']) }),
   'store.create_payment': Object.freeze({ kind: 'envelope', fields: Object.freeze(['created', 'payment']) }),
-  'media.request_access': Object.freeze({ kind: 'envelope', fields: Object.freeze(['created', 'access']) })
+  'media.request_access': Object.freeze({ kind: 'envelope', fields: Object.freeze(['created', 'access']) }),
+  'support.open_ticket': Object.freeze({ kind: 'envelope', fields: Object.freeze(['created', 'ticket']) }),
+  'support.list_tickets': Object.freeze({ kind: 'array', itemKind: 'support_ticket' }),
+  'support.get_ticket': Object.freeze({ kind: 'object', fields: Object.freeze(['ticket', 'messages']) }),
+  'support.reply': Object.freeze({ kind: 'object', fields: Object.freeze(['created', 'message', 'ticketId']) })
 });
 
 function isPlainObject(value) {
