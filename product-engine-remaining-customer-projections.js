@@ -104,6 +104,52 @@ function projectCatalogArray(result, kind) {
   });
 }
 
+function projectMediaProviderRequest(record) {
+  const projected = projectRecord(record, 'media_provider_request');
+  if (record.result?.providerBindingCreated !== undefined) {
+    if (typeof record.result.providerBindingCreated !== 'boolean') throw new TypeError('Media provider binding status is invalid.');
+    projected.result = { providerBindingCreated: record.result.providerBindingCreated };
+  }
+  if (record.result?.selectedOptionId !== undefined) {
+    if (typeof record.result.selectedOptionId !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(record.result.selectedOptionId)) {
+      throw new TypeError('Selected media provider option ID is invalid.');
+    }
+    projected.result = { ...(projected.result || {}), selectedOptionId: record.result.selectedOptionId };
+  }
+  if (record.result?.options !== undefined) {
+    if (!Array.isArray(record.result.options) || record.result.options.length < 1 || record.result.options.length > 10) {
+      throw new TypeError('Media provider options are invalid.');
+    }
+    const options = record.result.options.map(option => {
+      if (!plain(option) || !/^[A-Za-z0-9_-]{1,80}$/.test(String(option.optionId || '')) ||
+          typeof option.providerName !== 'string' || !option.providerName.trim() || option.providerName.length > 120 ||
+          typeof option.capability !== 'string' || !option.capability.trim() || option.capability.length > 120 ||
+          !Number.isSafeInteger(option.amountMinor) || option.amountMinor < 0 ||
+          !/^[A-Z]{3}$/.test(String(option.currency || '')) ||
+          typeof option.priceUnit !== 'string' || !option.priceUnit.trim() || option.priceUnit.length > 40 ||
+          typeof option.expiresAt !== 'string' || !Number.isFinite(Date.parse(option.expiresAt))) {
+        throw new TypeError('Media provider option fields are invalid.');
+      }
+      const item = {
+        optionId: option.optionId, providerName: option.providerName,
+        capability: option.capability, amountMinor: option.amountMinor,
+        currency: option.currency, priceUnit: option.priceUnit,
+        expiresAt: new Date(option.expiresAt).toISOString()
+      };
+      if (option.limitations !== undefined) {
+        if (!Array.isArray(option.limitations) || option.limitations.length > 10 ||
+            option.limitations.some(value => typeof value !== 'string' || value.length > 160)) {
+          throw new TypeError('Media provider option limitations are invalid.');
+        }
+        item.limitations = [...option.limitations];
+      }
+      return item;
+    });
+    projected.result = { ...(projected.result || {}), options };
+  }
+  return projected;
+}
+
 function projectRemainingCustomerOutput(productKey, action, result) {
   const key = String(productKey) + '.' + String(action);
   if (key === 'media.search_catalog' || key === 'topups.browse_offers' ||
@@ -148,7 +194,7 @@ function projectRemainingCustomerOutput(productKey, action, result) {
     return {
       approved: result.approved,
       providerBindingCreated: result.providerBindingCreated,
-      request: projectRecord(result.request, recordType)
+      request: projectMediaProviderRequest(result.request)
     };
   }
   if (['topups.request_quote','store.request_checkout_quote','restaurant.request_order_quote',
@@ -168,7 +214,7 @@ function projectRemainingCustomerOutput(productKey, action, result) {
   }
   if (key === 'media.request_provider_options') {
     if (!plain(result) || typeof result.created !== 'boolean') throw new TypeError('Media provider request envelope is invalid.');
-    return { created: result.created, request: projectRecord(result.request, recordType) };
+    return { created: result.created, request: projectMediaProviderRequest(result.request) };
   }
   return projectRecord(result, recordType);
 }
