@@ -117,6 +117,17 @@ Existing tests verify these boundaries:
 
 This is evidence of notification-level redaction, not proof that all 45 raw workflow results have a general-purpose customer-safe projection. The output-contract registry must remain separate from notification formatting and explicitly define per-action safe projections.
 
+
+## Versioned observed-shape registry
+
+The branch `feat/versioned-customer-output-contract-registry` introduces `product-engine-output-contracts.js`, version `1.0.0`, with one machine-readable workflow-return descriptor for each of the 45 customer actions. The registry is deliberately limited to source-observed return shapes: arrays and their projected item fields, plain objects, record results, record arrays, and record envelopes.
+
+This registry is not presented as a strict JSON Schema and does not claim that a raw workflow result is safe to serialize to a customer. Each entry explicitly sets `customerProjection: null` and `customerProjectionStatus: pending`. Record envelopes remain distinct from safe customer projections. Sensitive paths are called out for media access URLs and payment checkout/provider references.
+
+The Universal Capability Adapter now exposes the matching `outputContract` and `outputContractStatus: observed_shape_projection_pending` for customer capabilities. It intentionally keeps `outputSchema: null` and `outputSchemaStatus: not_defined`: strict output validation and customer-safe projections are not yet implemented. Privileged/internal capabilities receive no customer output contract.
+
+The new parity tests assert exactly 45 contracts, one for each customer conversation action, and ensure privileged/internal actions are excluded. This is the first registry layer; it does not close the safe-projection or strict-runtime-validation gaps.
+
 ## Contract gaps that block strict runtime output schemas
 
 1. `store.add_to_cart` and `store.remove_from_cart` now pass adapter values through `validateCartSnapshot` at the workflow boundary. The validator enforces the shared cart shape (`items`, `revision`, `updatedAt`), normalizes timestamps to ISO-8601/null, and strips adapter-only fields. PR #99 adds tests for valid and malformed injected-adapter results.
