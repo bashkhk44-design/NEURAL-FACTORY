@@ -46,6 +46,40 @@ function validateItems(items) {
   });
 }
 
+function validateCartSnapshot(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      !Array.isArray(value.items) || value.items.length > 20 ||
+      !Number.isSafeInteger(value.revision) || value.revision < 0) {
+    throw new Error('Store catalog returned an invalid cart snapshot.');
+  }
+  const seen = new Set();
+  const items = value.items.map(item => {
+    const productId = requireText(String(item?.productId || ''), 'Cart product ID', 80);
+    const quantity = Number(item?.quantity);
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(productId) || seen.has(productId) ||
+        !Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+      throw new Error('Store catalog returned an invalid cart item.');
+    }
+    seen.add(productId);
+    return { productId, quantity };
+  });
+  let updatedAt = null;
+  if (value.updatedAt !== undefined && value.updatedAt !== null) {
+    const isDate = value.updatedAt instanceof Date;
+    const isIsoTimestamp = typeof value.updatedAt === 'string' &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(value.updatedAt);
+    if (!isDate && !isIsoTimestamp) {
+      throw new Error('Store catalog returned an invalid cart timestamp.');
+    }
+    const timestamp = isDate ? value.updatedAt : new Date(value.updatedAt);
+    if (!Number.isFinite(timestamp.getTime())) {
+      throw new Error('Store catalog returned an invalid cart timestamp.');
+    }
+    updatedAt = timestamp.toISOString();
+  }
+  return { items, revision: value.revision, updatedAt };
+}
+
 function validateQuote(value, expectedItems, now = Date.now()) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
       !Number.isSafeInteger(value.amountMinor) || value.amountMinor <= 0 ||
@@ -135,7 +169,7 @@ function createStoreWorkflow({ records, catalog = null, payments = null, clock =
 
     if (action === 'view_cart') {
       const adapter = requireAdapter(catalog, ['getCart', 'listProducts']);
-      const cart = await adapter.getCart({ context });
+      const cart = validateCartSnapshot(await adapter.getCart({ context }));
       const products = await adapter.listProducts({ context });
       const byId = new Map(products.map(product => [product.productId, product]));
       return {
@@ -160,7 +194,7 @@ function createStoreWorkflow({ records, catalog = null, payments = null, clock =
           !Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
         throw new TypeError('Store cart product or quantity is invalid.');
       }
-      return adapter.setCartItem({ context, productId, quantity });
+      return validateCartSnapshot(await adapter.setCartItem({ context, productId, quantity }));
     }
 
     if (action === 'remove_from_cart') {
@@ -169,7 +203,7 @@ function createStoreWorkflow({ records, catalog = null, payments = null, clock =
       if (!/^[A-Za-z0-9_-]{1,80}$/.test(productId)) {
         throw new TypeError('Store cart product ID is invalid.');
       }
-      return adapter.removeCartItem({ context, productId });
+      return validateCartSnapshot(await adapter.removeCartItem({ context, productId }));
     }
 
     if (action === 'browse_products') {
