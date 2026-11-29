@@ -14,12 +14,12 @@ function extractAnalysisJson(text) {
   return JSON.parse(candidate);
 }
 
-async function analyzeProject({ project }) {
+async function analyzeProject({ project, generateTextImpl = generateText, orchestrationOptions = {} }) {
   if (!project || !project.spec) {
     throw new Error('لا توجد مواصفات معتمدة لتحليلها.');
   }
 
-  const orchestrationPlan = createApprovedOrchestrationPlan(project.spec);
+  const orchestrationPlan = createApprovedOrchestrationPlan(project.spec, orchestrationOptions);
   const orchestrationContext = orchestrationPlan
     ? renderApprovedOrchestrationPlan(orchestrationPlan)
     : 'لا توجد خطة توجيه محفوظة من مرحلة الاستقبال.';
@@ -75,7 +75,7 @@ async function analyzeProject({ project }) {
     orchestrationContext
   });
 
-  const response = await generateText({
+  const response = await generateTextImpl({
     systemInstruction,
     input,
     stage: 'analysis',
