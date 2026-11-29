@@ -1,0 +1,1 @@
+Push-triggered CI validation for the latest output-contract registry changes. This file is validation-only and excluded from PR #100.
