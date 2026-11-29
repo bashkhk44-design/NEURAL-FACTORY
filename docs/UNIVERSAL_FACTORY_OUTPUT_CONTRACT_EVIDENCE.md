@@ -93,6 +93,19 @@ All four validators construct fresh objects rather than returning arbitrary prov
 | `custom.update_requirements` | Custom request `Record` | Transition result; updated requirements are stored in `record.result.updatedRequirements`. |
 | `custom.submit_specification` | Custom request `Record` | Transition result; result contains the specification, SHA-256 digest, spec version and approval-required flag. |
 
+## Existing customer notification projection evidence
+
+`product-engine-result-notification-format.js` is an event-specific message formatter, not a reusable JSON output-schema registry. It reads selected status paths and constructs customer messages instead of serializing the workflow result wholesale.
+
+Existing tests verify these boundaries:
+- Generic outcomes omit raw result properties such as access tokens and provider references.
+- Media search/details omit `accessUrl`; a media access notification may include a validated temporary HTTPS URL only for an authorized free asset with a future expiry. Paid or invalid access results do not expose the URL.
+- Pending payment notifications include `checkoutUrl` only after HTTPS, hostname, and no-embedded-credentials checks.
+- Store cart notifications expose product labels and quantities without internal price/token fields.
+- Booking availability notifications whitelist slot ID, times, price, and currency while omitting provider-only fields.
+
+This is evidence of notification-level redaction, not proof that all 45 raw workflow results have a general-purpose customer-safe projection. The output-contract registry must remain separate from notification formatting and explicitly define per-action safe projections.
+
 ## Contract gaps that block strict runtime output schemas
 
 1. `store.add_to_cart` and `store.remove_from_cart` directly return the catalog adapter values. The native default implementation is now evidenced, but injected `adapters.store` overrides are not checked against that shape; either formalize and test the override interface or block universal output validation when an override does not satisfy it.
