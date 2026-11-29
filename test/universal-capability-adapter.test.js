@@ -124,8 +124,11 @@ test('semantic catalog reuses every customer conversation input schema and leave
     assert.deepEqual(item.inputSchema, getConversationActionSchema(item.productKey, item.action));
     assert.equal(item.inputSchemaStatus, 'defined');
     assert.equal(item.schemaStatus, 'input_defined_output_pending');
+    assert.ok(item.outputContract);
+    assert.equal(item.outputContractStatus, 'observed_shape_projection_pending');
   }
   assert.ok(nonCustomer.every(item => item.inputSchema === null && item.inputSchemaStatus === 'not_defined'));
+  assert.ok(nonCustomer.every(item => item.outputContract === null && item.outputContractStatus === 'not_applicable'));
   assert.ok(capabilities.every(item => item.outputSchema === null && item.outputSchemaStatus === 'not_defined'));
   assert.ok(capabilities.every(item => item.dispatchAllowed === false));
 });
