@@ -3,6 +3,7 @@
 const { listProductEngines } = require('./product-engine-registry');
 const { isProductEngineRuntimeReady } = require('./product-engine-readiness');
 const { getConversationActionSchema } = require('./product-engine-conversation-schemas');
+const { getActionOutputContract } = require('./product-engine-output-contracts');
 
 const CONTRACT_VERSION = 1;
 const ACCESS_SCOPES = Object.freeze(['customer', 'privileged', 'internal']);
@@ -63,6 +64,9 @@ function createUniversalCapabilityAdapter({
           ? getConversationActionSchema(engine.productKey, action)
           : null;
         const inputSchema = conversationSchema || null;
+        const outputContract = accessScope === 'customer'
+          ? getActionOutputContract(engine.productKey, action)
+          : null;
         const actionReady = engineReady && (accessScope !== 'customer' || inputSchema !== null);
         capabilities.push(Object.freeze({
           capabilityKey: 'product.' + engine.productKey + '.' + action,
@@ -71,6 +75,8 @@ function createUniversalCapabilityAdapter({
           action,
           description: engine.actionDescriptions?.[action] || '',
           inputSchema,
+          outputContract,
+          outputContractStatus: outputContract ? 'observed_shape_projection_pending' : 'not_applicable',
           outputSchema: null,
           inputSchemaStatus: inputSchema ? 'defined' : 'not_defined',
           outputSchemaStatus: 'not_defined',

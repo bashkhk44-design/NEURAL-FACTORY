@@ -1,0 +1,78 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  OUTPUT_CONTRACT_VERSION,
+  PROJECTION_STATUS,
+  getActionOutputContract,
+  listActionOutputContracts
+} = require('../product-engine-output-contracts');
+const {
+  listConversationActionSchemas
+} = require('../product-engine-conversation-schemas');
+const {
+  createUniversalCapabilityAdapter
+} = require('../universal-capability-adapter');
+
+test('versioned output registry has exactly one evidence-backed entry for every customer action', () => {
+  const contracts = listActionOutputContracts();
+  const inputs = listConversationActionSchemas();
+  assert.equal(OUTPUT_CONTRACT_VERSION, '1.0.0');
+  assert.equal(contracts.length, 45);
+  assert.equal(contracts.length, inputs.length);
+
+  const keys = new Set();
+  for (const contract of contracts) {
+    assert.equal(contract.contractVersion, OUTPUT_CONTRACT_VERSION);
+    assert.equal(contract.evidenceStatus, 'source_observed');
+    assert.equal(contract.customerProjection, null);
+    assert.equal(contract.customerProjectionStatus, PROJECTION_STATUS.PENDING);
+    assert.ok(contract.capabilityKey.startsWith('product.'));
+    assert.ok(['array', 'object', 'record', 'record_array', 'envelope'].includes(contract.workflowResult.kind));
+    assert.ok(!keys.has(contract.capabilityKey), 'duplicate output contract: ' + contract.capabilityKey);
+    keys.add(contract.capabilityKey);
+  }
+
+  for (const input of inputs) {
+    assert.ok(getActionOutputContract(input.productKey, input.action),
+      'missing output contract for ' + input.productKey + '.' + input.action);
+  }
+});
+
+test('output registry excludes privileged and internal actions', () => {
+  const customerKeys = new Set(listActionOutputContracts().map(item => item.capabilityKey));
+  const capabilities = createUniversalCapabilityAdapter({ readiness: () => false }).listCapabilities();
+  for (const capability of capabilities.filter(item => item.accessScope !== 'customer')) {
+    assert.equal(customerKeys.has(capability.capabilityKey), false);
+  }
+});
+
+test('record envelopes and sensitive result paths are explicitly distinguished from safe projections', () => {
+  const mediaAccess = getActionOutputContract('media', 'request_access');
+  const payment = getActionOutputContract('payments', 'create_payment');
+  const storeCart = getActionOutputContract('store', 'add_to_cart');
+  const supportList = getActionOutputContract('support', 'list_tickets');
+  const supportReply = getActionOutputContract('support', 'reply');
+
+  assert.deepEqual(mediaAccess.workflowResult.recordFields, ['access']);
+  assert.deepEqual(mediaAccess.sensitivePaths, ['access.result.accessUrl']);
+  assert.deepEqual(payment.sensitivePaths, [
+    'payment.result.checkoutUrl',
+    'payment.result.providerReference'
+  ]);
+  assert.equal(mediaAccess.customerProjectionStatus, PROJECTION_STATUS.PENDING);
+  assert.equal(payment.customerProjectionStatus, PROJECTION_STATUS.PENDING);
+  assert.deepEqual(storeCart.workflowResult.itemFields, ['productId', 'quantity']);
+  assert.equal(supportList.workflowResult.kind, 'array');
+  assert.equal(supportList.workflowResult.itemKind, 'persisted_record');
+  assert.equal(supportReply.workflowResult.kind, 'object');
+  assert.equal(supportReply.workflowResult.messageSpread, true);
+  assert.deepEqual(supportReply.workflowResult.fields, ['ticketId']);
+});
+
+test('unknown and non-customer actions have no output contract', () => {
+  assert.equal(getActionOutputContract('store', 'staff_reply'), null);
+  assert.equal(getActionOutputContract('games', 'play'), null);
+  assert.equal(getActionOutputContract('store', 'unknown_action'), null);
+});
