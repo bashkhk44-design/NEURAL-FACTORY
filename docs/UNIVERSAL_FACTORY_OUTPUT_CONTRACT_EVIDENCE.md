@@ -118,33 +118,32 @@ Existing tests verify these boundaries:
 This is evidence of notification-level redaction, not proof that all 45 raw workflow results have a general-purpose customer-safe projection. The output-contract registry must remain separate from notification formatting and explicitly define per-action safe projections.
 
 
-## Versioned observed-shape registry
+## Current customer output-contract and projection status
 
-The branch `feat/versioned-customer-output-contract-registry` introduces `product-engine-output-contracts.js`, version `1.0.0`, with one machine-readable workflow-return descriptor for each of the 45 customer actions. The registry is deliberately limited to source-observed return shapes: arrays and their projected item fields, plain objects, record results, record arrays, and record envelopes.
+The versioned observed-shape registry in `product-engine-output-contracts.js` covers all 45 customer actions. The stacked implementation sequence adds the following layers:
 
-The registry does not claim that a raw workflow result is safe to serialize to a customer. Two actions now have explicitly defined customer projections: `booking.search_availability` and `store.view_cart`. The remaining 43 actions retain `customerProjection: null` and `customerProjectionStatus: pending`. Record envelopes remain distinct from safe customer projections. Sensitive paths are called out for media access URLs and payment checkout/provider references.
+- PR #99: validates and normalizes Store cart snapshots at the workflow boundary.
+- PR #102: adds the initial booking availability and Store cart customer projections.
+- PR #104: adds payment creation and media access projections with HTTPS/expiry checks.
+- PR #106: adds support ticket/message projections.
+- PR #108: adds the remaining 36 projections. Together, these changes define an explicit customer projection for all 45 registered customer actions.
 
-The Universal Capability Adapter exposes the matching `outputContract` and reports `customer_projection_defined` only for those two validated projections; other customer capabilities remain `observed_shape_projection_pending`. It intentionally keeps `outputSchema: null` and `outputSchemaStatus: not_defined`: strict JSON Schema output validation is not implemented. Privileged/internal capabilities receive no customer output contract.
+The projection layer constructs allowlisted outputs and removes internal tenant/project/bot identifiers, idempotency keys, provider references, and arbitrary raw payload/result fields unless a specific action projection explicitly permits a validated customer-facing field. Many record-returning actions intentionally expose only record ID, status, and normalized timestamps; this is a conservative first contract, not a promise that every business-specific quote or specification detail is exposed.
 
-The new parity tests assert exactly 45 contracts, one for each customer conversation action, and ensure privileged/internal actions are excluded. This is the first registry layer; it does not close the safe-projection or strict-runtime-validation gaps.
+## Strict customer output JSON Schemas
 
-## Contract gaps that block strict runtime output schemas
+The branch `feat/strict-customer-output-schemas` adds `product-engine-output-schemas.js`, using JSON Schema Draft 2020-12. It defines one strict schema for each of the 45 customer actions and no schema for privileged/internal actions. Object schemas reject undeclared properties; shared persisted-record, support, payment, catalog, cart, provider-option, and booking-slot shapes are reused across actions.
 
-1. `store.add_to_cart` and `store.remove_from_cart` now pass adapter values through `validateCartSnapshot` at the workflow boundary. The validator enforces the shared cart shape (`items`, `revision`, `updatedAt`), normalizes timestamps to ISO-8601/null, and strips adapter-only fields. PR #99 adds tests for valid and malformed injected-adapter results.
-2. The complete `validateSlot` output and quote validators must be used as the source for nested slot/quote schemas; do not infer optional fields from notification formatting.
-3. Persisted record fields differ slightly by repository query. Define a minimal common record contract plus action-specific record-type payload/result contracts, rather than assuming every SELECT returns identical columns.
-4. A workflow result is not automatically a customer-visible response. Add explicit safe projections, especially for payment checkout URLs and media access URLs.
-5. The customer action parity test covers the 45 customer actions. Internal actions such as payment webhooks, support staff replies, and custom specification approval are intentionally outside this customer output inventory.
+The versioned output-contract registry now carries the matching `outputSchema` and `outputSchemaStatus: defined`. The Universal Capability Adapter exposes these schemas for customer capabilities. They describe the already-projected customer-safe result, not raw provider or repository results.
 
-## Next implementation sequence
+These schemas are currently contract metadata; a general-purpose runtime JSON Schema validator has not been integrated. Existing projection functions remain responsible for allowlisting, normalization, and sensitive-field filtering. Every capability still has `dispatchAllowed: false`; defining output schemas does not authorize execution or create side effects.
 
-1. Inspect and document adapter interfaces/concrete adapters for the two untyped cart actions.
-2. Inspect validators for booking slots and all quote/result payloads.
-3. Define a versioned output-contract registry for the 45 customer actions, with shared record schemas and action-specific envelope/array schemas.
-4. Add parity tests proving every customer action has exactly one output contract and that internal/privileged actions do not enter the customer registry.
-5. Add safe customer projection tests proving secrets and provider-only values are not serialized.
-6. Run the full GitHub Actions matrix on the exact head SHA. No Neon writes, production calls, deployment, or provider configuration are part of this work.
+## Remaining implementation gates
 
+1. Add conformance tests that validate representative outputs from all 45 projection paths against their published JSON Schemas.
+2. Integrate a bounded schema-validation step at the customer-output boundary, or prove that the existing per-action projection validators enforce equivalent constraints before serialization.
+3. Keep capability dispatch disabled until approval, runtime readiness, tenant ownership, execution leases/fencing, and delivery gates are independently verified end-to-end.
+4. Run the full GitHub Actions matrix on the exact implementation head. No Neon writes, production calls, deployment, or provider configuration are part of this work.
 
 ## Initial reusable customer-safe projections
 

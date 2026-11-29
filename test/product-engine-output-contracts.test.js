@@ -9,6 +9,11 @@ const {
   listActionOutputContracts
 } = require('../product-engine-output-contracts');
 const {
+  OUTPUT_SCHEMA_VERSION,
+  getActionOutputSchema,
+  listActionOutputSchemas
+} = require('../product-engine-output-schemas');
+const {
   listConversationActionSchemas
 } = require('../product-engine-conversation-schemas');
 const {
@@ -21,11 +26,17 @@ test('versioned output registry has exactly one evidence-backed entry for every 
   assert.equal(OUTPUT_CONTRACT_VERSION, '1.0.0');
   assert.equal(contracts.length, 45);
   assert.equal(contracts.length, inputs.length);
+  const outputSchemas = listActionOutputSchemas();
+  assert.equal(OUTPUT_SCHEMA_VERSION, '1.0.0');
+  assert.equal(outputSchemas.length, 45);
 
   const keys = new Set();
   for (const contract of contracts) {
     assert.equal(contract.contractVersion, OUTPUT_CONTRACT_VERSION);
     assert.equal(contract.evidenceStatus, 'source_observed');
+    assert.equal(contract.outputSchemaStatus, 'defined');
+    assert.ok(contract.outputSchema);
+    assert.equal(contract.outputSchema.$schema, 'https://json-schema.org/draft/2020-12/schema');
     const projectionDefined = ['booking.search_availability', 'store.view_cart', 'payments.create_payment', 'store.create_payment', 'media.request_access', 'support.open_ticket', 'support.list_tickets', 'support.get_ticket', 'support.reply', 'media.search_catalog', 'media.view_details', 'media.request_provider_options', 'media.approve_provider_option', 'topups.browse_offers', 'topups.request_quote', 'topups.confirm_order', 'topups.track_order', 'topups.request_refund', 'store.browse_products', 'store.add_to_cart', 'store.remove_from_cart', 'store.request_checkout_quote', 'store.confirm_checkout', 'store.cancel_order', 'store.track_order', 'restaurant.browse_menu', 'restaurant.request_order_quote', 'restaurant.confirm_order', 'restaurant.track_order', 'restaurant.cancel_order', 'booking.request_reservation', 'booking.confirm_reservation', 'booking.reconcile_reservation', 'booking.cancel_reservation', 'services.submit_request', 'services.request_quote', 'services.confirm_quote', 'services.track_request', 'services.accept_delivery', 'support.escalate', 'support.close_ticket', 'payments.reconcile_payment', 'custom.submit_requirements', 'custom.update_requirements', 'custom.submit_specification'].includes(
       contract.productKey + '.' + contract.action
     );
@@ -35,12 +46,16 @@ test('versioned output registry has exactly one evidence-backed entry for every 
     assert.ok(contract.capabilityKey.startsWith('product.'));
     assert.ok(['array', 'object', 'record', 'record_array', 'envelope'].includes(contract.workflowResult.kind));
     assert.ok(!keys.has(contract.capabilityKey), 'duplicate output contract: ' + contract.capabilityKey);
+    assert.deepEqual(contract.outputSchema, getActionOutputSchema(contract.productKey, contract.action));
     keys.add(contract.capabilityKey);
   }
 
+  assert.equal(new Set(outputSchemas.map(item => item.$id)).size, 45);
   for (const input of inputs) {
-    assert.ok(getActionOutputContract(input.productKey, input.action),
-      'missing output contract for ' + input.productKey + '.' + input.action);
+    const contract = getActionOutputContract(input.productKey, input.action);
+    assert.ok(contract, 'missing output contract for ' + input.productKey + '.' + input.action);
+    assert.ok(getActionOutputSchema(input.productKey, input.action),
+      'missing output schema for ' + input.productKey + '.' + input.action);
   }
 });
 
@@ -95,4 +110,6 @@ test('unknown and non-customer actions have no output contract', () => {
   assert.equal(getActionOutputContract('store', 'staff_reply'), null);
   assert.equal(getActionOutputContract('games', 'play'), null);
   assert.equal(getActionOutputContract('store', 'unknown_action'), null);
+  assert.equal(getActionOutputSchema('store', 'staff_reply'), null);
+  assert.equal(getActionOutputSchema('games', 'play'), null);
 });

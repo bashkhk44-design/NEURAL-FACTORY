@@ -67,6 +67,7 @@ function createUniversalCapabilityAdapter({
         const outputContract = accessScope === 'customer'
           ? getActionOutputContract(engine.productKey, action)
           : null;
+        const outputSchema = outputContract?.outputSchema || null;
         const actionReady = engineReady && (accessScope !== 'customer' || inputSchema !== null);
         capabilities.push(Object.freeze({
           capabilityKey: 'product.' + engine.productKey + '.' + action,
@@ -79,10 +80,12 @@ function createUniversalCapabilityAdapter({
           outputContractStatus: !outputContract ? 'not_applicable' :
             outputContract.customerProjectionStatus === 'defined'
               ? 'customer_projection_defined' : 'observed_shape_projection_pending',
-          outputSchema: null,
+          outputSchema,
           inputSchemaStatus: inputSchema ? 'defined' : 'not_defined',
-          outputSchemaStatus: 'not_defined',
-          schemaStatus: inputSchema ? 'input_defined_output_pending' : 'not_defined',
+          outputSchemaStatus: outputSchema ? 'defined' : 'not_defined',
+          schemaStatus: inputSchema
+            ? outputSchema ? 'input_output_defined' : 'input_defined_output_pending'
+            : 'not_defined',
           accessScope,
           implementationStatus: engine.implementationStatus,
           readiness: actionReady ? 'ready' : 'blocked',
