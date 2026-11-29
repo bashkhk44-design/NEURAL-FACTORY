@@ -79,11 +79,12 @@ function isAdmin(ctx) {
 }
 
 let manualOperations = null;
+let manualOperationsService = null;
 if (typeof createProductEngineService === 'function' &&
     typeof createProductEngineTelegramAuthorizers === 'function' &&
     typeof createProductEngineManualOperationsTelegram === 'function') {
   const engineAuthorizers = createProductEngineTelegramAuthorizers({ adminId });
-  const manualOperationsService = createProductEngineService({
+  manualOperationsService = createProductEngineService({
     pool,
     authorizeOwner: engineAuthorizers.authorizeOwner,
     authorizeStaff: engineAuthorizers.authorizeStaff
