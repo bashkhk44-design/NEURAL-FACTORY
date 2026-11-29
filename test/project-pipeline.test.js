@@ -14,6 +14,7 @@ function loadPipeline(overrides = {}) {
     deploymentPrepared: 0,
     buildInput: null,
     testInput: null,
+    fixInput: null,
     ...overrides.state
   };
   const designJob = overrides.designJob === undefined ? {
@@ -93,11 +94,12 @@ function loadPipeline(overrides = {}) {
       }
     },
     './ai-fixer': {
-      fixProject: async () => {
+      fixProject: async input => {
         state.calls.push('fix');
-        return { passed: false, bundle: null, testResult: { passed: false } };
+        state.fixInput = input;
+        return overrides.fixResult || { passed: false, bundle: null, testResult: { passed: false } };
       },
-      canAttemptFix: () => false
+      canAttemptFix: overrides.canAttemptFix || (() => false)
     },
     './ai-deployer': {
       prepareDeployment: async () => {
@@ -223,6 +225,67 @@ test('pipeline does not prepare deployment or create a release when sandbox test
   assert.equal(state.releaseCreated, 0);
   assert.equal(state.lockReleased, 1);
   assert.equal(state.calls.includes('prepare-deployment'), false);
+});
+
+test('pipeline invokes fixer only for completed repairable sandbox failures and keeps the approved design artifact', async () => {
+  const failingTest = {
+    passed: false,
+    sandbox: { status: 'failed', executionStatus: 'completed', repairable: true },
+    checks: [{ name: 'runtime-tests', passed: false }]
+  };
+  const fixedBundle = { files: [{ path: 'index.js', content: 'fixed' }] };
+  const fixTest = {
+    passed: false,
+    sandbox: { status: 'failed', executionStatus: 'completed', repairable: false },
+    checks: [{ name: 'runtime-tests', passed: false }],
+    designFingerprint: 'a'.repeat(64)
+  };
+  const { runProjectPipeline, state } = loadPipeline({
+    testResult: failingTest,
+    canAttemptFix: result => result?.passed !== true &&
+      result?.sandbox?.executionStatus === 'completed' &&
+      result?.sandbox?.repairable === true,
+    fixResult: {
+      passed: false,
+      bundle: fixedBundle,
+      testResult: fixTest
+    }
+  });
+  const result = await runProjectPipeline({
+    project: validProject(),
+    adminTelegramId: '123'
+  });
+
+  assert.equal(state.calls.includes('fix'), true);
+  assert.equal(state.fixInput.design, state.designJob.analysis);
+  assert.equal(state.fixInput.designArtifact, state.designJob.analysis.artifact);
+  assert.equal(state.fixInput.bundle.files[0].path, 'index.js');
+  assert.equal(state.fixInput.maxAttempts, 2);
+  assert.equal(result.completed, false);
+  assert.equal(result.stage, 'testing');
+  assert.equal(state.deploymentPrepared, 0);
+  assert.equal(state.releaseCreated, 0);
+  assert.equal(state.lockReleased, 1);
+});
+
+test('pipeline does not invoke fixer when sandbox execution is not confirmed', async () => {
+  const { runProjectPipeline, state } = loadPipeline({
+    testResult: {
+      passed: false,
+      sandbox: { status: 'failed', executionStatus: 'not_confirmed', repairable: true }
+    },
+    canAttemptFix: () => false
+  });
+  const result = await runProjectPipeline({
+    project: validProject(),
+    adminTelegramId: '123'
+  });
+
+  assert.equal(state.calls.includes('fix'), false);
+  assert.equal(result.completed, false);
+  assert.equal(result.stage, 'testing');
+  assert.equal(state.deploymentPrepared, 0);
+  assert.equal(state.releaseCreated, 0);
 });
 
 test('pipeline releases its lock and records the failed stage when a build throws', async () => {
