@@ -60,7 +60,10 @@ function validArtifact() {
       accountOwner: 'customer',
       dataOwner: 'customer',
       secretsOwner: 'customer',
-      operationsOwner: 'factory support with customer ownership',
+      operationsOwner: 'factory operations',
+      supportOwner: 'factory support',
+      monitoringOwner: 'factory monitoring',
+      backupOwner: 'customer backup',
       rollbackOwner: 'customer',
       adminSurface: 'telegram_only',
       adminReason: 'Telegram is sufficient for this project.'

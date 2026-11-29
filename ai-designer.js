@@ -75,7 +75,7 @@ async function designProject({ project, analysis, generateTextImpl = generateTex
     "- استنتج requiredComponents من نطاق المشروع المعتمد فقط، واختر المعرفات المعروفة في المثال؛ لا تترك القائمة فارغة.",
     "- اربط كل مكوّن مطلوب بموضع factory أو customer عندما يكون ذلك واضحاً؛ اترك الخريطة ناقصة عند عدم اليقين حتى تظهر عوائق الجاهزية.",
     "- لا تخمّن المالكين أو مسؤوليات التشغيل والتراجع أو واجهة الإدارة. استخدم undecided عند نقص الدليل، واكتب سبباً واضحاً لقرار adminSurface الصريح.",
-    "- يمكن أن تبقى القرارات غير محسومة في التصميم؛ ستظهر كعوائق تمنع جاهزية الإصدار إلى أن يراجعها المدير ويعتمدها."
+    "- يمكن أن تبقى القرارات غير محسومة في التصميم؛ ستظهر كعوائق تمنع جاهزية الإصدار إلى أن يراجعها المدير ويعتمدها.",
     "- القناة المستهدفة حالياً: " + selectedPlatform + ". صمم القناة المحددة فقط. إذا تطلبت المواصفات قناة غير مفعلة تقنياً، وضح في openQuestions أنها تحتاج تكامل القناة قبل التشغيل.",
     "- لا تطلب كلمات مرور أو رموز تحقق أو أسرار العملاء.",
     "- اجعل الحالات والانتقالات متسقة: from وto يجب أن يكونا من معرفات states.",
@@ -130,6 +130,9 @@ async function designProject({ project, analysis, generateTextImpl = generateTex
         dataOwner: "undecided",
         secretsOwner: "undecided",
         operationsOwner: "undecided",
+        supportOwner: "undecided",
+        monitoringOwner: "undecided",
+        backupOwner: "undecided",
         rollbackOwner: "undecided",
         adminSurface: "undecided",
         adminReason: "undecided"

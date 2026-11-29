@@ -69,7 +69,10 @@ function validArtifact() {
       accountOwner: 'customer',
       dataOwner: 'customer',
       secretsOwner: 'customer',
-      operationsOwner: 'factory support with customer ownership',
+      operationsOwner: 'factory operations',
+      supportOwner: 'factory support',
+      monitoringOwner: 'factory monitoring',
+      backupOwner: 'customer backup',
       rollbackOwner: 'customer',
       adminSurface: 'telegram_only',
       adminReason: 'Telegram is sufficient for this project.'
@@ -195,7 +198,8 @@ test('requires explicit project architecture and a non-empty supported component
 test('preserves unresolved project architecture as explicit blockers instead of silently approving it', () => {
   const source = buildDesignSourceRequirements({
     description: 'بوت تيليغرام',
-    features: 'الرد على العملاء'
+    features: 'الرد على العملاء',
+    buttons: 'أزرار المحادثة'
   }, 1);
   const raw = validArtifact();
   raw.requiredComponents = ['telegram_bot'];
@@ -206,6 +210,9 @@ test('preserves unresolved project architecture as explicit blockers instead of 
     dataOwner: 'undecided',
     secretsOwner: 'undecided',
     operationsOwner: 'undecided',
+    supportOwner: 'undecided',
+    monitoringOwner: 'undecided',
+    backupOwner: 'undecided',
     rollbackOwner: 'undecided',
     adminSurface: 'undecided',
     adminReason: 'undecided'
