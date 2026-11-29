@@ -47,7 +47,7 @@ function createUniversalFactoryOrchestrator({
       ...selection.unknown
     ])];
     const requiresCustomBuild = analysis.requiresCustomBuild === true ||
-      readyCapabilities.length === 0 || unknownCandidates.length > 0;
+      readyCapabilities.length === 0 || blockedCapabilities.length > 0 || unknownCandidates.length > 0;
     const route = missingRequirements.length > 0
       ? 'collect_requirements'
       : requiresCustomBuild ? 'existing_custom_project_pipeline' : 'ready_product_capabilities';
