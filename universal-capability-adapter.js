@@ -76,7 +76,9 @@ function createUniversalCapabilityAdapter({
           description: engine.actionDescriptions?.[action] || '',
           inputSchema,
           outputContract,
-          outputContractStatus: outputContract ? 'observed_shape_projection_pending' : 'not_applicable',
+          outputContractStatus: !outputContract ? 'not_applicable' :
+            outputContract.customerProjectionStatus === 'defined'
+              ? 'customer_projection_defined' : 'observed_shape_projection_pending',
           outputSchema: null,
           inputSchemaStatus: inputSchema ? 'defined' : 'not_defined',
           outputSchemaStatus: 'not_defined',
