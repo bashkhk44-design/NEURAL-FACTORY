@@ -1,0 +1,1 @@
+Temporary CI trigger for PR #110 strict customer output schema validation. Do not merge this helper branch.
