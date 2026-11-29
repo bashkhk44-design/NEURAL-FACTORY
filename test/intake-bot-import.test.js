@@ -109,7 +109,7 @@ test('intake orchestration plan remains dry-run and approval-gated with the feat
   const { createIntakeOrchestrationPlan } = require('../intake-bot');
   const plan = createIntakeOrchestrationPlan({
     summary: 'متجر إلكتروني',
-    capabilityCandidates: ['store'],
+    requestedCapabilityKeys: ['product.store.browse_products'],
     missingRequirements: [],
     requiresCustomBuild: false
   }, { enabled: false });
