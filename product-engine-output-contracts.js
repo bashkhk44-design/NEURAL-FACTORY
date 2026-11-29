@@ -42,7 +42,7 @@ const definitions = [
   defineContract('topups', 'request_refund', { kind: 'record' }),
 
   defineContract('store', 'browse_products', { kind: 'array', itemFields: ['productId', 'title', 'description', 'priceMinor', 'currency', 'inStock'] }),
-  defineContract('store', 'view_cart', { kind: 'object', fields: ['revision', 'items'], itemFields: ['productId', 'title', 'quantity', 'unitAmountMinor', 'currency', 'inStock', 'unavailable'] }),
+  defineContract('store', 'view_cart', { kind: 'object', fields: ['revision', 'items'], itemFields: ['productId', 'title', 'quantity', 'unitAmountMinor', 'currency', 'inStock', 'unavailable'] }, { customerProjection: { kind: 'object', fields: ['revision', 'items'], itemFields: ['productId', 'title', 'quantity', 'unitAmountMinor', 'currency', 'inStock', 'unavailable'] }, customerProjectionStatus: PROJECTION_STATUS.DEFINED }),
   defineContract('store', 'add_to_cart', { kind: 'object', fields: ['items', 'revision', 'updatedAt'], itemFields: ['productId', 'quantity'] }),
   defineContract('store', 'remove_from_cart', { kind: 'object', fields: ['items', 'revision', 'updatedAt'], itemFields: ['productId', 'quantity'] }),
   defineContract('store', 'request_checkout_quote', { kind: 'envelope', fields: ['created', 'order', 'pending'], recordFields: ['order'] }),
@@ -57,7 +57,7 @@ const definitions = [
   defineContract('restaurant', 'track_order', { kind: 'record' }),
   defineContract('restaurant', 'cancel_order', { kind: 'record' }),
 
-  defineContract('booking', 'search_availability', { kind: 'array', itemFields: ['slotId', 'startsAt', 'endsAt', 'currency', 'amountMinor'] }),
+  defineContract('booking', 'search_availability', { kind: 'array', itemFields: ['slotId', 'startsAt', 'endsAt', 'currency', 'amountMinor'] }, { customerProjection: { kind: 'array', itemFields: ['slotId', 'startsAt', 'endsAt', 'currency', 'amountMinor'] }, customerProjectionStatus: PROJECTION_STATUS.DEFINED }),
   defineContract('booking', 'request_reservation', { kind: 'envelope', fields: ['created', 'reservation', 'pending?'], recordFields: ['reservation'] }),
   defineContract('booking', 'confirm_reservation', { kind: 'record' }),
   defineContract('booking', 'reconcile_reservation', { kind: 'record' }),
