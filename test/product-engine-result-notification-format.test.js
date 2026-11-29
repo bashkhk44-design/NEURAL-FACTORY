@@ -75,7 +75,7 @@ test('recognizes media access results and delivers only validated temporary HTTP
     event, record
   });
   const failed = formatProductEngineResultNotification({
-    result: { access: { status: 'authorization_failed' } },
+    result: { created: true, access: { id: '91', status: 'authorization_failed', result: { reason: 'source_unverified' } } },
     event, record
   });
   assert.equal(authorized.payload.status, 'succeeded');
