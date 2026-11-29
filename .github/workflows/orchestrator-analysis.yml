@@ -32,6 +32,7 @@ jobs:
           node --check approved-orchestration-plan.js
           node --check gemini-analyst.js
           node --check test/approved-orchestration-plan.test.js
+            test/gemini-analyst-orchestration.test.js \\
           node --check test/gemini-analyst-orchestration.test.js
       - name: Run orchestration and analyst routing tests
         run: |
