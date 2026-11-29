@@ -7,6 +7,9 @@ const {
   buildOrchestrationDesignContext
 } = require('../ai-designer');
 const { createApprovedOrchestrationPlan } = require('../approved-orchestration-plan');
+const { normalizeIntakeResult } = require('../ai-intake');
+const { analyzeProject } = require('../gemini-analyst');
+const { createUniversalFactoryOrchestrator } = require('../universal-factory-orchestrator');
 
 function validArtifact() {
   return {
@@ -158,3 +161,99 @@ test('passes the real approved orchestration plan into designer context without 
   assert.deepEqual(context.requestedCapabilityKeys, ['product.store.browse_products']);
 });
 
+
+test('customer journey integrates intake, requirements analysis, pending approval, approval plan, and design', async () => {
+  const intake = normalizeIntakeResult({
+    assistant_message: 'اكتمل جمع المتطلبات، راجع الملخص قبل الاعتماد.',
+    summary: 'متجر إلكتروني لعرض المنتجات',
+    capability_candidates: ['product.store.browse_products'],
+    requires_custom_build: false,
+    fields: {
+      description: 'متجر إلكتروني لعرض المنتجات.',
+      features: 'عرض المنتجات المتاحة للعميل.',
+      buttons: 'المحادثة نصية بالكامل دون أزرار.'
+    },
+    missing_items: [],
+    ready_for_review: true
+  });
+
+  assert.equal(intake.readyForReview, true);
+  assert.deepEqual(intake.orchestrationAnalysis.requestedCapabilityKeys, [
+    'product.store.browse_products'
+  ]);
+
+  const spec = {
+    ...intake.data,
+    orchestrationAnalysis: intake.orchestrationAnalysis
+  };
+  const orchestrator = createUniversalFactoryOrchestrator({ enabled: true });
+  const pendingPlan = orchestrator.plan({
+    analysis: intake.orchestrationAnalysis,
+    customerApproved: false,
+    dryRun: true
+  });
+  assert.equal(pendingPlan.approvalState, 'awaiting_customer_approval');
+  assert.equal(pendingPlan.requiresCustomerApproval, true);
+  assert.equal(pendingPlan.dispatchAllowed, false);
+
+  const project = {
+    project_id: 901,
+    project_name: 'متجر تجريبي',
+    business_type: 'store',
+    first_name: 'عميل',
+    spec_version: 1,
+    spec
+  };
+  const analysis = await analyzeProject({
+    project,
+    orchestrationOptions: { enabled: true },
+    generateTextImpl: async () => ({
+      text: JSON.stringify({
+        summary: 'متجر إلكتروني يعرض المنتجات.',
+        confirmedRequirements: [
+          { sourceField: 'description', statement: 'متجر إلكتروني لعرض المنتجات.' },
+          { sourceField: 'features', statement: 'عرض المنتجات المتاحة للعميل.' }
+        ],
+        modules: ['كتالوج المنتجات'],
+        rolesAndPermissions: ['العميل يستعرض المنتجات'],
+        conversationFlows: ['استعراض المنتجات'],
+        dataRequirements: ['بيانات المنتجات'],
+        integrations: ['لا يوجد تكامل خارجي مؤكد'],
+        securityControls: ['عزل بيانات المشروع'],
+        risks: [],
+        acceptanceTests: [
+          { scenario: 'يطلب العميل عرض المنتجات', expected: 'تظهر المنتجات المتاحة' }
+        ],
+        openQuestions: []
+      }),
+      model: 'test-model',
+      provider: 'test-provider'
+    })
+  });
+
+  assert.equal(analysis.orchestrationPlan.approvalState, 'customer_approved');
+  assert.equal(analysis.orchestrationPlan.mode, 'dry_run');
+  assert.equal(analysis.orchestrationPlan.dispatchAllowed, false);
+  assert.deepEqual(analysis.orchestrationPlan.sideEffects, []);
+
+  const designPayload = validArtifact();
+  designPayload.flows[0].requirementRefs.push('SPEC_BUTTONS');
+  let designerInput;
+  const design = await designProject({
+    project,
+    analysis,
+    generateTextImpl: async request => {
+      designerInput = JSON.parse(request.input);
+      return {
+        text: JSON.stringify(designPayload),
+        model: 'test-model',
+        provider: 'test-provider'
+      };
+    }
+  });
+
+  assert.equal(designerInput.approvedOrchestrationAssessment.approvalState, 'customer_approved');
+  assert.equal(designerInput.approvedOrchestrationAssessment.dispatchAllowed, false);
+  assert.deepEqual(designerInput.approvedOrchestrationAssessment.sideEffects, []);
+  assert.equal(design.artifact.specVersion, 1);
+});
