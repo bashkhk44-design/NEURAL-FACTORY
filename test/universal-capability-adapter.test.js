@@ -53,9 +53,9 @@ test('contract-only engines remain blocked even if a readiness callback returns 
 
 test('implemented engine actions are selectable only with positive runtime readiness', () => {
   const engine = {
-    productKey: 'catalog',
+    productKey: 'store',
     implementationStatus: 'implemented',
-    customerActions: ['search_catalog'],
+    customerActions: ['browse_products'],
     privilegedActions: [],
     internalActions: [],
     requiredIntegrations: ['catalog_source'],
@@ -66,7 +66,7 @@ test('implemented engine actions are selectable only with positive runtime readi
     readiness: () => true
   });
   const plan = adapter.planSelection({
-    requestedCapabilityKeys: ['product.catalog.search_catalog']
+    requestedCapabilityKeys: ['product.store.browse_products']
   });
 
   assert.equal(plan.selected.length, 1);
