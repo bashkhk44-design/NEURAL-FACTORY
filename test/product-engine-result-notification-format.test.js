@@ -68,7 +68,7 @@ test('uses only explicitly whitelisted status locations and rejects missing disp
 test('recognizes media access results and delivers only validated temporary HTTPS links', () => {
   const event = { productKey: 'media', action: 'request_access' };
   const authorized = formatProductEngineResultNotification({
-    result: { access: { id: '91', status: 'authorized', result: {
+    result: { created: true, access: { id: '91', status: 'authorized', result: {
       accessType: 'free', accessUrl: 'https://private.example/file',
       expiresAt: '2099-01-01T00:00:00.000Z', sourceRightsReference: 'must-not-leak'
     } } },
