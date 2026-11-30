@@ -1,6 +1,23 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const { createUniversalFactoryOrchestrator } = require('./universal-factory-orchestrator');
+
+function canonicalize(value) {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (!value || typeof value !== 'object') return value;
+  return Object.keys(value).sort().reduce((result, key) => {
+    result[key] = canonicalize(value[key]);
+    return result;
+  }, {});
+}
+
+function createOrchestrationSpecFingerprint(spec) {
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return null;
+  return crypto.createHash('sha256')
+    .update(JSON.stringify(canonicalize(spec)))
+    .digest('hex');
+}
 
 function createApprovedOrchestrationPlan(spec, options = {}) {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return null;
@@ -12,7 +29,7 @@ function createApprovedOrchestrationPlan(spec, options = {}) {
     ...(options.capabilityAdapter ? { capabilityAdapter: options.capabilityAdapter } : {})
   });
 
-  return orchestrator.plan({
+  const plan = orchestrator.plan({
     analysis: {
       summary: typeof analysis.summary === 'string' ? analysis.summary : '',
       requestedCapabilityKeys: Array.isArray(analysis.requestedCapabilityKeys)
@@ -25,6 +42,10 @@ function createApprovedOrchestrationPlan(spec, options = {}) {
     },
     customerApproved: true,
     dryRun: true
+  });
+  return Object.freeze({
+    ...plan,
+    sourceFingerprint: createOrchestrationSpecFingerprint(spec)
   });
 }
 
@@ -42,4 +63,4 @@ function renderApprovedOrchestrationPlan(plan) {
   return lines.join('\n');
 }
 
-module.exports = { createApprovedOrchestrationPlan, renderApprovedOrchestrationPlan };
+module.exports = { createApprovedOrchestrationPlan, createOrchestrationSpecFingerprint, renderApprovedOrchestrationPlan };
