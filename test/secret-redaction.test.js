@@ -86,7 +86,7 @@ test('redacts authenticated database connection URIs embedded in ordinary text',
 
 test('redacts raw Telegram bot tokens even without a key or assignment', () => {
   const rawToken = '123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi';
-  const result = redactString('Customer pasted this token: ' + rawToken + ' into the chat.');
+  const result = redactString('Customer pasted this value: ' + rawToken + ' into the chat.');
   assert.equal(result.redacted, true);
   assert.doesNotMatch(result.value, /123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi/);
   assert.match(result.value, /\[REDACTED_TELEGRAM_BOT_TOKEN\]/);
