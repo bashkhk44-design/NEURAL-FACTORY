@@ -77,7 +77,7 @@ function loadPipeline(overrides = {}) {
         state.analysisOptions = options;
         state.calls.push('analysis');
         if (overrides.analysisError) throw overrides.analysisError;
-        return { summary: 'analysis-ok' };
+        return overrides.analysisResult || { summary: 'analysis-ok' };
       }
     },
     './ai-builder': {
@@ -153,6 +153,19 @@ function validProject(overrides = {}) {
   };
 }
 
+function validOrchestrationPlan(overrides = {}) {
+  return {
+    mode: 'dry_run',
+    route: 'existing_custom_project_pipeline',
+    approvalState: 'customer_approved',
+    requiresCustomerApproval: false,
+    dispatchAllowed: false,
+    sideEffects: [],
+    missingRequirements: [],
+    ...overrides
+  };
+}
+
 test('pipeline refuses to start without a completed design for the current specification', async () => {
   const { runProjectPipeline, state } = loadPipeline({ designJob: null });
   await assert.rejects(
@@ -184,6 +197,112 @@ test('pipeline refuses to acquire its execution lock until both manager approval
   );
   assert.equal(state.calls.includes('acquire-lock'), false);
   assert.equal(state.calls.includes('analysis'), false);
+});
+
+test('orchestrator requirements route stops before AI BUILDER', async () => {
+  const { runProjectPipeline, state } = loadPipeline({
+    analysisResult: {
+      summary: 'analysis-ok',
+      orchestrationPlan: validOrchestrationPlan({
+        route: 'collect_requirements',
+        missingRequirements: ['طريقة إدارة الطلبات']
+      })
+    }
+  });
+  const result = await runProjectPipeline({
+    project: validProject({
+      spec: {
+        description: 'Test project',
+        orchestrationAnalysis: { missingRequirements: ['طريقة إدارة الطلبات'] }
+      }
+    }),
+    adminTelegramId: '123'
+  });
+
+  assert.equal(result.completed, false);
+  assert.equal(result.stage, 'requirements');
+  assert.equal(state.calls.includes('build'), false);
+  assert.equal(state.deploymentPrepared, 0);
+  assert.equal(state.releaseCreated, 0);
+  assert.equal(state.lockReleased, 1);
+});
+
+test('orchestrator ready-capabilities route does not fall through to custom AI build', async () => {
+  const { runProjectPipeline, state } = loadPipeline({
+    analysisResult: {
+      summary: 'analysis-ok',
+      orchestrationPlan: validOrchestrationPlan({
+        route: 'ready_product_capabilities'
+      })
+    }
+  });
+  const result = await runProjectPipeline({
+    project: validProject({
+      spec: {
+        description: 'Test project',
+        orchestrationAnalysis: { requestedCapabilityKeys: ['product.store.browse_products'] }
+      }
+    }),
+    adminTelegramId: '123'
+  });
+
+  assert.equal(result.completed, false);
+  assert.equal(result.stage, 'capability_dispatch');
+  assert.equal(state.calls.includes('build'), false);
+  assert.equal(state.deploymentPrepared, 0);
+  assert.equal(state.releaseCreated, 0);
+  assert.equal(state.lockReleased, 1);
+});
+
+test('orchestrator rejects plans that claim dispatch or side effects', async () => {
+  const { runProjectPipeline, state } = loadPipeline({
+    analysisResult: {
+      summary: 'analysis-ok',
+      orchestrationPlan: validOrchestrationPlan({
+        dispatchAllowed: true,
+        sideEffects: ['provider_call']
+      })
+    }
+  });
+  const result = await runProjectPipeline({
+    project: validProject({
+      spec: {
+        description: 'Test project',
+        orchestrationAnalysis: { requestedCapabilityKeys: ['product.custom_ai.generate_report'] }
+      }
+    }),
+    adminTelegramId: '123'
+  });
+
+  assert.equal(result.completed, false);
+  assert.equal(result.stage, 'orchestration_safety_gate');
+  assert.equal(state.calls.includes('build'), false);
+  assert.equal(state.deploymentPrepared, 0);
+  assert.equal(state.releaseCreated, 0);
+  assert.equal(state.lockReleased, 1);
+});
+
+test('orchestrator custom-build route may continue through the approved AI pipeline', async () => {
+  const { runProjectPipeline, state } = loadPipeline({
+    analysisResult: {
+      summary: 'analysis-ok',
+      orchestrationPlan: validOrchestrationPlan()
+    }
+  });
+  const result = await runProjectPipeline({
+    project: validProject({
+      spec: {
+        description: 'Test project',
+        orchestrationAnalysis: { requiresCustomBuild: true }
+      }
+    }),
+    adminTelegramId: '123'
+  });
+
+  assert.equal(result.completed, true);
+  assert.equal(state.calls.includes('build'), true);
+  assert.equal(state.releaseCreated, 1);
+  assert.equal(state.lockReleased, 1);
 });
 
 test('pipeline builds, tests, prepares a non-deployed release and always releases its lock', async () => {
