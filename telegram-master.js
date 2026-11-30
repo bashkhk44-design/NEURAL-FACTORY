@@ -1,4 +1,5 @@
 const { safeErrorSummary } = require('./lib/safe-error-summary');
+const { requireApprovedCustomBuildPlan } = require('./orchestration-plan-guard');
 
 function createMasterRuntime(options = {}) {
 const env = options.env || (typeof process !== 'undefined' ? process.env : {});
@@ -826,6 +827,11 @@ bot.callbackQuery(/^project:design:(\d+)$/, async (ctx) => {
     }
     if (analysisJob.analysis.readiness !== 'ready_for_design') {
       return ctx.reply('⛔ لا يمكن بدء التصميم: نتيجة التحليل الحالية تتطلب توضيحات أو معالجة مخاطر أولاً.');
+    }
+    try {
+      requireApprovedCustomBuildPlan(analysisJob.analysis.orchestrationPlan, 'AI DESIGNER enqueue');
+    } catch (_) {
+      return ctx.reply('⛔ لا يمكن بدء التصميم: خطة العقل المركزي غير موجودة أو غير معتمدة أو لا تسمح بمسار البناء المخصص. أعد جمع المتطلبات واعتماد إصدار جديد قبل المتابعة.');
     }
 
     const job = await createProjectAiJob({
