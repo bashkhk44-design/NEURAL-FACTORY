@@ -45,7 +45,9 @@ Severity:
 
 No source code, branch protection, secrets, Cloudflare configuration, deployment, or Neon data/schema was changed during this audit. All Neon queries were read-only.
 
-## 3. Consolidated findings
+## 3. Initial audit findings (historical baseline)
+
+The findings in Sections 3–7 below preserve the original audit snapshot at `14d7fe71f801c14c836ff06fcaafb83a2c5c98a3`. They are not a statement of current PR state. Use Section 1A for verified follow-up dispositions against current `main` (`73d5720dc2833c6116019161c921127f8950e206`).
 
 ### NF-AUD-001 — Intake fallback can bypass the central orchestrator
 
@@ -226,7 +228,7 @@ The following controls were visible in the reviewed source. They should be prese
 | 6 | NF-AUD-007 | One shared capability execution vertical slice | Accepted capability end-to-end proof; no provider enablement by default |
 | 7 | NF-AUD-009, NF-AUD-011, NF-AUD-012 | Authorization hardening, security scanning, evidence freshness | CI/security checks and updated evidence |
 
-## 6. PR #124 disposition
+## 6. PR #124 disposition at initial baseline (historical snapshot)
 
 PR #124 is open and its reported CI checks passed at the time of this audit. It is not considered a complete fix for NF-AUD-001: its current patch gates AI DESIGNER only when the spec contains an `orchestrationAnalysis` property. The intake fallback explicitly deletes that property. Do not merge #124 as the sole closure of the central-orchestrator bypass. Either extend it with tests that cover the fallback/missing-plan case or supersede it with one coherent fix after reviewing its latest head and CI.
 
