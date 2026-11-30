@@ -221,6 +221,21 @@ test('orchestrator input without a usable plan fails closed before AI BUILDER', 
   assert.equal(state.lockReleased, 1);
 });
 
+test('pipeline fails closed when central plan is absent even if legacy spec has no routing metadata', async () => {
+  const { runProjectPipeline, state } = loadPipeline({
+    analysisResult: { summary: 'analysis-ok' }
+  });
+
+  await assert.rejects(
+    runProjectPipeline({ project: validProject(), adminTelegramId: '123' }),
+    error => error.code === 'ORCHESTRATION_PLAN_REQUIRED'
+  );
+  assert.equal(state.calls.includes('build'), false);
+  assert.equal(state.deploymentPrepared, 0);
+  assert.equal(state.releaseCreated, 0);
+  assert.equal(state.lockReleased, 1);
+});
+
 test('orchestrator requirements route stops before AI BUILDER', async () => {
   const { runProjectPipeline, state } = loadPipeline({
     analysisResult: {
