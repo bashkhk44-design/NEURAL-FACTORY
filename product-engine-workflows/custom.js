@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { redactSensitiveData, redactString } = require('../lib/secret-redaction');
 
 const PRODUCT_KEY = 'custom';
 const RECORD_TYPE = 'custom_project_request';
@@ -27,6 +28,9 @@ function validateNoSecrets(value, path = 'requirements') {
   if (!value || typeof value !== 'object') return;
   for (const [key, child] of Object.entries(value)) {
     if (SECRET_FIELD.test(key)) throw new Error('Do not submit secrets or credentials in custom project requirements.');
+    if (typeof child === 'string' && redactString(child).redacted) {
+      throw new Error('Do not submit secrets or credentials in custom project requirements.');
+    }
     validateNoSecrets(child, path + '.' + key);
   }
 }
@@ -261,10 +265,11 @@ function createCustomWorkflow({ records, pool = null, authorizeOwner = null, clo
           },
           customRequirements: requirements
         };
+        const safeCanonicalSpec = redactSensitiveData(canonicalSpec).value;
         await client.query(`
           INSERT INTO project_specs (project_id, version, spec, status, approved_at)
           VALUES ($1, $2, $3::jsonb, 'approved', NOW())
-        `, [String(context.project.id), platformSpecVersion, JSON.stringify(canonicalSpec)]);
+        `, [String(context.project.id), platformSpecVersion, JSON.stringify(safeCanonicalSpec)]);
         const advanced = await client.query(`
           UPDATE client_projects
           SET status = 'spec_approved'
