@@ -108,7 +108,7 @@ test('passes the shared runtime capability adapter to ANALYST', async () => {
 });
 
 test('claims and completes AI DESIGNER asynchronously after a ready analyst result', async () => {
-  const savedAssessment = { mode: 'dry_run', dispatchAllowed: false, sideEffects: [], blockedCapabilities: ['product.store.browse_products'] };
+  const savedAssessment = { mode: 'dry_run', route: 'existing_custom_project_pipeline', approvalState: 'customer_approved', requiresCustomerApproval: false, dispatchAllowed: false, sideEffects: [], missingRequirements: [], blockedCapabilities: ['product.store.browse_products'] };
   const { pool, statements } = createWorkerPool({ jobType: 'design', analysis: { readiness: 'ready_for_design', orchestrationPlan: savedAssessment } });
   const notices = [];
   let designed = 0;
