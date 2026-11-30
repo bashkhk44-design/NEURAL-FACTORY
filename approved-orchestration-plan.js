@@ -14,8 +14,12 @@ function canonicalize(value) {
 
 function createOrchestrationSpecFingerprint(spec) {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return null;
+  // The plan is derived from the approved specification. Exclude it from the
+  // source hash so the plan can carry a stable fingerprint without recursion.
+  const sourceSpec = { ...spec };
+  delete sourceSpec.orchestrationPlan;
   return crypto.createHash('sha256')
-    .update(JSON.stringify(canonicalize(spec)))
+    .update(JSON.stringify(canonicalize(sourceSpec)))
     .digest('hex');
 }
 
