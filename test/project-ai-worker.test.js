@@ -156,7 +156,7 @@ test('claims and completes AI DESIGNER asynchronously after a ready analyst resu
       assert.equal(project.project_id, 31);
       assert.equal(project.spec.apiKey, '[REDACTED]');
       assert.equal(analysis.readiness, 'ready_for_design');
-      assert.equal(analysis.orchestrationPlan, savedAssessment);
+      assert.deepEqual(analysis.orchestrationPlan, savedAssessment);
       return { text: 'Design document', model: 'test-model', artifact: { specVersion: 4 } };
     },
     logger: { info() {}, error() {} },
