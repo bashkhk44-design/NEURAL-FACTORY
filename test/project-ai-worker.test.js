@@ -137,6 +137,32 @@ test('claims and completes AI DESIGNER asynchronously after a ready analyst resu
   assert.match(claim, /analyst.analysis->>'readiness' = 'ready_for_design'/);
 });
 
+test('rejects a design job with missing or unsafe central plan without invoking AI DESIGNER', async () => {
+  const invalidPlan = { mode: 'dry_run', dispatchAllowed: false, sideEffects: [] };
+  const { pool, writes } = createWorkerPool({
+    jobType: 'design',
+    analysis: { readiness: 'ready_for_design', orchestrationPlan: invalidPlan }
+  });
+  const notices = [];
+  let designed = 0;
+  const worker = createProjectAnalysisWorker({
+    pool,
+    design: async () => { designed += 1; return {}; },
+    logger: { info() {}, error() {} },
+    notifyAdmin: async (adminId, message) => notices.push({ adminId, message })
+  });
+
+  assert.equal(await worker.processOne(), true);
+  assert.equal(designed, 0);
+  assert.ok(writes.some(write =>
+    write.q.startsWith('UPDATE project_ai_jobs SET status = $2') &&
+    write.params[1] === 'superseded'
+  ));
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].adminId, '7001');
+  assert.match(notices[0].message, /خطة العقل المركزي غير صالحة/);
+});
+
 test('marks an analysis superseded when the approved spec changes before commit', async () => {
   const { pool, statements } = createWorkerPool({ currentVersion: 5 });
   const worker = createProjectAnalysisWorker({
