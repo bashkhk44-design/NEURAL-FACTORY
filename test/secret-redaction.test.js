@@ -60,3 +60,26 @@ test('redacts Luhn-valid card-like values but preserves ordinary numeric referen
   assert.equal(serviceIdentifier.redacted, false);
   assert.equal(serviceIdentifier.value, 'setup-7992739871320006');
 });
+
+test('redacts database URL and connection-string environment assignments', () => {
+  const input = [
+    'DATABASE_URL=postgres://factory:plain-db-password@db.example/neondb',
+    'POSTGRES_CONNECTION_STRING="postgresql://app:plain-postgres-password@db.example/app"',
+    'REDIS_URL=rediss://cache-user:plain-redis-password@cache.example:6379/0',
+    'PGPASSWORD=plain-pg-password',
+    'MYSQL_PWD=plain-mysql-password'
+  ].join(' ');
+  const result = redactString(input);
+  assert.equal(result.redacted, true);
+  assert.doesNotMatch(result.value, /plain-db-password|plain-postgres-password|plain-redis-password|plain-pg-password|plain-mysql-password/);
+  assert.match(result.value, /DATABASE_URL=\[REDACTED\]/);
+  assert.match(result.value, /POSTGRES_CONNECTION_STRING=\[REDACTED\]/);
+  assert.match(result.value, /REDIS_URL=\[REDACTED\]/);
+});
+
+test('redacts authenticated database connection URIs embedded in ordinary text', () => {
+  const result = redactString('Connect with postgres://factory:plain-uri-password@db.example/neondb when ready');
+  assert.equal(result.redacted, true);
+  assert.doesNotMatch(result.value, /plain-uri-password/);
+  assert.match(result.value, /\[REDACTED_CONNECTION_STRING\]/);
+});
