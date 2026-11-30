@@ -56,4 +56,7 @@ test('redacts Luhn-valid card-like values but preserves ordinary numeric referen
   const ordinaryReference = redactString('Order reference 1234567890123');
   assert.equal(ordinaryReference.redacted, false);
   assert.equal(ordinaryReference.value, 'Order reference 1234567890123');
+  const serviceIdentifier = redactString('setup-7992739871320006');
+  assert.equal(serviceIdentifier.redacted, false);
+  assert.equal(serviceIdentifier.value, 'setup-7992739871320006');
 });
