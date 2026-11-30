@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createProjectAnalysisWorker, buildAnalysisReplyMarkup } = require('../project-ai-worker');
+const { createOrchestrationSpecFingerprint } = require('../approved-orchestration-plan');
 
 function createWorkerPool({ currentVersion = 4, queuedJob = true, expiredJobs = [], nextAttempt = 1, cycleAttempts = 0, lostAttempt = false, jobType = 'analysis', analysis = { readiness: 'ready_for_design', text: 'approved analysis' } } = {}) {
   const statements = [];
@@ -108,7 +109,7 @@ test('passes the shared runtime capability adapter to ANALYST', async () => {
 });
 
 test('claims and completes AI DESIGNER asynchronously after a ready analyst result', async () => {
-  const savedAssessment = { mode: 'dry_run', route: 'existing_custom_project_pipeline', approvalState: 'customer_approved', requiresCustomerApproval: false, dispatchAllowed: false, sideEffects: [], missingRequirements: [], blockedCapabilities: ['product.store.browse_products'] };
+  const savedAssessment = { mode: 'dry_run', route: 'existing_custom_project_pipeline', approvalState: 'customer_approved', requiresCustomerApproval: false, dispatchAllowed: false, sideEffects: [], missingRequirements: [], sourceFingerprint: createOrchestrationSpecFingerprint({ requirements: [] }), blockedCapabilities: ['product.store.browse_products'] };
   const { pool, statements } = createWorkerPool({ jobType: 'design', analysis: { readiness: 'ready_for_design', orchestrationPlan: savedAssessment } });
   const notices = [];
   let designed = 0;
