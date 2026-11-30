@@ -199,6 +199,28 @@ test('pipeline refuses to acquire its execution lock until both manager approval
   assert.equal(state.calls.includes('analysis'), false);
 });
 
+test('orchestrator input without a usable plan fails closed before AI BUILDER', async () => {
+  const { runProjectPipeline, state } = loadPipeline({
+    analysisResult: { summary: 'analysis-ok', orchestrationPlan: null }
+  });
+  const result = await runProjectPipeline({
+    project: validProject({
+      spec: {
+        description: 'Test project',
+        orchestrationAnalysis: { requestedCapabilityKeys: ['product.custom_ai.generate_report'] }
+      }
+    }),
+    adminTelegramId: '123'
+  });
+
+  assert.equal(result.completed, false);
+  assert.equal(result.stage, 'orchestration_safety_gate');
+  assert.equal(state.calls.includes('build'), false);
+  assert.equal(state.deploymentPrepared, 0);
+  assert.equal(state.releaseCreated, 0);
+  assert.equal(state.lockReleased, 1);
+});
+
 test('orchestrator requirements route stops before AI BUILDER', async () => {
   const { runProjectPipeline, state } = loadPipeline({
     analysisResult: {
