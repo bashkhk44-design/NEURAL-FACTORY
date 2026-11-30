@@ -23,11 +23,12 @@ test('redacts environment-variable credential assignments with service prefixes'
     'AWS_SECRET_ACCESS_KEY=plain-aws-secret',
     'AWS_SESSION_TOKEN=plain-aws-session',
     'TELEGRAM_BOT_TOKEN=123456:plain-telegram-token',
-    'MY_SERVICE_PASSWORD="plain-password-secret"'
+    'MY_SERVICE_PASSWORD="plain-password-secret"',
+    'GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/service-account.json'
   ].join(' ');
   const result = redactString(input);
   assert.equal(result.redacted, true);
-  assert.doesNotMatch(result.value, /plain-openai-secret|plain-aws-secret|plain-aws-session|plain-telegram-token|plain-password-secret/);
+  assert.doesNotMatch(result.value, /plain-openai-secret|plain-aws-secret|plain-aws-session|plain-telegram-token|plain-password-secret|service-account.json/);
   assert.match(result.value, /OPENAI_API_KEY=\[REDACTED\]/);
   assert.match(result.value, /AWS_SECRET_ACCESS_KEY=\[REDACTED\]/);
   assert.match(result.value, /TELEGRAM_BOT_TOKEN=\[REDACTED\]/);
@@ -37,10 +38,12 @@ test('redacts secret-like object properties recursively', () => {
   const result = redactSensitiveData({
     description: 'A normal store description',
     credentials: { password: 'do-not-store', nested: 'api_key=sk_test_12345678901234567890' },
+    providerCredentials: 'raw-provider-credential-material',
     history: [{ content: 'Use token abc' }]
   });
   assert.equal(result.redacted, true);
   assert.equal(result.value.credentials.password, '[REDACTED]');
+  assert.equal(result.value.providerCredentials, '[REDACTED]');
   assert.match(result.value.credentials.nested, /\[REDACTED\]/);
   assert.equal(result.value.description, 'A normal store description');
 });
