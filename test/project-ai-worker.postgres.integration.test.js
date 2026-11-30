@@ -4,12 +4,31 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Pool } = require('pg');
 const { createProjectAnalysisWorker } = require('../project-ai-worker');
+const { createOrchestrationSpecFingerprint } = require('../approved-orchestration-plan');
 
 const databaseUrl = process.env.DATABASE_URL;
 const enabled = Boolean(databaseUrl);
 let adminPool;
 let pool;
 let schema;
+const approvedSpec = {
+  description: 'test',
+  orchestrationAnalysis: {
+    requestedCapabilityKeys: [],
+    missingRequirements: [],
+    requiresCustomBuild: true
+  }
+};
+const approvedPlan = {
+  mode: 'dry_run',
+  route: 'existing_custom_project_pipeline',
+  approvalState: 'customer_approved',
+  requiresCustomerApproval: false,
+  dispatchAllowed: false,
+  sideEffects: [],
+  missingRequirements: [],
+  sourceFingerprint: createOrchestrationSpecFingerprint(approvedSpec)
+};
 
 test('project AI worker uses real PostgreSQL leases, recovery, and attempt fencing', {
   skip: !enabled && 'DATABASE_URL is required for disposable PostgreSQL integration'
@@ -92,7 +111,7 @@ test('project AI worker uses real PostgreSQL leases, recovery, and attempt fenci
       await pool.query(
         `INSERT INTO project_specs (project_id, version, status, spec)
          VALUES ($1, $2, 'approved', $3::jsonb)`,
-        [project.rows[0].id, version, JSON.stringify({ description: 'test' })]
+        [project.rows[0].id, version, JSON.stringify(approvedSpec)]
       );
       const job = await pool.query(
         `INSERT INTO project_ai_jobs
@@ -171,7 +190,7 @@ test('project AI worker uses real PostgreSQL leases, recovery, and attempt fenci
         `INSERT INTO project_ai_jobs
           (project_id, spec_version, job_type, status, requested_by_admin, analysis)
          VALUES ($1, 1, 'analysis', 'completed', '7001', $2::jsonb)`,
-        [seeded.projectId, JSON.stringify({ readiness: 'ready_for_design', text: 'approved analysis' })]
+        [seeded.projectId, JSON.stringify({ readiness: 'ready_for_design', text: 'approved analysis', orchestrationPlan: approvedPlan })]
       );
       const notices = [];
       const worker = createProjectAnalysisWorker({

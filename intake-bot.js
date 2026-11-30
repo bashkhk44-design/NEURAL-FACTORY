@@ -336,6 +336,7 @@ async function runInteractiveIntake(ctx, session, userMessage = '') {
     );
     // The failed AI turn may have changed the request; do not retain stale routing metadata.
     delete fallback.data.orchestrationAnalysis;
+    delete fallback.data.orchestrationPlan;
     await saveIntakeSession({ telegramUserId: ctx.from.id, projectId: session.project_id, step: 'ai_intake', data: fallback.data });
     const notice = '⚠️ المحلل الذكي غير متاح مؤقتاً بسبب حد الاستخدام أو مشكلة اتصال. حفظنا إجابتك وسنكمل جمع المواصفات بأسئلة واضحة دون فقدان ما سبق.\n\n';
     await saveMessage(ctx.from.id, session.project_id, 'assistant', notice + fallback.assistantMessage, ctx.update?.update_id);

@@ -19,6 +19,8 @@ const { fixProject, canAttemptFix } = require('./ai-fixer');
 const { prepareDeployment } = require('./ai-deployer');
 const { buildReleaseReport, createReleaseCandidate } = require('./project-release');
 const { safeErrorSummary } = require('./lib/safe-error-summary');
+const { requireApprovedCustomBuildPlan } = require('./orchestration-plan-guard');
+const { createOrchestrationSpecFingerprint } = require('./approved-orchestration-plan');
 
 async function runStage({
   projectId,
@@ -216,6 +218,8 @@ async function runProjectPipeline({
         };
       }
     }
+
+    requireApprovedCustomBuildPlan(orchestrationPlan, 'AI BUILDER', createOrchestrationSpecFingerprint(project.spec));
 
     const design = designJob.analysis;
     if (!design?.artifact ||

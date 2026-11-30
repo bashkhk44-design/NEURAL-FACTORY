@@ -41,6 +41,7 @@ test('Telegram DESIGNER callback requires current ready analysis and enqueues a 
   assert.notEqual(start, -1);
   assert.match(handler, /Number\(analysisJob\.spec_version\) !== Number\(project\.spec_version\)/);
   assert.match(handler, /analysisJob\.analysis\.readiness !== 'ready_for_design'/);
+  assert.match(handler, /requireApprovedCustomBuildPlan\(analysisJob\.analysis\.orchestrationPlan/);
   assert.match(handler, /createProjectAiJob/);
   assert.doesNotMatch(handler, /startProjectAiJobAttempt/);
   assert.doesNotMatch(handler, /designProject\s*\(/);
