@@ -86,4 +86,25 @@ function createOrchestrationDryRunReport(plan, spec) {
   });
 }
 
-module.exports = { createOrchestrationDryRunReport };
+function renderOrchestrationDryRunReport(report) {
+  if (!report || report.mode !== 'dry_run' || report.status !== 'planning_only') return '';
+  const names = values => values.length ? values.join('، ') : 'لا توجد';
+  const buildLabels = {
+    planned_not_started: 'مخطط ولم يبدأ',
+    blocked_missing_requirements: 'متوقف بسبب متطلبات ناقصة',
+    awaiting_capability_dispatch: 'بانتظار ربط منفّذ القدرات الجاهزة'
+  };
+  return [
+    'خطة التشغيل التجريبية (تخطيط فقط):',
+    'المسار: ' + report.route,
+    'القدرات المختارة: ' + names(report.capabilitySelection.selected),
+    'القدرات المحجوبة: ' + names(report.capabilitySelection.blocked),
+    'قدرات تحتاج بناءً أو مراجعة: ' + names(report.capabilitySelection.requiresBuilderOrReview),
+    'حالة البناء: ' + (buildLabels[report.build.status] || report.build.status),
+    'الاختبار: لم يُنفّذ',
+    'التسليم: غير جاهز',
+    'التنفيذ والإرسال الخارجي: متوقفان'
+  ].join('\\n');
+}
+
+module.exports = { createOrchestrationDryRunReport, renderOrchestrationDryRunReport };
