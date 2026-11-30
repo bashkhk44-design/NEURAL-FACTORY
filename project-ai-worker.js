@@ -392,6 +392,31 @@ function createProjectAnalysisWorker({
         }
         return true;
       }
+      if (job.job_type === 'design' &&
+          Object.prototype.hasOwnProperty.call(project.spec, 'orchestrationAnalysis')) {
+        const plan = project.analysis?.orchestrationPlan;
+        const safeCustomBuildPlan = plan &&
+          plan.mode === 'dry_run' &&
+          plan.route === 'existing_custom_project_pipeline' &&
+          plan.approvalState === 'customer_approved' &&
+          plan.requiresCustomerApproval === false &&
+          plan.dispatchAllowed === false &&
+          Array.isArray(plan.sideEffects) && plan.sideEffects.length === 0 &&
+          Array.isArray(plan.missingRequirements) && plan.missingRequirements.length === 0;
+        if (!safeCustomBuildPlan) {
+          const reason = 'تم إيقاف AI DESIGNER لأن مسار العقل المركزي لا يسمح بالتصميم المخصص حالياً. يجب استكمال المتطلبات أو توجيه القدرة الجاهزة عبر منفّذها المعتمد.';
+          const saved = await fail(job, new Error(reason), { retryable: false });
+          if (saved) {
+            try {
+              await notifyAdmin(job.requested_by_admin, '⛔ لم تبدأ مرحلة AI DESIGNER للمشروع #' + job.project_id + ': ' + reason);
+            } catch (noticeError) {
+              logger.error('[project-ai-worker] orchestration design gate notification failed:', safeErrorSummary(noticeError, 'Orchestration design gate notification failed'));
+            }
+          }
+          return true;
+        }
+      }
+
       const result = job.job_type === 'design'
         ? await design({ project, analysis: project.analysis })
         : await analyze({
