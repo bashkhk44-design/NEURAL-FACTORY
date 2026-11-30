@@ -248,8 +248,15 @@ test('AI intake fallback recovers through central analysis, customer approval, a
   };
 
   class FakeInlineKeyboard {
-    text() { return this; }
-    row() { return this; }
+    constructor() { this.inline_keyboard = [[]]; }
+    text(text, callback_data) {
+      this.inline_keyboard[this.inline_keyboard.length - 1].push({ text, callback_data });
+      return this;
+    }
+    row() {
+      this.inline_keyboard.push([]);
+      return this;
+    }
   }
 
   const dependencies = {
