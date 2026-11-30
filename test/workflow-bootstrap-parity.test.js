@@ -31,12 +31,20 @@ function extractRunScripts(workflow) {
   return scripts;
 }
 
+function isWorkflowDisabled(workflow) {
+  return /jobs:\s*[\s\S]*?bootstrap:\s*\n\s+if:\s*\$\{\{\s*false\s*\}\}/.test(workflow);
+}
+
 test('Neon bootstrap and migration workflow embedded Node scripts parse without execution', () => {
   for (const file of [
     '.github/workflows/neon-staging-bootstrap.yml',
     '.github/workflows/neon-staging-migrations.yml'
   ]) {
     const workflow = fs.readFileSync(path.join(root, file), 'utf8');
+    if (file.endsWith('neon-staging-bootstrap.yml') && isWorkflowDisabled(workflow)) {
+      assert.doesNotMatch(workflow, /node\s+<<|npm run db:migrate|initDatabase\(\)|\bGRANT\s+/i);
+      continue;
+    }
     const scripts = extractRunScripts(workflow);
     assert.ok(scripts.length > 0, file + ' must contain checked Node heredoc scripts');
     scripts.forEach((script, index) => {
@@ -48,11 +56,18 @@ test('Neon bootstrap and migration workflow embedded Node scripts parse without 
   }
 });
 
-test('Neon bootstrap keeps schema initialization, migrations, grants, and verification in safe order', () => {
+test('Neon bootstrap is either fail-closed or keeps schema initialization, migrations, grants, and verification in safe order', () => {
   const workflow = fs.readFileSync(
     path.join(root, '.github/workflows/neon-staging-bootstrap.yml'),
     'utf8'
   );
+
+  if (isWorkflowDisabled(workflow)) {
+    assert.match(workflow, /name: Neon Staging Bootstrap \(DISABLED\)/);
+    assert.doesNotMatch(workflow, /npm run db:migrate|initDatabase\(\)|\bGRANT\s+/i);
+    return;
+  }
+
   const initialize = workflow.indexOf('- name: Initialize application schema as owner');
   const migrate = workflow.indexOf('- name: Apply database migrations as owner');
   const grants = workflow.indexOf('- name: Grant application runtime permissions');
