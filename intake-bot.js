@@ -5,6 +5,10 @@ const {
   createApprovedOrchestrationPlan,
   createOrchestrationSpecFingerprint
 } = require('./approved-orchestration-plan');
+const {
+  createOrchestrationDryRunReport,
+  renderOrchestrationDryRunReport
+} = require('./orchestration-dry-run-report');
 
 function createIntakeOrchestrationPlan(analysis, options = {}) {
   if (!analysis || typeof analysis !== 'object' || Array.isArray(analysis)) return null;
@@ -201,8 +205,11 @@ function buildSummary(data) {
     '',
     `➕ إضافات أخرى:\n${data.extra || 'لا يوجد'}`,
     '',
-    'راجع التفاصيل جيداً. لن نعتمد المواصفات إلا بعد موافقتك.'
-  ].join('\n');
+    'راجع التفاصيل جيداً. لن نعتمد المواصفات إلا بعد موافقتك.',
+    data.orchestrationPlan
+      ? renderOrchestrationDryRunReport(createOrchestrationDryRunReport(data.orchestrationPlan, data))
+      : ''
+  ].filter(Boolean).join('\n');
 }
 
 async function askNext(ctx, session) {

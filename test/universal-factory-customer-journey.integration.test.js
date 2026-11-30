@@ -140,6 +140,8 @@ test('customer journey runs intake, one clarification turn, review, approval, an
     assert.equal(session.step, 'review');
     assert.equal(session.data.aiIntakeMissing.length, 0);
     assert.equal(session.data.orchestrationPlan.dispatchAllowed, false);
+    assert.ok(replies.some(message => /خطة التشغيل التجريبية/.test(message)));
+    assert.ok(replies.some(message => /التنفيذ والإرسال الخارجي: متوقفان/.test(message)));
     assert.match(session.data.orchestrationPlan.sourceFingerprint, /^[a-f0-9]{64}$/);
     assert.equal(
       session.data.orchestrationPlan.sourceFingerprint,
