@@ -104,7 +104,7 @@ function renderOrchestrationDryRunReport(report) {
     'الاختبار: لم يُنفّذ',
     'التسليم: غير جاهز',
     'التنفيذ والإرسال الخارجي: متوقفان'
-  ].join('\\n');
+  ].join('\n');
 }
 
 module.exports = { createOrchestrationDryRunReport, renderOrchestrationDryRunReport };
