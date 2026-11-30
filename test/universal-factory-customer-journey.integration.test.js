@@ -13,7 +13,6 @@ test('customer journey runs intake, one clarification turn, review, approval, an
   const savedApprovals = [];
   const conversation = [];
   let processCalls = 0;
-  let dispatchCalls = 0;
   let session = {
     project_id: 9401,
     step: 'ai_intake',
@@ -174,7 +173,6 @@ test('customer journey runs intake, one clarification turn, review, approval, an
       createOrchestrationSpecFingerprint(changedSpec),
       'a changed specification must not reuse the previous approved plan'
     );
-    assert.equal(dispatchCalls, 0, 'the intake and approval journey must never dispatch work');
     assert.ok(replies.some(message => /تم اعتماد مواصفات مشروعك بنجاح/.test(message)));
   } finally {
     await webhook.stop();
