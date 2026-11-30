@@ -48,6 +48,33 @@ test('approved orchestration plan consumes saved customer routing metadata in dr
   assert.deepEqual(plan.sideEffects, []);
 });
 
+test('approved plan fingerprint is deterministic and changes when approved spec changes', () => {
+  const firstSpec = {
+    description: 'متجر',
+    orchestrationAnalysis: {
+      requestedCapabilityKeys: ['product.store.browse_products'],
+      missingRequirements: [],
+      requiresCustomBuild: true
+    }
+  };
+  const reorderedSpec = {
+    orchestrationAnalysis: {
+      requiresCustomBuild: true,
+      missingRequirements: [],
+      requestedCapabilityKeys: ['product.store.browse_products']
+    },
+    description: 'متجر'
+  };
+  const changedSpec = { ...firstSpec, description: 'متجر مختلف' };
+  const first = createApprovedOrchestrationPlan(firstSpec);
+  const reordered = createApprovedOrchestrationPlan(reorderedSpec);
+  const changed = createApprovedOrchestrationPlan(changedSpec);
+
+  assert.match(first.sourceFingerprint, /^[a-f0-9]{64}$/);
+  assert.equal(first.sourceFingerprint, reordered.sourceFingerprint);
+  assert.notEqual(first.sourceFingerprint, changed.sourceFingerprint);
+});
+
 test('blocked and unknown capabilities remain distinct and never authorize dispatch', () => {
   const plan = createApprovedOrchestrationPlan({
     orchestrationAnalysis: {
