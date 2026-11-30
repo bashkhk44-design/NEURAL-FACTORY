@@ -39,6 +39,7 @@ test('redacts secret-like object properties recursively', () => {
     description: 'A normal store description',
     credentials: { password: 'do-not-store', nested: 'api_key=sk_test_12345678901234567890' },
     providerCredentials: 'raw-provider-credential-material',
+    profile: { password: 'nested-profile-password' },
     history: [{ content: 'Use token abc' }]
   });
   assert.equal(result.redacted, true);
