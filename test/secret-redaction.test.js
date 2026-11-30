@@ -45,7 +45,7 @@ test('redacts secret-like object properties recursively', () => {
   assert.equal(result.redacted, true);
   assert.equal(result.value.credentials, '[REDACTED]');
   assert.equal(result.value.providerCredentials, '[REDACTED]');
-  assert.match(result.value.credentials.nested, /\[REDACTED\]/);
+  assert.equal(result.value.profile.password, '[REDACTED]');
   assert.equal(result.value.description, 'A normal store description');
 });
 
