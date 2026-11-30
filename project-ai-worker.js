@@ -420,10 +420,18 @@ function createProjectAnalysisWorker({
     } catch (error) {
       logger.error('[project-ai-worker] job ' + job.id + ' failed:', safeErrorSummary(error, 'Project AI job failed'));
       try {
-        const saved = await fail(job, error, {
-          retryable: error?.code !== 'ORCHESTRATION_PLAN_REQUIRED'
-        });
-        if (saved && Number(job.attempt_in_cycle) >= maxAttempts) {
+        const retryable = error?.code !== 'ORCHESTRATION_PLAN_REQUIRED';
+        const saved = await fail(job, error, { retryable });
+        if (saved && !retryable) {
+          try {
+            await notifyAdmin(job.requested_by_admin,
+              '⛔ لم يبدأ AI DESIGNER للمشروع #' + job.project_id +
+              ' لأن خطة العقل المركزي غير صالحة أو غير معتمدة. أعد تحليل واعتماد المواصفات الحالية قبل إعادة المحاولة.');
+          } catch (noticeError) {
+            logger.error('[project-ai-worker] orchestration gate notification failed:', safeErrorSummary(noticeError, 'Orchestration gate notification failed'));
+          }
+        }
+        if (saved && retryable && Number(job.attempt_in_cycle) >= maxAttempts) {
           try {
             await notifyAdmin(job.requested_by_admin, '❌ فشلت مرحلة ' + job.job_type + ' للمشروع #' + job.project_id + ' بعد ' + job.attempt_in_cycle + ' محاولات. السبب: تعذر التنفيذ بأمان؛ راجع سجل التشغيل.');
           } catch (noticeError) {
