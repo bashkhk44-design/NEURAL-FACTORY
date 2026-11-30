@@ -11,7 +11,7 @@
 
 The repository contains substantial safety controls: customer/project ownership checks in many data-access paths, encrypted project-secret storage, version-bound AI jobs, attempt/lease fencing, immutable release artifacts, and explicit customer/manager release approvals. The current orchestrator is deliberately planning-only: it accepts dry-run planning, always returns `dispatchAllowed: false`, and emits no side effects.
 
-Those controls do not yet add up to an operational factory. New intake can fall back to a legacy question flow without a central plan; the current `main` AI worker does not enforce an orchestration route before design; the capability domains are still declared `contract_only`; and the shared product-engine service is not yet connected to the central plan as an approved execution path.
+Those controls do not yet add up to an operational factory. The initial audit found an intake fallback and missing worker route guard; current-main follow-up has since added an unconditional AI DESIGNER plan/fingerprint guard and rejects invalid approval plans. However, the required end-to-end fallback-to-approval-to-worker regression is still outstanding. Capability domains remain `contract_only`, and the shared product-engine service is not yet connected to the central plan as an approved execution path.
 
 The initial audit identified the Neon staging bootstrap workflow as the highest-risk operational finding. Current-main follow-up: PR #134 disabled that workflow fail-closed. Historical least-privilege and staging-schema findings remain open and are not cleared by disabling the workflow.
 
@@ -230,7 +230,7 @@ The following controls were visible in the reviewed source. They should be prese
 
 ## 6. PR #124 disposition at initial baseline (historical snapshot)
 
-PR #124 is open and its reported CI checks passed at the time of this audit. It is not considered a complete fix for NF-AUD-001: its current patch gates AI DESIGNER only when the spec contains an `orchestrationAnalysis` property. The intake fallback explicitly deletes that property. Do not merge #124 as the sole closure of the central-orchestrator bypass. Either extend it with tests that cover the fallback/missing-plan case or supersede it with one coherent fix after reviewing its latest head and CI.
+At the initial audit baseline, PR #124 was open and its reported CI checks had passed. It was later closed without merging because its conditional guard was weaker than the current-main implementation described in Section 1A. This section preserves the original review rationale only; it is not a statement that PR #124 remains open or should be merged.
 
 ## 7. Explicit execution boundary
 
