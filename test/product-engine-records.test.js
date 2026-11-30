@@ -329,7 +329,7 @@ test('generic product record payloads and results redact credentials before pers
   const insert = calls.find(call => call.sql.includes('INSERT INTO product_engine_records'));
   const persistedPayload = JSON.parse(insert.params[9]);
   const persistedResult = JSON.parse(insert.params[10]);
-  assert.equal(persistedPayload.credentials.accessToken, '[REDACTED]');
+  assert.equal(persistedPayload.credentials, '[REDACTED]');
   assert.equal(persistedPayload.note, 'Bearer [REDACTED]');
   assert.equal(persistedResult.provider.api_key, '[REDACTED]');
   assert.equal(/raw-access-token|sk_test_|Bearer abc/.test(insert.params[9] + insert.params[10]), false);
@@ -348,7 +348,7 @@ test('generic product record transitions redact credential-like result data befo
   const update = calls.find(call => call.sql.includes('UPDATE product_engine_records'));
   const persistedResult = JSON.parse(update.params[7]);
   assert.equal(persistedResult.receipt, 'Bearer [REDACTED]');
-  assert.equal(persistedResult.credentials.password, '[REDACTED]');
+  assert.equal(persistedResult.credentials, '[REDACTED]');
   assert.equal(update.params[7].includes('abc.def.ghi'), false);
   assert.equal(update.params[7].includes('do-not-persist'), false);
 });
