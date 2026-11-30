@@ -2,6 +2,7 @@ const { pool, encryptSecret, decryptSecret } = require('./db');
 const projectAiJobs = require('./project-ai-jobs');
 const projectApprovals = require('./project-approvals');
 const projectRelease = require('./project-release');
+const { redactSensitiveData, redactString } = require('./lib/secret-redaction');
 
 async function initProjectDatabase() {
   await pool.query(`
@@ -149,7 +150,8 @@ async function createClientProject({
   name,
   businessType = null
 }) {
-  if (!telegramUserId || !name?.trim()) {
+  const cleanName = redactString(String(name || '').trim()).value;
+  if (!telegramUserId || !cleanName) {
     throw new Error('رقم العميل واسم المشروع مطلوبان');
   }
 
@@ -173,7 +175,7 @@ async function createClientProject({
       INSERT INTO client_projects (client_id, name, business_type)
       VALUES ($1, $2, $3)
       RETURNING *
-    `, [savedClient.rows[0].id, name.trim(), businessType]);
+    `, [savedClient.rows[0].id, cleanName, businessType]);
 
     await client.query('COMMIT');
     return project.rows[0];
@@ -192,7 +194,8 @@ async function createClientProjectWithSession({
   firstName = null,
   name
 }) {
-  if (!telegramUserId || !name?.trim()) {
+  const cleanName = redactString(String(name || '').trim()).value;
+  if (!telegramUserId || !cleanName) {
     throw new Error('رقم العميل واسم المشروع مطلوبان');
   }
 
@@ -254,10 +257,10 @@ async function createClientProjectWithSession({
       INSERT INTO client_projects (client_id, name)
       VALUES ($1, $2)
       RETURNING id
-    `, [savedClient.rows[0].id, name.trim()]);
+    `, [savedClient.rows[0].id, cleanName]);
 
     const data = {
-      projectName: name.trim(),
+      projectName: cleanName,
       platform: 'telegram'
     };
 
@@ -276,7 +279,7 @@ async function createClientProjectWithSession({
       INSERT INTO client_conversations
         (project_id, role, content, metadata)
       VALUES ($1, 'client', $2, '{}'::jsonb)
-    `, [project.rows[0].id, name.trim()]);
+    `, [project.rows[0].id, cleanName]);
 
     await client.query('COMMIT');
 
@@ -299,6 +302,8 @@ async function addConversationMessage({
   content,
   metadata = {}
 }) {
+  const safeContent = redactString(String(content || '')).value;
+  const safeMetadata = redactSensitiveData(metadata).value;
   const result = await pool.query(`
     INSERT INTO client_conversations
       (project_id, role, content, metadata)
@@ -314,13 +319,13 @@ async function addConversationMessage({
     projectId,
     String(telegramUserId),
     role,
-    content,
-    JSON.stringify(metadata)
+    safeContent,
+    JSON.stringify(safeMetadata)
   ]);
 
   if (result.rowCount) return result.rows[0];
 
-  if (metadata.telegram_update_id !== undefined && metadata.telegram_update_id !== null) {
+  if (safeMetadata.telegram_update_id !== undefined && safeMetadata.telegram_update_id !== null) {
     const duplicate = await pool.query(`
       SELECT m.*
       FROM client_conversations m
@@ -337,8 +342,8 @@ async function addConversationMessage({
       projectId,
       String(telegramUserId),
       role,
-      content,
-      String(metadata.telegram_update_id)
+      safeContent,
+      String(safeMetadata.telegram_update_id)
     ]);
 
     if (duplicate.rowCount) return duplicate.rows[0];
@@ -348,7 +353,7 @@ async function addConversationMessage({
 }
 
 async function updateProjectName({ telegramUserId, projectId, name }) {
-  const cleanName = String(name || '').trim();
+  const cleanName = redactString(String(name || '').trim()).value;
   if (!cleanName || cleanName.length > 100) {
     throw new Error('اسم المشروع مطلوب ويجب ألا يتجاوز 100 حرف');
   }
@@ -448,6 +453,7 @@ async function saveProjectSpec({
   spec,
   status = 'draft'
 }) {
+  const safeSpec = redactSensitiveData(spec).value;
   // This API is for saving an unapproved draft only. Approval must go through
   // approveProjectSpec so its transaction, event, and project-state updates run.
   if (status !== 'draft') {
@@ -480,7 +486,7 @@ async function saveProjectSpec({
         $3
       )
       RETURNING *
-    `, [projectId, JSON.stringify(spec), status]);
+    `, [projectId, JSON.stringify(safeSpec), status]);
 
     await client.query('COMMIT');
     return result.rows[0];
@@ -498,6 +504,7 @@ async function logProjectEvent({
   eventType,
   details = {}
 }) {
+  const safeDetails = redactSensitiveData(details).value;
   const result = await pool.query(`
     INSERT INTO project_events (project_id, event_type, details)
     SELECT p.id, $3, $4::jsonb
@@ -509,7 +516,7 @@ async function logProjectEvent({
     projectId,
     String(telegramUserId),
     eventType,
-    JSON.stringify(details)
+    JSON.stringify(safeDetails)
   ]);
 
   if (!result.rowCount) {
@@ -560,6 +567,7 @@ async function saveIntakeSession({
     throw new Error('بيانات جلسة العميل غير مكتملة');
   }
 
+  const safeData = redactSensitiveData(data).value;
   const result = await pool.query(`
     INSERT INTO client_intake_sessions
       (telegram_user_id, project_id, step, data)
@@ -583,7 +591,7 @@ async function saveIntakeSession({
     String(telegramUserId),
     projectId,
     step,
-    JSON.stringify(data)
+    JSON.stringify(safeData)
   ]);
 
   if (!result.rowCount) {
@@ -605,6 +613,7 @@ async function approveProjectSpec({
   projectId,
   spec
 }) {
+  const safeSpec = redactSensitiveData(spec).value;
   const client = await pool.connect();
 
   try {
@@ -635,7 +644,7 @@ async function approveProjectSpec({
         (project_id, version, spec, status, approved_at)
       VALUES ($1, $2, $3::jsonb, 'approved', NOW())
       RETURNING *
-    `, [projectId, version, JSON.stringify(spec)]);
+    `, [projectId, version, JSON.stringify(safeSpec)]);
 
     await client.query(`
       UPDATE client_projects
