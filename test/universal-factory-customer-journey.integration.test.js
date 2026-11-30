@@ -140,6 +140,12 @@ test('customer journey runs intake, one clarification turn, review, approval, an
     assert.equal(session.step, 'review');
     assert.equal(session.data.aiIntakeMissing.length, 0);
     assert.equal(session.data.orchestrationPlan.dispatchAllowed, false);
+    assert.match(session.data.orchestrationPlan.sourceFingerprint, /^[a-f0-9]{64}$/);
+    assert.equal(
+      session.data.orchestrationPlan.sourceFingerprint,
+      createOrchestrationSpecFingerprint(session.data),
+      'the plan shown for review must be fingerprinted before customer approval'
+    );
 
     await approve({
       from: { id: 445566, first_name: 'Test' },
@@ -174,6 +180,22 @@ test('customer journey runs intake, one clarification turn, review, approval, an
       'a changed specification must not reuse the previous approved plan'
     );
     assert.ok(replies.some(message => /تم اعتماد مواصفات مشروعك بنجاح/.test(message)));
+
+    // A later edit must invalidate the plan the customer previously reviewed.
+    session = {
+      project_id: 9401,
+      step: 'review',
+      data: { ...approvedSpec, features: 'تعديل بعد المراجعة' }
+    };
+    await approve({
+      from: { id: 445566, first_name: 'Test' },
+      update: { update_id: 7004 },
+      async answerCallbackQuery() {},
+      async reply(message) { replies.push(message); }
+    });
+    assert.equal(savedApprovals.length, 1, 'a stale reviewed plan must not be approved again');
+    assert.equal(session.step, 'ai_intake');
+    assert.ok(replies.some(message => /لم نعتمد الطلب ولم نرسله للإدارة/.test(message)));
   } finally {
     await webhook.stop();
   }
