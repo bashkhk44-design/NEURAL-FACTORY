@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createProjectAnalysisWorker, buildAnalysisReplyMarkup } = require('../project-ai-worker');
 
-function createWorkerPool({ currentVersion = 4, queuedJob = true, expiredJobs = [], nextAttempt = 1, cycleAttempts = 0, lostAttempt = false, jobType = 'analysis', analysis = { readiness: 'ready_for_design', text: 'approved analysis' } } = {}) {
+function createWorkerPool({ currentVersion = 4, queuedJob = true, expiredJobs = [], nextAttempt = 1, cycleAttempts = 0, lostAttempt = false, jobType = 'analysis', analysis = { readiness: 'ready_for_design', text: 'approved analysis' }, spec = { requirements: [] } } = {}) {
   const statements = [];
   const writes = [];
   const client = {
@@ -56,7 +56,7 @@ function createWorkerPool({ currentVersion = 4, queuedJob = true, expiredJobs = 
             project_id: 31, project_name: 'Demo', business_type: 'store',
             status: 'spec_approved', telegram_user_id: '9001',
             telegram_username: null, first_name: 'Client',
-            spec_version: 4, spec: { requirements: [] },
+            spec_version: 4, spec,
             analysis
           }] };
         }
@@ -108,8 +108,20 @@ test('passes the shared runtime capability adapter to ANALYST', async () => {
 });
 
 test('claims and completes AI DESIGNER asynchronously after a ready analyst result', async () => {
-  const savedAssessment = { mode: 'dry_run', dispatchAllowed: false, sideEffects: [], blockedCapabilities: ['product.store.browse_products'] };
-  const { pool, statements } = createWorkerPool({ jobType: 'design', analysis: { readiness: 'ready_for_design', orchestrationPlan: savedAssessment } });
+  const savedAssessment = {
+    mode: 'dry_run',
+    route: 'existing_custom_project_pipeline',
+    approvalState: 'customer_approved',
+    requiresCustomerApproval: false,
+    dispatchAllowed: false,
+    sideEffects: [],
+    missingRequirements: []
+  };
+  const { pool, statements } = createWorkerPool({
+    jobType: 'design',
+    spec: { requirements: [], orchestrationAnalysis: { requiresCustomBuild: true } },
+    analysis: { readiness: 'ready_for_design', orchestrationPlan: savedAssessment }
+  });
   const notices = [];
   let designed = 0;
   const worker = createProjectAnalysisWorker({
@@ -135,6 +147,56 @@ test('claims and completes AI DESIGNER asynchronously after a ready analyst resu
   const claim = statements.find(q => q.startsWith('SELECT j.id, j.project_id, j.spec_version'));
   assert.match(claim, /j.job_type IN \('analysis', 'design'\)/);
   assert.match(claim, /analyst.analysis->>'readiness' = 'ready_for_design'/);
+});
+
+test('orchestrator ready-capabilities route blocks AI DESIGNER before it runs', async () => {
+  const { pool, writes } = createWorkerPool({
+    jobType: 'design',
+    spec: { requirements: [], orchestrationAnalysis: { requestedCapabilityKeys: ['product.store.browse_products'] } },
+    analysis: {
+      readiness: 'ready_for_design',
+      text: 'approved analysis',
+      orchestrationPlan: {
+        mode: 'dry_run',
+        route: 'ready_product_capabilities',
+        approvalState: 'customer_approved',
+        requiresCustomerApproval: false,
+        dispatchAllowed: false,
+        sideEffects: [],
+        missingRequirements: []
+      }
+    }
+  });
+  let designed = 0;
+  const notices = [];
+  const worker = createProjectAnalysisWorker({
+    pool,
+    design: async () => { designed += 1; },
+    logger: { info() {}, error() {} },
+    notifyAdmin: async (adminId, message) => notices.push({ adminId, message })
+  });
+  assert.equal(await worker.processOne(), true);
+  assert.equal(designed, 0);
+  assert.equal(notices.length, 1);
+  assert.match(notices[0].message, /لم تبدأ مرحلة AI DESIGNER/);
+  assert.ok(writes.some(item => item.q.includes("SET status = $2") && item.params[1] === 'superseded'));
+});
+
+test('orchestrator input without a valid plan blocks AI DESIGNER', async () => {
+  const { pool } = createWorkerPool({
+    jobType: 'design',
+    spec: { requirements: [], orchestrationAnalysis: { requiresCustomBuild: true } },
+    analysis: { readiness: 'ready_for_design', text: 'approved analysis', orchestrationPlan: null }
+  });
+  let designed = 0;
+  const worker = createProjectAnalysisWorker({
+    pool,
+    design: async () => { designed += 1; },
+    logger: { info() {}, error() {} },
+    notifyAdmin: async () => {}
+  });
+  assert.equal(await worker.processOne(), true);
+  assert.equal(designed, 0);
 });
 
 test('marks an analysis superseded when the approved spec changes before commit', async () => {
