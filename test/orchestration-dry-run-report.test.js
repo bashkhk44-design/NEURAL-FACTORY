@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createOrchestrationSpecFingerprint } = require('../approved-orchestration-plan');
-const { createOrchestrationDryRunReport } = require('../orchestration-dry-run-report');
+const { createOrchestrationDryRunReport, renderOrchestrationDryRunReport } = require('../orchestration-dry-run-report');
 
 function fixture(overrides = {}) {
   const spec = {
@@ -44,6 +44,10 @@ test('dry-run report shows capability selection and all later stages as unexecut
   assert.equal(report.safety.dispatchAllowed, false);
   assert.equal(report.safety.externalCallsAllowed, false);
   assert.deepEqual(report.safety.sideEffects, []);
+  const rendered = renderOrchestrationDryRunReport(report);
+  assert.match(rendered, /خطة التشغيل التجريبية/);
+  assert.match(rendered, /الاختبار: لم يُنفّذ/);
+  assert.match(rendered, /التنفيذ والإرسال الخارجي: متوقفان/);
 });
 
 test('dry-run report distinguishes missing requirements and ready capabilities without dispatch', () => {
