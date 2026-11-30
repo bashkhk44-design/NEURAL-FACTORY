@@ -308,6 +308,12 @@ async function runInteractiveIntake(ctx, session, userMessage = '') {
       aiIntakeTurns: (Number(session.data?.aiIntakeTurns) || 0) + (userMessage ? 1 : 0),
       aiIntakeMissing: missingItems
     };
+    if (orchestrationPlan) {
+      data.orchestrationPlan = Object.freeze({
+        ...orchestrationPlan,
+        sourceFingerprint: createOrchestrationSpecFingerprint(data)
+      });
+    }
     const nextStep = readyForReview ? 'review' : 'ai_intake';
 
     await saveIntakeSession({
@@ -643,10 +649,15 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
 
     try {
       const approvedSpec = { ...session.data };
+      const reviewedPlan = approvedSpec.orchestrationPlan;
+      const reviewedPlanMatches = reviewedPlan &&
+        typeof reviewedPlan.sourceFingerprint === 'string' &&
+        reviewedPlan.sourceFingerprint === createOrchestrationSpecFingerprint(approvedSpec);
       const orchestrationPlan = approvedSpec.orchestrationAnalysis
         ? createApprovedOrchestrationPlan(approvedSpec, { capabilityAdapter })
         : null;
-      const planReady = orchestrationPlan &&
+      const planReady = reviewedPlanMatches &&
+        orchestrationPlan &&
         orchestrationPlan.mode === 'dry_run' &&
         orchestrationPlan.approvalState === 'customer_approved' &&
         orchestrationPlan.requiresCustomerApproval === false &&
