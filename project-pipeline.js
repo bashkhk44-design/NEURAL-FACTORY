@@ -151,6 +151,72 @@ async function runProjectPipeline({
       })
     );
 
+    const hasOrchestrationInput = project.spec.orchestrationAnalysis &&
+      typeof project.spec.orchestrationAnalysis === 'object' &&
+      !Array.isArray(project.spec.orchestrationAnalysis);
+    const orchestrationPlan = analysis?.orchestrationPlan || null;
+
+    if (hasOrchestrationInput && !orchestrationPlan) {
+      return {
+        completed: false,
+        projectId,
+        stage: 'orchestration_safety_gate',
+        analysis,
+        summary: 'توقف البناء لأن تقييم العقل المركزي غير متاح رغم وجود بيانات توجيه للمشروع.'
+      };
+    }
+
+    if (orchestrationPlan) {
+      const safePlanningOnly = orchestrationPlan.mode === 'dry_run' &&
+        orchestrationPlan.approvalState === 'customer_approved' &&
+        orchestrationPlan.requiresCustomerApproval === false &&
+        orchestrationPlan.dispatchAllowed === false &&
+        Array.isArray(orchestrationPlan.sideEffects) &&
+        orchestrationPlan.sideEffects.length === 0 &&
+        Array.isArray(orchestrationPlan.missingRequirements);
+
+      if (!safePlanningOnly) {
+        return {
+          completed: false,
+          projectId,
+          stage: 'orchestration_safety_gate',
+          analysis,
+          summary: 'توقف البناء لأن خطة العقل المركزي لا تثبت حالة تخطيط آمنة وموافقة عميل محفوظة.'
+        };
+      }
+
+      if (orchestrationPlan.route === 'collect_requirements' ||
+          orchestrationPlan.missingRequirements.length > 0) {
+        return {
+          completed: false,
+          projectId,
+          stage: 'requirements',
+          analysis,
+          summary: 'لم يبدأ AI BUILDER لأن العقل المركزي يحدد متطلبات ناقصة. يجب استكمالها واعتماد إصدار مواصفات جديد أولاً.'
+        };
+      }
+
+      if (orchestrationPlan.route === 'ready_product_capabilities') {
+        return {
+          completed: false,
+          projectId,
+          stage: 'capability_dispatch',
+          analysis,
+          summary: 'لم يبدأ AI BUILDER: الخطة تعتمد على قدرات جاهزة، لكن منفّذ توجيه هذه القدرات غير موصول بعد. لم يتم الادعاء بتشغيلها أو إعادة بنائها.'
+        };
+      }
+
+      if (orchestrationPlan.route !== 'existing_custom_project_pipeline') {
+        return {
+          completed: false,
+          projectId,
+          stage: 'orchestration_route',
+          analysis,
+          summary: 'توقف البناء لأن مسار العقل المركزي غير معروف أو غير مدعوم.'
+        };
+      }
+    }
+
     const design = designJob.analysis;
     if (!design?.artifact ||
         Number(design.artifact.specVersion) !== Number(project.spec_version) ||
