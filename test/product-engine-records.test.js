@@ -310,3 +310,45 @@ test('transitionMany rejects non-canonical numeric IDs before opening a transact
   }), /Invalid atomic record transition/);
   assert.equal(calls.length, 0);
 });
+
+
+test('generic product record payloads and results redact credentials before persistence', async () => {
+  const { records, calls } = fixture();
+  await records.create({
+    context,
+    productKey: 'custom',
+    recordType: 'custom_request',
+    idempotencyKey: 'custom-safe-0001',
+    payload: {
+      description: 'Normal customer request',
+      credentials: { accessToken: 'raw-access-token' },
+      note: 'Bearer abc.def.ghi'
+    },
+    result: { provider: { api_key: 'sk_test_12345678901234567890' } }
+  });
+  const insert = calls.find(call => call.sql.includes('INSERT INTO product_engine_records'));
+  const persistedPayload = JSON.parse(insert.params[9]);
+  const persistedResult = JSON.parse(insert.params[10]);
+  assert.equal(persistedPayload.credentials.accessToken, '[REDACTED]');
+  assert.equal(persistedPayload.note, 'Bearer [REDACTED]');
+  assert.equal(persistedResult.provider.api_key, '[REDACTED]');
+  assert.equal(/raw-access-token|sk_test_|Bearer abc/.test(insert.params[9] + insert.params[10]), false);
+});
+
+test('generic product record transitions redact credential-like result data before persistence', async () => {
+  const { records, calls } = fixture();
+  await records.transition({
+    context,
+    productKey: 'payments',
+    recordId: '31',
+    fromStatuses: ['pending'],
+    toStatus: 'succeeded',
+    result: { receipt: 'Bearer abc.def.ghi', credentials: { password: 'do-not-persist' } }
+  });
+  const update = calls.find(call => call.sql.includes('UPDATE product_engine_records'));
+  const persistedResult = JSON.parse(update.params[7]);
+  assert.equal(persistedResult.receipt, 'Bearer [REDACTED]');
+  assert.equal(persistedResult.credentials.password, '[REDACTED]');
+  assert.equal(update.params[7].includes('abc.def.ghi'), false);
+  assert.equal(update.params[7].includes('do-not-persist'), false);
+});

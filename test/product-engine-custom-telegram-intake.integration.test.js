@@ -88,12 +88,29 @@ test('Telegram custom requirements intake persists a validated request through t
     assert.equal(readiness.adapterReadiness.ready, true);
 
     const conversationRepository = createProductEngineConversationRepository({ pool: verifiedPool });
-    const conversations = createProductEngineConversationController({ repository: conversationRepository });
+    const outboxTransitionDiagnostics = [];
+    const originalTransitionFromUpdate = conversationRepository.transitionFromUpdate.bind(conversationRepository);
+    // Use a plain wrapper object: the repository is frozen, so Proxy cannot
+    // legally substitute its non-configurable transitionFromUpdate method.
+    const diagnosticRepository = {
+      ...conversationRepository,
+      transitionFromUpdate: async input => {
+        const result = await originalTransitionFromUpdate(input);
+        if (input.status === 'completed') outboxTransitionDiagnostics.push({
+          hasEvent: Boolean(input.outboxEvent), eventType: input.outboxEvent?.type || null,
+          sessionId: String(input.sessionId), resultOutboxId: result.outboxId == null ? null : String(result.outboxId),
+          resultStatus: result.session?.status || null, duplicate: result.duplicate === true,
+          conflict: result.conflict || null
+        });
+        return result;
+      }
+    };
+    const conversations = createProductEngineConversationController({ repository: diagnosticRepository });
     registerCustomerBotHandlers(bot, {
       id: Number(botId), project_id: Number(projectId), client_id: Number(clientId),
       name: 'Custom Telegram acceptance'
     }, {
-      productEngineTelegramRuntime: { conversations, conversationRepository, service },
+      productEngineTelegramRuntime: { conversations, conversationRepository: diagnosticRepository, service },
       resolveCustomerEngine: productKey => productKey === 'custom'
         ? acceptedEngines.find(engine => engine.productKey === 'custom') : getProductEngine(productKey)
     });
@@ -126,8 +143,30 @@ test('Telegram custom requirements intake persists a validated request through t
       references: ['https://example.com/brief', 'https://example.org/spec']
     });
 
+    const queuedOutbox = await pool.query(
+      `SELECT id, session_id, bot_id, project_id, client_id, telegram_user_id,
+              status, attempts, max_attempts, available_at <= NOW() AS available
+       FROM product_engine_conversation_outbox
+       WHERE session_id = $1`,
+      [session.id]);
+    const outboxDiagnostics = JSON.stringify({
+      scope, session: { id: session.id, bot_id: session.bot_id, project_id: session.project_id,
+        client_id: session.client_id, telegram_user_id: session.telegram_user_id, status: session.status },
+      transitions: outboxTransitionDiagnostics, rows: queuedOutbox.rows
+    });
+    assert.equal(queuedOutbox.rowCount, 1,
+      'completed Telegram intake must persist exactly one transactional outbox event; diagnostics=' + outboxDiagnostics);
+    assert.equal(String(queuedOutbox.rows[0].bot_id), String(botId), 'outbox bot scope must match the verified bot; ' + outboxDiagnostics);
+    assert.equal(String(queuedOutbox.rows[0].project_id), String(projectId), 'outbox project scope must match the verified project; ' + outboxDiagnostics);
+    assert.equal(String(queuedOutbox.rows[0].client_id), String(clientId), 'outbox client scope must match the verified tenant; ' + outboxDiagnostics);
+    assert.equal(String(queuedOutbox.rows[0].telegram_user_id), ownerTelegramUserId, 'outbox Telegram scope must match the customer; ' + outboxDiagnostics);
+    assert.equal(queuedOutbox.rows[0].status, 'pending',
+      'newly completed Telegram intake outbox event must remain pending');
+    assert.equal(queuedOutbox.rows[0].available, true,
+      'newly completed Telegram intake outbox event must be immediately claimable');
+
     const worker = createProductEngineConversationOutboxWorker({
-      repository: conversationRepository, dispatch: createConversationOutboxDispatch(service),
+      repository: diagnosticRepository, dispatch: createConversationOutboxDispatch(service),
       workerId: 'custom-telegram-intake', batchSize: 5, leaseSeconds: 10,
       heartbeatIntervalMs: 1000, formatResultNotification: formatProductEngineResultNotification,
       logger: { error() {} }

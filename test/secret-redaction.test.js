@@ -1,0 +1,55 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { redactSensitiveData, redactString } = require('../lib/secret-redaction');
+
+test('redacts common provider credentials, bearer tokens, JWTs and private keys', () => {
+  const input = [
+    'api_key=sk_live_12345678901234567890',
+    'Authorization: Bearer abc.def.ghi',
+    'token eyJabcdefghijk.abcdefghijk.abcdefghijk',
+    '-----BEGIN PRIVATE KEY-----\nsecret-material\n-----END PRIVATE KEY-----',
+    '-----BEGIN ENCRYPTED PRIVATE KEY-----\nencrypted-secret-material\n-----END ENCRYPTED PRIVATE KEY-----'
+  ].join(' ');
+  const result = redactString(input);
+  assert.equal(result.redacted, true);
+  assert.doesNotMatch(result.value, /sk_live_|Bearer abc|eyJabcdefghijk|secret-material|encrypted-secret-material/);
+});
+
+test('redacts environment-variable credential assignments with service prefixes', () => {
+  const input = [
+    'OPENAI_API_KEY=plain-openai-secret',
+    'AWS_SECRET_ACCESS_KEY=plain-aws-secret',
+    'AWS_SESSION_TOKEN=plain-aws-session',
+    'TELEGRAM_BOT_TOKEN=123456:plain-telegram-token',
+    'MY_SERVICE_PASSWORD="plain-password-secret"'
+  ].join(' ');
+  const result = redactString(input);
+  assert.equal(result.redacted, true);
+  assert.doesNotMatch(result.value, /plain-openai-secret|plain-aws-secret|plain-aws-session|plain-telegram-token|plain-password-secret/);
+  assert.match(result.value, /OPENAI_API_KEY=\[REDACTED\]/);
+  assert.match(result.value, /AWS_SECRET_ACCESS_KEY=\[REDACTED\]/);
+  assert.match(result.value, /TELEGRAM_BOT_TOKEN=\[REDACTED\]/);
+});
+
+test('redacts secret-like object properties recursively', () => {
+  const result = redactSensitiveData({
+    description: 'A normal store description',
+    credentials: { password: 'do-not-store', nested: 'api_key=sk_test_12345678901234567890' },
+    history: [{ content: 'Use token abc' }]
+  });
+  assert.equal(result.redacted, true);
+  assert.equal(result.value.credentials.password, '[REDACTED]');
+  assert.match(result.value.credentials.nested, /\[REDACTED\]/);
+  assert.equal(result.value.description, 'A normal store description');
+});
+
+test('redacts Luhn-valid card-like values but preserves ordinary numeric references', () => {
+  const result = redactString('Card 4111 1111 1111 1111; order 1234567890123');
+  assert.match(result.value, /\[REDACTED_CARD\]/);
+  assert.match(result.value, /1234567890123/);
+  const ordinaryReference = redactString('Order reference 1234567890123');
+  assert.equal(ordinaryReference.redacted, false);
+  assert.equal(ordinaryReference.value, 'Order reference 1234567890123');
+});
