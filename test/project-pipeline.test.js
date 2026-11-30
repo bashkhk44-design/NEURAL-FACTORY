@@ -77,7 +77,7 @@ function loadPipeline(overrides = {}) {
         state.analysisOptions = options;
         state.calls.push('analysis');
         if (overrides.analysisError) throw overrides.analysisError;
-        return overrides.analysisResult || { summary: 'analysis-ok' };
+        return overrides.analysisResult || { summary: 'analysis-ok', orchestrationPlan: validOrchestrationPlan() };
       }
     },
     './ai-builder': {
