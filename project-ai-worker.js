@@ -4,6 +4,7 @@ const { Pool } = require('pg');
 const { analyzeProject } = require('./gemini-analyst');
 const { designProject } = require('./ai-designer');
 const { safeErrorSummary } = require('./lib/safe-error-summary');
+const { requireApprovedCustomBuildPlan } = require('./orchestration-plan-guard');
 
 function createProjectAnalysisWorker({
   pool,
@@ -392,6 +393,9 @@ function createProjectAnalysisWorker({
         }
         return true;
       }
+      if (job.job_type === 'design') {
+        requireApprovedCustomBuildPlan(project.analysis?.orchestrationPlan, 'AI DESIGNER');
+      }
       const result = job.job_type === 'design'
         ? await design({ project, analysis: project.analysis })
         : await analyze({
@@ -416,7 +420,9 @@ function createProjectAnalysisWorker({
     } catch (error) {
       logger.error('[project-ai-worker] job ' + job.id + ' failed:', safeErrorSummary(error, 'Project AI job failed'));
       try {
-        const saved = await fail(job, error);
+        const saved = await fail(job, error, {
+          retryable: error?.code !== 'ORCHESTRATION_PLAN_REQUIRED'
+        });
         if (saved && Number(job.attempt_in_cycle) >= maxAttempts) {
           try {
             await notifyAdmin(job.requested_by_admin, '❌ فشلت مرحلة ' + job.job_type + ' للمشروع #' + job.project_id + ' بعد ' + job.attempt_in_cycle + ' محاولات. السبب: تعذر التنفيذ بأمان؛ راجع سجل التشغيل.');
