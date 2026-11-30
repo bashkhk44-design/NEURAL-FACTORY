@@ -1,6 +1,7 @@
 'use strict';
 
 const { createHash } = require('node:crypto');
+const { redactString } = require('../lib/secret-redaction');
 
 const PRODUCT_KEY = 'payments';
 const PAYMENT_TYPE = 'payment';
@@ -19,6 +20,11 @@ function requireAdapter(adapter, methods) {
     throw new Error('An approved payment provider adapter is not configured.');
   }
   return adapter;
+}
+function rejectCredentialLikeText(value, label) {
+  if (value != null && redactString(String(value)).redacted) {
+    throw new TypeError(label + ' must not contain credentials or secrets.');
+  }
 }
 function validateMoney(amountMinor, currency) {
   if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0 || !CURRENCIES.test(String(currency || ''))) {
@@ -77,6 +83,8 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
       validateMoney(amountMinor, currency);
       const description = bounded(String(payload.description || ''), 'Payment description', 500);
       const reference = payload.reference == null ? null : bounded(String(payload.reference), 'Payment reference', 120);
+      rejectCredentialLikeText(description, 'Payment description');
+      rejectCredentialLikeText(reference, 'Payment reference');
       const idempotencyKey = bounded(String(payload.idempotencyKey || ''), 'Idempotency key', 120);
       if (!KEY.test(idempotencyKey)) throw new TypeError('Idempotency key is invalid.');
       const storeOrderId = payload.storeOrderId == null ? null : String(payload.storeOrderId);
@@ -127,6 +135,7 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
           throw new Error('Payment provider returned an invalid creation status.');
         }
         const providerReference = bounded(String(response.providerReference || ''), 'Provider payment reference', 180);
+        rejectCredentialLikeText(providerReference, 'Provider payment reference');
         const checkoutUrl = response.checkoutUrl == null ? null : validateCheckoutUrl(response.checkoutUrl);
         const result = await transition(context, created.record, ['creating','provider_request_pending'], 'pending',
           { providerReference, checkoutUrl, providerStatus: response.status,
@@ -157,6 +166,7 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
       if (status.status === 'not_found') return record;
       const providerReference = record.result?.providerReference || (status.providerReference
         ? bounded(String(status.providerReference), 'Provider payment reference', 180) : null);
+      rejectCredentialLikeText(providerReference, 'Provider payment reference');
       if (status.status === 'pending') {
         if (record.status === 'pending' && (!providerReference || providerReference === record.result?.providerReference)) return record;
         return transition(context, record, [record.status], 'pending',
@@ -215,6 +225,7 @@ function createPaymentsWorkflow({ records, provider = null, resolveWebhookContex
       }
       const eventId = bounded(String(event.eventId || ''), 'Provider event ID', 180);
       const providerReference = bounded(String(event.providerReference || ''), 'Provider payment reference', 180);
+      rejectCredentialLikeText(providerReference, 'Provider payment reference');
       const internalPaymentId = event.paymentId ?? event.metadata?.paymentId ?? null;
       if (internalPaymentId !== null && !/^[1-9]\d{0,18}$/.test(String(internalPaymentId))) {
         throw new Error('Verified webhook internal payment ID is invalid.');
