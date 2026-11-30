@@ -639,12 +639,44 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
 
     try {
       const approvedSpec = { ...session.data };
-      if (approvedSpec.orchestrationAnalysis) {
-        approvedSpec.orchestrationPlan = createIntakeOrchestrationPlan(
-          approvedSpec.orchestrationAnalysis,
-          { customerApproved: true, capabilityAdapter }
+      const orchestrationPlan = approvedSpec.orchestrationAnalysis
+        ? createIntakeOrchestrationPlan(
+            approvedSpec.orchestrationAnalysis,
+            { customerApproved: true, capabilityAdapter }
+          )
+        : null;
+      const planReady = orchestrationPlan &&
+        orchestrationPlan.mode === 'dry_run' &&
+        orchestrationPlan.approvalState === 'customer_approved' &&
+        orchestrationPlan.requiresCustomerApproval === false &&
+        orchestrationPlan.dispatchAllowed === false &&
+        Array.isArray(orchestrationPlan.sideEffects) &&
+        orchestrationPlan.sideEffects.length === 0 &&
+        Array.isArray(orchestrationPlan.missingRequirements) &&
+        orchestrationPlan.missingRequirements.length === 0 &&
+        ['existing_custom_project_pipeline', 'ready_product_capabilities'].includes(orchestrationPlan.route);
+
+      if (!planReady) {
+        const retryData = { ...session.data };
+        delete retryData.orchestrationAnalysis;
+        delete retryData.orchestrationPlan;
+        delete retryData.aiFallback;
+        await saveIntakeSession({
+          telegramUserId: ctx.from.id,
+          projectId: session.project_id,
+          step: 'ai_intake',
+          data: retryData
+        });
+        await ctx.answerCallbackQuery({
+          text: 'لا يمكن اعتماد الطلب قبل اكتمال التحليل المركزي',
+          show_alert: true
+        });
+        await ctx.reply(
+          'حُفظت إجاباتك، لكن التحليل المركزي لم يكتمل بعد. لم نعتمد الطلب ولم نرسله للإدارة. أرسل أي رسالة قصيرة لإعادة محاولة التحليل.'
         );
+        return;
       }
+      approvedSpec.orchestrationPlan = orchestrationPlan;
 
       const result = await approveProjectSpec({
         telegramUserId: ctx.from.id,

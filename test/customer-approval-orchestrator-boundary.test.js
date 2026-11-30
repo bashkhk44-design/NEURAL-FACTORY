@@ -143,3 +143,77 @@ test('customer approval callback refuses a session outside the review state', as
     await webhook.stop();
   }
 });
+
+
+test('customer approval refuses missing central analysis and reopens intake for a safe retry', async () => {
+  const handlers = new Map();
+  const savedSessions = [];
+  const replies = [];
+  const alerts = [];
+  let approvalCalls = 0;
+  const session = {
+    project_id: 733,
+    step: 'review',
+    data: {
+      projectName: 'متجر احتياطي',
+      description: 'متجر إلكتروني',
+      aiFallback: true
+    }
+  };
+
+  const fakeBot = {
+    command() { return this; },
+    callbackQuery(trigger, handler) { handlers.set(String(trigger), handler); return this; },
+    on() { return this; },
+    catch() { return this; },
+    async init() {},
+    async start() { throw new Error('webhook test must not start polling'); },
+    async stop() {}
+  };
+
+  class FakeInlineKeyboard {
+    text() { return this; }
+    row() { return this; }
+  }
+
+  const noop = async () => null;
+  const dependencies = {
+    Bot: class FakeBot {},
+    InlineKeyboard: FakeInlineKeyboard,
+    pool: { query: noop },
+    createClientProjectWithSession: noop,
+    setProjectBusinessType: noop,
+    updateProjectName: noop,
+    updateClientProjectStatus: noop,
+    addConversationMessage: noop,
+    getIntakeSession: async userId => userId === 445566 ? session : null,
+    getProjectConversation: async () => [],
+    saveIntakeSession: async input => savedSessions.push(input),
+    deleteIntakeSession: noop,
+    approveProjectSpec: async () => { approvalCalls += 1; return { version: 1 }; },
+    processIntakeTurn: noop,
+    advanceFallbackIntake: () => ({ data: {}, assistantMessage: 'fallback' })
+  };
+
+  const runtime = createIntakeRuntime({ dependencies, createBot: () => fakeBot });
+  const webhook = await runtime.createWebhookRuntime({ token: 'injected-test-token' });
+
+  try {
+    await handlers.get('review:approve')({
+      from: { id: 445566 },
+      async answerCallbackQuery(value) { alerts.push(value); },
+      async reply(message) { replies.push(message); }
+    });
+
+    assert.equal(approvalCalls, 0);
+    assert.equal(savedSessions.length, 1);
+    assert.equal(savedSessions[0].step, 'ai_intake');
+    assert.equal(savedSessions[0].data.aiFallback, undefined);
+    assert.equal(savedSessions[0].data.orchestrationAnalysis, undefined);
+    assert.equal(savedSessions[0].data.orchestrationPlan, undefined);
+    assert.match(alerts[0].text, /لا يمكن اعتماد الطلب قبل اكتمال التحليل المركزي/);
+    assert.match(replies[0], /لم نعتمد الطلب ولم نرسله للإدارة/);
+  } finally {
+    await webhook.stop();
+  }
+});
