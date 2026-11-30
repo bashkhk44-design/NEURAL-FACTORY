@@ -165,15 +165,16 @@ test('Telegram custom requirements intake persists a validated request through t
     assert.equal(queuedOutbox.rows[0].available, true,
       'newly completed Telegram intake outbox event must be immediately claimable');
 
+    const outboxErrors = [];
     const worker = createProductEngineConversationOutboxWorker({
       repository: diagnosticRepository, dispatch: createConversationOutboxDispatch(service),
       workerId: 'custom-telegram-intake', batchSize: 5, leaseSeconds: 10,
       heartbeatIntervalMs: 1000, formatResultNotification: formatProductEngineResultNotification,
-      logger: { error() {} }
+      logger: { error(message) { outboxErrors.push(String(message)); } }
     });
     const batch = await worker.processBatch();
     assert.equal(batch.claimed, 1);
-    assert.equal(batch.delivered, 1);
+    assert.equal(batch.delivered, 1, 'custom intake outbox dispatch must deliver; batch=' + JSON.stringify(batch) + '; errors=' + outboxErrors.join(' | '));
     assert.equal(batch.retried, 0);
 
     const requests = await pool.query(
