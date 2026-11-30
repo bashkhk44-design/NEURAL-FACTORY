@@ -5,6 +5,7 @@ const { analyzeProject } = require('./gemini-analyst');
 const { designProject } = require('./ai-designer');
 const { safeErrorSummary } = require('./lib/safe-error-summary');
 const { requireApprovedCustomBuildPlan } = require('./orchestration-plan-guard');
+const { createOrchestrationSpecFingerprint } = require('./approved-orchestration-plan');
 
 function createProjectAnalysisWorker({
   pool,
@@ -394,7 +395,7 @@ function createProjectAnalysisWorker({
         return true;
       }
       if (job.job_type === 'design') {
-        requireApprovedCustomBuildPlan(project.analysis?.orchestrationPlan, 'AI DESIGNER');
+        requireApprovedCustomBuildPlan(project.analysis?.orchestrationPlan, 'AI DESIGNER', createOrchestrationSpecFingerprint(project.spec));
       }
       const result = job.job_type === 'design'
         ? await design({ project, analysis: project.analysis })
