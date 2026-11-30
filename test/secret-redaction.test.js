@@ -89,7 +89,7 @@ test('redacts raw Telegram bot tokens even without a key or assignment', () => {
   const result = redactString('Customer pasted this token: ' + rawToken + ' into the chat.');
   assert.equal(result.redacted, true);
   assert.doesNotMatch(result.value, /123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi/);
-  assert.match(result.value, /\\[REDACTED_TELEGRAM_BOT_TOKEN\\]/);
+  assert.match(result.value, /\[REDACTED_TELEGRAM_BOT_TOKEN\]/);
 });
 
 test('preserves ordinary numeric references and short colon-delimited identifiers', () => {
