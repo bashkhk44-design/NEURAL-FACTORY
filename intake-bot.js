@@ -1,6 +1,10 @@
 'use strict';
 
 const { safeErrorSummary } = require('./lib/safe-error-summary');
+const {
+  createApprovedOrchestrationPlan,
+  createOrchestrationSpecFingerprint
+} = require('./approved-orchestration-plan');
 
 function createIntakeOrchestrationPlan(analysis, options = {}) {
   if (!analysis || typeof analysis !== 'object' || Array.isArray(analysis)) return null;
@@ -640,10 +644,7 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
     try {
       const approvedSpec = { ...session.data };
       const orchestrationPlan = approvedSpec.orchestrationAnalysis
-        ? createIntakeOrchestrationPlan(
-            approvedSpec.orchestrationAnalysis,
-            { customerApproved: true, capabilityAdapter }
-          )
+        ? createApprovedOrchestrationPlan(approvedSpec, { capabilityAdapter })
         : null;
       const planReady = orchestrationPlan &&
         orchestrationPlan.mode === 'dry_run' &&
@@ -654,6 +655,8 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
         orchestrationPlan.sideEffects.length === 0 &&
         Array.isArray(orchestrationPlan.missingRequirements) &&
         orchestrationPlan.missingRequirements.length === 0 &&
+        typeof orchestrationPlan.sourceFingerprint === 'string' &&
+        orchestrationPlan.sourceFingerprint === createOrchestrationSpecFingerprint(approvedSpec) &&
         ['existing_custom_project_pipeline', 'ready_product_capabilities'].includes(orchestrationPlan.route);
 
       if (!planReady) {
