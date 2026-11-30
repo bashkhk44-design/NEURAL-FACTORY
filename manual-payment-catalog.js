@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { redactString } = require('./lib/secret-redaction');
 
 const PAYMENT_ID = /^[1-9]\d{0,18}$/;
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{8,120}$/;
@@ -13,6 +14,12 @@ function tenantOf(context) {
     throw new TypeError('Verified payment project and tenant context is required.');
   }
   return { projectId, clientId, telegramUserId };
+}
+
+function rejectCredentialLikeText(value, label) {
+  if (value != null && redactString(String(value)).redacted) {
+    throw new TypeError(label + ' must not contain credentials or secrets.');
+  }
 }
 
 function createManualPaymentCatalog({
@@ -151,6 +158,8 @@ function createManualPaymentCatalog({
     }
     const evidence = evidenceReference == null ? null : String(evidenceReference).trim();
     const reason = failureReason == null ? null : String(failureReason).trim();
+    rejectCredentialLikeText(evidence, 'Manual payment evidence');
+    rejectCredentialLikeText(reason, 'Manual payment failure reason');
     if (target === 'succeeded' && (!evidence || evidence.length > 180)) {
       throw new Error('A real payment receipt or transaction reference is required before marking payment succeeded.');
     }
