@@ -139,6 +139,21 @@ test('manual Payments adapter never fabricates success and atomically settles pa
       context, paymentId: String(standalone.payment.id), status: 'succeeded'
     }), /real payment receipt or transaction reference/);
     await assert.rejects(catalog.transitionPayment({
+      context, paymentId: String(standalone.payment.id), status: 'succeeded',
+      evidenceReference: 'Bearer abc.def.ghi'
+    }), /must not contain credentials or secrets/);
+    await assert.rejects(catalog.transitionPayment({
+      context, paymentId: String(standalone.payment.id), status: 'failed',
+      failureReason: 'api_key=sk_test_12345678901234567890'
+    }), /must not contain credentials or secrets/);
+    const pendingAfterRejectedEvidence = await pool.query(
+      'SELECT status, evidence_reference, failure_reason FROM manual_payment_intents WHERE payment_record_id = $1',
+      [String(standalone.payment.id)]
+    );
+    assert.equal(pendingAfterRejectedEvidence.rows[0].status, 'pending');
+    assert.equal(pendingAfterRejectedEvidence.rows[0].evidence_reference, null);
+    assert.equal(pendingAfterRejectedEvidence.rows[0].failure_reason, null);
+    await assert.rejects(catalog.transitionPayment({
       context: { ...context, actor: { telegramUserId: '9999' } },
       paymentId: String(standalone.payment.id), status: 'succeeded',
       evidenceReference: 'bank-receipt-001'
