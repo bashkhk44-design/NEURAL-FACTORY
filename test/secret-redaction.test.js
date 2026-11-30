@@ -83,3 +83,19 @@ test('redacts authenticated database connection URIs embedded in ordinary text',
   assert.doesNotMatch(result.value, /plain-uri-password/);
   assert.match(result.value, /\[REDACTED_CONNECTION_STRING\]/);
 });
+
+test('redacts raw Telegram bot tokens even without a key or assignment', () => {
+  const rawToken = '123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi';
+  const result = redactString('Customer pasted this token: ' + rawToken + ' into the chat.');
+  assert.equal(result.redacted, true);
+  assert.doesNotMatch(result.value, /123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi/);
+  assert.match(result.value, /\\[REDACTED_TELEGRAM_BOT_TOKEN\\]/);
+});
+
+test('preserves ordinary numeric references and short colon-delimited identifiers', () => {
+  for (const value of ['Order 123456789:ABC', 'Ticket 1234567890123', 'Time 12:30']) {
+    const result = redactString(value);
+    assert.equal(result.redacted, false);
+    assert.equal(result.value, value);
+  }
+});
