@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { createOrchestrationSpecFingerprint } = require('../approved-orchestration-plan');
 const {
   isApprovedCustomBuildPlan,
   requireApprovedCustomBuildPlan
@@ -16,6 +17,7 @@ function safePlan(overrides = {}) {
     dispatchAllowed: false,
     sideEffects: [],
     missingRequirements: [],
+    sourceFingerprint: createOrchestrationSpecFingerprint({}),
     ...overrides
   };
 }
