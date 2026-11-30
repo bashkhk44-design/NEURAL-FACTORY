@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 const path = require('node:path');
+const { createOrchestrationSpecFingerprint } = require('../approved-orchestration-plan');
 
 function loadPipeline(overrides = {}) {
   const state = {
@@ -77,7 +78,10 @@ function loadPipeline(overrides = {}) {
         state.analysisOptions = options;
         state.calls.push('analysis');
         if (overrides.analysisError) throw overrides.analysisError;
-        return overrides.analysisResult || { summary: 'analysis-ok', orchestrationPlan: validOrchestrationPlan() };
+        const result = overrides.analysisResult || { summary: 'analysis-ok', orchestrationPlan: validOrchestrationPlan() };
+        return { ...result, orchestrationPlan: result.orchestrationPlan
+          ? { ...result.orchestrationPlan, sourceFingerprint: createOrchestrationSpecFingerprint(options.project.spec) }
+          : null };
       }
     },
     './ai-builder': {
