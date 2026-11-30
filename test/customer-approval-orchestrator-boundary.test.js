@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createIntakeRuntime } = require('../intake-bot');
+const { createOrchestrationSpecFingerprint } = require('../approved-orchestration-plan');
 
 test('customer approval callback persists an approved dry-run plan without authorizing dispatch', async () => {
   const handlers = new Map();
@@ -20,6 +21,9 @@ test('customer approval callback persists an approved dry-run plan without autho
         requiresCustomBuild: true
       }
     }
+  };
+  session.data.orchestrationPlan = {
+    sourceFingerprint: createOrchestrationSpecFingerprint(session.data)
   };
 
   const fakeBot = {
