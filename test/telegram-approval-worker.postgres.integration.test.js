@@ -68,7 +68,7 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
       'CREATE TABLE client_intake_sessions (telegram_user_id BIGINT PRIMARY KEY, project_id BIGINT NOT NULL REFERENCES client_projects(id), step TEXT NOT NULL, data JSONB NOT NULL DEFAULT \'{}\'::jsonb, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())',
       'CREATE TABLE project_ai_jobs (id BIGSERIAL PRIMARY KEY, project_id BIGINT NOT NULL REFERENCES client_projects(id), spec_version INTEGER NOT NULL, job_type TEXT NOT NULL, retry_cycle INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT \'queued\', requested_by_admin TEXT NOT NULL, analysis JSONB, error TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), started_at TIMESTAMPTZ, completed_at TIMESTAMPTZ, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE (project_id, spec_version, job_type))',
       'CREATE TABLE project_ai_job_attempts (id BIGSERIAL PRIMARY KEY, job_id BIGINT NOT NULL REFERENCES project_ai_jobs(id) ON DELETE CASCADE, attempt_no INTEGER NOT NULL, retry_cycle INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT \'running\', result JSONB, error TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), completed_at TIMESTAMPTZ, UNIQUE (job_id, attempt_no))'
-    ].join('\n'));
+    ].join(';\n') + ';');
 
     const client = await isolatedPool.query(
       'INSERT INTO clients (telegram_user_id, first_name) VALUES ($1, $2) RETURNING id',
