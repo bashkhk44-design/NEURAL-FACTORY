@@ -189,6 +189,8 @@ jobs:
         run: node --test test/project-release.integration.test.js
       - name: Exercise durable project AI worker on disposable PostgreSQL
         run: node --test test/project-ai-worker.postgres.integration.test.js
+      - name: Exercise customer-approved orchestrator plan through durable AI worker on disposable PostgreSQL
+        run: node --test test/orchestrator-approval-worker.postgres.integration.test.js
       - name: Exercise customer analyst clarification on disposable PostgreSQL
         run: node --test test/project-spec-clarifications.postgres.integration.test.js
       - name: Exercise capability registry on disposable PostgreSQL
