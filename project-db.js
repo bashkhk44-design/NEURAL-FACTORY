@@ -2,6 +2,7 @@ const { pool, encryptSecret, decryptSecret } = require('./db');
 const projectAiJobs = require('./project-ai-jobs');
 const projectApprovals = require('./project-approvals');
 const projectRelease = require('./project-release');
+const { createOrchestrationSpecFingerprint } = require('./approved-orchestration-plan');
 
 async function initProjectDatabase() {
   await pool.query(`
@@ -600,18 +601,51 @@ async function deleteIntakeSession(telegramUserId) {
   );
 }
 
+function validateCustomerApprovedOrchestrationSpec(spec, reviewedData) {
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec) ||
+      !spec.orchestrationAnalysis || typeof spec.orchestrationAnalysis !== 'object' ||
+      Array.isArray(spec.orchestrationAnalysis)) {
+    throw new Error('لا يمكن اعتماد المواصفات دون تحليل العقل المركزي.');
+  }
+
+  const plan = spec.orchestrationPlan;
+  const fingerprint = createOrchestrationSpecFingerprint(spec);
+  const reviewedFingerprint = createOrchestrationSpecFingerprint(reviewedData);
+  const validPlan = plan && typeof plan === 'object' && !Array.isArray(plan) &&
+    plan.mode === 'dry_run' &&
+    ['existing_custom_project_pipeline', 'ready_product_capabilities'].includes(plan.route) &&
+    plan.approvalState === 'customer_approved' &&
+    plan.requiresCustomerApproval === false &&
+    plan.dispatchAllowed === false &&
+    Array.isArray(plan.sideEffects) && plan.sideEffects.length === 0 &&
+    Array.isArray(plan.missingRequirements) && plan.missingRequirements.length === 0 &&
+    typeof plan.sourceFingerprint === 'string' &&
+    /^[a-f0-9]{64}$/.test(plan.sourceFingerprint) &&
+    plan.sourceFingerprint === fingerprint;
+
+  if (!validPlan || !fingerprint || reviewedFingerprint !== fingerprint) {
+    throw new Error('خطة العقل المركزي لا تطابق المواصفات التي راجعها العميل أو لا تحقق شروط الاعتماد الآمن.');
+  }
+
+  return { fingerprint, route: plan.route };
+}
+
 async function approveProjectSpec({
   telegramUserId,
   projectId,
   spec
 }) {
+  if (!telegramUserId || !/^\d+$/.test(String(projectId || ''))) {
+    throw new Error('بيانات العميل أو المشروع غير صحيحة.');
+  }
+
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
 
     const owned = await client.query(`
-      SELECT p.id
+      SELECT p.id, p.status
       FROM client_projects p
       JOIN clients c ON c.id = p.client_id
       WHERE p.id = $1 AND c.telegram_user_id = $2
@@ -621,6 +655,25 @@ async function approveProjectSpec({
     if (!owned.rowCount) {
       throw new Error('المشروع غير موجود أو لا يخص هذا العميل');
     }
+    if (owned.rows[0].status !== 'collecting_requirements') {
+      throw new Error('لم يعد المشروع في مرحلة جمع المتطلبات ولا يمكن اعتماد المواصفات مرة أخرى.');
+    }
+
+    const review = await client.query(`
+      SELECT step, data
+      FROM client_intake_sessions
+      WHERE telegram_user_id = $1 AND project_id = $2
+      FOR UPDATE
+    `, [String(telegramUserId), projectId]);
+
+    if (!review.rowCount || review.rows[0].step !== 'review') {
+      throw new Error('موافقة العميل تتطلب جلسة مراجعة نشطة لهذا المشروع.');
+    }
+
+    const approvalBinding = validateCustomerApprovedOrchestrationSpec(
+      spec,
+      review.rows[0].data
+    );
 
     const versionResult = await client.query(`
       SELECT COALESCE(MAX(version), 0) + 1 AS version
@@ -640,13 +693,17 @@ async function approveProjectSpec({
     await client.query(`
       UPDATE client_projects
       SET status = 'spec_approved', updated_at = NOW()
-      WHERE id = $1
+      WHERE id = $1 AND status = 'collecting_requirements'
     `, [projectId]);
 
     await client.query(`
       INSERT INTO project_events (project_id, event_type, details)
       VALUES ($1, 'spec_approved', $2::jsonb)
-    `, [projectId, JSON.stringify({ version })]);
+    `, [projectId, JSON.stringify({
+      version,
+      orchestrationPlanFingerprint: approvalBinding.fingerprint,
+      orchestrationRoute: approvalBinding.route
+    })]);
 
     await client.query(`
       DELETE FROM client_intake_sessions
