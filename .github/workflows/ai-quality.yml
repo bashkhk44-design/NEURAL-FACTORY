@@ -191,6 +191,8 @@ jobs:
         run: node --test test/project-ai-worker.postgres.integration.test.js
       - name: Verify atomic customer approval binds the active review and exact plan on disposable PostgreSQL
         run: node --test test/project-approval-boundary.postgres.integration.test.js
+      - name: Exercise Telegram approval callback through durable ANALYST and DESIGNER workers
+        run: node --test test/telegram-approval-worker.postgres.integration.test.js
       - name: Exercise customer analyst clarification on disposable PostgreSQL
         run: node --test test/project-spec-clarifications.postgres.integration.test.js
       - name: Exercise capability registry on disposable PostgreSQL
