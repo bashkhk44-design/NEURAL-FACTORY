@@ -635,7 +635,7 @@ async function approveProjectSpec({
   projectId,
   spec
 }) {
-  if (!telegramUserId || !/^\\d+$/.test(String(projectId || ''))) {
+  if (!telegramUserId || !/^\d+$/.test(String(projectId || ''))) {
     throw new Error('بيانات العميل أو المشروع غير صحيحة.');
   }
 
