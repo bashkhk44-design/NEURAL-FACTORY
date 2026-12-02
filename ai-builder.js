@@ -1,7 +1,7 @@
 'use strict';
 
 const { generateText } = require('./ai-router');
-const { redactSensitiveData, redactString } = require('./lib/secret-redaction');
+const { redactSensitiveData, containsCredentialLikeContent } = require('./lib/secret-redaction');
 const {
   buildDesignSourceRequirements,
   normalizeDesignArtifact
@@ -177,8 +177,8 @@ async function buildProject({ project, analysis, design, generateTextImpl = gene
   // Reject the complete bundle instead, before any generated file is returned/persisted.
   const containsSecretInGeneratedFile = Array.isArray(parsed?.files) && parsed.files.some(file =>
     file && (
-      (typeof file.path === 'string' && redactString(file.path).redacted) ||
-      (typeof file.content === 'string' && redactString(file.content).redacted)
+      (typeof file.path === 'string' && containsCredentialLikeContent(file.path)) ||
+      (typeof file.content === 'string' && containsCredentialLikeContent(file.content))
     )
   );
   if (containsSecretInGeneratedFile) {
