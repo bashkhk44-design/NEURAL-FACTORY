@@ -150,3 +150,15 @@ test('redacts plural credential property names recursively', () => {
   assert.equal(result.value.secretDescription, 'Credentials are managed by the deployment owner');
   assert.equal(result.value.credentialPolicy, 'Rotate credentials every 90 days');
 });
+
+
+test('redacts complete quoted secret values containing escaped quotes and backslashes', () => {
+  const jsonLike = String.raw`{"api_key":"plain\"quoted-secret\\\\tail","access_token":"another\"quoted-token\\\\tail"}`;
+  const envLike = String.raw`OPENAI_API_KEY="env\"quoted-secret\\\\tail"`;
+  for (const input of [jsonLike, envLike]) {
+    const result = redactString(input);
+    assert.equal(result.redacted, true);
+    assert.doesNotMatch(result.value, /plain|quoted-secret|another|quoted-token|env/);
+    assert.match(result.value, /\\[REDACTED\\]/);
+  }
+});
