@@ -204,3 +204,34 @@ test('AI BUILDER rejects secret-bearing generated files and preserves clean sour
   assert.equal(cleanResult.files.find(file => file.path === 'src/index.js').content, 'module.exports = "safe";');
   assert.doesNotMatch(JSON.stringify(cleanResult), /sk_test_12345678901234567890/);
 });
+
+
+test('AI BUILDER preserves ordinary token identifiers in generated source files', async () => {
+  const { buildProject } = require('../ai-builder');
+  const { buildDesignSourceRequirements, normalizeDesignArtifact } = require('../design-artifact');
+  const project = { project_id: 74, project_name: 'sample', business_type: 'other', spec_version: 2, spec: { description: 'sample project' } };
+  const source = buildDesignSourceRequirements(project.spec, project.spec_version);
+  const ref = source.requirements[0].id;
+  const artifact = normalizeDesignArtifact({
+    schemaVersion: 1, specVersion: 2, sourceFingerprint: source.sourceFingerprint,
+    sourceRequirements: source.requirements,
+    flows: [{ id: 'main_flow', requirementRefs: [ref], steps: [{ id: 'step_one', requirementRefs: [ref] }] }],
+    states: [{ id: 'start', requirementRefs: [ref] }], transitions: [], messages: [], buttons: [], errorStates: [],
+    acceptanceTests: [{ id: 'acceptance_one', requirementRefs: [ref] }]
+  }, source);
+  const { collectDesignElements } = require('../build-design-map');
+  const mappings = collectDesignElements(artifact).map(item => ({
+    ...item, filePaths: item.designType === 'acceptanceTest' ? ['src/index.js', 'test/acceptance.test.js'] : ['src/index.js'],
+    ...(item.designType === 'acceptanceTest' ? { testCases: [{ filePath: 'test/acceptance.test.js', testName: '[BOSS_ACCEPTANCE:acceptance_one] scenario' }] } : {})
+  }));
+  const sourceCode = 'const token = "page-2";\\nmodule.exports = token;';
+  const files = [
+    { path: 'package.json', content: '{"name":"sample","version":"1.0.0"}' },
+    { path: 'src/index.js', content: sourceCode },
+    { path: 'test/acceptance.test.js', content: "const test = require('node:test'); test('[BOSS_ACCEPTANCE:acceptance_one] scenario', () => {});" },
+    { path: 'boss-design-map.json', content: JSON.stringify({ schemaVersion: 1, specVersion: 2, sourceFingerprint: artifact.sourceFingerprint, mappings }) }
+  ];
+  const result = await buildProject({ project, analysis: { text: 'analysis' }, design: { text: 'design', artifact },
+    generateTextImpl: async () => ({ text: JSON.stringify({ summary: 'safe', notes: [], files }), provider: 'test', model: 'test' }) });
+  assert.equal(result.files.find(file => file.path === 'src/index.js').content, sourceCode);
+});

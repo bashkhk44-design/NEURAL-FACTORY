@@ -3,7 +3,7 @@
 const { generateText } = require('./ai-router');
 const { validateBundle } = require('./ai-builder');
 const { testProjectBundle } = require('./ai-tester');
-const { redactSensitiveData, redactString } = require('./lib/secret-redaction');
+const { redactSensitiveData, redactString, containsCredentialLikeContent } = require('./lib/secret-redaction');
 
 function parseJson(text) {
   const cleaned = String(text || '')
@@ -50,7 +50,15 @@ async function fixProject({
     throw new Error('يلزم وجود المشروع والتحليل والتصميم.');
   }
 
-  const originalBundle = validateBundle(redactSensitiveData(bundle).value);
+  // Source files are immutable at this boundary: reject credential-like content
+  // rather than silently rewriting the customer's existing code.
+  if (Array.isArray(bundle?.files) && bundle.files.some(file =>
+    file && ((typeof file.path === 'string' && containsCredentialLikeContent(file.path)) ||
+      (typeof file.content === 'string' && containsCredentialLikeContent(file.content)))
+  )) {
+    throw new Error('AI FIXER received credential-like content in an existing file; bundle rejected.');
+  }
+  const originalBundle = validateBundle(bundle);
   let currentBundle = originalBundle;
 
   const limit = Math.max(1, Math.min(2, Number(maxAttempts) || 2));
@@ -146,8 +154,16 @@ async function fixProject({
         timeoutMs: 180000
       });
       let repaired;
-      try { repaired = redactSensitiveData(parseJson(response.text)).value; }
+      try { repaired = parseJson(response.text); }
       catch { throw new Error('نتيجة AI FIXER ليست JSON صالحاً.'); }
+      if (Array.isArray(repaired?.files) && repaired.files.some(file =>
+        file && ((typeof file.path === 'string' && containsCredentialLikeContent(file.path)) ||
+          (typeof file.content === 'string' && containsCredentialLikeContent(file.content)))
+      )) {
+        throw new Error('AI FIXER generated file contains credential-like content; repair rejected.');
+      }
+      const safeMetadata = redactSensitiveData({ summary: repaired.summary, notes: repaired.notes }).value;
+      repaired = { ...repaired, ...safeMetadata, files: repaired.files };
       attemptInfo.provider = response.provider;
       attemptInfo.model = response.model;
 

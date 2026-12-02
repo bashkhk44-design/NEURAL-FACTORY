@@ -185,8 +185,10 @@ async function buildProject({ project, analysis, design, generateTextImpl = gene
     throw new Error('AI BUILDER generated file contains credential-like content; bundle rejected.');
   }
 
-  // Non-code metadata may be safely redacted; clean file contents remain byte-for-byte intact.
-  const safeParsed = redactSensitiveData(parsed).value;
+  // Redact descriptive metadata only. Never pass generated source files through
+  // generic string redaction: even a harmless identifier such as `token` can be rewritten.
+  const safeMetadata = redactSensitiveData({ summary: parsed.summary, notes: parsed.notes }).value;
+  const safeParsed = { ...parsed, ...safeMetadata, files: parsed.files };
   const bundle = validateBundle(safeParsed);
   const designContract = validateBuildDesignContract({
     bundle,
