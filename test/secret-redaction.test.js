@@ -99,3 +99,27 @@ test('preserves ordinary numeric references and short colon-delimited identifier
     assert.equal(result.value, value);
   }
 });
+
+
+test('preserves descriptive ownership fields while redacting exact credential field names', () => {
+  const result = redactSensitiveData({
+    orchestration: {
+      secretsOwner: 'platform-security-team',
+      secretDescription: 'Credentials are managed by the deployment owner',
+      credentialPolicy: 'Rotate credentials every 90 days',
+      apiKey: 'plain-api-key-value',
+      accessToken: 'plain-access-token-value',
+      clientSecret: 'plain-client-secret-value',
+      credentials: { username: 'service-user', password: 'plain-password-value' }
+    }
+  });
+
+  assert.equal(result.redacted, true);
+  assert.equal(result.value.orchestration.secretsOwner, 'platform-security-team');
+  assert.equal(result.value.orchestration.secretDescription, 'Credentials are managed by the deployment owner');
+  assert.equal(result.value.orchestration.credentialPolicy, 'Rotate credentials every 90 days');
+  assert.equal(result.value.orchestration.apiKey, '[REDACTED]');
+  assert.equal(result.value.orchestration.accessToken, '[REDACTED]');
+  assert.equal(result.value.orchestration.clientSecret, '[REDACTED]');
+  assert.equal(result.value.orchestration.credentials, '[REDACTED]');
+});
