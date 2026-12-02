@@ -172,6 +172,20 @@ async function buildProject({ project, analysis, design, generateTextImpl = gene
   try { parsed = parseJson(response.text); }
   catch { throw new Error('AI BUILDER أعاد نتيجة ليست JSON صالحاً من ' + response.provider + '.'); }
 
+  // Never rewrite generated source files during secret redaction: replacing a token
+  // inside code can silently change program semantics or produce invalid files.
+  // Reject the complete bundle instead, before any generated file is returned/persisted.
+  const containsSecretInGeneratedFile = Array.isArray(parsed?.files) && parsed.files.some(file =>
+    file && (
+      (typeof file.path === 'string' && redactString(file.path).redacted) ||
+      (typeof file.content === 'string' && redactString(file.content).redacted)
+    )
+  );
+  if (containsSecretInGeneratedFile) {
+    throw new Error('AI BUILDER generated file contains credential-like content; bundle rejected.');
+  }
+
+  // Non-code metadata may be safely redacted; clean file contents remain byte-for-byte intact.
   const safeParsed = redactSensitiveData(parsed).value;
   const bundle = validateBundle(safeParsed);
   const designContract = validateBuildDesignContract({

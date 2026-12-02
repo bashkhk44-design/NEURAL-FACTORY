@@ -171,16 +171,22 @@ test('AI BUILDER redacts legacy spec and returned generated files at its provide
       schemaVersion: 1, specVersion: 2, sourceFingerprint: approved.sourceFingerprint, mappings
     }) }
   ];
-  const result = await buildProject({
-    project,
-    analysis: { text: 'analysis ' + secret },
-    design: { text: 'design ' + secret, artifact: approved },
-    generateTextImpl: async request => {
-      captured = JSON.parse(request.input);
-      return { text: JSON.stringify({ summary: secret, notes: [], files: generatedFiles }), provider: 'test-provider', model: 'test-model' };
+  await assert.rejects(
+    () => buildProject({
+      project,
+      analysis: { text: 'analysis ' + secret },
+      design: { text: 'design ' + secret, artifact: approved },
+      generateTextImpl: async request => {
+        captured = JSON.parse(request.input);
+        return { text: JSON.stringify({ summary: secret, notes: [], files: generatedFiles }), provider: 'test-provider', model: 'test-model' };
+      }
+    }),
+    error => {
+      assert.match(error.message, /generated file contains credential-like content; bundle rejected/);
+      assert.doesNotMatch(error.message, /sk_test_12345678901234567890/);
+      return true;
     }
-  });
+  );
   assert.doesNotMatch(JSON.stringify(captured), /sk_test_12345678901234567890/);
-  assert.doesNotMatch(JSON.stringify(result), /sk_test_12345678901234567890/);
   assert.match(captured.project.specification.description, /REDACTED/);
 });
