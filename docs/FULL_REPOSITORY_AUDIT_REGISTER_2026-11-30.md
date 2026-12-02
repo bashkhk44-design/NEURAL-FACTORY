@@ -242,3 +242,19 @@ This register is documentation and prioritization only. It does not authorize:
 - production deployment or direct changes to `main`.
 
 All remediation must use isolated branches and PRs. Database changes require a separate disposable-branch rehearsal and explicit approval before any write to staging.
+
+
+## 1B. Security remediation follow-up (2026-12-02)
+
+This addendum records the current PR/CI evidence for NF-AUD-003. It is a status update, not an independent security sign-off and not authorization to merge or deploy.
+
+- PR #140 (secret-redaction integration with atomic customer approval) remains open and in Draft; it has no submitted review or discussion comments in the checked GitHub review/comment lists.
+- PR #141, stacked on PR #140, closes the previously identified legacy direct-AI-pipeline redaction gap in the ANALYST, DESIGNER, BUILDER, and FIXER provider boundaries. It also redacts provider output and the FIXER provider-exception message before repair metadata is retained.
+- PR #141 head at this check: `073aa238edc9d6d29dd8d6ee7d619bab8cabc042`.
+- Workflow run [46780885718](https://github.com/bashkhk44-design/NEURAL-FACTORY/actions/runs/46780885718) completed successfully on that head: sandbox integration, AI quality on Node 22, AI quality on Node 24, and isolated PostgreSQL integration all succeeded.
+- PR #141 remains open and Draft. No submitted review or discussion comments were present in the checked GitHub review/comment lists.
+- The evidence supports that the added regression suite and isolated PostgreSQL workflow passed. It does not establish an independent security review, production deployment, real provider dispatch, or that all historical data has been remediated.
+
+**NF-AUD-003 disposition: remediation implemented in proposed PRs and CI-validated; finding remains OPEN pending independent security review and explicit merge authorization for the stacked PR chain (#140/#141).** Do not mark the finding closed solely because CI passed.
+
+No Neon DDL/DML/GRANT/migration, Cloudflare deployment, provider activation, production dispatch, or direct-main change was performed as part of this follow-up.
