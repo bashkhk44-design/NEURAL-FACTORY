@@ -108,7 +108,7 @@ test('AI Builder still accepts ordinary source and documentation files', () => {
 });
 
 
-test('AI BUILDER redacts legacy spec and returned generated files at its provider boundary', async () => {
+test('AI BUILDER rejects secret-bearing generated files and preserves clean source bytes', async () => {
   const { buildProject } = require('../ai-builder');
   const { buildDesignSourceRequirements } = require('../design-artifact');
   const secret = 'sk_test_12345678901234567890';
@@ -189,4 +189,18 @@ test('AI BUILDER redacts legacy spec and returned generated files at its provide
   );
   assert.doesNotMatch(JSON.stringify(captured), /sk_test_12345678901234567890/);
   assert.match(captured.project.specification.description, /REDACTED/);
+
+  // A clean generated source file must pass through unchanged; only metadata is redacted.
+  generatedFiles[1].content = 'module.exports = "safe";';
+  const cleanResult = await buildProject({
+    project,
+    analysis: { text: 'analysis ' + secret },
+    design: { text: 'design ' + secret, artifact: approved },
+    generateTextImpl: async request => {
+      captured = JSON.parse(request.input);
+      return { text: JSON.stringify({ summary: secret, notes: [], files: generatedFiles }), provider: 'test-provider', model: 'test-model' };
+    }
+  });
+  assert.equal(cleanResult.files.find(file => file.path === 'src/index.js').content, 'module.exports = "safe";');
+  assert.doesNotMatch(JSON.stringify(cleanResult), /sk_test_12345678901234567890/);
 });
