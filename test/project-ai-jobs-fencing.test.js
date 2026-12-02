@@ -129,15 +129,15 @@ function createPersistenceBoundaryPool() {
   const writes = [];
   const client = {
     async query(sql, params = []) {
-      const query = sql.replace(/\\s+/g, ' ').trim();
+      const query = sql.trim();
       if (query === 'BEGIN' || query === 'COMMIT' || query === 'ROLLBACK') {
         writes.push({ query, params });
         return { rowCount: 0, rows: [] };
       }
-      if (query.startsWith('SELECT id FROM project_ai_jobs')) {
+      if (query.startsWith('SELECT id') && query.includes('FROM project_ai_jobs')) {
         return { rowCount: 1, rows: [{ id: 7 }] };
       }
-      if (query.startsWith('SELECT id, status FROM project_ai_job_attempts')) {
+      if (query.startsWith('SELECT id, status') && query.includes('FROM project_ai_job_attempts')) {
         return { rowCount: 1, rows: [{ id: 11, status: 'running' }] };
       }
       if (query.startsWith('UPDATE project_ai_job_attempts')) {
