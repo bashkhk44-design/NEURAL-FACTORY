@@ -1,6 +1,7 @@
 'use strict';
 
 const { generateText } = require('./ai-router');
+const { redactSensitiveData, redactString } = require('./lib/secret-redaction');
 const {
   buildDesignSourceRequirements,
   normalizeDesignArtifact
@@ -79,7 +80,7 @@ function validateBuildDesignContract({ bundle, designArtifact }) {
   });
 }
 
-async function buildProject({ project, analysis, design }) {
+async function buildProject({ project, analysis, design, generateTextImpl = generateText }) {
   if (!project || !project.spec || !analysis?.text || !design?.text || !design?.artifact) {
     throw new Error('يلزم وجود المواصفات والتحليل ووثيقة التصميم المنظمة والمعتمدة قبل البناء.');
   }
@@ -146,7 +147,7 @@ async function buildProject({ project, analysis, design }) {
     }, null, 2)
   ].join('\n');
 
-  const input = JSON.stringify({
+  const providerInput = redactSensitiveData({
     project: {
       id: project.project_id,
       name: project.project_name,
@@ -158,16 +159,21 @@ async function buildProject({ project, analysis, design }) {
     analystReport: analysis.text,
     designDocument: design.text,
     designArtifact: approvedDesign
-  });
+  }).value;
+  const input = JSON.stringify(providerInput);
 
-  const response = await generateText({
-    systemInstruction, input, stage: 'build', timeoutMs: 180000
+  const response = await generateTextImpl({
+    systemInstruction: redactString(systemInstruction).value,
+    input,
+    stage: 'build',
+    timeoutMs: 180000
   });
   let parsed;
   try { parsed = parseJson(response.text); }
   catch { throw new Error('AI BUILDER أعاد نتيجة ليست JSON صالحاً من ' + response.provider + '.'); }
 
-  const bundle = validateBundle(parsed);
+  const safeParsed = redactSensitiveData(parsed).value;
+  const bundle = validateBundle(safeParsed);
   const designContract = validateBuildDesignContract({
     bundle,
     designArtifact: approvedDesign

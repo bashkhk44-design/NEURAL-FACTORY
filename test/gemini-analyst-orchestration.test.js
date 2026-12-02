@@ -75,3 +75,43 @@ test('post-approval analyst consumes saved orchestration metadata without changi
   assert.equal(result.orchestrationPlan.blockedCapabilities[0], 'product.store.browse_products');
   assert.equal(result.orchestrationPlan.dispatchAllowed, false);
 });
+
+
+test('direct pipeline analyst redacts legacy secrets before provider input and returned analysis', async () => {
+  const secret = 'sk_test_12345678901234567890';
+  let captured;
+  const result = await analyzeProject({
+    project: {
+      project_id: 18,
+      project_name: 'متجر',
+      business_type: 'store',
+      spec: {
+        description: 'متجر apiKey=' + secret,
+        features: 'عرض المنتجات'
+      }
+    },
+    generateTextImpl: async request => {
+      captured = JSON.parse(request.input);
+      return {
+        text: JSON.stringify({
+          summary: 'تم تحليل المشروع مع ' + secret,
+          confirmedRequirements: [{ sourceField: 'description', statement: 'متجر.' }],
+          modules: ['كتالوج المنتجات'],
+          rolesAndPermissions: ['العميل يتصفح المنتجات'],
+          conversationFlows: ['عرض المنتجات'],
+          dataRequirements: ['بيانات المنتجات'],
+          integrations: ['لا يوجد تكامل خارجي مؤكد'],
+          securityControls: ['عزل بيانات المشروع'],
+          risks: [],
+          acceptanceTests: [{ scenario: 'عرض المنتجات', expected: 'تظهر المنتجات' }],
+          openQuestions: []
+        }),
+        model: 'test-model',
+        provider: 'test-provider'
+      };
+    }
+  });
+  assert.doesNotMatch(JSON.stringify(captured), /sk_test_12345678901234567890/);
+  assert.doesNotMatch(JSON.stringify(result), /sk_test_12345678901234567890/);
+  assert.match(captured.specification.description, /REDACTED/);
+});

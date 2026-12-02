@@ -106,3 +106,81 @@ test('AI Builder still accepts ordinary source and documentation files', () => {
   });
   assert.equal(result.files.length, 3);
 });
+
+
+test('AI BUILDER redacts legacy spec and returned generated files at its provider boundary', async () => {
+  const { buildProject } = require('../ai-builder');
+  const { buildDesignSourceRequirements } = require('../design-artifact');
+  const secret = 'sk_test_12345678901234567890';
+  const project = {
+    project_id: 73,
+    project_name: 'متجر',
+    business_type: 'store',
+    spec_version: 2,
+    spec: { description: 'متجر apiKey=' + secret }
+  };
+  const source = buildDesignSourceRequirements(project.spec, project.spec_version);
+  const ref = source.requirements[0].id;
+  const artifact = {
+    schemaVersion: 1,
+    specVersion: 2,
+    sourceFingerprint: source.sourceFingerprint,
+    sourceRequirements: source.requirements,
+    flows: [{ id: 'main_flow', title: 'الرئيسية', goal: 'عرض المتجر', requirementRefs: [ref],
+      steps: [{ id: 'show_store', actor: 'البوت', action: 'عرض المتجر', response: 'ظهور المتجر', requirementRefs: [ref] }] }],
+    states: [{ id: 'start', name: 'البداية', description: 'بدء المحادثة', requirementRefs: [ref] }],
+    transitions: [],
+    messages: [],
+    buttons: [],
+    errorStates: [],
+    acceptanceTests: [{ id: 'store_visible', scenario: 'فتح المتجر', expected: 'يظهر المتجر', requirementRefs: [ref] }],
+    requiredComponents: ['telegram_bot', 'website', 'database'],
+    projectArchitecture: {
+      hostingPlacement: 'split',
+      componentHosts: [
+        { component: 'telegram_bot', placement: 'factory' },
+        { component: 'website', placement: 'customer' },
+        { component: 'database', placement: 'customer' }
+      ],
+      accountOwner: 'customer', dataOwner: 'customer', secretsOwner: 'customer',
+      operationsOwner: 'factory operations', supportOwner: 'factory support',
+      monitoringOwner: 'factory monitoring', backupOwner: 'customer backup',
+      rollbackOwner: 'customer', adminSurface: 'telegram_only',
+      adminReason: 'Telegram is sufficient.'
+    },
+    openQuestions: []
+  };
+  const { normalizeDesignArtifact } = require('../design-artifact');
+  const approved = normalizeDesignArtifact(artifact, source);
+  const { collectDesignElements } = require('../build-design-map');
+  const mappings = collectDesignElements(approved).map(item => ({
+    ...item,
+    filePaths: item.designType === 'acceptanceTest'
+      ? ['src/index.js', 'test/acceptance.test.js']
+      : ['src/index.js'],
+    ...(item.designType === 'acceptanceTest' ? {
+      testCases: [{ filePath: 'test/acceptance.test.js', testName: '[BOSS_ACCEPTANCE:' + item.designId + '] scenario' }]
+    } : {})
+  }));
+  let captured;
+  const generatedFiles = [
+    { path: 'package.json', content: '{"name":"sample","version":"1.0.0"}' },
+    { path: 'src/index.js', content: 'module.exports = "' + secret + '";' },
+    { path: 'test/acceptance.test.js', content: "const test = require('node:test'); test('[BOSS_ACCEPTANCE:store_visible] scenario', () => {});" },
+    { path: 'boss-design-map.json', content: JSON.stringify({
+      schemaVersion: 1, specVersion: 2, sourceFingerprint: approved.sourceFingerprint, mappings
+    }) }
+  ];
+  const result = await buildProject({
+    project,
+    analysis: { text: 'analysis ' + secret },
+    design: { text: 'design ' + secret, artifact: approved },
+    generateTextImpl: async request => {
+      captured = JSON.parse(request.input);
+      return { text: JSON.stringify({ summary: secret, notes: [], files: generatedFiles }), provider: 'test-provider', model: 'test-model' };
+    }
+  });
+  assert.doesNotMatch(JSON.stringify(captured), /sk_test_12345678901234567890/);
+  assert.doesNotMatch(JSON.stringify(result), /sk_test_12345678901234567890/);
+  assert.match(captured.project.specification.description, /REDACTED/);
+});
