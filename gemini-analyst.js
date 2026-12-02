@@ -86,7 +86,7 @@ async function analyzeProject({ project, generateTextImpl = generateText, orches
   });
 
   const structured = normalizeProjectAnalysis(
-    extractAnalysisJson(redactString(response.text).value),
+    redactSensitiveData(extractAnalysisJson(response.text)).value,
     project.spec
   );
   const safeStructured = redactSensitiveData(structured).value;
