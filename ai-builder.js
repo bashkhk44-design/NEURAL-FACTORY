@@ -1,7 +1,7 @@
 'use strict';
 
 const { generateText } = require('./ai-router');
-const { redactSensitiveData, containsCredentialLikeContent } = require('./lib/secret-redaction');
+const { redactSensitiveData, redactString, containsCredentialLikeContent } = require('./lib/secret-redaction');
 const {
   buildDesignSourceRequirements,
   normalizeDesignArtifact
