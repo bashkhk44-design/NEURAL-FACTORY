@@ -202,6 +202,12 @@ async function createClientProjectWithSession({
   name
 }) {
   const cleanName = redactString(String(name || '').trim()).value;
+  const cleanTelegramUsername = telegramUsername == null
+    ? null
+    : redactString(String(telegramUsername)).value;
+  const cleanFirstName = firstName == null
+    ? null
+    : redactString(String(firstName)).value;
   if (!telegramUserId || !cleanName) {
     throw new Error('رقم العميل واسم المشروع مطلوبان');
   }
@@ -258,7 +264,7 @@ async function createClientProjectWithSession({
         telegram_username = COALESCE(EXCLUDED.telegram_username, clients.telegram_username),
         first_name = COALESCE(EXCLUDED.first_name, clients.first_name)
       RETURNING id
-    `, [String(telegramUserId), telegramUsername, firstName]);
+    `, [String(telegramUserId), cleanTelegramUsername, cleanFirstName]);
 
     const project = await client.query(`
       INSERT INTO client_projects (client_id, name)
