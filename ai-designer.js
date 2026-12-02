@@ -150,7 +150,7 @@ async function designProject({ project, analysis, generateTextImpl = generateTex
     "لا تضع إجابة تخمينية في الحقول المعتمدة؛ استخدم openQuestions للنواقص."
   ].join("\n");
 
-  const input = JSON.stringify({
+  const input = JSON.stringify(redactSensitiveData({
     project: {
       projectId: project.project_id,
       projectName: project.project_name,
@@ -161,11 +161,11 @@ async function designProject({ project, analysis, generateTextImpl = generateTex
     approvedRequirements: safeSource.requirements,
     analystReport: safeAnalysis.text,
     approvedOrchestrationAssessment: orchestrationAssessment
-  });
+  }).value);
 
   const response = await generateTextImpl({
     systemInstruction: redactString(systemInstruction).value,
-    input: redactString(input).value,
+    input,
     stage: 'design',
     timeoutMs: 120000
   });
@@ -173,7 +173,10 @@ async function designProject({ project, analysis, generateTextImpl = generateTex
   let artifact;
   try {
     artifact = normalizeDesignArtifact(
-      parseDesignJson(redactString(response.text).value),
+      normalizeDesignArtifact(
+        redactSensitiveData(parseDesignJson(response.text)).value,
+        source
+      ),
       source
     );
   } catch (error) {
