@@ -79,3 +79,26 @@ test('Telegram ANALYST and DESIGNER handlers enqueue work for the fenced durable
   assert.match(worker, /String\(latest\.id\) !== String\(job\.attempt_id\)/);
   assert.match(worker, /Number\(latest\.retry_cycle\) !== Number\(job\.retry_cycle\)/);
 });
+
+
+test('AI job persistence redacts results and replaces raw failure text at the storage boundary', () => {
+  const completionStart = source.indexOf('async function completeProjectAiJobAttempt');
+  const failureStart = source.indexOf('async function failProjectAiJobAttempt', completionStart);
+  const completionBody = source.slice(completionStart, failureStart);
+  const failureEnd = source.indexOf('/* الوظائف القديمة', failureStart);
+  const failureBody = source.slice(failureStart, failureEnd);
+  assert.match(completionBody, /redactSensitiveData\(result\)\.value/);
+  assert.match(completionBody, /JSON\.stringify\(safeResult\)/);
+  assert.match(failureBody, /safeErrorSummary\(error, 'Project AI job failed'\)/);
+  assert.doesNotMatch(failureBody, /String\(error\)|error\)\.slice/);
+});
+
+test('legacy AI job persistence helpers apply the same redaction boundary', () => {
+  const start = source.indexOf('async function completeProjectAiJob(');
+  const end = source.indexOf('// Deprecated compatibility hook', start);
+  const body = source.slice(start, end);
+  assert.match(body, /redactSensitiveData\(analysis\)\.value/);
+  assert.match(body, /safeErrorSummary\(error, 'Project AI job failed'\)/);
+  assert.doesNotMatch(body, /String\(error\)\.slice/);
+});
+
