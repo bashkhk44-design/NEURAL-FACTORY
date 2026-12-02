@@ -218,7 +218,16 @@ test('AI BUILDER preserves ordinary token identifiers in generated source files'
     flows: [{ id: 'main_flow', title: 'Main flow', goal: 'Show sample', requirementRefs: [ref], steps: [{ id: 'step_one', actor: 'user', action: 'open', response: 'shown', requirementRefs: [ref] }] }],
     states: [{ id: 'start', name: 'Start', description: 'Initial state', requirementRefs: [ref] }], transitions: [], messages: [], buttons: [], errorStates: [],
     acceptanceTests: [{ id: 'acceptance_one', scenario: 'Sample flow works', expected: 'Sample response is shown', requirementRefs: [ref] }],
-    openQuestions: []
+    openQuestions: [],
+    requiredComponents: ['telegram_bot'],
+    projectArchitecture: {
+      hostingPlacement: 'factory',
+      componentHosts: [{ component: 'telegram_bot', placement: 'factory' }],
+      accountOwner: 'factory', dataOwner: 'factory', secretsOwner: 'factory',
+      operationsOwner: 'factory', supportOwner: 'factory', monitoringOwner: 'factory',
+      backupOwner: 'factory', rollbackOwner: 'factory', adminSurface: 'telegram_only',
+      adminReason: 'Test fixture'
+    }
   }, source);
   const { collectDesignElements } = require('../build-design-map');
   const mappings = collectDesignElements(artifact).map(item => ({
