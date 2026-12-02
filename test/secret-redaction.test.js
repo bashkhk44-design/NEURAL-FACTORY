@@ -123,3 +123,30 @@ test('preserves descriptive ownership fields while redacting exact credential fi
   assert.equal(result.value.orchestration.clientSecret, '[REDACTED]');
   assert.equal(result.value.orchestration.credentials, '[REDACTED]');
 });
+
+test('redacts plural credential property names recursively', () => {
+  const result = redactSensitiveData({
+    apiKeys: ['plain-api-key-value'],
+    accessTokens: ['plain-access-token-value'],
+    passwords: ['plain-password-value'],
+    secrets: ['plain-secret-value'],
+    nested: {
+      providerApiKeys: ['plain-provider-key-value'],
+      sessionTokens: ['plain-session-token-value']
+    },
+    secretsOwner: 'platform-security-team',
+    secretDescription: 'Credentials are managed by the deployment owner',
+    credentialPolicy: 'Rotate credentials every 90 days'
+  });
+
+  assert.equal(result.redacted, true);
+  assert.equal(result.value.apiKeys, '[REDACTED]');
+  assert.equal(result.value.accessTokens, '[REDACTED]');
+  assert.equal(result.value.passwords, '[REDACTED]');
+  assert.equal(result.value.secrets, '[REDACTED]');
+  assert.equal(result.value.nested.providerApiKeys, '[REDACTED]');
+  assert.equal(result.value.nested.sessionTokens, '[REDACTED]');
+  assert.equal(result.value.secretsOwner, 'platform-security-team');
+  assert.equal(result.value.secretDescription, 'Credentials are managed by the deployment owner');
+  assert.equal(result.value.credentialPolicy, 'Rotate credentials every 90 days');
+});
