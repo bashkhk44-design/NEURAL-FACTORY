@@ -169,7 +169,7 @@ async function buildProject({ project, analysis, design, generateTextImpl = gene
     timeoutMs: 180000
   });
   let parsed;
-  try { parsed = parseJson(redactString(response.text).value); }
+  try { parsed = parseJson(response.text); }
   catch { throw new Error('AI BUILDER أعاد نتيجة ليست JSON صالحاً من ' + response.provider + '.'); }
 
   const safeParsed = redactSensitiveData(parsed).value;
