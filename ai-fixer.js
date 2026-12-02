@@ -161,7 +161,7 @@ async function fixProject({
 
     } catch (error) {
       attemptInfo.repairError =
-        String(error?.message || error).slice(0, 2000);
+        redactString(String(error?.message || error)).value.slice(0, 2000);
 
       continue;
     }
