@@ -146,7 +146,7 @@ async function fixProject({
         timeoutMs: 180000
       });
       let repaired;
-      try { repaired = parseJson(redactString(response.text).value); }
+      try { repaired = redactSensitiveData(parseJson(response.text)).value; }
       catch { throw new Error('نتيجة AI FIXER ليست JSON صالحاً.'); }
       attemptInfo.provider = response.provider;
       attemptInfo.model = response.model;
