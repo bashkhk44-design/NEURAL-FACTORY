@@ -215,8 +215,8 @@ test('AI BUILDER preserves ordinary token identifiers in generated source files'
   const artifact = normalizeDesignArtifact({
     schemaVersion: 1, specVersion: 2, sourceFingerprint: source.sourceFingerprint,
     sourceRequirements: source.requirements,
-    flows: [{ id: 'main_flow', requirementRefs: [ref], steps: [{ id: 'step_one', requirementRefs: [ref] }] }],
-    states: [{ id: 'start', requirementRefs: [ref] }], transitions: [], messages: [], buttons: [], errorStates: [],
+    flows: [{ id: 'main_flow', title: 'Main flow', goal: 'Show sample', requirementRefs: [ref], steps: [{ id: 'step_one', actor: 'user', action: 'open', response: 'shown', requirementRefs: [ref] }] }],
+    states: [{ id: 'start', name: 'Start', description: 'Initial state', requirementRefs: [ref] }], transitions: [], messages: [], buttons: [], errorStates: [],
     acceptanceTests: [{ id: 'acceptance_one', requirementRefs: [ref] }]
   }, source);
   const { collectDesignElements } = require('../build-design-map');
