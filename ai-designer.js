@@ -173,10 +173,7 @@ async function designProject({ project, analysis, generateTextImpl = generateTex
   let artifact;
   try {
     artifact = normalizeDesignArtifact(
-      normalizeDesignArtifact(
-        redactSensitiveData(parseDesignJson(response.text)).value,
-        source
-      ),
+      redactSensitiveData(parseDesignJson(response.text)).value,
       source
     );
   } catch (error) {
