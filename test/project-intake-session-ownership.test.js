@@ -134,8 +134,8 @@ test('new intake redacts Telegram profile fields before persisting the client re
 
     const clientInsert = pool.queries.find(q => q.sql.includes('INSERT INTO clients'));
     assert.ok(clientInsert, 'client record must be inserted');
-    assert.equal(clientInsert.params[1], '[REDACTED]');
-    assert.equal(clientInsert.params[2], '[REDACTED]');
+    assert.equal(clientInsert.params[1], '[REDACTED_TOKEN]');
+    assert.equal(clientInsert.params[2], 'Bearer [REDACTED]');
     assert.doesNotMatch(JSON.stringify(clientInsert.params), /sk_test_|Bearer abcdefghijklmnopqrstuvwxyz123456/);
   } finally {
     loaded.restore();
