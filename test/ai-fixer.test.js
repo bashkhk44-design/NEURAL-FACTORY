@@ -179,3 +179,25 @@ test('AI FIXER redacts legacy project, reports, test errors, and model output at
   assert.doesNotMatch(JSON.stringify(result), /sk_test_12345678901234567890/);
   assert.match(captured.project.specification.description, /REDACTED/);
 });
+
+test('AI FIXER redacts secrets embedded in provider exceptions before persisting repair metadata', async () => {
+  const secret = 'sk_test_12345678901234567890';
+  let testCalls = 0;
+  const result = await fixProject({
+    ...context,
+    testRunner: async () => {
+      testCalls++;
+      return testResult({
+        executionStatus: 'completed',
+        repairable: true
+      });
+    },
+    generate: async () => {
+      throw new Error('provider rejected apiKey=' + secret);
+    }
+  });
+
+  assert.equal(testCalls, 2);
+  assert.match(result.attempts[0].repairError, /REDACTED/);
+  assert.doesNotMatch(result.attempts[0].repairError, /sk_test_12345678901234567890/);
+});
