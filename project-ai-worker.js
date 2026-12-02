@@ -207,6 +207,8 @@ function createProjectAnalysisWorker({
   }
 
   async function finish(job, analysis) {
+    // Re-apply redaction at the worker's durable persistence boundary.
+    const safeAnalysis = redactSensitiveData(analysis).value;
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -287,7 +289,7 @@ function createProjectAnalysisWorker({
           result = $2::jsonb, error = NULL, completed_at = NOW()
         WHERE id = $1 AND job_id = $3 AND status = 'running'
         RETURNING id
-      `, [job.attempt_id, JSON.stringify(analysis), job.id]);
+      `, [job.attempt_id, JSON.stringify(safeAnalysis), job.id]);
       if (!attempt.rowCount) throw new Error('محاولة التحليل لم تعد مملوكة لهذا العامل.');
 
       const saved = await client.query(`
@@ -302,7 +304,7 @@ function createProjectAnalysisWorker({
               AND a.status = 'completed'
           )
         RETURNING id
-      `, [job.id, JSON.stringify(analysis), job.spec_version, job.attempt_id]);
+      `, [job.id, JSON.stringify(safeAnalysis), job.spec_version, job.attempt_id]);
       if (!saved.rowCount) throw new Error('تعذر تثبيت نتيجة التحليل.');
       await client.query('COMMIT');
       return true;
