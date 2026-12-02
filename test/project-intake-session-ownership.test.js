@@ -110,3 +110,34 @@ test('new intake reuses an existing session only after its project ownership is 
     loaded.restore();
   }
 });
+
+
+test('new intake redacts Telegram profile fields before persisting the client record', async () => {
+  const pool = createPool(async (sql) => {
+    if (sql.includes('SELECT s.project_id, s.step, s.data')) return { rowCount: 0, rows: [] };
+    if (sql.includes('INSERT INTO clients')) return { rowCount: 1, rows: [{ id: '10' }] };
+    if (sql.includes('INSERT INTO client_projects')) return { rowCount: 1, rows: [{ id: '20' }] };
+    if (sql.includes('INSERT INTO client_intake_sessions')) {
+      return { rowCount: 1, rows: [{ project_id: '20', step: 'business_type', data: {} }] };
+    }
+    return { rowCount: 0, rows: [] };
+  });
+  const loaded = loadProjectDbWithPool(pool);
+
+  try {
+    await loaded.projectDb.createClientProjectWithSession({
+      telegramUserId: '333',
+      telegramUsername: 'sk_test_12345678901234567890',
+      firstName: 'Bearer abcdefghijklmnopqrstuvwxyz123456',
+      name: 'Safe project'
+    });
+
+    const clientInsert = pool.queries.find(q => q.sql.includes('INSERT INTO clients'));
+    assert.ok(clientInsert, 'client record must be inserted');
+    assert.equal(clientInsert.params[1], '[REDACTED]');
+    assert.equal(clientInsert.params[2], '[REDACTED]');
+    assert.doesNotMatch(JSON.stringify(clientInsert.params), /sk_test_|Bearer abcdefghijklmnopqrstuvwxyz123456/);
+  } finally {
+    loaded.restore();
+  }
+});
