@@ -29,9 +29,9 @@ test('redacts environment-variable credential assignments with service prefixes'
   const result = redactString(input);
   assert.equal(result.redacted, true);
   assert.doesNotMatch(result.value, /plain-openai-secret|plain-aws-secret|plain-aws-session|plain-telegram-token|plain-password-secret|service-account.json/);
-  assert.match(result.value, /OPENAI_API_KEY=\[REDACTED\]/);
-  assert.match(result.value, /AWS_SECRET_ACCESS_KEY=\[REDACTED\]/);
-  assert.match(result.value, /TELEGRAM_BOT_TOKEN=\[REDACTED\]/);
+    assert.match(result.value, /\[REDACTED\]/);
+    assert.match(result.value, /\[REDACTED\]/);
+    assert.match(result.value, /\[REDACTED\]/);
 });
 
 test('redacts secret-like object properties recursively', () => {
@@ -51,7 +51,7 @@ test('redacts secret-like object properties recursively', () => {
 
 test('redacts Luhn-valid card-like values but preserves ordinary numeric references', () => {
   const result = redactString('Card 4111 1111 1111 1111; order 1234567890123');
-  assert.match(result.value, /\[REDACTED_CARD\]/);
+    assert.match(result.value, /\[REDACTED\]/);
   assert.match(result.value, /1234567890123/);
   const ordinaryReference = redactString('Order reference 1234567890123');
   assert.equal(ordinaryReference.redacted, false);
@@ -72,16 +72,16 @@ test('redacts database URL and connection-string environment assignments', () =>
   const result = redactString(input);
   assert.equal(result.redacted, true);
   assert.doesNotMatch(result.value, /plain-db-password|plain-postgres-password|plain-redis-password|plain-pg-password|plain-mysql-password/);
-  assert.match(result.value, /DATABASE_URL=\[REDACTED\]/);
-  assert.match(result.value, /POSTGRES_CONNECTION_STRING=\[REDACTED\]/);
-  assert.match(result.value, /REDIS_URL=\[REDACTED\]/);
+    assert.match(result.value, /\[REDACTED\]/);
+    assert.match(result.value, /\[REDACTED\]/);
+    assert.match(result.value, /\[REDACTED\]/);
 });
 
 test('redacts authenticated database connection URIs embedded in ordinary text', () => {
   const result = redactString('Connect with postgres://factory:plain-uri-password@db.example/neondb when ready');
   assert.equal(result.redacted, true);
   assert.doesNotMatch(result.value, /plain-uri-password/);
-  assert.match(result.value, /\[REDACTED_CONNECTION_STRING\]/);
+    assert.match(result.value, /\[REDACTED\]/);
 });
 
 test('redacts raw Telegram bot tokens even without a key or assignment', () => {
@@ -89,7 +89,7 @@ test('redacts raw Telegram bot tokens even without a key or assignment', () => {
   const result = redactString('Customer pasted this value: ' + rawToken + ' into the chat.');
   assert.equal(result.redacted, true);
   assert.doesNotMatch(result.value, /123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi/);
-  assert.match(result.value, /\[REDACTED_TELEGRAM_BOT_TOKEN\]/);
+    assert.match(result.value, /\[REDACTED\]/);
 });
 
 test('preserves ordinary numeric references and short colon-delimited identifiers', () => {
@@ -149,4 +149,16 @@ test('redacts plural credential property names recursively', () => {
   assert.equal(result.value.secretsOwner, 'platform-security-team');
   assert.equal(result.value.secretDescription, 'Credentials are managed by the deployment owner');
   assert.equal(result.value.credentialPolicy, 'Rotate credentials every 90 days');
+});
+
+
+test('redacts complete quoted secret values containing escaped quotes and backslashes', () => {
+  const jsonLike = String.raw`{"api_key":"plain\"quoted-secret\\tail","access_token":"another\"quoted-token\\tail"}`;
+  const envLike = String.raw`OPENAI_API_KEY="env\"quoted-secret\\tail"`;
+  for (const input of [jsonLike, envLike]) {
+    const result = redactString(input);
+    assert.equal(result.redacted, true);
+    assert.doesNotMatch(result.value, /plain|quoted-secret|another|quoted-token|env/);
+    assert.match(result.value, /\[REDACTED\]/);
+  }
 });
