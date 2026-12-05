@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { redactSensitiveData, redactString } = require('../lib/secret-redaction');
+const { redactSensitiveData, redactString, containsCredentialLikeContent } = require('../lib/secret-redaction');
 
 test('redacts common provider credentials, bearer tokens, JWTs and private keys', () => {
   const input = [
@@ -161,4 +161,11 @@ test('redacts complete quoted secret values containing escaped quotes and backsl
     assert.doesNotMatch(result.value, /plain|quoted-secret|another|quoted-token|env/);
     assert.match(result.value, /\[REDACTED/);
   }
+});
+
+test('generated-file detector ignores ordinary pagination token variables but rejects credential formats', () => {
+  assert.equal(containsCredentialLikeContent('const token = "page-2"; module.exports = token;'), false);
+  assert.equal(containsCredentialLikeContent('const token = "eyJabcdefghijk.abcdefghijk.abcdefghijk";'), true);
+  assert.equal(containsCredentialLikeContent('const api_key = "plain-secret-value";'), true);
+  assert.equal(containsCredentialLikeContent('const connection = "postgres://app:secret@db.example/app";'), true);
 });

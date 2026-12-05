@@ -1,7 +1,7 @@
 'use strict';
 
 const { generateText } = require('./ai-router');
-const { redactSensitiveData, redactString } = require('./lib/secret-redaction');
+const { redactSensitiveData, redactString, containsCredentialLikeContent } = require('./lib/secret-redaction');
 const {
   buildDesignSourceRequirements,
   normalizeDesignArtifact
@@ -172,7 +172,23 @@ async function buildProject({ project, analysis, design, generateTextImpl = gene
   try { parsed = parseJson(response.text); }
   catch { throw new Error('AI BUILDER أعاد نتيجة ليست JSON صالحاً من ' + response.provider + '.'); }
 
-  const safeParsed = redactSensitiveData(parsed).value;
+  // Never rewrite generated source files during secret redaction: replacing a token
+  // inside code can silently change program semantics or produce invalid files.
+  // Reject the complete bundle instead, before any generated file is returned/persisted.
+  const containsSecretInGeneratedFile = Array.isArray(parsed?.files) && parsed.files.some(file =>
+    file && (
+      (typeof file.path === 'string' && containsCredentialLikeContent(file.path)) ||
+      (typeof file.content === 'string' && containsCredentialLikeContent(file.content))
+    )
+  );
+  if (containsSecretInGeneratedFile) {
+    throw new Error('AI BUILDER generated file contains credential-like content; bundle rejected.');
+  }
+
+  // Redact descriptive metadata only. Never pass generated source files through
+  // generic string redaction: even a harmless identifier such as `token` can be rewritten.
+  const safeMetadata = redactSensitiveData({ summary: parsed.summary, notes: parsed.notes }).value;
+  const safeParsed = { ...parsed, ...safeMetadata, files: parsed.files };
   const bundle = validateBundle(safeParsed);
   const designContract = validateBuildDesignContract({
     bundle,

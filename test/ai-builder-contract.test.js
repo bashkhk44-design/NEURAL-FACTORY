@@ -108,7 +108,7 @@ test('AI Builder still accepts ordinary source and documentation files', () => {
 });
 
 
-test('AI BUILDER redacts legacy spec and returned generated files at its provider boundary', async () => {
+test('AI BUILDER rejects secret-bearing generated files and preserves clean source bytes', async () => {
   const { buildProject } = require('../ai-builder');
   const { buildDesignSourceRequirements } = require('../design-artifact');
   const secret = 'sk_test_12345678901234567890';
@@ -171,7 +171,28 @@ test('AI BUILDER redacts legacy spec and returned generated files at its provide
       schemaVersion: 1, specVersion: 2, sourceFingerprint: approved.sourceFingerprint, mappings
     }) }
   ];
-  const result = await buildProject({
+  await assert.rejects(
+    () => buildProject({
+      project,
+      analysis: { text: 'analysis ' + secret },
+      design: { text: 'design ' + secret, artifact: approved },
+      generateTextImpl: async request => {
+        captured = JSON.parse(request.input);
+        return { text: JSON.stringify({ summary: secret, notes: [], files: generatedFiles }), provider: 'test-provider', model: 'test-model' };
+      }
+    }),
+    error => {
+      assert.match(error.message, /generated file contains credential-like content; bundle rejected/);
+      assert.doesNotMatch(error.message, /sk_test_12345678901234567890/);
+      return true;
+    }
+  );
+  assert.doesNotMatch(JSON.stringify(captured), /sk_test_12345678901234567890/);
+  assert.match(captured.project.specification.description, /REDACTED/);
+
+  // A clean generated source file must pass through unchanged; only metadata is redacted.
+  generatedFiles[1].content = 'module.exports = "safe";';
+  const cleanResult = await buildProject({
     project,
     analysis: { text: 'analysis ' + secret },
     design: { text: 'design ' + secret, artifact: approved },
@@ -180,7 +201,47 @@ test('AI BUILDER redacts legacy spec and returned generated files at its provide
       return { text: JSON.stringify({ summary: secret, notes: [], files: generatedFiles }), provider: 'test-provider', model: 'test-model' };
     }
   });
-  assert.doesNotMatch(JSON.stringify(captured), /sk_test_12345678901234567890/);
-  assert.doesNotMatch(JSON.stringify(result), /sk_test_12345678901234567890/);
-  assert.match(captured.project.specification.description, /REDACTED/);
+  assert.equal(cleanResult.files.find(file => file.path === 'src/index.js').content, 'module.exports = "safe";');
+  assert.doesNotMatch(JSON.stringify(cleanResult), /sk_test_12345678901234567890/);
+});
+
+
+test('AI BUILDER preserves ordinary token identifiers in generated source files', async () => {
+  const { buildProject } = require('../ai-builder');
+  const { buildDesignSourceRequirements, normalizeDesignArtifact } = require('../design-artifact');
+  const project = { project_id: 74, project_name: 'sample', business_type: 'other', spec_version: 2, spec: { description: 'sample project' } };
+  const source = buildDesignSourceRequirements(project.spec, project.spec_version);
+  const ref = source.requirements[0].id;
+  const artifact = normalizeDesignArtifact({
+    schemaVersion: 1, specVersion: 2, sourceFingerprint: source.sourceFingerprint,
+    sourceRequirements: source.requirements,
+    flows: [{ id: 'main_flow', title: 'Main flow', goal: 'Show sample', requirementRefs: [ref], steps: [{ id: 'step_one', actor: 'user', action: 'open', response: 'shown', requirementRefs: [ref] }] }],
+    states: [{ id: 'start', name: 'Start', description: 'Initial state', requirementRefs: [ref] }], transitions: [], messages: [], buttons: [], errorStates: [],
+    acceptanceTests: [{ id: 'acceptance_one', scenario: 'Sample flow works', expected: 'Sample response is shown', requirementRefs: [ref] }],
+    openQuestions: [],
+    requiredComponents: ['telegram_bot'],
+    projectArchitecture: {
+      hostingPlacement: 'factory',
+      componentHosts: [{ component: 'telegram_bot', placement: 'factory' }],
+      accountOwner: 'factory', dataOwner: 'factory', secretsOwner: 'factory',
+      operationsOwner: 'factory', supportOwner: 'factory', monitoringOwner: 'factory',
+      backupOwner: 'factory', rollbackOwner: 'factory', adminSurface: 'telegram_only',
+      adminReason: 'Test fixture'
+    }
+  }, source);
+  const { collectDesignElements } = require('../build-design-map');
+  const mappings = collectDesignElements(artifact).map(item => ({
+    ...item, filePaths: item.designType === 'acceptanceTest' ? ['src/index.js', 'test/acceptance.test.js'] : ['src/index.js'],
+    ...(item.designType === 'acceptanceTest' ? { testCases: [{ filePath: 'test/acceptance.test.js', testName: '[BOSS_ACCEPTANCE:acceptance_one] scenario' }] } : {})
+  }));
+  const sourceCode = 'const token = "page-2";\\nmodule.exports = token;';
+  const files = [
+    { path: 'package.json', content: '{"name":"sample","version":"1.0.0"}' },
+    { path: 'src/index.js', content: sourceCode },
+    { path: 'test/acceptance.test.js', content: "const test = require('node:test'); test('[BOSS_ACCEPTANCE:acceptance_one] scenario', () => {});" },
+    { path: 'boss-design-map.json', content: JSON.stringify({ schemaVersion: 1, specVersion: 2, sourceFingerprint: artifact.sourceFingerprint, mappings }) }
+  ];
+  const result = await buildProject({ project, analysis: { text: 'analysis' }, design: { text: 'design', artifact },
+    generateTextImpl: async () => ({ text: JSON.stringify({ summary: 'safe', notes: [], files }), provider: 'test', model: 'test' }) });
+  assert.equal(result.files.find(file => file.path === 'src/index.js').content, sourceCode);
 });
