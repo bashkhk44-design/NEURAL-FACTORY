@@ -134,10 +134,12 @@ test('custom workflow accepts the canonical flat conversation payload for intake
   assert.equal(rows.get(String(created.request.id)).status, 'collecting_requirements');
 });
 
-test('custom requirements reject credential-like fields and unsafe URLs', async () => {
+test('custom requirements reject credential-like fields, inline secrets and unsafe URLs', async () => {
   const { workflow } = fixture();
   await assert.rejects(workflow.handle({ action: 'submit_requirements', context,
     payload: { requirements: { ...requirements, apiKey: 'secret' }, idempotencyKey: 'custom-request-002' } }), /Do not submit secrets/);
+  await assert.rejects(workflow.handle({ action: 'submit_requirements', context,
+    payload: { requirements: { ...requirements, features: ['Use api_key=sk_test_12345678901234567890'] }, idempotencyKey: 'custom-request-inline-secret' } }), /Do not submit secrets/);
   await assert.rejects(workflow.handle({ action: 'submit_requirements', context,
     payload: { requirements: { ...requirements, references: ['javascript:alert(1)'] }, idempotencyKey: 'custom-request-003' } }), /Reference URL/);
 });

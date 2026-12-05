@@ -1,5 +1,7 @@
 'use strict';
 
+const { redactString, redactSensitiveData } = require('./lib/secret-redaction');
+
 function validateInput({ projectId, expectedSpecVersion, questionIndex, question, answer, adminTelegramId }) {
   if (!Number.isSafeInteger(Number(projectId)) || Number(projectId) < 1) {
     throw new TypeError('معرف المشروع غير صالح.');
@@ -34,6 +36,8 @@ async function saveProjectClarification({
     throw new TypeError('قاعدة البيانات غير متاحة.');
   }
   validateInput({ projectId, expectedSpecVersion, questionIndex, question, answer, adminTelegramId });
+  const safeAnswer = redactString(answer.trim()).value;
+  const safeQuestion = redactString(question.trim()).value;
 
   const client = await pool.connect();
   try {
@@ -62,7 +66,7 @@ async function saveProjectClarification({
       throw new Error('تغير إصدار المواصفات. أعد التحليل قبل حفظ الإجابة لتجنب الكتابة فوق تحديث أحدث.');
     }
 
-    const spec = current.spec;
+    const spec = redactSensitiveData(current.spec).value;
     if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
       throw new Error('المواصفات الحالية غير صالحة.');
     }
@@ -70,8 +74,8 @@ async function saveProjectClarification({
     const clarifications = Array.isArray(spec.clarifications) ? spec.clarifications.slice() : [];
     clarifications.push({
       question_index: Number(questionIndex),
-      question: question.trim(),
-      answer: answer.trim(),
+      question: safeQuestion,
+      answer: safeAnswer,
       answered_by_admin: String(adminTelegramId)
     });
     const nextSpec = { ...spec, clarifications };
@@ -94,7 +98,7 @@ async function saveProjectClarification({
       VALUES ($1, 'admin', $2, $3::jsonb)
     `, [
       Number(projectId),
-      answer.trim(),
+      safeAnswer,
       JSON.stringify({
         type: 'analyst_clarification',
         question_index: Number(questionIndex),
@@ -186,11 +190,12 @@ async function createClientClarificationRequest({
         WHERE id = $1
       `, [pendingRow.id]);
     }
+    const safeQuestion = redactString(question.trim()).value;
     const inserted = await client.query(`
       INSERT INTO client_conversations (project_id, role, content, metadata)
       VALUES ($1, 'assistant', $2, $3::jsonb)
       RETURNING id
-    `, [Number(projectId), question.trim(), JSON.stringify({
+    `, [Number(projectId), safeQuestion, JSON.stringify({
       type: 'analyst_clarification_request',
       status: 'pending',
       question_index: Number(questionIndex),
@@ -203,7 +208,7 @@ async function createClientClarificationRequest({
       projectId: Number(projectId),
       telegramUserId: String(project.rows[0].telegram_user_id),
       specVersion: Number(expectedSpecVersion),
-      question: question.trim()
+      question: safeQuestion
     };
   } catch (error) {
     try { await client.query('ROLLBACK'); } catch (_) {}
@@ -215,6 +220,7 @@ async function createClientClarificationRequest({
 
 async function markClientClarificationDeliveryFailed({ pool, requestId, reason }) {
   if (!pool || typeof pool.query !== 'function') throw new TypeError('قاعدة البيانات غير متاحة.');
+  const safeReason = redactString(String(reason || 'Telegram delivery failed')).value;
   await pool.query(`
     UPDATE client_conversations
     SET metadata = jsonb_set(
@@ -224,12 +230,12 @@ async function markClientClarificationDeliveryFailed({ pool, requestId, reason }
     WHERE id = $1
       AND metadata->>'type' = 'analyst_clarification_request'
       AND metadata->>'status' = 'pending'
-  `, [requestId, String(reason || 'Telegram delivery failed')]);
+  `, [requestId, safeReason]);
 }
 
 async function answerClientClarification({ pool, telegramUserId, answer, telegramUpdateId }) {
   if (!pool || typeof pool.connect !== 'function') throw new TypeError('قاعدة البيانات غير متاحة.');
-  const cleanAnswer = typeof answer === 'string' ? answer.trim() : '';
+  const cleanAnswer = typeof answer === 'string' ? redactString(answer.trim()).value : '';
   if (!cleanAnswer || cleanAnswer.length > 4000) throw new TypeError('الإجابة مطلوبة ويجب ألا تتجاوز 4000 حرف.');
   if (telegramUserId === undefined || telegramUserId === null || !String(telegramUserId).trim()) {
     throw new TypeError('معرف العميل مطلوب.');
@@ -335,7 +341,7 @@ async function answerClientClarification({ pool, telegramUserId, answer, telegra
       FROM project_specs WHERE project_id = $1
     `, [project.id]);
     const nextVersion = Number(versionResult.rows[0].next_version);
-    const spec = project.spec;
+    const spec = redactSensitiveData(project.spec).value;
     if (!spec || typeof spec !== 'object' || Array.isArray(spec)) throw new Error('المواصفات الحالية غير صالحة.');
     const clarifications = Array.isArray(spec.clarifications) ? spec.clarifications.slice() : [];
     clarifications.push({

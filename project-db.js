@@ -2,6 +2,8 @@ const { pool, encryptSecret, decryptSecret } = require('./db');
 const projectAiJobs = require('./project-ai-jobs');
 const projectApprovals = require('./project-approvals');
 const projectRelease = require('./project-release');
+const { redactSensitiveData, redactString } = require('./lib/secret-redaction');
+const { createOrchestrationSpecFingerprint } = require('./approved-orchestration-plan');
 
 async function initProjectDatabase() {
   await pool.query(`
@@ -149,7 +151,14 @@ async function createClientProject({
   name,
   businessType = null
 }) {
-  if (!telegramUserId || !name?.trim()) {
+  const cleanName = redactString(String(name || '').trim()).value;
+  const cleanTelegramUsername = telegramUsername == null
+    ? null
+    : redactString(String(telegramUsername)).value;
+  const cleanFirstName = firstName == null
+    ? null
+    : redactString(String(firstName)).value;
+  if (!telegramUserId || !cleanName) {
     throw new Error('رقم العميل واسم المشروع مطلوبان');
   }
 
@@ -167,13 +176,13 @@ async function createClientProject({
         telegram_username = COALESCE(EXCLUDED.telegram_username, clients.telegram_username),
         first_name = COALESCE(EXCLUDED.first_name, clients.first_name)
       RETURNING id
-    `, [String(telegramUserId), telegramUsername, firstName]);
+    `, [String(telegramUserId), cleanTelegramUsername, cleanFirstName]);
 
     const project = await client.query(`
       INSERT INTO client_projects (client_id, name, business_type)
       VALUES ($1, $2, $3)
       RETURNING *
-    `, [savedClient.rows[0].id, name.trim(), businessType]);
+    `, [savedClient.rows[0].id, cleanName, businessType]);
 
     await client.query('COMMIT');
     return project.rows[0];
@@ -192,7 +201,14 @@ async function createClientProjectWithSession({
   firstName = null,
   name
 }) {
-  if (!telegramUserId || !name?.trim()) {
+  const cleanName = redactString(String(name || '').trim()).value;
+  const cleanTelegramUsername = telegramUsername == null
+    ? null
+    : redactString(String(telegramUsername)).value;
+  const cleanFirstName = firstName == null
+    ? null
+    : redactString(String(firstName)).value;
+  if (!telegramUserId || !cleanName) {
     throw new Error('رقم العميل واسم المشروع مطلوبان');
   }
 
@@ -248,16 +264,16 @@ async function createClientProjectWithSession({
         telegram_username = COALESCE(EXCLUDED.telegram_username, clients.telegram_username),
         first_name = COALESCE(EXCLUDED.first_name, clients.first_name)
       RETURNING id
-    `, [String(telegramUserId), telegramUsername, firstName]);
+    `, [String(telegramUserId), cleanTelegramUsername, cleanFirstName]);
 
     const project = await client.query(`
       INSERT INTO client_projects (client_id, name)
       VALUES ($1, $2)
       RETURNING id
-    `, [savedClient.rows[0].id, name.trim()]);
+    `, [savedClient.rows[0].id, cleanName]);
 
     const data = {
-      projectName: name.trim(),
+      projectName: cleanName,
       platform: 'telegram'
     };
 
@@ -276,7 +292,7 @@ async function createClientProjectWithSession({
       INSERT INTO client_conversations
         (project_id, role, content, metadata)
       VALUES ($1, 'client', $2, '{}'::jsonb)
-    `, [project.rows[0].id, name.trim()]);
+    `, [project.rows[0].id, cleanName]);
 
     await client.query('COMMIT');
 
@@ -299,6 +315,8 @@ async function addConversationMessage({
   content,
   metadata = {}
 }) {
+  const safeContent = redactString(String(content || '')).value;
+  const safeMetadata = redactSensitiveData(metadata).value;
   const result = await pool.query(`
     INSERT INTO client_conversations
       (project_id, role, content, metadata)
@@ -314,13 +332,13 @@ async function addConversationMessage({
     projectId,
     String(telegramUserId),
     role,
-    content,
-    JSON.stringify(metadata)
+    safeContent,
+    JSON.stringify(safeMetadata)
   ]);
 
   if (result.rowCount) return result.rows[0];
 
-  if (metadata.telegram_update_id !== undefined && metadata.telegram_update_id !== null) {
+  if (safeMetadata.telegram_update_id !== undefined && safeMetadata.telegram_update_id !== null) {
     const duplicate = await pool.query(`
       SELECT m.*
       FROM client_conversations m
@@ -337,8 +355,8 @@ async function addConversationMessage({
       projectId,
       String(telegramUserId),
       role,
-      content,
-      String(metadata.telegram_update_id)
+      safeContent,
+      String(safeMetadata.telegram_update_id)
     ]);
 
     if (duplicate.rowCount) return duplicate.rows[0];
@@ -348,7 +366,7 @@ async function addConversationMessage({
 }
 
 async function updateProjectName({ telegramUserId, projectId, name }) {
-  const cleanName = String(name || '').trim();
+  const cleanName = redactString(String(name || '').trim()).value;
   if (!cleanName || cleanName.length > 100) {
     throw new Error('اسم المشروع مطلوب ويجب ألا يتجاوز 100 حرف');
   }
@@ -448,6 +466,7 @@ async function saveProjectSpec({
   spec,
   status = 'draft'
 }) {
+  const safeSpec = redactSensitiveData(spec).value;
   // This API is for saving an unapproved draft only. Approval must go through
   // approveProjectSpec so its transaction, event, and project-state updates run.
   if (status !== 'draft') {
@@ -480,7 +499,7 @@ async function saveProjectSpec({
         $3
       )
       RETURNING *
-    `, [projectId, JSON.stringify(spec), status]);
+    `, [projectId, JSON.stringify(safeSpec), status]);
 
     await client.query('COMMIT');
     return result.rows[0];
@@ -498,6 +517,7 @@ async function logProjectEvent({
   eventType,
   details = {}
 }) {
+  const safeDetails = redactSensitiveData(details).value;
   const result = await pool.query(`
     INSERT INTO project_events (project_id, event_type, details)
     SELECT p.id, $3, $4::jsonb
@@ -509,7 +529,7 @@ async function logProjectEvent({
     projectId,
     String(telegramUserId),
     eventType,
-    JSON.stringify(details)
+    JSON.stringify(safeDetails)
   ]);
 
   if (!result.rowCount) {
@@ -560,6 +580,7 @@ async function saveIntakeSession({
     throw new Error('بيانات جلسة العميل غير مكتملة');
   }
 
+  const safeData = redactSensitiveData(data).value;
   const result = await pool.query(`
     INSERT INTO client_intake_sessions
       (telegram_user_id, project_id, step, data)
@@ -583,7 +604,7 @@ async function saveIntakeSession({
     String(telegramUserId),
     projectId,
     step,
-    JSON.stringify(data)
+    JSON.stringify(safeData)
   ]);
 
   if (!result.rowCount) {
@@ -600,18 +621,52 @@ async function deleteIntakeSession(telegramUserId) {
   );
 }
 
+function validateCustomerApprovedOrchestrationSpec(spec, reviewedData) {
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec) ||
+      !spec.orchestrationAnalysis || typeof spec.orchestrationAnalysis !== 'object' ||
+      Array.isArray(spec.orchestrationAnalysis)) {
+    throw new Error('لا يمكن اعتماد المواصفات دون تحليل العقل المركزي.');
+  }
+
+  const plan = spec.orchestrationPlan;
+  const fingerprint = createOrchestrationSpecFingerprint(spec);
+  const reviewedFingerprint = createOrchestrationSpecFingerprint(reviewedData);
+  const validPlan = plan && typeof plan === 'object' && !Array.isArray(plan) &&
+    plan.mode === 'dry_run' &&
+    ['existing_custom_project_pipeline', 'ready_product_capabilities'].includes(plan.route) &&
+    plan.approvalState === 'customer_approved' &&
+    plan.requiresCustomerApproval === false &&
+    plan.dispatchAllowed === false &&
+    Array.isArray(plan.sideEffects) && plan.sideEffects.length === 0 &&
+    Array.isArray(plan.missingRequirements) && plan.missingRequirements.length === 0 &&
+    typeof plan.sourceFingerprint === 'string' &&
+    /^[a-f0-9]{64}$/.test(plan.sourceFingerprint) &&
+    plan.sourceFingerprint === fingerprint;
+
+  if (!validPlan || !fingerprint || reviewedFingerprint !== fingerprint) {
+    throw new Error('خطة العقل المركزي لا تطابق المواصفات التي راجعها العميل أو لا تحقق شروط الاعتماد الآمن.');
+  }
+
+  return { fingerprint, route: plan.route };
+}
+
 async function approveProjectSpec({
   telegramUserId,
   projectId,
   spec
 }) {
+  const safeSpec = redactSensitiveData(spec).value;
+  if (!telegramUserId || !/^\d+$/.test(String(projectId || ''))) {
+    throw new Error('بيانات العميل أو المشروع غير صحيحة.');
+  }
+
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
 
     const owned = await client.query(`
-      SELECT p.id
+      SELECT p.id, p.status
       FROM client_projects p
       JOIN clients c ON c.id = p.client_id
       WHERE p.id = $1 AND c.telegram_user_id = $2
@@ -621,6 +676,25 @@ async function approveProjectSpec({
     if (!owned.rowCount) {
       throw new Error('المشروع غير موجود أو لا يخص هذا العميل');
     }
+    if (owned.rows[0].status !== 'collecting_requirements') {
+      throw new Error('لم يعد المشروع في مرحلة جمع المتطلبات ولا يمكن اعتماد المواصفات مرة أخرى.');
+    }
+
+    const review = await client.query(`
+      SELECT step, data
+      FROM client_intake_sessions
+      WHERE telegram_user_id = $1 AND project_id = $2
+      FOR UPDATE
+    `, [String(telegramUserId), projectId]);
+
+    if (!review.rowCount || review.rows[0].step !== 'review') {
+      throw new Error('موافقة العميل تتطلب جلسة مراجعة نشطة لهذا المشروع.');
+    }
+
+    const approvalBinding = validateCustomerApprovedOrchestrationSpec(
+      safeSpec,
+      review.rows[0].data
+    );
 
     const versionResult = await client.query(`
       SELECT COALESCE(MAX(version), 0) + 1 AS version
@@ -635,18 +709,22 @@ async function approveProjectSpec({
         (project_id, version, spec, status, approved_at)
       VALUES ($1, $2, $3::jsonb, 'approved', NOW())
       RETURNING *
-    `, [projectId, version, JSON.stringify(spec)]);
+    `, [projectId, version, JSON.stringify(safeSpec)]);
 
     await client.query(`
       UPDATE client_projects
       SET status = 'spec_approved', updated_at = NOW()
-      WHERE id = $1
+      WHERE id = $1 AND status = 'collecting_requirements'
     `, [projectId]);
 
     await client.query(`
       INSERT INTO project_events (project_id, event_type, details)
       VALUES ($1, 'spec_approved', $2::jsonb)
-    `, [projectId, JSON.stringify({ version })]);
+    `, [projectId, JSON.stringify({
+      version,
+      orchestrationPlanFingerprint: approvalBinding.fingerprint,
+      orchestrationRoute: approvalBinding.route
+    })]);
 
     await client.query(`
       DELETE FROM client_intake_sessions

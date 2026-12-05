@@ -62,6 +62,16 @@ test('native top-up catalog preserves quote snapshots and requires real evidence
       pool, authorizeOwner,
       authorizeStaff: async () => false
     });
+    const unsafeOfferId = 'unsafe-' + suffix;
+    await assert.rejects(catalog.createOffer({
+      context, offerId: unsafeOfferId, title: 'Unsafe offer',
+      description: 'Bearer abc.def.ghi', amountMinor: 500, currency: 'TRY'
+    }), /must not contain credentials or secrets/);
+    const unsafeOffer = await pool.query(
+      'SELECT id FROM topup_offers WHERE project_id = $1 AND offer_code = $2',
+      [projectId, unsafeOfferId]);
+    assert.equal(unsafeOffer.rowCount, 0);
+
     const offerId = 'credit-' + suffix;
     await catalog.createOffer({
       context, offerId, title: 'Game credits', description: 'Manual verified fulfilment',
@@ -154,6 +164,21 @@ test('native top-up catalog preserves quote snapshots and requires real evidence
       context, requestId: String(quoted.order.id), status: 'fulfilled'
     }), /real fulfilment reference/);
     await assert.rejects(catalog.transitionTopupWorkItem({
+      context, requestId: String(quoted.order.id), status: 'fulfilled',
+      evidenceReference: 'api_key=sk_live_12345678901234567890'
+    }), /must not contain credentials or secrets/);
+    await assert.rejects(catalog.transitionTopupWorkItem({
+      context, requestId: String(quoted.order.id), status: 'failed',
+      failureReason: 'Bearer abc.def.ghi'
+    }), /must not contain credentials or secrets/);
+    const pendingAfterRejectedEvidence = await pool.query(
+      'SELECT status, completion_reference, failure_reason FROM topup_work_items WHERE request_record_id = $1',
+      [String(quoted.order.id)]
+    );
+    assert.equal(pendingAfterRejectedEvidence.rows[0].status, 'pending');
+    assert.equal(pendingAfterRejectedEvidence.rows[0].completion_reference, null);
+    assert.equal(pendingAfterRejectedEvidence.rows[0].failure_reason, null);
+    await assert.rejects(catalog.transitionTopupWorkItem({
       context: otherContext, requestId: String(quoted.order.id), status: 'fulfilled',
       evidenceReference: 'external-topup-actual-001'
     }), /owner or topups.manage staff authorization/);
@@ -191,6 +216,16 @@ test('native top-up catalog preserves quote snapshots and requires real evidence
     await assert.rejects(catalog.transitionRefund({
       context, requestId: String(quoted.order.id), status: 'refunded'
     }), /real refund reference/);
+    await assert.rejects(catalog.transitionRefund({
+      context, requestId: String(quoted.order.id), status: 'refunded',
+      evidenceReference: 'Bearer abc.def.ghi'
+    }), /must not contain credentials or secrets/);
+    const refundAfterRejectedEvidence = await pool.query(
+      'SELECT refund_status, refund_reference FROM topup_work_items WHERE request_record_id = $1',
+      [String(quoted.order.id)]
+    );
+    assert.equal(refundAfterRejectedEvidence.rows[0].refund_status, 'pending');
+    assert.equal(refundAfterRejectedEvidence.rows[0].refund_reference, null);
     await catalog.transitionRefund({
       context, requestId: String(quoted.order.id), status: 'refunded',
       evidenceReference: 'external-refund-actual-001'
