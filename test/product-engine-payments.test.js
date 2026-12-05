@@ -22,6 +22,19 @@ function fixture({provider={},resolver,failTransitionMany=false}={}) {
  return{workflow:createPaymentsWorkflow({records,provider,resolveWebhookContext:resolver}),rows,batchCalls,records};
 }
 const createPayload={amountMinor:12500,currency:'TRY',description:'Order #42',idempotencyKey:'payment-create-0001'};
+test('payment description and customer reference reject credential-like text before record creation',async()=>{
+ const{workflow,rows}=fixture({provider:{createPayment:async()=>({status:'pending',providerReference:'safe-ref'}),getPaymentStatus:async()=>({status:'pending'})}});
+ await assert.rejects(workflow.handle({action:'create_payment',context,payload:{...createPayload,description:'Bearer abc.def.ghi'}}),/must not contain credentials or secrets/);
+ await assert.rejects(workflow.handle({action:'create_payment',context,payload:{...createPayload,reference:'api_key=sk_live_12345678901234567890'}}),/must not contain credentials or secrets/);
+ assert.equal(rows.size,0);
+});
+test('provider credential-like references are rejected before being persisted',async()=>{
+ const{workflow,rows}=fixture({provider:{createPayment:async()=>({status:'pending',providerReference:'Bearer abc.def.ghi'}),getPaymentStatus:async()=>({status:'pending'})}});
+ await assert.rejects(workflow.handle({action:'create_payment',context,payload:createPayload}),/must not contain credentials or secrets/);
+ const record=[...rows.values()][0];
+ assert.equal(record.status,'creation_reconciliation_required');
+ assert.equal(JSON.stringify(record.result).includes('abc.def.ghi'),false);
+});
 test('payment creation fails closed without provider',async()=>{const{workflow}=fixture();await assert.rejects(workflow.handle({action:'create_payment',context,payload:createPayload}),/approved payment provider/);});
 test('payment intent uses idempotency and provider reference',async()=>{let calls=0;const{workflow,rows}=fixture({provider:{createPayment:async()=>{calls++;return{status:'pending',providerReference:'provider-42',checkoutUrl:'https://pay.example/42'};},getPaymentStatus:async()=>({status:'pending'})}});const a=await workflow.handle({action:'create_payment',context,payload:createPayload});const b=await workflow.handle({action:'create_payment',context,payload:createPayload});assert.equal(a.payment.status,'pending');assert.equal(b.created,false);assert.equal(calls,1);assert.equal(rows.size,1);});
 test('rejects invalid money and non-HTTPS checkout URLs',async()=>{const{workflow}=fixture({provider:{createPayment:async()=>({status:'pending',providerReference:'ref',checkoutUrl:'http://bad.example'}),getPaymentStatus:async()=>({status:'pending'})}});await assert.rejects(workflow.handle({action:'create_payment',context,payload:{...createPayload,amountMinor:0}}),/amount or currency is invalid/);await assert.rejects(workflow.handle({action:'create_payment',context,payload:createPayload}),/must use HTTPS/);});

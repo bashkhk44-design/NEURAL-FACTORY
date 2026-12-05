@@ -1,6 +1,7 @@
 'use strict';
 
 const { stableJson } = require('./capability-registry');
+const { redactSensitiveData } = require('./lib/secret-redaction');
 
 const ACTIVE_PRODUCT_KEYS = Object.freeze([
   'media', 'topups', 'store', 'restaurant', 'booking',
@@ -37,7 +38,9 @@ function cleanObject(value, label) {
   if (typeof encoded !== 'string' || Buffer.byteLength(encoded, 'utf8') > MAX_JSON_BYTES) {
     throw new RangeError(label + ' must be valid JSON no larger than 32 KiB.');
   }
-  return JSON.parse(encoded);
+  // Generic product-engine records are not a credential store. Redact nested
+  // credential-like values before payloads/results can cross this persistence boundary.
+  return JSON.parse(JSON.stringify(redactSensitiveData(JSON.parse(encoded)).value));
 }
 
 function createProductEngineRecords({ pool }) {

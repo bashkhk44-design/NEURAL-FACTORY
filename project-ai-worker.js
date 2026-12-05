@@ -4,6 +4,7 @@ const { Pool } = require('pg');
 const { analyzeProject } = require('./gemini-analyst');
 const { designProject } = require('./ai-designer');
 const { safeErrorSummary } = require('./lib/safe-error-summary');
+const { redactSensitiveData } = require('./lib/secret-redaction');
 const { requireApprovedCustomBuildPlan } = require('./orchestration-plan-guard');
 const { createOrchestrationSpecFingerprint } = require('./approved-orchestration-plan');
 
@@ -206,6 +207,8 @@ function createProjectAnalysisWorker({
   }
 
   async function finish(job, analysis) {
+    // Re-apply redaction at the worker's durable persistence boundary.
+    const safeAnalysis = redactSensitiveData(analysis).value;
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -286,7 +289,7 @@ function createProjectAnalysisWorker({
           result = $2::jsonb, error = NULL, completed_at = NOW()
         WHERE id = $1 AND job_id = $3 AND status = 'running'
         RETURNING id
-      `, [job.attempt_id, JSON.stringify(analysis), job.id]);
+      `, [job.attempt_id, JSON.stringify(safeAnalysis), job.id]);
       if (!attempt.rowCount) throw new Error('محاولة التحليل لم تعد مملوكة لهذا العامل.');
 
       const saved = await client.query(`
@@ -301,7 +304,7 @@ function createProjectAnalysisWorker({
               AND a.status = 'completed'
           )
         RETURNING id
-      `, [job.id, JSON.stringify(analysis), job.spec_version, job.attempt_id]);
+      `, [job.id, JSON.stringify(safeAnalysis), job.spec_version, job.attempt_id]);
       if (!saved.rowCount) throw new Error('تعذر تثبيت نتيجة التحليل.');
       await client.query('COMMIT');
       return true;
@@ -395,24 +398,30 @@ function createProjectAnalysisWorker({
         return true;
       }
       if (job.job_type === 'design') {
+        // Validate the approval fingerprint against the exact persisted spec before
+        // sanitizing legacy values for provider input.
         requireApprovedCustomBuildPlan(project.analysis?.orchestrationPlan, 'AI DESIGNER', createOrchestrationSpecFingerprint(project.spec));
       }
-      const result = job.job_type === 'design'
-        ? await design({ project, analysis: project.analysis })
+      // Older approved specs and stored analyst output may predate intake redaction.
+      // Never send those legacy values to an AI provider or back to admin notifications.
+      const safeProject = redactSensitiveData(project).value;
+      const rawResult = job.job_type === 'design'
+        ? await design({ project: safeProject, analysis: safeProject.analysis })
         : await analyze({
-          project,
+          project: safeProject,
           ...(capabilityAdapter ? { orchestrationOptions: { capabilityAdapter } } : {})
         });
-      const accepted = await finish(job, result);
+      const safeResult = redactSensitiveData(rawResult).value;
+      const accepted = await finish(job, safeResult);
       logger.info('[project-ai-worker] job ' + job.id + (accepted ? ' completed' : ' superseded'));
       if (accepted !== null) {
         try {
           await notifyAdmin(
             job.requested_by_admin,
             accepted
-              ? (job.job_type === 'design' ? formatDesignNotice(job, result) : formatAnalysisNotice(job, result))
+              ? (job.job_type === 'design' ? formatDesignNotice(job, safeResult) : formatAnalysisNotice(job, safeResult))
               : '⏭️ تم إهمال نتيجة مرحلة ' + job.job_type + ' للمشروع #' + job.project_id + ' لأنها تخص المواصفات v' + job.spec_version + ' التي لم تعد النسخة المعتمدة. أعد التحليل من أحدث إصدار.',
-            accepted ? (job.job_type === 'design' ? buildDesignReplyMarkup(job) : buildAnalysisReplyMarkup(job, result)) : null
+            accepted ? (job.job_type === 'design' ? buildDesignReplyMarkup(job) : buildAnalysisReplyMarkup(job, safeResult)) : null
           );
         } catch (noticeError) {
           logger.error('[project-ai-worker] completion notification failed:', safeErrorSummary(noticeError, 'Project AI completion notification failed'));

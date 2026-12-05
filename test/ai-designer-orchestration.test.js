@@ -277,3 +277,32 @@ test('customer journey integrates intake, requirements analysis, pending approva
   assert.deepEqual(designerInput.approvedOrchestrationAssessment.sideEffects, []);
   assert.equal(design.artifact.specVersion, 1);
 });
+
+
+test('direct designer boundary redacts legacy secrets from requirements, analyst report, and provider result', async () => {
+  const secret = 'sk_test_12345678901234567890';
+  const project = {
+    project_id: 42,
+    project_name: 'متجر',
+    business_type: 'store',
+    spec_version: 3,
+    spec: {
+      description: 'متجر apiKey=' + secret,
+      features: 'عرض المنتجات'
+    }
+  };
+  let captured;
+  const rawArtifact = validArtifact();
+  rawArtifact.openQuestions = ['لا تستخدم token=' + secret];
+  const result = await designProject({
+    project,
+    analysis: { text: 'تقرير قديم يحتوي ' + secret, orchestrationPlan: null },
+    generateTextImpl: async request => {
+      captured = JSON.parse(request.input);
+      return { text: JSON.stringify(rawArtifact), model: 'test-model', provider: 'test-provider' };
+    }
+  });
+  assert.doesNotMatch(JSON.stringify(captured), /sk_test_12345678901234567890/);
+  assert.doesNotMatch(JSON.stringify(result), /sk_test_12345678901234567890/);
+  assert.match(captured.approvedRequirements[0].approvedText, /REDACTED/);
+});

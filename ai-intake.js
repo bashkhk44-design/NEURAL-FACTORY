@@ -2,6 +2,7 @@
 
 const { generateText } = require('./ai-router');
 const { createUniversalCapabilityAdapter } = require('./universal-capability-adapter');
+const { redactSensitiveData } = require('./lib/secret-redaction');
 
 const capabilityAdapter = createUniversalCapabilityAdapter();
 const CAPABILITY_CATALOG = capabilityAdapter.listCapabilities();
@@ -62,6 +63,10 @@ function normalizeIntakeResult(raw, currentData = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new Error('AI intake response must be an object.');
   }
+
+  const safeValues = redactSensitiveData({ raw, currentData });
+  raw = safeValues.value.raw;
+  currentData = safeValues.value.currentData;
 
   const fields = {};
   const supplied = raw.fields && typeof raw.fields === 'object' && !Array.isArray(raw.fields)
@@ -132,9 +137,12 @@ async function processIntakeTurn({ project, currentData = {}, userMessage = '', 
     throw new Error('بيانات المشروع ونوع النشاط مطلوبان لبدء المحلل الذكي.');
   }
 
-  const historyItems = (Array.isArray(history) ? history : [])
+  const safeInput = redactSensitiveData({ project, currentData, userMessage, history });
+  const safeProject = safeInput.value.project;
+  const safeCurrentData = safeInput.value.currentData;
+  const historyItems = (Array.isArray(safeInput.value.history) ? safeInput.value.history : [])
     .filter(item => item && ['client', 'assistant'].includes(item.role));
-  const latestMessage = String(userMessage || '').trim();
+  const latestMessage = String(safeInput.value.userMessage || '').trim();
   const lastHistoryItem = historyItems[historyItems.length - 1];
   if (
     latestMessage &&
@@ -150,8 +158,8 @@ async function processIntakeTurn({ project, currentData = {}, userMessage = '', 
 
   const known = {};
   for (const key of ['projectName', 'businessType', ...FIELDS]) {
-    if (typeof currentData[key] === 'string' && currentData[key].trim()) {
-      known[key] = currentData[key].slice(0, 5000);
+    if (typeof safeCurrentData[key] === 'string' && safeCurrentData[key].trim()) {
+      known[key] = safeCurrentData[key].slice(0, 5000);
     }
   }
 
@@ -213,12 +221,12 @@ ${JSON.stringify(CUSTOMER_CAPABILITY_DESCRIPTORS)}
 
   const input = JSON.stringify({
     project: {
-      id: String(project.project_id),
-      name: project.project_name || known.projectName || '',
-      businessType: project.business_type
+      id: String(safeProject.project_id),
+      name: safeProject.project_name || known.projectName || '',
+      businessType: safeProject.business_type
     },
     knownSpecification: known,
-    latestClientMessage: String(userMessage || '').slice(0, 5000),
+    latestClientMessage: latestMessage.slice(0, 5000),
     recentConversation: safeHistory,
     factoryArchitecture: FACTORY_ARCHITECTURE
   });
@@ -230,8 +238,13 @@ ${JSON.stringify(CUSTOMER_CAPABILITY_DESCRIPTORS)}
     timeoutMs: 90000
   });
 
+  const normalized = normalizeIntakeResult(extractJson(response.text), safeCurrentData);
   return {
-    ...normalizeIntakeResult(extractJson(response.text), currentData),
+    ...normalized,
+    assistantMessage: safeInput.redacted
+      ? 'تنبيه: تم حجب بيانات بدت كأنها أسرار أو بيانات اعتماد قبل إرسال الرسالة إلى الذكاء الاصطناعي وحفظها. أدخل الأسرار لاحقاً من مسار الإعداد الآمن.\n\n' + normalized.assistantMessage
+      : normalized.assistantMessage,
+    sensitiveDataRedacted: safeInput.redacted,
     model: response.model,
     provider: response.provider
   };

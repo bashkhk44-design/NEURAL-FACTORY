@@ -3,6 +3,7 @@
 const { generateText } = require('./ai-router');
 const { normalizeProjectAnalysis, renderProjectAnalysis } = require('./project-analysis-contract');
 const { createApprovedOrchestrationPlan, renderApprovedOrchestrationPlan } = require('./approved-orchestration-plan');
+const { redactSensitiveData, redactString } = require('./lib/secret-redaction');
 
 function extractAnalysisJson(text) {
   const source = String(text || '').trim();
@@ -20,8 +21,10 @@ async function analyzeProject({ project, generateTextImpl = generateText, orches
   }
 
   const orchestrationPlan = createApprovedOrchestrationPlan(project.spec, orchestrationOptions);
-  const orchestrationContext = orchestrationPlan
-    ? renderApprovedOrchestrationPlan(orchestrationPlan)
+  const safeProject = redactSensitiveData(project).value;
+  const safeOrchestrationPlan = redactSensitiveData(orchestrationPlan).value;
+  const orchestrationContext = safeOrchestrationPlan
+    ? redactString(renderApprovedOrchestrationPlan(safeOrchestrationPlan)).value
     : 'لا توجد خطة توجيه محفوظة من مرحلة الاستقبال.';
 
   const systemInstruction = `
@@ -66,12 +69,12 @@ async function analyzeProject({ project, generateTextImpl = generateText, orches
 `;
 
   const input = JSON.stringify({
-    projectId: project.project_id,
-    projectName: project.project_name,
-    businessType: project.business_type,
-    clientName: project.first_name,
-    specification: project.spec,
-    approvedOrchestrationPlan: orchestrationPlan,
+    projectId: safeProject.project_id,
+    projectName: safeProject.project_name,
+    businessType: safeProject.business_type,
+    clientName: safeProject.first_name,
+    specification: safeProject.spec,
+    approvedOrchestrationPlan: safeOrchestrationPlan,
     orchestrationContext
   });
 
@@ -82,12 +85,17 @@ async function analyzeProject({ project, generateTextImpl = generateText, orches
     timeoutMs: 120000
   });
 
-  const structured = normalizeProjectAnalysis(extractAnalysisJson(response.text), project.spec);
+  const structured = normalizeProjectAnalysis(
+    redactSensitiveData(extractAnalysisJson(response.text)).value,
+    project.spec
+  );
+  const safeStructured = redactSensitiveData(structured).value;
+  const safePlan = redactSensitiveData(orchestrationPlan).value;
   return {
-    text: [renderProjectAnalysis(structured), renderApprovedOrchestrationPlan(orchestrationPlan)].filter(Boolean).join('\n\n'),
-    structured,
-    orchestrationPlan,
-    readiness: structured.readiness,
+    text: [renderProjectAnalysis(safeStructured), renderApprovedOrchestrationPlan(safePlan)].filter(Boolean).join('\n\n'),
+    structured: safeStructured,
+    orchestrationPlan: safePlan,
+    readiness: safeStructured.readiness,
     model: response.model,
     provider: response.provider,
     interactionId: response.interactionId || null

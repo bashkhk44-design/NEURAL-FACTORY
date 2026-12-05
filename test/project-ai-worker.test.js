@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { createProjectAnalysisWorker, buildAnalysisReplyMarkup } = require('../project-ai-worker');
 const { createOrchestrationSpecFingerprint } = require('../approved-orchestration-plan');
 
-function createWorkerPool({ currentVersion = 4, queuedJob = true, expiredJobs = [], nextAttempt = 1, cycleAttempts = 0, lostAttempt = false, jobType = 'analysis', analysis = { readiness: 'ready_for_design', text: 'approved analysis' } } = {}) {
+function createWorkerPool({ currentVersion = 4, queuedJob = true, expiredJobs = [], nextAttempt = 1, cycleAttempts = 0, lostAttempt = false, jobType = 'analysis', spec = { requirements: [] }, analysis = { readiness: 'ready_for_design', text: 'approved analysis' } } = {}) {
   const statements = [];
   const writes = [];
   const client = {
@@ -57,7 +57,7 @@ function createWorkerPool({ currentVersion = 4, queuedJob = true, expiredJobs = 
             project_id: 31, project_name: 'Demo', business_type: 'store',
             status: 'spec_approved', telegram_user_id: '9001',
             telegram_username: null, first_name: 'Client',
-            spec_version: 4, spec: { requirements: [] },
+            spec_version: 4, spec,
             analysis
           }] };
         }
@@ -92,6 +92,39 @@ test('claims and completes one analysis job using the current approved spec', as
 });
 
 
+test('redacts legacy approved specs before AI providers and sanitizes provider results before persistence and notification', async () => {
+  const legacySpec = {
+    requirements: ['normal requirement'],
+    apiKey: 'sk_test_12345678901234567890',
+    note: 'Bearer legacy.secret.value'
+  };
+  const { pool, writes } = createWorkerPool({ spec: legacySpec });
+  const notices = [];
+  let providerProject;
+  const worker = createProjectAnalysisWorker({
+    pool,
+    analyze: async ({ project }) => {
+      providerProject = project;
+      assert.equal(project.spec.apiKey, '[REDACTED]');
+      assert.equal(project.spec.note, 'Bearer [REDACTED]');
+      return {
+        readiness: 'ready_for_design',
+        text: 'Provider echoed sk_live_12345678901234567890',
+        credentials: { password: 'provider-returned-secret' }
+      };
+    },
+    logger: { info() {}, error() {} },
+    notifyAdmin: async (adminId, message) => notices.push({ adminId, message })
+  });
+  assert.equal(await worker.processOne(), true);
+  assert.ok(providerProject);
+  assert.doesNotMatch(JSON.stringify(writes), /sk_live_|provider-returned-secret/);
+  assert.doesNotMatch(JSON.stringify(notices), /sk_live_|provider-returned-secret/);
+  const completed = writes.find(write => write.q.startsWith("UPDATE project_ai_jobs SET status = 'completed'"));
+  assert.ok(completed);
+  assert.equal(JSON.parse(completed.params[1]).credentials, '[REDACTED]');
+});
+
 test('passes the shared runtime capability adapter to ANALYST', async () => {
   const { pool } = createWorkerPool();
   const capabilityAdapter = { listCapabilities: () => [], planSelection: () => ({ selected: [], blocked: [], unknown: [] }) };
@@ -110,7 +143,9 @@ test('passes the shared runtime capability adapter to ANALYST', async () => {
 
 test('claims and completes AI DESIGNER asynchronously after a ready analyst result', async () => {
   const savedAssessment = { mode: 'dry_run', route: 'existing_custom_project_pipeline', approvalState: 'customer_approved', requiresCustomerApproval: false, dispatchAllowed: false, sideEffects: [], missingRequirements: [], sourceFingerprint: createOrchestrationSpecFingerprint({ requirements: [] }), blockedCapabilities: ['product.store.browse_products'] };
-  const { pool, statements } = createWorkerPool({ jobType: 'design', analysis: { readiness: 'ready_for_design', orchestrationPlan: savedAssessment } });
+  const designSpec = { requirements: [], apiKey: 'sk_test_12345678901234567890' };
+  savedAssessment.sourceFingerprint = createOrchestrationSpecFingerprint(designSpec);
+  const { pool, statements } = createWorkerPool({ jobType: 'design', spec: designSpec, analysis: { readiness: 'ready_for_design', orchestrationPlan: savedAssessment } });
   const notices = [];
   let designed = 0;
   const worker = createProjectAnalysisWorker({
@@ -119,8 +154,9 @@ test('claims and completes AI DESIGNER asynchronously after a ready analyst resu
     design: async ({ project, analysis }) => {
       designed += 1;
       assert.equal(project.project_id, 31);
+      assert.equal(project.spec.apiKey, '[REDACTED]');
       assert.equal(analysis.readiness, 'ready_for_design');
-      assert.equal(analysis.orchestrationPlan, savedAssessment);
+      assert.deepEqual(analysis.orchestrationPlan, savedAssessment);
       return { text: 'Design document', model: 'test-model', artifact: { specVersion: 4 } };
     },
     logger: { info() {}, error() {} },

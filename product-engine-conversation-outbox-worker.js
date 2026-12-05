@@ -124,6 +124,7 @@ function createProductEngineConversationOutboxWorker({
     }
 
     let lost = false;
+    let failureStage = 'parse_event';
     let stopped = false;
     let heartbeatBusy = false;
     let heartbeatPromise = Promise.resolve();
@@ -159,6 +160,7 @@ function createProductEngineConversationOutboxWorker({
         throw new TypeError('Conversation outbox tenant scope is incomplete');
       }
 
+      failureStage = 'dispatch';
       const result = await dispatch({
         clientTelegramUserId: String(record.client_telegram_user_id),
         actorTelegramUserId: String(record.telegram_user_id),
@@ -174,10 +176,12 @@ function createProductEngineConversationOutboxWorker({
       let completed;
       let notificationId = null;
       if (formatResultNotification) {
+        failureStage = 'format_notification';
         const formatted = await formatResultNotification({ result, record, event });
         if (!formatted || typeof formatted !== 'object') {
           throw new TypeError('Result notification formatter returned no notification envelope');
         }
+        failureStage = 'complete_outbox_with_notification';
         completed = await repository.completeOutboxWithNotification({
           id,
           workerId,
@@ -188,6 +192,7 @@ function createProductEngineConversationOutboxWorker({
         });
         notificationId = completed?.notificationId ?? null;
       } else {
+        failureStage = 'complete_outbox';
         completed = await repository.completeOutbox({
           id,
           workerId,
@@ -212,10 +217,19 @@ function createProductEngineConversationOutboxWorker({
           leaseSeconds
         });
         if (!failed) return finish('lease_lost');
+        const errorType = typeof error?.name === 'string' && /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(error.name)
+          ? error.name : 'Error';
+        const errorCode = typeof error?.code === 'string' && /^[A-Z0-9_]{1,32}$/.test(error.code)
+          ? error.code : null;
         logger.error('CONVERSATION OUTBOX DELIVERY FAILED id=' + id +
           ' event=' + String(record.event_type || '') +
+          ' stage=' + failureStage + ' errorType=' + errorType +
+          (errorCode ? ' errorCode=' + errorCode : '') +
           ' state=' + failed.status + ': ' + safeErrorSummary(error, 'Outbox delivery failed'));
-        return finish(failed.status, { error: safeErrorSummary(error, 'Outbox delivery failed') });
+        return finish(failed.status, {
+          error: safeErrorSummary(error, 'Outbox delivery failed'),
+          failureStage, errorType, errorCode
+        });
       } catch (persistenceError) {
         logger.error('CONVERSATION OUTBOX FAILURE STATE PERSISTENCE FAILED id=' + id + ': ' +
           safeErrorSummary(persistenceError, 'Outbox failure persistence failed'));

@@ -10,7 +10,8 @@ test('store workflow persists checkout, stock reservation, cancellation and audi
   const { createProductEngineRecords } = require('../product-engine-records');
   const { createStoreWorkflow } = require('../product-engine-workflows/store');
   const records = createProductEngineRecords({ pool });
-  const suffix = String(Date.now()) + String(Math.floor(Math.random() * 100000));
+  // Keep generated identifiers opaque: numeric-only provider references can pass Luhn.
+  const suffix = BigInt(String(Date.now()) + String(Math.floor(Math.random() * 100000))).toString(36);
   const telegramUserId = String(700000000000 + Math.floor(Math.random() * 90000000000));
   let clientId;
   let projectId;

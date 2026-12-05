@@ -19,6 +19,9 @@ test('Telegram payment request creates a tenant-scoped manual payment intent and
   const { stableJson, sha256 } = require('../product-engine-runtime');
 
   const suffix = String(Date.now()) + String(Math.floor(Math.random() * 100000));
+  // Keep references opaque: a long all-numeric suffix can legitimately pass Luhn
+  // and be rejected by the payment credential guard, making this test flaky.
+  const safeReference = 'ci-reference-' + BigInt(suffix).toString(36);
   const ownerTelegramUserId = String(740000000000 + Math.floor(Math.random() * 50000000000));
   let clientId, projectId, botId;
   const replies = [];
@@ -107,7 +110,7 @@ test('Telegram payment request creates a tenant-scoped manual payment intent and
     assert.equal(replies.at(-1), 'اشرح الخدمة المطلوبة.');
     await bot.handleUpdate(update(936000004, 'Acceptance manual payment'));
     assert.equal(replies.at(-1), 'أرسل قيمة الحقل: reference');
-    await bot.handleUpdate(update(936000005, 'ci-reference-' + suffix));
+    await bot.handleUpdate(update(936000005, safeReference));
     assert.equal(replies.at(-1), 'تم تسجيل طلبك في طابور التنفيذ.');
 
     const scope = { botId: String(botId), projectId: String(projectId),
@@ -117,7 +120,7 @@ test('Telegram payment request creates a tenant-scoped manual payment intent and
     assert.deepEqual(session.state.answers, {
       amountMinor: 1250, currency: 'TRY',
       description: 'Acceptance manual payment',
-      reference: 'ci-reference-' + suffix
+      reference: safeReference
     });
 
     const worker = createProductEngineConversationOutboxWorker({

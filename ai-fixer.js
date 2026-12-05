@@ -3,6 +3,7 @@
 const { generateText } = require('./ai-router');
 const { validateBundle } = require('./ai-builder');
 const { testProjectBundle } = require('./ai-tester');
+const { redactSensitiveData, redactString, containsCredentialLikeContent } = require('./lib/secret-redaction');
 
 function parseJson(text) {
   const cleaned = String(text || '')
@@ -49,6 +50,14 @@ async function fixProject({
     throw new Error('يلزم وجود المشروع والتحليل والتصميم.');
   }
 
+  // Source files are immutable at this boundary: reject credential-like content
+  // rather than silently rewriting the customer's existing code.
+  if (Array.isArray(bundle?.files) && bundle.files.some(file =>
+    file && ((typeof file.path === 'string' && containsCredentialLikeContent(file.path)) ||
+      (typeof file.content === 'string' && containsCredentialLikeContent(file.content)))
+  )) {
+    throw new Error('AI FIXER received credential-like content in an existing file; bundle rejected.');
+  }
   const originalBundle = validateBundle(bundle);
   let currentBundle = originalBundle;
 
@@ -87,10 +96,10 @@ async function fixProject({
 `;
 
   for (let attempt = 1; attempt <= limit; attempt++) {
-    const testResult = await testRunner({
+    const testResult = redactSensitiveData(await testRunner({
       bundle: currentBundle,
       designArtifact
-    });
+    })).value;
 
     if (testResult.passed) {
       return {
@@ -123,7 +132,7 @@ async function fixProject({
 
     attempts.push(attemptInfo);
 
-    const input = JSON.stringify({
+    const input = JSON.stringify(redactSensitiveData({
       project: {
         id: project.project_id,
         name: project.project_name,
@@ -135,13 +144,26 @@ async function fixProject({
       designArtifact: designArtifact || design.artifact || null,
       currentFiles: currentBundle.files,
       testErrors: attemptInfo.errors
-    });
+    }).value);
 
     try {
-      const response = await generate({ systemInstruction, input, stage:'fix', timeoutMs:180000 });
+      const response = await generate({
+        systemInstruction: redactString(systemInstruction).value,
+        input,
+        stage: 'fix',
+        timeoutMs: 180000
+      });
       let repaired;
       try { repaired = parseJson(response.text); }
       catch { throw new Error('نتيجة AI FIXER ليست JSON صالحاً.'); }
+      if (Array.isArray(repaired?.files) && repaired.files.some(file =>
+        file && ((typeof file.path === 'string' && containsCredentialLikeContent(file.path)) ||
+          (typeof file.content === 'string' && containsCredentialLikeContent(file.content)))
+      )) {
+        throw new Error('AI FIXER generated file contains credential-like content; repair rejected.');
+      }
+      const safeMetadata = redactSensitiveData({ summary: repaired.summary, notes: repaired.notes }).value;
+      repaired = { ...repaired, ...safeMetadata, files: repaired.files };
       attemptInfo.provider = response.provider;
       attemptInfo.model = response.model;
 
@@ -155,16 +177,16 @@ async function fixProject({
 
     } catch (error) {
       attemptInfo.repairError =
-        String(error?.message || error).slice(0, 2000);
+        redactString(String(error?.message || error)).value.slice(0, 2000);
 
       continue;
     }
   }
 
-  const finalTest = await testRunner({
+  const finalTest = redactSensitiveData(await testRunner({
     bundle: currentBundle,
     designArtifact
-  });
+  })).value;
 
   return {
     passed: finalTest.passed,

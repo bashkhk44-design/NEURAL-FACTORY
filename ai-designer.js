@@ -1,6 +1,7 @@
 'use strict';
 
 const { generateText } = require('./ai-router');
+const { redactSensitiveData, redactString } = require('./lib/secret-redaction');
 const {
   buildDesignSourceRequirements,
   normalizeDesignArtifact,
@@ -56,7 +57,11 @@ async function designProject({ project, analysis, generateTextImpl = generateTex
     project.spec,
     project.spec_version
   );
-  const orchestrationAssessment = buildOrchestrationDesignContext(analysis.orchestrationPlan);
+  const safeSource = redactSensitiveData(source).value;
+  const safeAnalysis = redactSensitiveData(analysis).value;
+  const orchestrationAssessment = redactSensitiveData(
+    buildOrchestrationDesignContext(analysis.orchestrationPlan)
+  ).value;
 
   const systemInstruction = [
     "أنت AI DESIGNER في منصة BOSS BOT MASTER.",
@@ -145,7 +150,7 @@ async function designProject({ project, analysis, generateTextImpl = generateTex
     "لا تضع إجابة تخمينية في الحقول المعتمدة؛ استخدم openQuestions للنواقص."
   ].join("\n");
 
-  const input = JSON.stringify({
+  const input = JSON.stringify(redactSensitiveData({
     project: {
       projectId: project.project_id,
       projectName: project.project_name,
@@ -153,13 +158,13 @@ async function designProject({ project, analysis, generateTextImpl = generateTex
       platform: selectedPlatform,
       specVersion: source.specVersion
     },
-    approvedRequirements: source.requirements,
-    analystReport: analysis.text,
+    approvedRequirements: safeSource.requirements,
+    analystReport: safeAnalysis.text,
     approvedOrchestrationAssessment: orchestrationAssessment
-  });
+  }).value);
 
   const response = await generateTextImpl({
-    systemInstruction,
+    systemInstruction: redactString(systemInstruction).value,
     input,
     stage: 'design',
     timeoutMs: 120000
@@ -168,16 +173,17 @@ async function designProject({ project, analysis, generateTextImpl = generateTex
   let artifact;
   try {
     artifact = normalizeDesignArtifact(
-      parseDesignJson(response.text),
+      redactSensitiveData(parseDesignJson(response.text)).value,
       source
     );
   } catch (error) {
     throw new Error('AI DESIGNER artifact validation failed');
   }
 
+  const safeArtifact = redactSensitiveData(artifact).value;
   return {
-    text: renderDesignDocument(artifact),
-    artifact,
+    text: renderDesignDocument(safeArtifact),
+    artifact: safeArtifact,
     model: response.model,
     provider: response.provider,
     interactionId: response.interactionId || null

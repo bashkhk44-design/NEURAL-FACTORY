@@ -1,6 +1,7 @@
 'use strict';
 
 const { generateText } = require('./ai-router');
+const { redactSensitiveData, redactString, containsCredentialLikeContent } = require('./lib/secret-redaction');
 const {
   buildDesignSourceRequirements,
   normalizeDesignArtifact
@@ -79,7 +80,7 @@ function validateBuildDesignContract({ bundle, designArtifact }) {
   });
 }
 
-async function buildProject({ project, analysis, design }) {
+async function buildProject({ project, analysis, design, generateTextImpl = generateText }) {
   if (!project || !project.spec || !analysis?.text || !design?.text || !design?.artifact) {
     throw new Error('يلزم وجود المواصفات والتحليل ووثيقة التصميم المنظمة والمعتمدة قبل البناء.');
   }
@@ -146,7 +147,7 @@ async function buildProject({ project, analysis, design }) {
     }, null, 2)
   ].join('\n');
 
-  const input = JSON.stringify({
+  const providerInput = redactSensitiveData({
     project: {
       id: project.project_id,
       name: project.project_name,
@@ -158,16 +159,37 @@ async function buildProject({ project, analysis, design }) {
     analystReport: analysis.text,
     designDocument: design.text,
     designArtifact: approvedDesign
-  });
+  }).value;
+  const input = JSON.stringify(providerInput);
 
-  const response = await generateText({
-    systemInstruction, input, stage: 'build', timeoutMs: 180000
+  const response = await generateTextImpl({
+    systemInstruction: redactString(systemInstruction).value,
+    input,
+    stage: 'build',
+    timeoutMs: 180000
   });
   let parsed;
   try { parsed = parseJson(response.text); }
   catch { throw new Error('AI BUILDER أعاد نتيجة ليست JSON صالحاً من ' + response.provider + '.'); }
 
-  const bundle = validateBundle(parsed);
+  // Never rewrite generated source files during secret redaction: replacing a token
+  // inside code can silently change program semantics or produce invalid files.
+  // Reject the complete bundle instead, before any generated file is returned/persisted.
+  const containsSecretInGeneratedFile = Array.isArray(parsed?.files) && parsed.files.some(file =>
+    file && (
+      (typeof file.path === 'string' && containsCredentialLikeContent(file.path)) ||
+      (typeof file.content === 'string' && containsCredentialLikeContent(file.content))
+    )
+  );
+  if (containsSecretInGeneratedFile) {
+    throw new Error('AI BUILDER generated file contains credential-like content; bundle rejected.');
+  }
+
+  // Redact descriptive metadata only. Never pass generated source files through
+  // generic string redaction: even a harmless identifier such as `token` can be rewritten.
+  const safeMetadata = redactSensitiveData({ summary: parsed.summary, notes: parsed.notes }).value;
+  const safeParsed = { ...parsed, ...safeMetadata, files: parsed.files };
+  const bundle = validateBundle(safeParsed);
   const designContract = validateBuildDesignContract({
     bundle,
     designArtifact: approvedDesign

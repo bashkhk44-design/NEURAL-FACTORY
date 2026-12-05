@@ -79,3 +79,114 @@ test('Telegram ANALYST and DESIGNER handlers enqueue work for the fenced durable
   assert.match(worker, /String\(latest\.id\) !== String\(job\.attempt_id\)/);
   assert.match(worker, /Number\(latest\.retry_cycle\) !== Number\(job\.retry_cycle\)/);
 });
+
+
+test('AI job persistence redacts results and replaces raw failure text at the storage boundary', () => {
+  const completionStart = source.indexOf('async function completeProjectAiJobAttempt');
+  const failureStart = source.indexOf('async function failProjectAiJobAttempt', completionStart);
+  const completionBody = source.slice(completionStart, failureStart);
+  const failureEnd = source.indexOf('/* الوظائف القديمة', failureStart);
+  const failureBody = source.slice(failureStart, failureEnd);
+  assert.match(completionBody, /redactSensitiveData\(result\)\.value/);
+  assert.match(completionBody, /JSON\.stringify\(safeResult\)/);
+  assert.match(failureBody, /safeErrorSummary\(error, 'Project AI job failed'\)/);
+  assert.doesNotMatch(failureBody, /String\(error\)|error\)\.slice/);
+});
+
+test('legacy AI job persistence helpers apply the same redaction boundary', () => {
+  const start = source.indexOf('async function completeProjectAiJob(');
+  const end = source.indexOf('// Deprecated compatibility hook', start);
+  const body = source.slice(start, end);
+  assert.match(body, /redactSensitiveData\(analysis\)\.value/);
+  assert.match(body, /safeErrorSummary\(error, 'Project AI job failed'\)/);
+  assert.doesNotMatch(body, /String\(error\)\.slice/);
+});
+
+
+
+const Module = require('node:module');
+
+function loadProjectAiJobsWithPool(pool) {
+  const target = require.resolve('../project-ai-jobs');
+  delete require.cache[target];
+  const originalLoad = Module._load;
+  Module._load = function(request, parent, isMain) {
+    if (parent && parent.filename === target && request === './db') return { pool };
+    if (parent && parent.filename === target && request === './project-authorization') {
+      return { assertAuthorizedManager() {} };
+    }
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  try {
+    return require(target);
+  } finally {
+    Module._load = originalLoad;
+    delete require.cache[target];
+  }
+}
+
+function createPersistenceBoundaryPool() {
+  const writes = [];
+  const client = {
+    async query(sql, params = []) {
+      const query = sql.trim();
+      if (query === 'BEGIN' || query === 'COMMIT' || query === 'ROLLBACK') {
+        writes.push({ query, params });
+        return { rowCount: 0, rows: [] };
+      }
+      if (query.startsWith('SELECT id') && query.includes('FROM project_ai_jobs')) {
+        return { rowCount: 1, rows: [{ id: 7 }] };
+      }
+      if (query.startsWith('SELECT id, status') && query.includes('FROM project_ai_job_attempts')) {
+        return { rowCount: 1, rows: [{ id: 11, status: 'running' }] };
+      }
+      if (query.startsWith('UPDATE project_ai_job_attempts')) {
+        writes.push({ query, params });
+        return { rowCount: 1, rows: [{ id: 11 }] };
+      }
+      if (query.startsWith('UPDATE project_ai_jobs')) {
+        writes.push({ query, params });
+        return { rowCount: 1, rows: [{ id: 7 }] };
+      }
+      throw new Error('Unexpected persistence-boundary SQL: ' + query);
+    },
+    release() {}
+  };
+  return { writes, pool: { async connect() { return client; } } };
+}
+
+test('completeProjectAiJobAttempt redacts credential fields in values sent to both database writes', async () => {
+  const { pool, writes } = createPersistenceBoundaryPool();
+  const jobs = loadProjectAiJobsWithPool(pool);
+  const secret = 'sk_test_12345678901234567890';
+
+  await jobs.completeProjectAiJobAttempt(11, 7, {
+    summary: 'completed',
+    apiKey: secret
+  });
+
+  const attemptWrite = writes.find(write => write.query.startsWith('UPDATE project_ai_job_attempts'));
+  const jobWrite = writes.find(write => write.query.startsWith('UPDATE project_ai_jobs'));
+  assert.ok(attemptWrite, 'attempt result must be persisted');
+  assert.ok(jobWrite, 'job analysis must be persisted');
+  assert.equal(JSON.parse(attemptWrite.params[1]).apiKey, '[REDACTED]');
+  assert.equal(JSON.parse(jobWrite.params[1]).apiKey, '[REDACTED]');
+  assert.doesNotMatch(JSON.stringify(writes), /sk_test_12345678901234567890/);
+});
+
+test('failProjectAiJobAttempt persists only the fixed safe summary, never provider error text', async () => {
+  const { pool, writes } = createPersistenceBoundaryPool();
+  const jobs = loadProjectAiJobsWithPool(pool);
+  const secret = 'PROVIDER_SECRET_VALUE_987654321';
+  const failure = new Error('provider authorization token ' + secret);
+
+  await jobs.failProjectAiJobAttempt(11, 7, failure);
+
+  const attemptWrite = writes.find(write => write.query.startsWith('UPDATE project_ai_job_attempts'));
+  const jobWrite = writes.find(write => write.query.startsWith('UPDATE project_ai_jobs'));
+  assert.ok(attemptWrite, 'attempt failure must be persisted');
+  assert.ok(jobWrite, 'job failure must be persisted');
+  assert.equal(attemptWrite.params[1], 'Project AI job failed');
+  assert.equal(jobWrite.params[1], 'Project AI job failed');
+  assert.doesNotMatch(JSON.stringify(writes), /PROVIDER_SECRET_VALUE_987654321/);
+});

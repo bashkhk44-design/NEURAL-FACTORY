@@ -18,7 +18,7 @@ test('Telegram support intake dispatches through the real PostgreSQL engine serv
   const { registerCustomerBotHandlers } = require('../customer-bot');
   const { stableJson, sha256 } = require('../product-engine-runtime');
 
-  const suffix = String(Date.now()) + String(Math.floor(Math.random() * 100000));
+  const suffix = 'CASE-' + String(Date.now()) + '-' + String(Math.floor(Math.random() * 100000));
   const ownerTelegramUserId = String(700000000000 + Math.floor(Math.random() * 90000000000));
   let clientId;
   let projectId;

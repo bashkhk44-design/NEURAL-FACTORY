@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { redactString } = require('./lib/secret-redaction');
 
 const OFFER_CODE = /^[A-Za-z0-9_-]{1,120}$/;
 const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{8,120}$/;
@@ -21,6 +22,12 @@ function text(value, label, max) {
     throw new TypeError(label + ' is invalid.');
   }
   return value.trim();
+}
+
+function rejectCredentialLikeText(value, label) {
+  if (value != null && redactString(String(value)).redacted) {
+    throw new TypeError(label + ' must not contain credentials or secrets.');
+  }
 }
 
 function createTopupsCatalog({
@@ -57,6 +64,8 @@ function createTopupsCatalog({
     const name = text(String(title || ''), 'Top-up offer title', 120);
     const details = description == null || description === ''
       ? '' : text(String(description), 'Top-up offer description', 500);
+    rejectCredentialLikeText(name, 'Top-up offer title');
+    rejectCredentialLikeText(details, 'Top-up offer description');
     const amount = Number(amountMinor);
     if (!OFFER_CODE.test(code) || !Number.isSafeInteger(amount) || amount <= 0 ||
         !/^[A-Z]{3}$/.test(String(currency || ''))) {
@@ -343,6 +352,8 @@ function createTopupsCatalog({
     }
     const evidence = evidenceReference == null ? null : text(String(evidenceReference), 'Top-up completion evidence', 180);
     const reason = failureReason == null ? null : text(String(failureReason), 'Top-up failure reason', 500);
+    rejectCredentialLikeText(evidence, 'Top-up completion evidence');
+    rejectCredentialLikeText(reason, 'Top-up failure reason');
     if (target === 'fulfilled' && !evidence) throw new Error('A real fulfilment reference is required before marking a top-up fulfilled.');
     if (target === 'failed' && !reason) throw new Error('A failure reason is required before marking a top-up failed.');
     const client = await pool.connect();
@@ -383,6 +394,7 @@ function createTopupsCatalog({
       throw new TypeError('Top-up refund transition is invalid.');
     }
     const evidence = evidenceReference == null ? null : text(String(evidenceReference), 'Refund evidence', 180);
+    rejectCredentialLikeText(evidence, 'Refund evidence');
     if (target === 'refunded' && !evidence) throw new Error('A real refund reference is required before marking a refund complete.');
     const client = await pool.connect();
     try {
