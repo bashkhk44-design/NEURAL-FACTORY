@@ -221,3 +221,176 @@ test('customer approval refuses missing central analysis and reopens intake for 
     await webhook.stop();
   }
 });
+
+
+test('AI intake fallback recovers through central analysis, customer approval, and the worker plan guard', async () => {
+  const handlers = new Map();
+  const savedSessions = [];
+  const savedApprovals = [];
+  const adminNotices = [];
+  const replies = [];
+  let session = {
+    project_id: 734,
+    step: 'ai_intake',
+    data: { projectName: 'متجر رحلة كاملة', businessType: 'store', description: 'متجر إلكتروني' }
+  };
+  let fallbackTurns = 0;
+  let analystTurns = 0;
+
+  const fakeBot = {
+    command() { return this; },
+    callbackQuery(trigger, handler) { handlers.set(String(trigger), handler); return this; },
+    on(trigger, handler) { handlers.set(String(trigger), handler); return this; },
+    catch() { return this; },
+    async init() {},
+    async start() { throw new Error('webhook test must not start polling'); },
+    async stop() {}
+  };
+
+  class FakeInlineKeyboard {
+    constructor() { this.inline_keyboard = [[]]; }
+    text(text, callback_data) {
+      this.inline_keyboard[this.inline_keyboard.length - 1].push({ text, callback_data });
+      return this;
+    }
+    row() {
+      this.inline_keyboard.push([]);
+      return this;
+    }
+  }
+
+  const dependencies = {
+    Bot: class FakeBot {},
+    InlineKeyboard: FakeInlineKeyboard,
+    pool: { query: async () => null },
+    createClientProjectWithSession: async () => { throw new Error('not used'); },
+    setProjectBusinessType: async () => null,
+    updateProjectName: async () => null,
+    updateClientProjectStatus: async () => null,
+    addConversationMessage: async () => null,
+    getIntakeSession: async userId => userId === 445566 ? session : null,
+    getProjectConversation: async () => [],
+    saveIntakeSession: async input => {
+      savedSessions.push(input);
+      session = { ...session, step: input.step, data: input.data };
+    },
+    deleteIntakeSession: async () => null,
+    approveProjectSpec: async input => {
+      savedApprovals.push(input);
+      return { version: 5 };
+    },
+    processIntakeTurn: async () => {
+      analystTurns += 1;
+      if (analystTurns === 1) throw new Error('simulated temporary AI provider outage');
+      return {
+        data: {
+          ...session.data,
+          projectName: 'متجر رحلة كاملة',
+          description: 'متجر إلكتروني مع تقارير مخصصة'
+        },
+        readyForReview: true,
+        missingItems: [],
+        assistantMessage: 'اكتمل التحليل المركزي وأصبحت المواصفات جاهزة للمراجعة.',
+        orchestrationAnalysis: {
+          summary: 'متجر إلكتروني مع ميزة تقارير مخصصة',
+          requestedCapabilityKeys: ['product.store.browse_products', 'product.custom_ai.generate_report'],
+          missingRequirements: [],
+          requiresCustomBuild: true
+        }
+      };
+    },
+    advanceFallbackIntake: data => {
+      fallbackTurns += 1;
+      return fallbackTurns === 1
+        ? {
+            data: { ...data, aiFallback: true, description: 'متجر إلكتروني' },
+            readyForReview: false,
+            assistantMessage: 'أكمل وصف المشروع.'
+          }
+        : {
+            data: { ...data, aiFallback: true, features: 'تقارير مخصصة' },
+            readyForReview: true,
+            assistantMessage: 'اكتمل جمع المعلومات الأولي.'
+          };
+    }
+  };
+
+  const runtime = createIntakeRuntime({ dependencies, createBot: () => fakeBot });
+  const webhook = await runtime.createWebhookRuntime({
+    token: 'injected-test-token',
+    async notifyAdmin(notice) { adminNotices.push(notice); }
+  });
+
+  const message = handlers.get('message:text');
+  const approve = handlers.get('review:approve');
+  assert.equal(typeof message, 'function');
+  assert.equal(typeof approve, 'function');
+
+  const messageContext = (text, updateId) => ({
+    from: { id: 445566, first_name: 'Test Client' },
+    message: { text },
+    update: { update_id: updateId },
+    async reply(value) { replies.push(value); }
+  });
+
+  try {
+    // First AI attempt fails; the intake safely falls back to deterministic questions.
+    await message(messageContext('أريد متجراً إلكترونياً', 1001));
+    assert.equal(session.step, 'ai_intake');
+    assert.equal(session.data.aiFallback, true);
+    assert.equal(session.data.orchestrationAnalysis, undefined);
+
+    // Fallback reaches review, but approval is rejected until central analysis exists.
+    await message(messageContext('أحتاج تقارير مخصصة', 1002));
+    assert.equal(session.step, 'review');
+    const rejectedAlerts = [];
+    await approve({
+      from: { id: 445566, first_name: 'Test Client' },
+      async answerCallbackQuery(value) { rejectedAlerts.push(value); },
+      async reply(value) { replies.push(value); }
+    });
+    assert.equal(savedApprovals.length, 0);
+    assert.equal(session.step, 'ai_intake');
+    assert.equal(session.data.aiFallback, undefined);
+    assert.match(rejectedAlerts[0].text, /لا يمكن اعتماد الطلب قبل اكتمال التحليل المركزي/);
+
+    // The safe retry runs AI ANALYST, creates a fingerprinted dry-run plan, then allows approval.
+    await message(messageContext('أعد تحليل طلبي', 1003));
+    assert.equal(session.step, 'review');
+    assert.equal(analystTurns, 2);
+    assert.equal(session.data.orchestrationPlan.mode, 'dry_run');
+    assert.equal(session.data.orchestrationPlan.dispatchAllowed, false);
+
+    const approvedAlerts = [];
+    await approve({
+      from: { id: 445566, first_name: 'Test Client' },
+      async answerCallbackQuery(value) { approvedAlerts.push(value); },
+      async reply(value) { replies.push(value); }
+    });
+
+    assert.equal(savedApprovals.length, 1);
+    const approvedSpec = savedApprovals[0].spec;
+    assert.equal(approvedSpec.orchestrationPlan.approvalState, 'customer_approved');
+    assert.equal(approvedSpec.orchestrationPlan.route, 'existing_custom_project_pipeline');
+    assert.equal(approvedSpec.orchestrationPlan.requiresCustomerApproval, false);
+    assert.equal(approvedSpec.orchestrationPlan.dispatchAllowed, false);
+    assert.deepEqual(approvedSpec.orchestrationPlan.sideEffects, []);
+    assert.equal(
+      require('../orchestration-plan-guard').requireApprovedCustomBuildPlan(
+        approvedSpec.orchestrationPlan,
+        'AI DESIGNER',
+        createOrchestrationSpecFingerprint(approvedSpec)
+      ),
+      approvedSpec.orchestrationPlan
+    );
+    assert.equal(adminNotices.length, 1);
+    assert.match(adminNotices[0].text, /طلب مشروع جديد/);
+    assert.equal(
+      adminNotices[0].extra.reply_markup.inline_keyboard[0][0].callback_data,
+      'project:ai:734'
+    );
+    assert.match(replies[replies.length - 1], /تم اعتماد مواصفات مشروعك بنجاح/);
+  } finally {
+    await webhook.stop();
+  }
+});
