@@ -2,6 +2,8 @@
 
 const { pool } = require('./db');
 const { assertAuthorizedManager } = require('./project-authorization');
+const { redactSensitiveData } = require('./lib/secret-redaction');
+const { safeErrorSummary } = require('./lib/safe-error-summary');
 
 async function initProjectAiJobsDatabase() {
   await pool.query(`
@@ -272,6 +274,8 @@ async function startProjectAiJobAttempt(jobId, { allowCompleted = false } = {}) 
 }
 
 async function completeProjectAiJobAttempt(attemptId, jobId, result) {
+  // Enforce redaction at the persistence boundary, regardless of caller behavior.
+  const safeResult = redactSensitiveData(result).value;
   const client = await pool.connect();
 
   try {
@@ -313,7 +317,7 @@ async function completeProjectAiJobAttempt(attemptId, jobId, result) {
           completed_at = NOW()
       WHERE id = $1 AND job_id = $3 AND status = 'running'
       RETURNING id
-    `, [attemptId, JSON.stringify(result), jobId]);
+    `, [attemptId, JSON.stringify(safeResult), jobId]);
 
     if (!savedAttempt.rowCount) {
       throw new Error('تعذر حفظ نتيجة محاولة التنفيذ.');
@@ -328,7 +332,7 @@ async function completeProjectAiJobAttempt(attemptId, jobId, result) {
           updated_at = NOW()
       WHERE id = $1 AND status = 'running'
       RETURNING *
-    `, [jobId, JSON.stringify(result)]);
+    `, [jobId, JSON.stringify(safeResult)]);
 
     if (!savedJob.rowCount) {
       throw new Error('تعذر تحديث حالة المرحلة.');
@@ -345,7 +349,8 @@ async function completeProjectAiJobAttempt(attemptId, jobId, result) {
 }
 
 async function failProjectAiJobAttempt(attemptId, jobId, error) {
-  const message = String(error || 'خطأ غير معروف').slice(0, 3000);
+  // Never persist provider/database error text; it may contain credentials.
+  const message = safeErrorSummary(error, 'Project AI job failed');
   const client = await pool.connect();
 
   try {
@@ -431,6 +436,7 @@ async function markProjectAiJobRunning(jobId) {
 }
 
 async function completeProjectAiJob(jobId, analysis) {
+  const safeAnalysis = redactSensitiveData(analysis).value;
   const result = await pool.query(`
     UPDATE project_ai_jobs
     SET status = 'completed',
@@ -440,12 +446,13 @@ async function completeProjectAiJob(jobId, analysis) {
         updated_at = NOW()
     WHERE id = $1 AND status = 'running'
     RETURNING *
-  `, [jobId, JSON.stringify(analysis)]);
+  `, [jobId, JSON.stringify(safeAnalysis)]);
 
   return result.rows[0] || null;
 }
 
 async function failProjectAiJob(jobId, error) {
+  const safeMessage = safeErrorSummary(error, 'Project AI job failed');
   const result = await pool.query(`
     UPDATE project_ai_jobs
     SET status = 'failed',
@@ -453,7 +460,7 @@ async function failProjectAiJob(jobId, error) {
         updated_at = NOW()
     WHERE id = $1 AND status = 'running'
     RETURNING *
-  `, [jobId, String(error).slice(0, 3000)]);
+  `, [jobId, safeMessage]);
 
   return result.rows[0] || null;
 }
