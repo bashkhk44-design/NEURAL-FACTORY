@@ -3,6 +3,7 @@
 const { generateText } = require('./ai-router');
 const { validateBundle } = require('./ai-builder');
 const { testProjectBundle } = require('./ai-tester');
+const { redactSensitiveData, redactString } = require('./lib/secret-redaction');
 
 function parseJson(text) {
   const cleaned = String(text || '')
@@ -49,7 +50,7 @@ async function fixProject({
     throw new Error('يلزم وجود المشروع والتحليل والتصميم.');
   }
 
-  const originalBundle = validateBundle(bundle);
+  const originalBundle = validateBundle(redactSensitiveData(bundle).value);
   let currentBundle = originalBundle;
 
   const limit = Math.max(1, Math.min(2, Number(maxAttempts) || 2));
@@ -87,10 +88,10 @@ async function fixProject({
 `;
 
   for (let attempt = 1; attempt <= limit; attempt++) {
-    const testResult = await testRunner({
+    const testResult = redactSensitiveData(await testRunner({
       bundle: currentBundle,
       designArtifact
-    });
+    })).value;
 
     if (testResult.passed) {
       return {
@@ -123,7 +124,7 @@ async function fixProject({
 
     attempts.push(attemptInfo);
 
-    const input = JSON.stringify({
+    const input = JSON.stringify(redactSensitiveData({
       project: {
         id: project.project_id,
         name: project.project_name,
@@ -135,12 +136,17 @@ async function fixProject({
       designArtifact: designArtifact || design.artifact || null,
       currentFiles: currentBundle.files,
       testErrors: attemptInfo.errors
-    });
+    }).value);
 
     try {
-      const response = await generate({ systemInstruction, input, stage:'fix', timeoutMs:180000 });
+      const response = await generate({
+        systemInstruction: redactString(systemInstruction).value,
+        input,
+        stage: 'fix',
+        timeoutMs: 180000
+      });
       let repaired;
-      try { repaired = parseJson(response.text); }
+      try { repaired = redactSensitiveData(parseJson(response.text)).value; }
       catch { throw new Error('نتيجة AI FIXER ليست JSON صالحاً.'); }
       attemptInfo.provider = response.provider;
       attemptInfo.model = response.model;
@@ -155,16 +161,16 @@ async function fixProject({
 
     } catch (error) {
       attemptInfo.repairError =
-        String(error?.message || error).slice(0, 2000);
+        redactString(String(error?.message || error)).value.slice(0, 2000);
 
       continue;
     }
   }
 
-  const finalTest = await testRunner({
+  const finalTest = redactSensitiveData(await testRunner({
     bundle: currentBundle,
     designArtifact
-  });
+  })).value;
 
   return {
     passed: finalTest.passed,

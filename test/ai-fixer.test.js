@@ -151,3 +151,53 @@ test('repair policy requires completed execution and an explicitly repairable fa
     }
   }), false);
 });
+
+
+test('AI FIXER redacts legacy project, reports, test errors, and model output at its provider boundary', async () => {
+  const secret = 'sk_test_12345678901234567890';
+  let captured;
+  let calls = 0;
+  const result = await fixProject({
+    ...context,
+    project: { ...context.project, spec: { description: 'apiKey=' + secret } },
+    analysis: { text: 'analysis ' + secret },
+    design: { text: 'design ' + secret },
+    testRunner: async () => {
+      calls++;
+      return calls === 1
+        ? { ...testResult({ executionStatus: 'completed', repairable: true }), checks: [{ name: 'failure', passed: false, details: secret }] }
+        : testResult({ passed: true, executionStatus: 'completed', repairable: false });
+    },
+    generate: async request => {
+      captured = JSON.parse(request.input);
+      const repaired = bundle();
+      repaired.files[1].content = 'const legacyCredential = "' + secret + '";';
+      return { text: JSON.stringify({ summary: secret, notes: [], files: repaired.files }), provider: 'test-provider', model: 'test-model' };
+    }
+  });
+  assert.doesNotMatch(JSON.stringify(captured), /sk_test_12345678901234567890/);
+  assert.doesNotMatch(JSON.stringify(result), /sk_test_12345678901234567890/);
+  assert.match(captured.project.specification.description, /REDACTED/);
+});
+
+test('AI FIXER redacts secrets embedded in provider exceptions before persisting repair metadata', async () => {
+  const secret = 'sk_test_12345678901234567890';
+  let testCalls = 0;
+  const result = await fixProject({
+    ...context,
+    testRunner: async () => {
+      testCalls++;
+      return testResult({
+        executionStatus: 'completed',
+        repairable: true
+      });
+    },
+    generate: async () => {
+      throw new Error('provider rejected apiKey=' + secret);
+    }
+  });
+
+  assert.equal(testCalls, 2);
+  assert.match(result.attempts[0].repairError, /REDACTED/);
+  assert.doesNotMatch(result.attempts[0].repairError, /sk_test_12345678901234567890/);
+});
