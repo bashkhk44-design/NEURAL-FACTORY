@@ -166,15 +166,52 @@ test('Telegram custom requirements intake persists a validated request through t
       'newly completed Telegram intake outbox event must be immediately claimable');
 
     const outboxErrors = [];
+    const dispatchErrorDiagnostics = [];
+    const dispatch = createConversationOutboxDispatch(service);
+    const diagnosticDispatch = async input => {
+      try {
+        return await dispatch(input);
+      } catch (error) {
+        // Capture allowlisted error metadata only. Never log messages, SQL, parameters,
+        // payloads, stack traces, PostgreSQL detail/hint, or customer identifiers.
+        const chain = [];
+        let current = error;
+        for (let depth = 0; current && depth < 4; depth += 1, current = current.cause) {
+          const item = {};
+          if (typeof current.name === 'string' && /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(current.name)) {
+            item.name = current.name;
+          }
+          if (typeof current.code === 'string' && /^[A-Z0-9_]{1,32}$/.test(current.code)) {
+            item.code = current.code;
+          }
+          for (const key of ['constraint', 'table', 'column', 'schema', 'routine']) {
+            const value = current[key];
+            if (typeof value === 'string' && /^[A-Za-z_][A-Za-z0-9_$.-]{0,127}$/.test(value)) {
+              item[key] = value;
+            }
+          }
+          if (typeof current.severity === 'string' &&
+              ['ERROR', 'FATAL', 'PANIC', 'WARNING'].includes(current.severity)) {
+            item.severity = current.severity;
+          }
+          chain.push(item);
+        }
+        dispatchErrorDiagnostics.push({ stage: 'service.dispatch', chain });
+        throw error;
+      }
+    };
     const worker = createProductEngineConversationOutboxWorker({
-      repository: diagnosticRepository, dispatch: createConversationOutboxDispatch(service),
+      repository: diagnosticRepository, dispatch: diagnosticDispatch,
       workerId: 'custom-telegram-intake', batchSize: 5, leaseSeconds: 10,
       heartbeatIntervalMs: 1000, formatResultNotification: formatProductEngineResultNotification,
       logger: { error(message) { outboxErrors.push(String(message)); } }
     });
     const batch = await worker.processBatch();
     assert.equal(batch.claimed, 1);
-    assert.equal(batch.delivered, 1, 'custom intake outbox dispatch must deliver; batch=' + JSON.stringify(batch) + '; errors=' + outboxErrors.join(' | '));
+    assert.equal(batch.delivered, 1,
+      'custom intake outbox dispatch must deliver; batch=' + JSON.stringify(batch) +
+      '; errors=' + outboxErrors.join(' | ') +
+      '; safeDispatchDiagnostics=' + JSON.stringify(dispatchErrorDiagnostics));
     assert.equal(batch.retried, 0);
 
     const requests = await pool.query(
