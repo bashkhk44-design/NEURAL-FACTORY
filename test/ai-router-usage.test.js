@@ -166,3 +166,53 @@ test('AI Router stops fallback after an unpriced provider failure under an enabl
     }
   });
 });
+
+test('AI Router does not fall back after a successful provider response fails usage settlement', async () => {
+  await withEnv({
+    AI_ENABLE_GROQ_FREE: 'true',
+    GROQ_API_KEY: 'test-groq-key',
+    AI_ENABLE_OPENROUTER: 'true',
+    OPENROUTER_API_KEY: 'test-openrouter-key'
+  }, async () => {
+    const originalFetch = global.fetch;
+    let dispatches = 0;
+    let failureRecorded = false;
+    global.fetch = async () => {
+      dispatches++;
+      return {
+        ok: true,
+        async text() {
+          return JSON.stringify({
+            choices: [{ message: { content: 'answer' }, finish_reason: 'stop' }],
+            usage: { prompt_tokens: 5, completion_tokens: 2 }
+          });
+        }
+      };
+    };
+    const service = {
+      async reserve(args) {
+        return {
+          requestId: args.requestId, projectId: String(args.projectId), clientId: 3,
+          provider: args.provider, model: args.model, stage: args.stage,
+          inputTokens: 2, pricing: null, budgetEnabled: false
+        };
+      },
+      async settle() { throw new Error('ledger unavailable'); },
+      async recordFailure() { failureRecorded = true; }
+    };
+
+    try {
+      await assert.rejects(
+        generateText({
+          systemInstruction: 'system', input: 'hello',
+          usageContext: { projectId: 7 }, usageBudgetService: service
+        }),
+        error => error.code === 'AI_USAGE_ACCOUNTING_FAILED'
+      );
+      assert.equal(dispatches, 1);
+      assert.equal(failureRecorded, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+});

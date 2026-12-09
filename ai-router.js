@@ -186,6 +186,7 @@ async function generateText({
       })
       : null;
 
+    let result;
     try {
       console.log(
         'AI ROUTER: stage=' + stage +
@@ -193,20 +194,9 @@ async function generateText({
         ' model=' + provider.model
       );
 
-      const result = provider.id === 'gemini'
+      result = provider.id === 'gemini'
         ? await callGemini(provider, systemInstruction, input, timeoutMs, maxOutputTokens)
         : await callCompatible(provider, systemInstruction, input, timeoutMs, maxOutputTokens);
-
-      if (reservation) {
-        await accounting.settle(reservation, {
-          usage: result.usage,
-          outputText: result.text,
-          outcome: index > 0 ? 'fallback' : 'success'
-        });
-      }
-
-      console.log('AI ROUTER: stage=' + stage + ' completed by ' + provider.id);
-      return { ...result, provider: provider.id, stage };
     } catch (error) {
       if (reservation) {
         try {
@@ -228,7 +218,27 @@ async function generateText({
       const detail = safeErrorSummary(error, provider.id.toUpperCase() + ' request failed');
       failures.push(provider.id + ': ' + detail);
       console.error('AI ROUTER: ' + provider.id + ' failed: ' + detail);
+      continue;
     }
+
+    if (reservation) {
+      try {
+        await accounting.settle(reservation, {
+          usage: result.usage,
+          outputText: result.text,
+          outcome: index > 0 ? 'fallback' : 'success'
+        });
+      } catch (accountingError) {
+        try { await accounting.recordFailure(reservation); } catch (_) {}
+        throw createRouterError(
+          'AI_USAGE_ACCOUNTING_FAILED',
+          safeErrorSummary(accountingError, 'AI usage accounting failed after provider success')
+        );
+      }
+    }
+
+    console.log('AI ROUTER: stage=' + stage + ' completed by ' + provider.id);
+    return { ...result, provider: provider.id, stage };
   }
 
   throw new Error(
