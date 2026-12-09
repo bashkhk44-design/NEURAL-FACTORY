@@ -20,6 +20,7 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
   let originalConnect;
   let originalQuery;
   let webhook;
+  let originalAdminTelegramId;
   const apiCalls = [];
   const telegramUserId = '889000001';
 
@@ -98,6 +99,9 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
       [telegramUserId, projectId, 'review', JSON.stringify(reviewedData)]
     );
 
+    originalAdminTelegramId = process.env.TELEGRAM_ADMIN_ID;
+    process.env.TELEGRAM_ADMIN_ID = '7001';
+
     const dependencies = {
       Bot,
       InlineKeyboard,
@@ -121,6 +125,38 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
     });
     webhook = await runtime.createWebhookRuntime({ token: 'integration-test-token' });
 
+    // Missing admin notification routing must fail closed and roll back
+    // the specification, project status, and queue insert as one transaction.
+    delete process.env.TELEGRAM_ADMIN_ID;
+    await webhook.handleUpdate({
+      update_id: 99000,
+      callback_query: {
+        id: 'approval-callback-99000',
+        from: { id: Number(telegramUserId), is_bot: false, first_name: 'Customer' },
+        chat_instance: 'integration-chat-instance',
+        message: {
+          message_id: 8000,
+          date: 1700000000,
+          chat: { id: Number(telegramUserId), type: 'private', first_name: 'Customer' },
+          text: 'Review project'
+        },
+        data: 'review:approve'
+      }
+    });
+
+    const rolledBack = await isolatedPool.query(`
+      SELECT p.status,
+        (SELECT COUNT(*)::int FROM project_specs s WHERE s.project_id = p.id) AS spec_count,
+        (SELECT COUNT(*)::int FROM client_intake_sessions i WHERE i.project_id = p.id) AS session_count,
+        (SELECT COUNT(*)::int FROM project_ai_jobs j WHERE j.project_id = p.id) AS job_count
+      FROM client_projects p WHERE p.id = $1
+    `, [projectId]);
+    assert.equal(rolledBack.rows[0].status, 'collecting_requirements');
+    assert.equal(rolledBack.rows[0].spec_count, 0);
+    assert.equal(rolledBack.rows[0].session_count, 1);
+    assert.equal(rolledBack.rows[0].job_count, 0);
+
+    process.env.TELEGRAM_ADMIN_ID = '7001';
     await webhook.handleUpdate({
       update_id: 99001,
       callback_query: {
@@ -141,6 +177,7 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
     assert.ok(apiCalls.some(call => call.method === 'sendMessage' &&
       /تم اعتماد مواصفات مشروعك بنجاح/.test(call.payload.text || '')));
 
+
     const saved = await isolatedPool.query(
       'SELECT p.status, s.spec, e.details, (SELECT COUNT(*)::int FROM client_intake_sessions i WHERE i.project_id = p.id) AS remaining_sessions FROM client_projects p JOIN project_specs s ON s.project_id = p.id JOIN project_events e ON e.project_id = p.id WHERE p.id = $1 AND s.version = 1 AND e.event_type = $2',
       [projectId, 'spec_approved']
@@ -155,10 +192,14 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
     assert.deepEqual(plan.sideEffects, []);
     assert.equal(plan.sourceFingerprint, saved.rows[0].details.orchestrationPlanFingerprint);
 
-    await isolatedPool.query(
-      'INSERT INTO project_ai_jobs (project_id, spec_version, job_type, status, requested_by_admin) VALUES ($1, 1, $2, $3, $4)',
-      [projectId, 'analysis', 'queued', '7001']
+    const queuedAnalyst = await isolatedPool.query(
+      'SELECT id, project_id, spec_version, job_type, status, requested_by_admin FROM project_ai_jobs WHERE project_id = $1 AND spec_version = 1 AND job_type = $2',
+      [projectId, 'analysis']
     );
+    assert.equal(queuedAnalyst.rowCount, 1, 'customer approval must atomically enqueue one ANALYST job');
+    assert.equal(queuedAnalyst.rows[0].status, 'queued');
+    assert.equal(queuedAnalyst.rows[0].requested_by_admin, '7001', 'the configured administrator remains the worker notification recipient');
+    assert.equal(String(queuedAnalyst.rows[0].id), saved.rows[0].details.analystJobId);
     const analyst = createProjectAnalysisWorker({
       pool: isolatedPool,
       analyze: async ({ project }) => ({
@@ -207,6 +248,8 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
     assert.deepEqual(plan.sideEffects, []);
   } finally {
     if (webhook) await webhook.stop();
+    if (typeof originalAdminTelegramId === 'undefined') delete process.env.TELEGRAM_ADMIN_ID;
+    else process.env.TELEGRAM_ADMIN_ID = originalAdminTelegramId;
     if (sharedPool && originalConnect) sharedPool.connect = originalConnect;
     if (sharedPool && originalQuery) sharedPool.query = originalQuery;
     if (isolatedPool) await isolatedPool.end();

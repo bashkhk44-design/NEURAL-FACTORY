@@ -16,6 +16,7 @@ test('project approval is transactionally bound to the active customer review an
   let sharedPool;
   let originalConnect;
   let originalQuery;
+  const originalAdminTelegramId = process.env.TELEGRAM_ADMIN_ID;
   let nextTelegramId = 881000000;
 
   async function createFixture({
@@ -160,9 +161,20 @@ test('project approval is transactionally bound to the active customer review an
         data JSONB NOT NULL DEFAULT '{}'::jsonb,
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+      CREATE TABLE project_ai_jobs (
+        id BIGSERIAL PRIMARY KEY,
+        project_id BIGINT NOT NULL REFERENCES client_projects(id),
+        spec_version INTEGER NOT NULL,
+        job_type TEXT NOT NULL,
+        status TEXT NOT NULL,
+        requested_by_admin TEXT NOT NULL,
+        UNIQUE (project_id, spec_version, job_type)
+      );
     `);
 
-    await t.test('accepts a matching active review and records the plan fingerprint', async () => {
+    process.env.TELEGRAM_ADMIN_ID = '7001';
+
+    await t.test('accepts a matching active review and atomically enqueues ANALYST', async () => {
       const fixture = await createFixture();
       const result = await projectDb.approveProjectSpec({
         telegramUserId: fixture.telegramUserId,
@@ -171,6 +183,7 @@ test('project approval is transactionally bound to the active customer review an
       });
       assert.equal(result.status, 'approved');
       assert.equal(Number(result.version), 1);
+      assert.equal(result.analystJob.status, 'queued');
 
       const saved = await isolatedPool.query(
         `SELECT p.status, s.spec, e.details,
@@ -186,6 +199,15 @@ test('project approval is transactionally bound to the active customer review an
       assert.equal(saved.rows[0].remaining_sessions, 0);
       assert.equal(saved.rows[0].details.orchestrationPlanFingerprint, fixture.fingerprint);
       assert.equal(saved.rows[0].details.orchestrationRoute, 'existing_custom_project_pipeline');
+      assert.equal(saved.rows[0].details.approvalSource, 'customer');
+      assert.equal(saved.rows[0].details.analystJobId, String(result.analystJob.id));
+      const queued = await isolatedPool.query(
+        'SELECT status, requested_by_admin FROM project_ai_jobs WHERE project_id = $1 AND spec_version = 1 AND job_type = $2',
+        [fixture.projectId, 'analysis']
+      );
+      assert.equal(queued.rowCount, 1);
+      assert.equal(queued.rows[0].status, 'queued');
+      assert.equal(queued.rows[0].requested_by_admin, '7001');
       assert.equal(
         saved.rows[0].spec.orchestrationPlan.sourceFingerprint,
         fixture.fingerprint
@@ -250,6 +272,8 @@ test('project approval is transactionally bound to the active customer review an
       assert.equal(state.rows[0].status, 'spec_approved');
     });
   } finally {
+    if (typeof originalAdminTelegramId === 'undefined') delete process.env.TELEGRAM_ADMIN_ID;
+    else process.env.TELEGRAM_ADMIN_ID = originalAdminTelegramId;
     if (sharedPool && originalConnect) sharedPool.connect = originalConnect;
     if (sharedPool && originalQuery) sharedPool.query = originalQuery;
     if (isolatedPool) await isolatedPool.end();

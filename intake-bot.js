@@ -710,29 +710,25 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
       if (notifyAdmin) {
         try {
           let adminMessage = [
-            '📥 طلب مشروع جديد — يحتاج مراجعة الإدارة',
+            '📥 طلب مشروع جديد — تمت إضافته تلقائياً إلى طابور ANALYST',
             '',
-            `رقم المشروع: ${session.project_id}`,
-            `اسم العميل: ${ctx.from.first_name || 'غير محدد'}`,
-            `معرّف العميل: ${ctx.from.id}`,
-            `حساب العميل: ${ctx.from.username ? '@' + ctx.from.username : 'غير متوفر'}`,
+            'رقم المشروع: ' + session.project_id,
+            'اسم العميل: ' + (ctx.from.first_name || 'غير محدد'),
+            'معرّف العميل: ' + ctx.from.id,
+            'حساب العميل: ' + (ctx.from.username ? '@' + ctx.from.username : 'غير متوفر'),
             '',
             buildSummary(session.data),
             '',
-            `نسخة المواصفات المعتمدة: ${result.version}`
+            'نسخة المواصفات المعتمدة: ' + result.version,
+            'رقم مهمة ANALYST: ' + (result.analystJob ? result.analystJob.id : 'غير متوفر'),
+            'تم إنشاء المهمة تلقائياً بعد اعتماد العميل.'
           ].join('\n');
 
           if (adminMessage.length > 3500) {
             adminMessage = adminMessage.slice(0, 3500) + '\n... تم اختصار بقية التفاصيل.';
           }
 
-          const adminKeyboard = new InlineKeyboard()
-            .text('🤖 إحالة إلى Gemini للتحليل', `project:ai:${session.project_id}`);
-
-          await notifyAdmin({
-            text: adminMessage,
-            extra: { reply_markup: adminKeyboard }
-          });
+          await notifyAdmin({ text: adminMessage });
           adminNotified = true;
         } catch (notifyError) {
           console.error('ADMIN PROJECT NOTIFICATION ERROR:', safeErrorSummary(notifyError, 'Admin project notification failed'));

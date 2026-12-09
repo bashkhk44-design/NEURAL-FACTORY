@@ -384,11 +384,9 @@ test('AI intake fallback recovers through central analysis, customer approval, a
       approvedSpec.orchestrationPlan
     );
     assert.equal(adminNotices.length, 1);
-    assert.match(adminNotices[0].text, /طلب مشروع جديد/);
-    assert.equal(
-      adminNotices[0].extra.reply_markup.inline_keyboard[0][0].callback_data,
-      'project:ai:734'
-    );
+    assert.match(adminNotices[0].text, /تمت إضافته تلقائياً إلى طابور ANALYST/);
+    assert.match(adminNotices[0].text, /رقم مهمة ANALYST: غير متوفر/);
+    assert.equal(adminNotices[0].extra, undefined, 'the obsolete manual ANALYST enqueue button must not be shown');
     assert.match(replies[replies.length - 1], /تم اعتماد مواصفات مشروعك بنجاح/);
   } finally {
     await webhook.stop();
