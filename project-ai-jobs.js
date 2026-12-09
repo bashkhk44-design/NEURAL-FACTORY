@@ -171,6 +171,55 @@ async function createProjectAiJob({
   throw new Error('المشروع غير معتمد أو لا توجد مواصفات معتمدة');
 }
 
+async function enqueueApprovedProjectAnalysisJob({
+  transactionClient,
+  projectId,
+  specVersion,
+  notificationAdminTelegramId
+}) {
+  if (!transactionClient || typeof transactionClient.query !== 'function') {
+    throw new Error('Atomic ANALYST enqueue requires the active approval transaction.');
+  }
+  if (!/^\\d+$/.test(String(projectId || '')) ||
+      !Number.isSafeInteger(Number(specVersion)) || Number(specVersion) < 1 ||
+      !/^\\d+$/.test(String(notificationAdminTelegramId || ''))) {
+    throw new Error('Approved ANALYST job identity or notification recipient is invalid.');
+  }
+
+  // requested_by_admin is also the durable worker's existing notification
+  // destination. For customer-triggered enqueue, use the configured factory
+  // administrator as the notification recipient; the approval event records
+  // that the customer initiated the job.
+  const inserted = await transactionClient.query(`
+    INSERT INTO project_ai_jobs
+      (project_id, spec_version, job_type, status, requested_by_admin)
+    SELECT p.id, s.version, 'analysis', 'queued', $3
+    FROM client_projects p
+    JOIN project_specs s
+      ON s.project_id = p.id
+     AND s.version = $2
+     AND s.status = 'approved'
+    WHERE p.id = $1
+      AND p.status = 'spec_approved'
+    ON CONFLICT (project_id, spec_version, job_type) DO NOTHING
+    RETURNING id, project_id, spec_version, job_type, status, requested_by_admin
+  `, [String(projectId), Number(specVersion), String(notificationAdminTelegramId)]);
+
+  if (inserted.rows[0]) return { ...inserted.rows[0], created: true };
+
+  const existing = await transactionClient.query(`
+    SELECT id, project_id, spec_version, job_type, status, requested_by_admin
+    FROM project_ai_jobs
+    WHERE project_id = $1 AND spec_version = $2 AND job_type = 'analysis'
+    FOR UPDATE
+  `, [String(projectId), Number(specVersion)]);
+
+  if (!existing.rows[0]) {
+    throw new Error('Approved ANALYST job could not be created or recovered.');
+  }
+  return { ...existing.rows[0], created: false };
+}
+
 async function getLatestCompletedProjectAiJob({
   projectId,
   jobType = 'analysis'
