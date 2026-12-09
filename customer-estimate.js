@@ -1,47 +1,34 @@
 'use strict';
 
-// Customer-facing estimate contract. It computes only from caller-supplied,
-// auditable inputs; it never invents provider or infrastructure prices.
 const MAX_CONTINGENCY_PERCENT = 50;
 const MAX_LINE_ITEMS = 200;
 
 function finiteNonNegative(value, field) {
   const number = Number(value);
-  if (!Number.isFinite(number) || number < 0) {
-    throw new TypeError(field + ' must be a finite non-negative number.');
-  }
+  if (!Number.isFinite(number) || number < 0) throw new TypeError(field + ' must be a finite non-negative number.');
   return number;
 }
 
 function normalizeLineItem(item, index) {
-  if (!item || typeof item !== 'object' || Array.isArray(item)) {
-    throw new TypeError('Cost item ' + index + ' must be an object.');
-  }
-  const basis = item.basis;
-  if (!['confirmed', 'estimated'].includes(basis)) {
-    throw new TypeError('Cost item ' + index + ' basis must be confirmed or estimated.');
-  }
+  if (!item || typeof item !== 'object' || Array.isArray(item)) throw new TypeError('Cost item ' + index + ' must be an object.');
+  if (!['confirmed', 'estimated'].includes(item.basis)) throw new TypeError('Cost item ' + index + ' basis must be confirmed or estimated.');
   const label = String(item.label || '').trim().slice(0, 180);
   const category = String(item.category || '').trim().slice(0, 60);
   const evidence = String(item.evidence || '').trim().slice(0, 500);
   const unit = String(item.unit || '').trim().slice(0, 40);
-  if (!label || !category || !unit || !evidence) {
-    throw new TypeError('Cost items require label, category, unit, and evidence.');
-  }
+  if (!label || !category || !unit || !evidence) throw new TypeError('Cost items require label, category, unit, and evidence.');
   const quantity = finiteNonNegative(item.quantity, 'quantity');
   const unitCostUsd = finiteNonNegative(item.unitCostUsd, 'unitCostUsd');
   return Object.freeze({
     id: String(item.id || 'cost-' + (index + 1)).slice(0, 80),
-    label, category, basis, unit, quantity, unitCostUsd, evidence,
+    label, category, basis: item.basis, unit, quantity, unitCostUsd, evidence,
     confidence: item.confidence == null ? null : String(item.confidence).slice(0, 40),
     totalUsd: Number((quantity * unitCostUsd).toFixed(8))
   });
 }
 
 function normalizePhase(phase, index) {
-  if (!phase || typeof phase !== 'object' || Array.isArray(phase)) {
-    throw new TypeError('Phase ' + index + ' must be an object.');
-  }
+  if (!phase || typeof phase !== 'object' || Array.isArray(phase)) throw new TypeError('Phase ' + index + ' must be an object.');
   const name = String(phase.name || '').trim().slice(0, 120);
   if (!name) throw new TypeError('Every phase requires a name.');
   const minDays = finiteNonNegative(phase.minDays, 'minDays');
@@ -51,8 +38,7 @@ function normalizePhase(phase, index) {
     name, minDays, maxDays,
     basis: phase.basis === 'confirmed' ? 'confirmed' : 'estimated',
     dependencies: Object.freeze(Array.isArray(phase.dependencies)
-      ? phase.dependencies.filter(x => typeof x === 'string').map(x => x.slice(0, 120)).slice(0, 30)
-      : [])
+      ? phase.dependencies.filter(x => typeof x === 'string').map(x => x.slice(0, 120)).slice(0, 30) : [])
   });
 }
 
@@ -64,9 +50,9 @@ function normalizeAiUsage(entries = []) {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new TypeError('AI usage item ' + index + ' must be an object.');
     const provider = String(entry.provider || '').trim().slice(0, 80);
     const model = String(entry.model || '').trim().slice(0, 120);
+    if (!provider || !model) throw new TypeError('AI usage requires provider and model.');
     const inputTokens = finiteNonNegative(entry.inputTokens, 'inputTokens');
     const outputTokens = finiteNonNegative(entry.outputTokens, 'outputTokens');
-    if (!provider || !model) throw new TypeError('AI usage requires provider and model.');
     const key = provider + '/' + model;
     if (entry.inputPerMillionUsd == null || entry.outputPerMillionUsd == null) {
       unpricedItems.push('AI usage price: ' + key);
@@ -87,85 +73,66 @@ function normalizeAiUsage(entries = []) {
 }
 
 function createCustomerEstimate(input = {}) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    throw new TypeError('Estimate input must be an object.');
-  }
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('Estimate input must be an object.');
   const costItemsInput = Array.isArray(input.costItems) ? input.costItems : [];
   const phasesInput = Array.isArray(input.phases) ? input.phases : [];
   if (costItemsInput.length > MAX_LINE_ITEMS) throw new RangeError('Too many cost items.');
+  const ai = normalizeAiUsage(input.aiUsage || []);
   const costItems = [...costItemsInput, ...ai.pricedItems].map(normalizeLineItem);
   const phases = phasesInput.map(normalizePhase);
-  const unresolvedCriticalQuestions = finiteNonNegative(
-    input.unresolvedCriticalQuestions || 0, 'unresolvedCriticalQuestions'
-  );
-  const unpricedItems = Array.isArray(input.unpricedItems)
-    ? input.unpricedItems.filter(x => typeof x === 'string').map(x => x.trim().slice(0, 180)).filter(Boolean).slice(0, MAX_LINE_ITEMS)
-    : [];
+  const unresolvedCriticalQuestions = finiteNonNegative(input.unresolvedCriticalQuestions || 0, 'unresolvedCriticalQuestions');
+  const unpricedItems = [
+    ...(Array.isArray(input.unpricedItems) ? input.unpricedItems.filter(x => typeof x === 'string').map(x => x.trim().slice(0, 180)).filter(Boolean) : []),
+    ...ai.unpricedItems
+  ].slice(0, MAX_LINE_ITEMS);
+  const costCoverageComplete = input.costCoverageComplete === true;
   const contingencyPercent = finiteNonNegative(input.contingencyPercent || 0, 'contingencyPercent');
-  if (contingencyPercent > MAX_CONTINGENCY_PERCENT) {
-    throw new RangeError('contingencyPercent cannot exceed ' + MAX_CONTINGENCY_PERCENT + '.');
-  }
+  if (contingencyPercent > MAX_CONTINGENCY_PERCENT) throw new RangeError('contingencyPercent cannot exceed ' + MAX_CONTINGENCY_PERCENT + '.');
 
-  const confirmedCostUsd = Number(costItems.filter(x => x.basis === 'confirmed')
-    .reduce((sum, x) => sum + x.totalUsd, 0).toFixed(8));
-  const estimatedCostUsd = Number(costItems.filter(x => x.basis === 'estimated')
-    .reduce((sum, x) => sum + x.totalUsd, 0).toFixed(8));
+  const confirmedCostUsd = Number(costItems.filter(x => x.basis === 'confirmed').reduce((sum, x) => sum + x.totalUsd, 0).toFixed(8));
+  const estimatedCostUsd = Number(costItems.filter(x => x.basis === 'estimated').reduce((sum, x) => sum + x.totalUsd, 0).toFixed(8));
   const subtotalUsd = Number((confirmedCostUsd + estimatedCostUsd).toFixed(8));
   const contingencyUsd = Number((subtotalUsd * contingencyPercent / 100).toFixed(8));
   const totalUsd = Number((subtotalUsd + contingencyUsd).toFixed(8));
   const duration = phases.length ? {
     minDays: Number(phases.reduce((sum, x) => sum + x.minDays, 0).toFixed(2)),
     maxDays: Number(phases.reduce((sum, x) => sum + x.maxDays, 0).toFixed(2)),
-    basis: phases.every(x => x.basis === 'confirmed') ? 'confirmed' : 'estimated'
+    basis: phases.every(x => x.basis === 'confirmed') ? 'confirmed' : 'estimated',
+    schedulingAssumption: 'sequential'
   } : null;
-
-  const status = unresolvedCriticalQuestions > 0 || unpricedItems.length > 0 || !phases.length
-    ? 'needs_inputs'
-    : 'ready_for_customer_review';
+  const status = unresolvedCriticalQuestions > 0 || unpricedItems.length > 0 || !phases.length || !costCoverageComplete
+    ? 'needs_inputs' : 'ready_for_customer_review';
 
   return Object.freeze({
-    schemaVersion: 1,
-    status,
-    currency: 'USD',
+    schemaVersion: 1, status, currency: 'USD',
     customerApprovalAllowed: status === 'ready_for_customer_review',
     scopeSummary: String(input.scopeSummary || '').trim().slice(0, 2000),
     confirmedRequirements: Object.freeze(Array.isArray(input.confirmedRequirements)
-      ? input.confirmedRequirements.filter(x => typeof x === 'string').map(x => x.slice(0, 300)).slice(0, 100)
-      : []),
-    unresolvedCriticalQuestions,
+      ? input.confirmedRequirements.filter(x => typeof x === 'string').map(x => x.slice(0, 300)).slice(0, 100) : []),
+    unresolvedCriticalQuestions, costCoverageComplete,
     unpricedItems: Object.freeze(unpricedItems),
-    phases: Object.freeze(phases),
-    duration,
+    phases: Object.freeze(phases), duration,
     costs: Object.freeze({
-      items: Object.freeze(costItems),
-      confirmedUsd: confirmedCostUsd,
-      estimatedUsd: estimatedCostUsd,
-      subtotalUsd,
-      contingencyPercent,
-      contingencyUsd,
-      totalUsd
+      items: Object.freeze(costItems), confirmedUsd: confirmedCostUsd, estimatedUsd: estimatedCostUsd,
+      subtotalUsd, contingencyPercent, contingencyUsd, totalUsd
     }),
     assumptions: Object.freeze(Array.isArray(input.assumptions)
-      ? input.assumptions.filter(x => typeof x === 'string').map(x => x.slice(0, 400)).slice(0, 100)
-      : []),
+      ? input.assumptions.filter(x => typeof x === 'string').map(x => x.slice(0, 400)).slice(0, 100) : []),
     exclusions: Object.freeze(Array.isArray(input.exclusions)
-      ? input.exclusions.filter(x => typeof x === 'string').map(x => x.slice(0, 400)).slice(0, 100)
-      : []),
+      ? input.exclusions.filter(x => typeof x === 'string').map(x => x.slice(0, 400)).slice(0, 100) : []),
     generatedAt: input.generatedAt == null ? null : String(input.generatedAt)
   });
 }
 
 function renderCustomerEstimate(estimate) {
-  if (!estimate || estimate.schemaVersion !== 1) {
-    throw new TypeError('A version 1 customer estimate is required.');
-  }
+  if (!estimate || estimate.schemaVersion !== 1) throw new TypeError('A version 1 customer estimate is required.');
   const money = value => '$' + Number(value).toFixed(2);
   const lines = [
     'تقدير المشروع (ليس فاتورة):',
     'الحالة: ' + estimate.status,
     'النطاق: ' + (estimate.scopeSummary || 'لم يحدد بعد'),
     'المدة: ' + (estimate.duration
-      ? estimate.duration.minDays + '–' + estimate.duration.maxDays + ' يوم (' + estimate.duration.basis + ')'
+      ? estimate.duration.minDays + '–' + estimate.duration.maxDays + ' يوم (' + estimate.duration.basis + ', ' + estimate.duration.schedulingAssumption + ')'
       : 'غير متاحة'),
     'تكلفة مؤكدة: ' + money(estimate.costs.confirmedUsd),
     'تكلفة تقديرية: ' + money(estimate.costs.estimatedUsd),
