@@ -22,6 +22,7 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
   let webhook;
   let originalAdminTelegramId;
   const apiCalls = [];
+  const adminNotices = [];
   const telegramUserId = '889000001';
 
   const telegramFetch = async (input, init = {}) => {
@@ -125,8 +126,8 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
     });
     webhook = await runtime.createWebhookRuntime({
       token: 'integration-test-token',
-      notifyAdmin: async ({ text, extra }) => {
-        apiCalls.push({ method: 'sendMessage', payload: { chat_id: '7001', text, extra } });
+      notifyAdmin: async notice => {
+        adminNotices.push(notice);
       }
     });
 
@@ -181,10 +182,9 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
     assert.ok(apiCalls.some(call => call.method === 'answerCallbackQuery'));
     assert.ok(apiCalls.some(call => call.method === 'sendMessage' &&
       /تم اعتماد مواصفات مشروعك بنجاح/.test(call.payload.text || '')));
-    assert.ok(apiCalls.some(call => call.method === 'sendMessage' &&
-      String(call.payload.chat_id) === '7001' &&
-      /تمت إضافته تلقائياً إلى طابور ANALYST/.test(call.payload.text || '') &&
-      /رقم مهمة ANALYST:/.test(call.payload.text || '')));
+    assert.equal(adminNotices.length, 1);
+    assert.match(adminNotices[0].text, /تمت إضافته تلقائياً إلى طابور ANALYST/);
+    assert.match(adminNotices[0].text, /رقم مهمة ANALYST:/);
 
     const saved = await isolatedPool.query(
       'SELECT p.status, s.spec, e.details, (SELECT COUNT(*)::int FROM client_intake_sessions i WHERE i.project_id = p.id) AS remaining_sessions FROM client_projects p JOIN project_specs s ON s.project_id = p.id JOIN project_events e ON e.project_id = p.id WHERE p.id = $1 AND s.version = 1 AND e.event_type = $2',
