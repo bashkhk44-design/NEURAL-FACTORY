@@ -720,7 +720,7 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
             buildSummary(session.data),
             '',
             'نسخة المواصفات المعتمدة: ' + result.version,
-            'رقم مهمة ANALYST: ' + result.analystJob.id,
+            'رقم مهمة ANALYST: ' + (result.analystJob ? result.analystJob.id : 'غير متوفر'),
             'تم إنشاء المهمة تلقائياً بعد اعتماد العميل.'
           ].join('\n');
 
