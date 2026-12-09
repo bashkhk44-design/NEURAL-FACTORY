@@ -12,7 +12,7 @@ function createBudgetError(code, message) {
 }
 
 function estimateTokens(text) {
-  return Math.ceil(String(text || '').length / 2);
+  return new TextEncoder().encode(String(text ?? '')).length;
 }
 
 function parseModelPricing(env = process.env) {
@@ -118,21 +118,16 @@ function createAiUsageBudgetService({ pool, env = process.env }) {
         }
 
         const expired = await client.query(
-          `SELECT id, reserved_cost
+          `SELECT id
            FROM project_ai_budget_reservations
            WHERE project_id = $1 AND status = 'reserved' AND expires_at <= NOW()
-           FOR UPDATE SKIP LOCKED`,
+           FOR UPDATE`,
           [String(projectId)]
         );
-        const expiredTotal = expired.rows.reduce((sum, row) => sum + Number(row.reserved_cost || 0), 0);
-        if (expiredTotal > 0) {
-          await client.query(
-            'UPDATE project_ai_budgets SET reserved_usd = GREATEST(0, reserved_usd - $2), updated_at = NOW() WHERE project_id = $1',
-            [String(projectId), expiredTotal]
-          );
-          await client.query(
-            "UPDATE project_ai_budget_reservations SET status = 'released' WHERE id = ANY($1::bigint[])",
-            [expired.rows.map(row => row.id)]
+        if (expired.rowCount > 0) {
+          throw createBudgetError(
+            'AI_BUDGET_RESERVATION_EXPIRED',
+            'AI project budget is blocked by an expired reservation that requires reconciliation.'
           );
         }
 
@@ -212,6 +207,7 @@ function createAiUsageBudgetService({ pool, env = process.env }) {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      let budgetOverrun = false;
       if (reservation.budgetEnabled) {
         const budget = await client.query(
           'SELECT reserved_usd FROM project_ai_budgets WHERE project_id = $1 FOR UPDATE',
@@ -222,9 +218,11 @@ function createAiUsageBudgetService({ pool, env = process.env }) {
           [reservation.requestId]
         );
         if (held.rowCount) {
+          const heldCost = Number(held.rows[0].reserved_cost || 0);
+          budgetOverrun = cost > heldCost + 0.0000000000005;
           await client.query(
             'UPDATE project_ai_budgets SET reserved_usd = GREATEST(0, reserved_usd - $2), updated_at = NOW() WHERE project_id = $1',
-            [reservation.projectId, held.rows[0].reserved_cost]
+            [reservation.projectId, heldCost]
           );
           await client.query(
             "UPDATE project_ai_budget_reservations SET status = 'settled' WHERE id = $1",
@@ -256,7 +254,7 @@ function createAiUsageBudgetService({ pool, env = process.env }) {
         ]
       );
       await client.query('COMMIT');
-      return { inputTokens, outputTokens, estimatedCostUsd: cost, costStatus };
+      return { inputTokens, outputTokens, estimatedCostUsd: cost, costStatus, budgetOverrun };
     } catch (error) {
       try { await client.query('ROLLBACK'); } catch (_) {}
       if (!error.code) error.code = 'AI_USAGE_ACCOUNTING_FAILED';
