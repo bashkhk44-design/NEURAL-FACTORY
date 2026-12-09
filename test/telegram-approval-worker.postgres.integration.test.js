@@ -176,6 +176,10 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
     assert.ok(apiCalls.some(call => call.method === 'answerCallbackQuery'));
     assert.ok(apiCalls.some(call => call.method === 'sendMessage' &&
       /تم اعتماد مواصفات مشروعك بنجاح/.test(call.payload.text || '')));
+    assert.ok(apiCalls.some(call => call.method === 'sendMessage' &&
+      String(call.payload.chat_id) === '7001' &&
+      /تمت إضافته تلقائياً إلى طابور ANALYST/.test(call.payload.text || '') &&
+      /رقم مهمة ANALYST:/.test(call.payload.text || '')));
 
     const saved = await isolatedPool.query(
       'SELECT p.status, s.spec, e.details, (SELECT COUNT(*)::int FROM client_intake_sessions i WHERE i.project_id = p.id) AS remaining_sessions FROM client_projects p JOIN project_specs s ON s.project_id = p.id JOIN project_events e ON e.project_id = p.id WHERE p.id = $1 AND s.version = 1 AND e.event_type = $2',
