@@ -61,10 +61,10 @@ function normalizeUsage(usage) {
   if (!usage || typeof usage !== 'object') return null;
   const input = usage.prompt_tokens ?? usage.input_tokens ??
     usage.promptTokenCount ?? usage.inputTokenCount ??
-    usage.total_input_tokens ?? usage.input_tokens_count;
+    usage.total_input_tokens ?? usage.totalInputTokens ?? usage.input_tokens_count;
   const output = usage.completion_tokens ?? usage.output_tokens ??
     usage.candidatesTokenCount ?? usage.outputTokenCount ??
-    usage.total_output_tokens ?? usage.output_tokens_count;
+    usage.total_output_tokens ?? usage.totalOutputTokens ?? usage.output_tokens_count;
   const thought = Number(usage.total_thought_tokens ?? usage.totalThoughtTokens ?? 0);
   const inputTokens = Number(input);
   const outputTokens = Number(output) + thought;
