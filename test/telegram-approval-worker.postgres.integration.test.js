@@ -20,6 +20,7 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
   let originalConnect;
   let originalQuery;
   let webhook;
+  let originalAdminTelegramId;
   const apiCalls = [];
   const telegramUserId = '889000001';
 
@@ -98,7 +99,7 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
       [telegramUserId, projectId, 'review', JSON.stringify(reviewedData)]
     );
 
-    const originalAdminTelegramId = process.env.TELEGRAM_ADMIN_ID;
+    originalAdminTelegramId = process.env.TELEGRAM_ADMIN_ID;
     process.env.TELEGRAM_ADMIN_ID = '7001';
 
     const dependencies = {
