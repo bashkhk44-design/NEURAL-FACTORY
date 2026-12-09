@@ -561,6 +561,7 @@ async function releaseProjectPipelineLock(client, projectId) {
 
 module.exports = {
   initProjectAiJobsDatabase,
+  enqueueApprovedProjectAnalysisJob,
   createProjectAiJob,
   getLatestCompletedProjectAiJob,
   getProjectAiJobAttempts,
