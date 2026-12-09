@@ -721,7 +721,7 @@ async function startIntakeBot(notifyAdmin = null, onFatal = null, options = {}) 
             '',
             'نسخة المواصفات المعتمدة: ' + result.version,
             'رقم مهمة ANALYST: ' + result.analystJob.id,
-            'الحالة: queued — بانتظار العامل الحالي.'
+            'تم إنشاء المهمة تلقائياً بعد اعتماد العميل.'
           ].join('\n');
 
           if (adminMessage.length > 3500) {
