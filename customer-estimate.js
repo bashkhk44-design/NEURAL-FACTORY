@@ -56,6 +56,36 @@ function normalizePhase(phase, index) {
   });
 }
 
+function normalizeAiUsage(entries = []) {
+  if (!Array.isArray(entries)) throw new TypeError('aiUsage must be an array.');
+  const pricedItems = [];
+  const unpricedItems = [];
+  for (const [index, entry] of entries.entries()) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new TypeError('AI usage item ' + index + ' must be an object.');
+    const provider = String(entry.provider || '').trim().slice(0, 80);
+    const model = String(entry.model || '').trim().slice(0, 120);
+    const inputTokens = finiteNonNegative(entry.inputTokens, 'inputTokens');
+    const outputTokens = finiteNonNegative(entry.outputTokens, 'outputTokens');
+    if (!provider || !model) throw new TypeError('AI usage requires provider and model.');
+    const key = provider + '/' + model;
+    if (entry.inputPerMillionUsd == null || entry.outputPerMillionUsd == null) {
+      unpricedItems.push('AI usage price: ' + key);
+      continue;
+    }
+    const inputRate = finiteNonNegative(entry.inputPerMillionUsd, 'inputPerMillionUsd');
+    const outputRate = finiteNonNegative(entry.outputPerMillionUsd, 'outputPerMillionUsd');
+    const total = (inputTokens * inputRate + outputTokens * outputRate) / 1000000;
+    pricedItems.push({
+      id: 'ai-usage-' + (index + 1), label: 'AI usage – ' + key, category: 'ai_usage',
+      basis: entry.pricingBasis === 'confirmed' ? 'confirmed' : 'estimated',
+      unit: 'token batch', quantity: 1, unitCostUsd: total,
+      evidence: String(entry.evidence || 'Caller-supplied token volume and provider/model rate').slice(0, 500),
+      confidence: entry.confidence == null ? null : String(entry.confidence).slice(0, 40)
+    });
+  }
+  return { pricedItems, unpricedItems };
+}
+
 function createCustomerEstimate(input = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new TypeError('Estimate input must be an object.');
@@ -63,7 +93,7 @@ function createCustomerEstimate(input = {}) {
   const costItemsInput = Array.isArray(input.costItems) ? input.costItems : [];
   const phasesInput = Array.isArray(input.phases) ? input.phases : [];
   if (costItemsInput.length > MAX_LINE_ITEMS) throw new RangeError('Too many cost items.');
-  const costItems = costItemsInput.map(normalizeLineItem);
+  const costItems = [...costItemsInput, ...ai.pricedItems].map(normalizeLineItem);
   const phases = phasesInput.map(normalizePhase);
   const unresolvedCriticalQuestions = finiteNonNegative(
     input.unresolvedCriticalQuestions || 0, 'unresolvedCriticalQuestions'
@@ -148,4 +178,4 @@ function renderCustomerEstimate(estimate) {
   return lines.join('\n');
 }
 
-module.exports = { createCustomerEstimate, renderCustomerEstimate };
+module.exports = { createCustomerEstimate, normalizeAiUsage, renderCustomerEstimate };
