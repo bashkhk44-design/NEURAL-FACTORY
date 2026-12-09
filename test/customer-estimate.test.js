@@ -69,7 +69,7 @@ test('calculates AI token usage only from supplied provider/model rates', () => 
   assert.equal(ai.basis, 'estimated');
 });
 
-test('requires explicit complete cost coverage before customer approval', () => {
+test('rejects an empty cost breakdown even when caller claims coverage is complete', () => {\n  const estimate = createCustomerEstimate({ ...base, costItems: [] });\n  assert.equal(estimate.status, 'needs_inputs');\n  assert.equal(estimate.customerApprovalAllowed, false);\n});\n\ntest('requires explicit complete cost coverage before customer approval', () => {
   const estimate = createCustomerEstimate({ ...base, costCoverageComplete: false });
   assert.equal(estimate.status, 'needs_inputs');
   assert.equal(estimate.customerApprovalAllowed, false);
