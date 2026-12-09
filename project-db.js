@@ -717,13 +717,23 @@ async function approveProjectSpec({
       WHERE id = $1 AND status = 'collecting_requirements'
     `, [projectId]);
 
+    const notificationAdminTelegramId = process.env.TELEGRAM_ADMIN_ID;
+    const analystJob = await projectAiJobs.enqueueApprovedProjectAnalysisJob({
+      transactionClient: client,
+      projectId,
+      specVersion: version,
+      notificationAdminTelegramId
+    });
+
     await client.query(`
       INSERT INTO project_events (project_id, event_type, details)
       VALUES ($1, 'spec_approved', $2::jsonb)
     `, [projectId, JSON.stringify({
       version,
       orchestrationPlanFingerprint: approvalBinding.fingerprint,
-      orchestrationRoute: approvalBinding.route
+      orchestrationRoute: approvalBinding.route,
+      approvalSource: 'customer',
+      analystJobId: String(analystJob.id)
     })]);
 
     await client.query(`
@@ -732,7 +742,7 @@ async function approveProjectSpec({
     `, [String(telegramUserId), projectId]);
 
     await client.query('COMMIT');
-    return saved.rows[0];
+    return { ...saved.rows[0], analystJob };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
