@@ -46,6 +46,9 @@ test('AI usage token estimation and provider usage normalization are bounded and
   assert.deepEqual(normalizeUsage({ promptTokenCount: 9, candidatesTokenCount: 4 }), {
     inputTokens: 9, outputTokens: 4, source: 'provider'
   });
+  assert.deepEqual(normalizeUsage({ total_input_tokens: 20, total_output_tokens: 8, total_thought_tokens: 3 }), {
+    inputTokens: 20, outputTokens: 11, source: 'provider'
+  });
   assert.equal(normalizeUsage({ prompt_tokens: 'bad', completion_tokens: 1 }), null);
 });
 

@@ -58,7 +58,7 @@ async function callGemini(provider, systemInstruction, input, timeoutMs, maxOutp
       model: provider.model,
       input,
       system_instruction: systemInstruction,
-      max_output_tokens: maxOutputTokens
+      generation_config: { max_output_tokens: maxOutputTokens }
     },
     { timeout_ms: timeoutMs }
   );

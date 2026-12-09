@@ -65,8 +65,9 @@ function normalizeUsage(usage) {
   const output = usage.completion_tokens ?? usage.output_tokens ??
     usage.candidatesTokenCount ?? usage.outputTokenCount ??
     usage.total_output_tokens ?? usage.output_tokens_count;
+  const thought = Number(usage.total_thought_tokens ?? usage.totalThoughtTokens ?? 0);
   const inputTokens = Number(input);
-  const outputTokens = Number(output);
+  const outputTokens = Number(output) + thought;
   if (!Number.isFinite(inputTokens) || !Number.isFinite(outputTokens) ||
       inputTokens < 0 || outputTokens < 0) return null;
   return { inputTokens, outputTokens, source: 'provider' };
