@@ -180,9 +180,9 @@ async function enqueueApprovedProjectAnalysisJob({
   if (!transactionClient || typeof transactionClient.query !== 'function') {
     throw new Error('Atomic ANALYST enqueue requires the active approval transaction.');
   }
-  if (!/^\\d+$/.test(String(projectId || '')) ||
+  if (!/^\d+$/.test(String(projectId || '')) ||
       !Number.isSafeInteger(Number(specVersion)) || Number(specVersion) < 1 ||
-      !/^\\d+$/.test(String(notificationAdminTelegramId || ''))) {
+      !/^\d+$/.test(String(notificationAdminTelegramId || ''))) {
     throw new Error('Approved ANALYST job identity or notification recipient is invalid.');
   }
 
