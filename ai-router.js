@@ -181,7 +181,7 @@ async function generateText({
         provider: provider.id,
         model: provider.model,
         stage,
-        input,
+        input: systemInstruction + '\n' + input,
         maxOutputTokens
       })
       : null;

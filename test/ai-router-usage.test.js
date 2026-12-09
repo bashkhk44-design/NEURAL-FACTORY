@@ -73,6 +73,8 @@ test('AI Router reserves before dispatch and records provider-reported token usa
       assert.equal(result.text, 'generated answer');
       assert.equal(result.provider, 'groq');
       assert.equal(calls[0][0], 'reserve');
+      assert.match(calls[0][1].input, /system/);
+      assert.match(calls[0][1].input, /hello/);
       assert.equal(calls[1][0], 'settle');
       assert.deepEqual(calls[1][2].usage, { prompt_tokens: 41, completion_tokens: 9 });
       assert.equal(calls[1][2].outcome, 'success');
