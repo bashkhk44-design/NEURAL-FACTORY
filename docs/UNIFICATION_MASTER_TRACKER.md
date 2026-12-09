@@ -42,7 +42,7 @@ This addendum refreshes the repository state without rewriting or deleting the h
 
 ### Current open PR inventory
 
-The live open-PR search on 2026-12-10 returned #147, #146, #136, #125, #46, #45, and #44.
+The initial open-PR inventory, captured before the two documentation refresh PRs were opened, returned #146, #136, #125, #46, #45, and #44. The audit-register refresh is proposed in PR #147; this tracker refresh is proposed in PR #148. Both documentation PRs remain open and unmerged.
 
 - #147: current-main audit-register refresh, documentation-only, head `d30bd05c5eef5730e8b8df2314895b32cb670cd2`; read-back verified. It is the proposed current audit-register source.
 - #146: migration-ledger missing-schema guard; CI passed on its current head, but it is not in main.
