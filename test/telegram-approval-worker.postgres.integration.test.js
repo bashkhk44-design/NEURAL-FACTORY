@@ -123,7 +123,12 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
       dependencies,
       createBot: token => new Bot(token, { client: { fetch: telegramFetch } })
     });
-    webhook = await runtime.createWebhookRuntime({ token: 'integration-test-token' });
+    webhook = await runtime.createWebhookRuntime({
+      token: 'integration-test-token',
+      notifyAdmin: async ({ text, extra }) => {
+        apiCalls.push({ method: 'sendMessage', payload: { chat_id: '7001', text, extra } });
+      }
+    });
 
     // Missing admin notification routing must fail closed and roll back
     // the specification, project status, and queue insert as one transaction.
