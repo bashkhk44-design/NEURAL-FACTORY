@@ -357,13 +357,16 @@ function createProjectAnalysisWorker({
         return false;
       }
       const shouldRetry = retryable && Number(job.attempt_in_cycle) < maxAttempts;
+      const terminalStatus = ['AI_BUDGET_EXCEEDED', 'AI_BUDGET_PRICING_REQUIRED',
+        'AI_BUDGET_USAGE_UNRESOLVED', 'AI_USAGE_ACCOUNTING_FAILED',
+        'AI_USAGE_PROJECT_NOT_FOUND'].includes(error?.code) ? 'failed' : 'superseded';
       await client.query(`
         UPDATE project_ai_jobs SET status = $2,
           error = $3, started_at = NULL,
           completed_at = CASE WHEN $2 = 'failed' THEN NOW() ELSE NULL END,
           updated_at = NOW()
         WHERE id = $1 AND status = 'running'
-      `, [job.id, shouldRetry ? 'queued' : (retryable ? 'failed' : 'superseded'), message]);
+      `, [job.id, shouldRetry ? 'queued' : (retryable ? 'failed' : terminalStatus), message]);
       await client.query('COMMIT');
       return true;
     } catch (failure) {
@@ -430,15 +433,26 @@ function createProjectAnalysisWorker({
     } catch (error) {
       logger.error('[project-ai-worker] job ' + job.id + ' failed:', safeErrorSummary(error, 'Project AI job failed'));
       try {
-        const retryable = error?.code !== 'ORCHESTRATION_PLAN_REQUIRED';
+        const terminalCodes = new Set([
+          'ORCHESTRATION_PLAN_REQUIRED',
+          'AI_BUDGET_EXCEEDED',
+          'AI_BUDGET_PRICING_REQUIRED',
+          'AI_BUDGET_USAGE_UNRESOLVED',
+          'AI_USAGE_ACCOUNTING_FAILED',
+          'AI_USAGE_PROJECT_NOT_FOUND'
+        ]);
+        const retryable = !terminalCodes.has(error?.code);
         const saved = await fail(job, error, { retryable });
         if (saved && !retryable) {
           try {
-            await notifyAdmin(job.requested_by_admin,
-              '⛔ لم يبدأ AI DESIGNER للمشروع #' + job.project_id +
-              ' لأن خطة العقل المركزي غير صالحة أو غير معتمدة. أعد تحليل واعتماد المواصفات الحالية قبل إعادة المحاولة.');
+            const notice = error?.code === 'ORCHESTRATION_PLAN_REQUIRED'
+              ? '⛔ لم يبدأ AI DESIGNER للمشروع #' + job.project_id +
+                ' لأن خطة العقل المركزي غير صالحة أو غير معتمدة. أعد تحليل واعتماد المواصفات الحالية قبل إعادة المحاولة.'
+              : '⛔ توقفت مرحلة AI للمشروع #' + job.project_id +
+                ' لحماية ميزانية المصنع أو لأن تسجيل التكلفة غير موثوق. لم تُرسل محاولة مزود جديدة؛ راجع إعداد الأسعار وسجل الاستهلاك قبل إعادة التشغيل.';
+            await notifyAdmin(job.requested_by_admin, notice);
           } catch (noticeError) {
-            logger.error('[project-ai-worker] orchestration gate notification failed:', safeErrorSummary(noticeError, 'Orchestration gate notification failed'));
+            logger.error('[project-ai-worker] terminal AI job notification failed:', safeErrorSummary(noticeError, 'Terminal AI job notification failed'));
           }
         }
         if (saved && retryable && Number(job.attempt_in_cycle) >= maxAttempts) {
