@@ -4,8 +4,8 @@ BEGIN;
 CREATE TABLE IF NOT EXISTS project_ai_budgets (
   project_id BIGINT PRIMARY KEY,
   client_id BIGINT NOT NULL,
-  budget_usd NUMERIC(14,6) NOT NULL CHECK (budget_usd > 0),
-  reserved_usd NUMERIC(14,6) NOT NULL DEFAULT 0 CHECK (reserved_usd >= 0),
+  budget_usd NUMERIC(20,12) NOT NULL CHECK (budget_usd > 0),
+  reserved_usd NUMERIC(20,12) NOT NULL DEFAULT 0 CHECK (reserved_usd >= 0),
   enabled BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS project_ai_budget_reservations (
   client_id BIGINT NOT NULL,
   provider TEXT NOT NULL,
   model TEXT NOT NULL,
-  reserved_cost NUMERIC(14,6) NOT NULL CHECK (reserved_cost >= 0),
+  reserved_cost NUMERIC(20,12) NOT NULL CHECK (reserved_cost >= 0),
   status TEXT NOT NULL DEFAULT 'reserved'
     CHECK (status IN ('reserved', 'settled', 'released')),
   expires_at TIMESTAMPTZ NOT NULL,
@@ -36,6 +36,7 @@ CREATE INDEX IF NOT EXISTS project_ai_budget_reservations_expiry_idx
   WHERE status = 'reserved';
 
 ALTER TABLE ai_usage
+  ALTER COLUMN estimated_cost TYPE NUMERIC(20,12) USING estimated_cost::numeric(20,12),
   ADD COLUMN IF NOT EXISTS request_id TEXT,
   ADD COLUMN IF NOT EXISTS stage TEXT,
   ADD COLUMN IF NOT EXISTS cost_status TEXT NOT NULL DEFAULT 'legacy'

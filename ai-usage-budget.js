@@ -155,7 +155,7 @@ function createAiUsageBudgetService({ pool, env = process.env }) {
         const spent = Number(totals.rows[0]?.spent_usd || 0);
         const reserved = Number(currentBudget.rows[0]?.reserved_usd || 0);
         const limit = Number(currentBudget.rows[0]?.budget_usd || 0);
-        if (spent + reserved + reservedCost > limit + 0.0000005) {
+        if (spent + reserved + reservedCost > limit + 0.0000000000005) {
           throw createBudgetError(
             'AI_BUDGET_EXCEEDED',
             'AI project budget limit would be exceeded; no provider request was sent.'
