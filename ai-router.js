@@ -1,8 +1,11 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const { safeErrorSummary } = require('./lib/safe-error-summary');
 
 const FREE_GEMINI_MODELS = new Set(['gemini-3.8-flash']);
+const MAX_OUTPUT_TOKENS = 12000;
+let defaultUsageBudgetService = null;
 
 function getGeminiModel() {
   const requested = process.env.GEMINI_MODEL || process.env.GEMINI_FREE_MODEL || 'gemini-3.8-flash';
@@ -32,11 +35,31 @@ function providers() {
   return list;
 }
 
-async function callGemini(provider, systemInstruction, input, timeoutMs) {
+function getUsageBudgetService() {
+  if (!defaultUsageBudgetService) {
+    const { pool } = require('./db');
+    const { createAiUsageBudgetService } = require('./ai-usage-budget');
+    defaultUsageBudgetService = createAiUsageBudgetService({ pool });
+  }
+  return defaultUsageBudgetService;
+}
+
+function createRouterError(code, message) {
+  const error = new Error(message);
+  error.code = code;
+  return error;
+}
+
+async function callGemini(provider, systemInstruction, input, timeoutMs, maxOutputTokens) {
   const { GoogleGenAI } = await import('@google/genai');
   const ai = new GoogleGenAI({ apiKey: provider.key });
   const response = await ai.interactions.create(
-    { model: provider.model, input, system_instruction: systemInstruction },
+    {
+      model: provider.model,
+      input,
+      system_instruction: systemInstruction,
+      max_output_tokens: maxOutputTokens
+    },
     { timeout_ms: timeoutMs }
   );
 
@@ -47,11 +70,12 @@ async function callGemini(provider, systemInstruction, input, timeoutMs) {
   return {
     text: response.output_text,
     model: provider.model,
-    interactionId: response.id || null
+    interactionId: response.id || null,
+    usage: response.usage || response.usage_metadata || response.usageMetadata || null
   };
 }
 
-async function callCompatible(provider, systemInstruction, input, timeoutMs) {
+async function callCompatible(provider, systemInstruction, input, timeoutMs, maxOutputTokens) {
   const endpoint = provider.id === 'groq'
     ? 'https://api.groq.com/openai/v1/chat/completions'
     : 'https://openrouter.ai/api/v1/chat/completions';
@@ -81,7 +105,7 @@ async function callCompatible(provider, systemInstruction, input, timeoutMs) {
           { role: 'user', content: input }
         ],
         temperature: 0.2,
-        max_tokens: 12000
+        max_tokens: maxOutputTokens
       })
     });
 
@@ -107,7 +131,12 @@ async function callCompatible(provider, systemInstruction, input, timeoutMs) {
       throw new Error(provider.id + ' returned an empty response.');
     }
 
-    return { text: output, model: provider.model, interactionId: null };
+    return {
+      text: output,
+      model: provider.model,
+      interactionId: null,
+      usage: data.usage || null
+    };
   } catch (error) {
     if (error && error.name === 'AbortError') {
       throw new Error(provider.id + ' request timed out.');
@@ -122,7 +151,9 @@ async function generateText({
   systemInstruction,
   input,
   stage = 'unknown',
-  timeoutMs = 120000
+  timeoutMs = 120000,
+  usageContext = null,
+  usageBudgetService = null
 }) {
   if (!systemInstruction || typeof input !== 'string') {
     throw new Error('AI Router requires a system instruction and text input.');
@@ -133,9 +164,28 @@ async function generateText({
     throw new Error('لا يوجد محرك AI مضبوط. أضف GEMINI_API_KEY في إعدادات الاستضافة.');
   }
 
+  const shouldTrack = usageContext && /^\d+$/.test(String(usageContext.projectId || ''));
+  const accounting = shouldTrack ? (usageBudgetService || getUsageBudgetService()) : null;
   const failures = [];
+  const maxOutputTokens = Math.max(1, Math.min(
+    MAX_OUTPUT_TOKENS,
+    Number.parseInt(process.env.AI_BUDGET_MAX_OUTPUT_TOKENS || MAX_OUTPUT_TOKENS, 10) || MAX_OUTPUT_TOKENS
+  ));
 
-  for (const provider of available) {
+  for (let index = 0; index < available.length; index++) {
+    const provider = available[index];
+    const reservation = accounting
+      ? await accounting.reserve({
+        projectId: usageContext.projectId,
+        requestId: crypto.randomUUID(),
+        provider: provider.id,
+        model: provider.model,
+        stage,
+        input,
+        maxOutputTokens
+      })
+      : null;
+
     try {
       console.log(
         'AI ROUTER: stage=' + stage +
@@ -144,12 +194,37 @@ async function generateText({
       );
 
       const result = provider.id === 'gemini'
-        ? await callGemini(provider, systemInstruction, input, timeoutMs)
-        : await callCompatible(provider, systemInstruction, input, timeoutMs);
+        ? await callGemini(provider, systemInstruction, input, timeoutMs, maxOutputTokens)
+        : await callCompatible(provider, systemInstruction, input, timeoutMs, maxOutputTokens);
+
+      if (reservation) {
+        await accounting.settle(reservation, {
+          usage: result.usage,
+          outputText: result.text,
+          outcome: index > 0 ? 'fallback' : 'success'
+        });
+      }
 
       console.log('AI ROUTER: stage=' + stage + ' completed by ' + provider.id);
       return { ...result, provider: provider.id, stage };
     } catch (error) {
+      if (reservation) {
+        try {
+          await accounting.recordFailure(reservation);
+        } catch (accountingError) {
+          throw createRouterError(
+            'AI_USAGE_ACCOUNTING_FAILED',
+            safeErrorSummary(accountingError, 'AI usage accounting failed')
+          );
+        }
+        if (reservation.budgetEnabled) {
+          throw createRouterError(
+            'AI_BUDGET_USAGE_UNRESOLVED',
+            'توقفت المحاولة لأن تكلفة طلب المزود السابق غير مؤكدة؛ لن يتم التحويل إلى مزود آخر قبل تسوية الاستهلاك.'
+          );
+        }
+      }
+
       const detail = safeErrorSummary(error, provider.id.toUpperCase() + ' request failed');
       failures.push(provider.id + ': ' + detail);
       console.error('AI ROUTER: ' + provider.id + ' failed: ' + detail);

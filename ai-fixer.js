@@ -151,7 +151,8 @@ async function fixProject({
         systemInstruction: redactString(systemInstruction).value,
         input,
         stage: 'fix',
-        timeoutMs: 180000
+        timeoutMs: 180000,
+        usageContext: { projectId: project.project_id }
       });
       let repaired;
       try { repaired = parseJson(response.text); }

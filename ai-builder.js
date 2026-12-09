@@ -166,7 +166,8 @@ async function buildProject({ project, analysis, design, generateTextImpl = gene
     systemInstruction: redactString(systemInstruction).value,
     input,
     stage: 'build',
-    timeoutMs: 180000
+    timeoutMs: 180000,
+    usageContext: { projectId: project.project_id }
   });
   let parsed;
   try { parsed = parseJson(response.text); }

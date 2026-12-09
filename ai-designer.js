@@ -167,7 +167,8 @@ async function designProject({ project, analysis, generateTextImpl = generateTex
     systemInstruction: redactString(systemInstruction).value,
     input,
     stage: 'design',
-    timeoutMs: 120000
+    timeoutMs: 120000,
+    usageContext: { projectId: project.project_id }
   });
 
   let artifact;

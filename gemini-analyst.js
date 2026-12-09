@@ -82,7 +82,8 @@ async function analyzeProject({ project, generateTextImpl = generateText, orches
     systemInstruction,
     input,
     stage: 'analysis',
-    timeoutMs: 120000
+    timeoutMs: 120000,
+    usageContext: { projectId: project.project_id }
   });
 
   const structured = normalizeProjectAnalysis(
