@@ -16,7 +16,7 @@ test('project approval is transactionally bound to the active customer review an
   let sharedPool;
   let originalConnect;
   let originalQuery;
-  let originalAdminTelegramId;
+  const originalAdminTelegramId = process.env.TELEGRAM_ADMIN_ID;
   let nextTelegramId = 881000000;
 
   async function createFixture({
@@ -172,7 +172,6 @@ test('project approval is transactionally bound to the active customer review an
       );
     `);
 
-    originalAdminTelegramId = process.env.TELEGRAM_ADMIN_ID;
     process.env.TELEGRAM_ADMIN_ID = '7001';
 
     await t.test('accepts a matching active review and atomically enqueues ANALYST', async () => {
