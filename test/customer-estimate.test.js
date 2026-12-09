@@ -15,7 +15,8 @@ const base = {
     { id: 'labor', label: 'Implementation', category: 'labor', basis: 'estimated', unit: 'hour', quantity: 20, unitCostUsd: 15, evidence: 'Internal planning estimate', confidence: 'medium' },
     { id: 'hosting', label: 'Hosting', category: 'infrastructure', basis: 'confirmed', unit: 'month', quantity: 1, unitCostUsd: 8, evidence: 'Current provider quote' }
   ],
-  contingencyPercent: 10,\n  costCoverageComplete: true
+  contingencyPercent: 10,
+  costCoverageComplete: true
 };
 
 test('builds a transparent estimate with separated confirmed and estimated amounts', () => {
@@ -27,16 +28,12 @@ test('builds a transparent estimate with separated confirmed and estimated amoun
   assert.equal(estimate.costs.subtotalUsd, 308);
   assert.equal(estimate.costs.contingencyUsd, 30.8);
   assert.equal(estimate.costs.totalUsd, 338.8);
-  assert.deepEqual(estimate.duration, { minDays: 5, maxDays: 9, basis: 'estimated' });
+  assert.deepEqual(estimate.duration, { minDays: 5, maxDays: 9, basis: 'estimated', schedulingAssumption: 'sequential' });
   assert.match(renderCustomerEstimate(estimate), /338.80/);
 });
 
 test('blocks customer approval when critical questions or unpriced items remain', () => {
-  const estimate = createCustomerEstimate({
-    ...base,
-    unresolvedCriticalQuestions: 1,
-    unpricedItems: ['Payment provider fee']
-  });
+  const estimate = createCustomerEstimate({ ...base, unresolvedCriticalQuestions: 1, unpricedItems: ['Payment provider fee'] });
   assert.equal(estimate.status, 'needs_inputs');
   assert.equal(estimate.customerApprovalAllowed, false);
 });
@@ -58,11 +55,39 @@ test('rejects malformed cost lines and negative amounts', () => {
   }), /evidence/);
 });
 
-test('calculates AI token usage only from supplied provider/model rates', () => {\n  const estimate = createCustomerEstimate({\n    ...base,\n    aiUsage: [{ provider: 'groq', model: 'example-model', inputTokens: 1000000, outputTokens: 500000, inputPerMillionUsd: 1, outputPerMillionUsd: 2, pricingBasis: 'estimated', evidence: 'Configured estimate rate' }]\n  });\n  const ai = estimate.costs.items.find(item => item.category === 'ai_usage');\n  assert.equal(ai.totalUsd, 2);\n  assert.equal(ai.basis, 'estimated');\n});\n\ntest('requires explicit complete cost coverage before customer approval', () => {\n  const estimate = createCustomerEstimate({ ...base, costCoverageComplete: false });\n  assert.equal(estimate.status, 'needs_inputs');\n  assert.equal(estimate.customerApprovalAllowed, false);\n});\n\ntest('rejects unsupported contingency and inverted duration ranges', () => {
+test('calculates AI token usage only from supplied provider/model rates', () => {
+  const estimate = createCustomerEstimate({
+    ...base,
+    aiUsage: [{
+      provider: 'groq', model: 'example-model', inputTokens: 1000000, outputTokens: 500000,
+      inputPerMillionUsd: 1, outputPerMillionUsd: 2, pricingBasis: 'estimated',
+      evidence: 'Configured estimate rate'
+    }]
+  });
+  const ai = estimate.costs.items.find(item => item.category === 'ai_usage');
+  assert.equal(ai.totalUsd, 2);
+  assert.equal(ai.basis, 'estimated');
+});
+
+test('requires explicit complete cost coverage before customer approval', () => {
+  const estimate = createCustomerEstimate({ ...base, costCoverageComplete: false });
+  assert.equal(estimate.status, 'needs_inputs');
+  assert.equal(estimate.customerApprovalAllowed, false);
+});
+
+test('leaves AI provider prices explicitly unpriced when rates are absent', () => {
+  const estimate = createCustomerEstimate({
+    ...base,
+    aiUsage: [{ provider: 'groq', model: 'unpriced-model', inputTokens: 100, outputTokens: 50 }]
+  });
+  assert.equal(estimate.customerApprovalAllowed, false);
+  assert.deepEqual(estimate.unpricedItems, ['AI usage price: groq/unpriced-model']);
+});
+
+test('rejects unsupported contingency and inverted duration ranges', () => {
   assert.throws(() => createCustomerEstimate({ ...base, contingencyPercent: 51 }), /cannot exceed/);
   assert.throws(() => createCustomerEstimate({
-    ...base,
-    phases: [{ name: 'Build', minDays: 5, maxDays: 2 }]
+    ...base, phases: [{ name: 'Build', minDays: 5, maxDays: 2 }]
   }), /cannot be below/);
 });
 
