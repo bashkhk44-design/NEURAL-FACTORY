@@ -98,6 +98,9 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
       [telegramUserId, projectId, 'review', JSON.stringify(reviewedData)]
     );
 
+    const originalAdminTelegramId = process.env.TELEGRAM_ADMIN_ID;
+    process.env.TELEGRAM_ADMIN_ID = '7001';
+
     const dependencies = {
       Bot,
       InlineKeyboard,
@@ -155,10 +158,13 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
     assert.deepEqual(plan.sideEffects, []);
     assert.equal(plan.sourceFingerprint, saved.rows[0].details.orchestrationPlanFingerprint);
 
-    await isolatedPool.query(
-      'INSERT INTO project_ai_jobs (project_id, spec_version, job_type, status, requested_by_admin) VALUES ($1, 1, $2, $3, $4)',
-      [projectId, 'analysis', 'queued', '7001']
+    const queuedAnalyst = await isolatedPool.query(
+      'SELECT id, project_id, spec_version, job_type, status, requested_by_admin FROM project_ai_jobs WHERE project_id = $1 AND spec_version = 1 AND job_type = $2',
+      [projectId, 'analysis']
     );
+    assert.equal(queuedAnalyst.rowCount, 1, 'customer approval must atomically enqueue one ANALYST job');
+    assert.equal(queuedAnalyst.rows[0].status, 'queued');
+    assert.equal(queuedAnalyst.rows[0].requested_by_admin, '7001', 'the configured administrator remains the worker notification recipient');
     const analyst = createProjectAnalysisWorker({
       pool: isolatedPool,
       analyze: async ({ project }) => ({
@@ -207,6 +213,8 @@ test('Telegram approval callback persists the exact reviewed plan for durable AN
     assert.deepEqual(plan.sideEffects, []);
   } finally {
     if (webhook) await webhook.stop();
+    if (typeof originalAdminTelegramId === 'undefined') delete process.env.TELEGRAM_ADMIN_ID;
+    else process.env.TELEGRAM_ADMIN_ID = originalAdminTelegramId;
     if (sharedPool && originalConnect) sharedPool.connect = originalConnect;
     if (sharedPool && originalQuery) sharedPool.query = originalQuery;
     if (isolatedPool) await isolatedPool.end();
