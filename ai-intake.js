@@ -235,7 +235,8 @@ ${JSON.stringify(CUSTOMER_CAPABILITY_DESCRIPTORS)}
     systemInstruction,
     input,
     stage: 'interactive_intake',
-    timeoutMs: 90000
+    timeoutMs: 90000,
+    usageContext: { projectId: project.project_id }
   });
 
   const normalized = normalizeIntakeResult(extractJson(response.text), safeCurrentData);
