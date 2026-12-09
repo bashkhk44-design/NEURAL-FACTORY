@@ -357,7 +357,7 @@ function createProjectAnalysisWorker({
         return false;
       }
       const shouldRetry = retryable && Number(job.attempt_in_cycle) < maxAttempts;
-      const terminalStatus = ['AI_BUDGET_EXCEEDED', 'AI_BUDGET_PRICING_REQUIRED',
+      const terminalStatus = ['AI_BUDGET_EXCEEDED', 'AI_BUDGET_PRICING_REQUIRED', 'AI_BUDGET_PRICING_INVALID',
         'AI_BUDGET_USAGE_UNRESOLVED', 'AI_USAGE_ACCOUNTING_FAILED',
         'AI_USAGE_PROJECT_NOT_FOUND'].includes(error?.code) ? 'failed' : 'superseded';
       await client.query(`
@@ -437,6 +437,7 @@ function createProjectAnalysisWorker({
           'ORCHESTRATION_PLAN_REQUIRED',
           'AI_BUDGET_EXCEEDED',
           'AI_BUDGET_PRICING_REQUIRED',
+          'AI_BUDGET_PRICING_INVALID',
           'AI_BUDGET_USAGE_UNRESOLVED',
           'AI_USAGE_ACCOUNTING_FAILED',
           'AI_USAGE_PROJECT_NOT_FOUND'
