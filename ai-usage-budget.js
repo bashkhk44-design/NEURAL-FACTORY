@@ -77,14 +77,14 @@ function createAiUsageBudgetService({ pool, env = process.env }) {
     throw new TypeError('A PostgreSQL pool is required for AI usage accounting.');
   }
 
-  async function reserve({ projectId, requestId = crypto.randomUUID(), provider, model, stage, input }) {
+  async function reserve({ projectId, requestId = crypto.randomUUID(), provider, model, stage, input, maxOutputTokens: requestedMaxOutputTokens }) {
     if (!/^\d+$/.test(String(projectId || ''))) return null;
 
     const pricing = getModelPricing(provider, model, env);
     const inputTokens = estimateTokens(input);
     const maxOutputTokens = Math.max(1, Math.min(
       12000,
-      Number.parseInt(env.AI_BUDGET_MAX_OUTPUT_TOKENS || DEFAULT_MAX_OUTPUT_TOKENS, 10) || DEFAULT_MAX_OUTPUT_TOKENS
+      Number.parseInt(requestedMaxOutputTokens || env.AI_BUDGET_MAX_OUTPUT_TOKENS || DEFAULT_MAX_OUTPUT_TOKENS, 10) || DEFAULT_MAX_OUTPUT_TOKENS
     ));
     const reservedCost = pricing
       ? calculateCostUsd({ inputTokens, outputTokens: maxOutputTokens, pricing })
@@ -98,8 +98,7 @@ function createAiUsageBudgetService({ pool, env = process.env }) {
         [String(projectId)]
       );
       if (!project.rowCount) {
-        await client.query('COMMIT');
-        return null;
+        throw createBudgetError('AI_USAGE_PROJECT_NOT_FOUND', 'AI usage accounting requires an existing project.');
       }
 
       const budgetResult = await client.query(
