@@ -100,7 +100,7 @@ function createCustomerEstimate(input = {}) {
     basis: phases.every(x => x.basis === 'confirmed') ? 'confirmed' : 'estimated',
     schedulingAssumption: 'sequential'
   } : null;
-  const status = unresolvedCriticalQuestions > 0 || unpricedItems.length > 0 || !phases.length || !costCoverageComplete
+  const status = unresolvedCriticalQuestions > 0 || unpricedItems.length > 0 || !phases.length || costItems.length === 0 || !costCoverageComplete
     ? 'needs_inputs' : 'ready_for_customer_review';
 
   return Object.freeze({
