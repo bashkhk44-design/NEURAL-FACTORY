@@ -15,7 +15,7 @@ const base = {
     { id: 'labor', label: 'Implementation', category: 'labor', basis: 'estimated', unit: 'hour', quantity: 20, unitCostUsd: 15, evidence: 'Internal planning estimate', confidence: 'medium' },
     { id: 'hosting', label: 'Hosting', category: 'infrastructure', basis: 'confirmed', unit: 'month', quantity: 1, unitCostUsd: 8, evidence: 'Current provider quote' }
   ],
-  contingencyPercent: 10
+  contingencyPercent: 10,\n  costCoverageComplete: true
 };
 
 test('builds a transparent estimate with separated confirmed and estimated amounts', () => {
@@ -58,7 +58,7 @@ test('rejects malformed cost lines and negative amounts', () => {
   }), /evidence/);
 });
 
-test('rejects unsupported contingency and inverted duration ranges', () => {
+test('calculates AI token usage only from supplied provider/model rates', () => {\n  const estimate = createCustomerEstimate({\n    ...base,\n    aiUsage: [{ provider: 'groq', model: 'example-model', inputTokens: 1000000, outputTokens: 500000, inputPerMillionUsd: 1, outputPerMillionUsd: 2, pricingBasis: 'estimated', evidence: 'Configured estimate rate' }]\n  });\n  const ai = estimate.costs.items.find(item => item.category === 'ai_usage');\n  assert.equal(ai.totalUsd, 2);\n  assert.equal(ai.basis, 'estimated');\n});\n\ntest('requires explicit complete cost coverage before customer approval', () => {\n  const estimate = createCustomerEstimate({ ...base, costCoverageComplete: false });\n  assert.equal(estimate.status, 'needs_inputs');\n  assert.equal(estimate.customerApprovalAllowed, false);\n});\n\ntest('rejects unsupported contingency and inverted duration ranges', () => {
   assert.throws(() => createCustomerEstimate({ ...base, contingencyPercent: 51 }), /cannot exceed/);
   assert.throws(() => createCustomerEstimate({
     ...base,
