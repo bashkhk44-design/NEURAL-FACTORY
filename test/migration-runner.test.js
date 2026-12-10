@@ -26,7 +26,8 @@ function makePool({
   ledgerExists = true,
   checksumColumnExists = true,
   legacySchemaVerified = true,
-  legacySchemaResults = {}
+  legacySchemaResults = {},
+  applicationTablesExist = false
 } = {}) {
   const applied = new Map(Object.entries(initialLedger));
   const calls = [];
@@ -42,6 +43,9 @@ function makePool({
           ? legacySchemaResults[version]
           : legacySchemaVerified;
         return { rows: [{ verified }], rowCount: 1 };
+      }
+      if (sql.includes('information_schema.tables') && sql.includes('AS has_application_tables')) {
+        return { rows: [{ has_application_tables: applicationTablesExist }], rowCount: 1 };
       }
       if (sql.includes('to_regclass')) {
         return { rows: [{ table_name: ledgerExists ? 'schema_migrations' : null }], rowCount: 1 };
@@ -110,6 +114,34 @@ test('existing legacy ledger without checksum column blocks before any DDL or mi
   assert.equal(mock.calls.some(call => typeof call.sql === 'string' && /CREATE TABLE|ALTER TABLE/.test(call.sql)), false);
   assert.equal(mock.calls.some(call => call.sql === 'BEGIN'), false);
   assert.equal(mock.calls.some(call => typeof call.sql === 'string' && call.sql.includes('INSERT INTO schema_migrations')), false);
+});
+
+test('missing migration ledger with existing application tables fails before any schema write', async (t) => {
+  const fixture = createFixture(t);
+  const mock = makePool({ ledgerExists: false, applicationTablesExist: true });
+  const runner = createMigrationRunner({
+    pool: mock.pool,
+    migrationsDir: fixture.directory,
+    approvedMigrationFiles: [fixture.filename],
+    approvedMigrationChecksums: { [fixture.filename]: getMigrationChecksum(fixture.sql) },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+
+  await assert.rejects(
+    runner.run(),
+    /ledger is missing while application tables already exist; reviewed schema reconciliation is required/
+  );
+  const detectionQuery = mock.calls.find(call =>
+    typeof call.sql === 'string' && call.sql.includes('AS has_application_tables')
+  );
+  assert.ok(detectionQuery, 'guard must inspect public schema tables without a hard-coded allowlist');
+  assert.ok(detectionQuery.sql.includes('information_schema.tables'));
+  assert.match(detectionQuery.sql, /table_name <> 'schema_migrations'/);
+  assert.equal(detectionQuery.params.length, 0);
+  assert.equal(mock.calls.some(call => typeof call.sql === 'string' && /CREATE TABLE|ALTER TABLE/.test(call.sql)), false);
+  assert.equal(mock.calls.some(call => call.sql === 'BEGIN'), false);
+  assert.equal(mock.calls.some(call => typeof call.sql === 'string' && call.sql.includes('INSERT INTO schema_migrations')), false);
+  assert.equal(mock.calls.filter(call => call.released).length, 1);
 });
 
 test('fresh database creates a checksum-capable ledger before applying approved migrations', async (t) => {
