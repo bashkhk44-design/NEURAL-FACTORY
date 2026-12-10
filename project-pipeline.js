@@ -21,6 +21,7 @@ const { buildReleaseReport, createReleaseCandidate } = require('./project-releas
 const { safeErrorSummary } = require('./lib/safe-error-summary');
 const { requireApprovedCustomBuildPlan } = require('./orchestration-plan-guard');
 const { createOrchestrationSpecFingerprint } = require('./approved-orchestration-plan');
+const { getProjectCustomerExecutionAuthorization } = require('./project-customer-estimates');
 
 async function runStage({
   projectId,
@@ -125,6 +126,15 @@ async function runProjectPipeline({
 
   if (!approvals?.construction_points_approved || !approvals?.design_approved) {
     throw new Error('التنفيذ محظور حتى اعتماد نقاط البناء ووثيقة التصميم من أزرار الاعتماد في بوت المدير.');
+  }
+
+  const customerAuthorization = await getProjectCustomerExecutionAuthorization({
+    projectId,
+    specVersion: project.spec_version,
+    adminTelegramId
+  });
+  if (!customerAuthorization) {
+    throw new Error('التنفيذ محظور حتى تسجل موافقة العميل على التقدير ثم يمنح تفويضاً مستقلاً لبدء التنفيذ.');
   }
 
   const lock = await acquireProjectPipelineLock(projectId);

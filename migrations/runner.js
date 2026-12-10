@@ -52,7 +52,8 @@ const APPROVED_MIGRATION_CHECKSUMS = Object.freeze({
   '20261124_project_staff_payments_permission.sql': '37ee2567399a7b7380ee53e6ddcf5e3f6a22890f64857826b4ff9f510fd73565',
   '20261127_product_engine_record_bot_binding.sql': '7bc28c93d59b48d5fd06ad364624f46c971d1b5036eea0c50086bc5cf396fc5e',
   '20261127_engine_schema_invariant_hardening.sql': 'faba2f7d9d5e28dbdd5d88f7aff50b1c4396f89e34d1723f097f3ee41c4879b4',
-  '20261209_project_ai_budget_guard.sql': 'd0b1aca016c675f2f58d68e378c133a2171e9140580105d714ad0e9feff16b6d'
+  '20261209_project_ai_budget_guard.sql': 'd0b1aca016c675f2f58d68e378c133a2171e9140580105d714ad0e9feff16b6d',
+  '20261210_project_customer_estimate_delivery.sql': 'b83b3bdb0988bceadac63ad2d8dbbf895dbd6145ae6401e44cd1914c745f17a8'
 });
 
 

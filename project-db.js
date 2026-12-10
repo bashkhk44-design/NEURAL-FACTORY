@@ -2,6 +2,7 @@ const { pool, encryptSecret, decryptSecret } = require('./db');
 const projectAiJobs = require('./project-ai-jobs');
 const projectApprovals = require('./project-approvals');
 const projectRelease = require('./project-release');
+const projectCustomerEstimates = require('./project-customer-estimates');
 const { redactSensitiveData, redactString } = require('./lib/secret-redaction');
 const { createOrchestrationSpecFingerprint } = require('./approved-orchestration-plan');
 
@@ -140,6 +141,7 @@ async function initProjectDatabase() {
   await projectAiJobs.initProjectAiJobsDatabase();
   await projectApprovals.initProjectApprovalsDatabase();
   await projectRelease.initProjectReleaseDatabase();
+  await projectCustomerEstimates.initProjectCustomerEstimatesDatabase();
 
   console.log('BOSS project database tables ready');
 }
@@ -886,5 +888,6 @@ module.exports = {
   approveProjectSpec,
   ...projectAiJobs,
   ...projectApprovals,
-  ...projectRelease
+  ...projectRelease,
+  ...projectCustomerEstimates
 };
