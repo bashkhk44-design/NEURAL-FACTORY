@@ -80,10 +80,15 @@ function createCustomerEstimate(input = {}) {
   if (input.costItems !== undefined && !Array.isArray(input.costItems)) throw new TypeError('costItems must be an array.');
   if (input.phases !== undefined && !Array.isArray(input.phases)) throw new TypeError('phases must be an array.');
   if (input.unpricedItems !== undefined && !Array.isArray(input.unpricedItems)) throw new TypeError('unpricedItems must be an array.');
+  if (input.aiUsage !== undefined && !Array.isArray(input.aiUsage)) throw new TypeError('aiUsage must be an array.');
+  if (input.confirmedRequirements !== undefined && !Array.isArray(input.confirmedRequirements)) throw new TypeError('confirmedRequirements must be an array.');
   const costItemsInput = input.costItems === undefined ? [] : input.costItems;
   const phasesInput = input.phases === undefined ? [] : input.phases;
+  const confirmedRequirements = (input.confirmedRequirements === undefined ? [] : input.confirmedRequirements)
+    .filter(value => typeof value === 'string').map(value => value.trim().slice(0, 300)).filter(Boolean);
+  const scopeSummary = String(input.scopeSummary || '').trim().slice(0, 2000);
   if (costItemsInput.length > MAX_LINE_ITEMS) throw new RangeError('Too many cost items.');
-  const ai = normalizeAiUsage(input.aiUsage || []);
+  const ai = normalizeAiUsage(input.aiUsage === undefined ? [] : input.aiUsage);
   const costItems = [...costItemsInput, ...ai.pricedItems].map(normalizeLineItem);
   const phases = phasesInput.map(normalizePhase);
   const unresolvedCriticalQuestions = finiteNonNegative(
@@ -112,15 +117,14 @@ function createCustomerEstimate(input = {}) {
     basis: phases.every(x => x.basis === 'confirmed') ? 'confirmed' : 'estimated',
     schedulingAssumption: 'sequential'
   } : null;
-  const status = unresolvedCriticalQuestions > 0 || unpricedItems.length > 0 || !phases.length || costItems.length === 0 || !costCoverageComplete
+  const status = unresolvedCriticalQuestions > 0 || unpricedItems.length > 0 || !phases.length || costItems.length === 0 || !costCoverageComplete || !scopeSummary || !confirmedRequirements.length
     ? 'needs_inputs' : 'ready_for_customer_review';
 
   return Object.freeze({
     schemaVersion: 1, status, currency: 'USD',
     customerApprovalAllowed: status === 'ready_for_customer_review',
-    scopeSummary: String(input.scopeSummary || '').trim().slice(0, 2000),
-    confirmedRequirements: Object.freeze(Array.isArray(input.confirmedRequirements)
-      ? input.confirmedRequirements.filter(x => typeof x === 'string').map(x => x.slice(0, 300)).slice(0, 100) : []),
+    scopeSummary,
+    confirmedRequirements: Object.freeze(confirmedRequirements.slice(0, 100)),
     unresolvedCriticalQuestions, costCoverageComplete,
     unpricedItems: Object.freeze(unpricedItems),
     phases: Object.freeze(phases), duration,
