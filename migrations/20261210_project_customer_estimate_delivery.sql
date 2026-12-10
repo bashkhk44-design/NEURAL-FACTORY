@@ -1,5 +1,3 @@
--- Durable, ordered Telegram delivery state for customer estimates.
--- Uncertain sends are never retried automatically because Telegram may have accepted them.
 BEGIN;
 
 CREATE TABLE project_customer_estimate_delivery_parts (
