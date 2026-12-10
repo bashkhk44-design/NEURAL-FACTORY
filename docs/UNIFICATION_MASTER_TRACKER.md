@@ -684,3 +684,35 @@ The report must be committed to GitHub and then read back from GitHub to verify 
 - Additional PR #44 hardening required: enforce fresh-target precondition in executable code; add populated-Staging refusal coverage; independently verify schema catalog evidence; preserve all six legacy rows without replay; and guard reconciliation integration tests against non-disposable targets. CI's branch workflow uses disposable local PostgreSQL services, but the integration test itself drops public.schema_migrations during teardown and relies on its configured test URL.
 - The updated Phase 2 comparison report was saved on this tracker branch and must be read back with this tracker update before any phase status change.
 - No PR was merged; no code, database, migration, Cloudflare, secret, webhook, or deployment setting was changed. **Phase 2 remains IN_PROGRESS.**
+
+
+## 1C. Verified repository state after PR #149 (2026-12-10)
+
+This is the current status addendum. It supersedes earlier statements in this tracker that conflict with the verified state below; historical inventories remain preserved as snapshots, not current counts.
+
+### Current baseline and completed merges
+
+- Canonical repository: `bashkhk44-design/NEURAL-FACTORY`.
+- Current `main`: `2af7974a3a941b9e3eda669fcf8aeaa3cc03aea7`.
+- PR #146: merged; fail-closed migration-ledger missing-schema guard is now in `main`.
+- PR #149: merged; customer project estimate contract and Telegram integration are now in `main`. The contract records estimate currency, cost items, work plan, labor, AI usage, infrastructure, contingency, risks, assumptions, confirmed and missing requirements, and cost ownership. AI provider costs remain factory-paid. Duplicate cost items are rejected. CI was green before merge.
+
+### Open PR disposition (verified 2026-12-10)
+
+| PR | Current state | Required disposition |
+|---:|---|---|
+| #147 | Open, non-Draft, mergeable | Keep as canonical audit-register candidate; update current status and reconcile unique findings from #136/#125 before merge. |
+| #148 | Open, non-Draft, mergeable | Keep as master-tracker candidate; ensure it reflects #146/#149 merged and preserves all phase gates. |
+| #136 | Open, non-Draft, mergeable | Duplicate audit-register path; compare unique historical findings with #147; do not merge both copies. |
+| #125 | Open, non-Draft, mergeable | Earlier, shorter duplicate audit-register path; retain any unique evidence only; do not merge alongside #136/#147. |
+| #46 | Open, Draft, mergeable | Historical 2026-11-26 tracker/inventory; preserve as evidence, not current execution ledger. |
+| #44 | Open, Draft, not mergeable | HOLD. Migration/bootstrap/reconciliation branch requires fresh read-only target-safety review and isolated reconciliation; never run its write path on shared Staging. |
+| #45 | Open, Draft, mergeable | Stacked on #44. Extract and review read-only preflight deltas separately; do not merge wholesale. |
+
+### Current phase gate
+
+Phase 2 remains IN_PROGRESS. Do not advance to execution or operational-readiness claims until the outstanding repository reconciliation, migration safety review, capability-dispatch proof, persistent worker/queue evidence, and isolated end-to-end customer journey are complete. Green CI or file presence alone is insufficient.
+
+### Safety boundary
+
+No Neon DDL/DML/GRANT/migration, Cloudflare configuration, secrets, provider activation, production dispatch, or deployment was performed for this update. Historical branches and PRs have not been closed or deleted. Any future merge remains subject to explicit approval.
