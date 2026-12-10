@@ -1,7 +1,7 @@
 const { safeErrorSummary } = require('./lib/safe-error-summary');
 const { requireApprovedCustomBuildPlan } = require('./orchestration-plan-guard');
 const { createOrchestrationSpecFingerprint } = require('./approved-orchestration-plan');
-const { createCustomerEstimateFromAnalysis, renderCustomerEstimate } = require('./customer-estimate');
+const { createCustomerProjectEstimateFromAnalysis, renderCustomerProjectEstimate } = require('./customer-project-estimate');
 
 function createMasterRuntime(options = {}) {
 const env = options.env || (typeof process !== 'undefined' ? process.env : {});
@@ -968,12 +968,12 @@ bot.callbackQuery(/^project:estimate:begin:(\d+)$/, async (ctx) => {
     });
     await ctx.answerCallbackQuery({ text: 'أرسل تفاصيل التقدير بصيغة JSON.' });
     return ctx.reply(
-      'أرسل تقدير المشروع ككائن JSON. الحقول المطلوبة: phases وcostItems وcostCoverage. ' +
-      'كل بند تكلفة يحتاج label وcategory وbasis (confirmed أو estimated) وunit وquantity وunitCostUsd وevidence. ' +
-      'كل مرحلة تحتاج name وminDays وmaxDays. لا تضع سعراً غير موثق.\n\n' +
-      'مثال هيكلي:\n' +
-      '`{"phases":[{"name":"التطوير","minDays":4,"maxDays":7,"basis":"estimated"}],"costItems":[{"label":"التطوير","category":"labor","basis":"estimated","unit":"project","quantity":1,"unitCostUsd":100,"evidence":"تقدير داخلي موثق"}],"costCoverage":{"requiredCategories":[{"category":"labor","source":"خطة الموارد","evidence":"العمل ضمن النطاق"}],"assessments":[{"category":"labor","status":"priced","evidence":"يوجد بند تكلفة مطابق"}]},"contingencyPercent":10,"assumptions":[],"exclusions":[]}`\n\n' +
-      'أرسل إلغاء لإلغاء العملية. لن يُرسل شيء للعميل إذا بقيت أسئلة حرجة أو أسعار/فئات تكلفة ناقصة.'
+      'أرسل تقدير المشروع بصيغة JSON وفق الحقول: currency وexpectedCostItems وworkPlan وlabor وaiUsage وinfrastructure وcontingency وrisks وassumptions. ' +
+      'كل مهمة في workPlan تحتاج id وdurationDays {min,max} وdependsOn. كل بند تكلفة متوقع يجب أن يظهر في expectedCostItems وأن يطابق مفتاحه في labor أو aiUsage أو infrastructure. ' +
+      'كل سعر يحتاج currency وcertainty وsource؛ استخدم confirmed فقط مع verifiedAt صالح، وإلا استخدم estimated. تكاليف AI يدفعها المصنع دائماً ولا يجوز إسنادها للعميل. لا تخمّن الأسعار.\\n\\n' +
+      'مثال هيكلي:\\n' +
+      '`{"currency":"USD","expectedCostItems":["labor:Developer","ai:provider:model:analysis","infrastructure:Hosting"],"workPlan":[{"id":"analysis","title":"التحليل","dependsOn":[],"durationDays":{"min":1,"max":2}},{"id":"build","title":"التطوير","dependsOn":["analysis"],"durationDays":{"min":4,"max":7}}],"labor":[{"role":"Developer","payer":"factory","hours":{"min":10,"max":12,"certainty":"estimated"},"hourlyRate":{"amountPerHour":{"min":10,"max":15},"currency":"USD","certainty":"estimated","source":"سعر داخلي تقديري"}}],"aiUsage":[{"provider":"provider","model":"model","stage":"analysis","inputTokens":{"min":10000,"max":20000,"certainty":"estimated"},"outputTokens":{"min":1000,"max":2000,"certainty":"estimated"},"pricing":{"inputPerMillion":{"min":1,"max":2},"outputPerMillion":{"min":3,"max":4},"currency":"USD","certainty":"estimated","source":"تسعير المزود الموثق"}}],"infrastructure":[{"service":"Hosting","payer":"customer","quantity":{"min":1,"max":1,"certainty":"estimated"},"periods":{"min":1,"max":1,"certainty":"estimated"},"unitPrice":{"amount":{"min":5,"max":10},"currency":"USD","certainty":"estimated","source":"عرض استضافة موثق"}}],"contingency":{"percent":10,"rationale":"احتياط للمخاطر المحددة"},"risks":[],"assumptions":[]}`\\n\\n' +
+      'أرسل إلغاء لإلغاء العملية. لن يُرسل التقدير إذا بقيت متطلبات أو أسعار ناقصة.'
     );
   } catch (error) {
     await ctx.answerCallbackQuery({ text: 'تعذر بدء إعداد التقدير.' });
@@ -1070,7 +1070,7 @@ bot.callbackQuery(/^project:estimate:resend:(\d+)$/, async (ctx) => {
       estimateId: ctx.match[1], adminTelegramId: ctx.from.id
     });
     const rendered = '🧾 تقدير مشروع للمراجعة\nرقم التقدير: #' + saved.id +
-      '\nنسخة المواصفات: v' + saved.spec_version + '\n\n' + renderCustomerEstimate(saved.estimate) +
+      '\nنسخة المواصفات: v' + saved.spec_version + '\n\n' + renderCustomerProjectEstimate(saved.estimate) +
       '\n\nموافقتك هنا تعني قبول النطاق والتكلفة والمدة فقط، ولا تسمح ببدء التنفيذ.';
     const chunks = [];
     for (let i = 0; i < rendered.length; i += 3500) chunks.push(rendered.slice(i, i + 3500));
@@ -1543,9 +1543,9 @@ bot.on('message:text', async (ctx) => {
         pendingCustomerEstimates.delete(userId);
         return ctx.reply('تغير إصدار المواصفات أو التحليل. أعد فتح إعداد التقدير من لوحة المشروع.');
       }
-      const estimate = createCustomerEstimateFromAnalysis({ analysis: analysisJob.analysis, estimateInputs });
+      const estimate = createCustomerProjectEstimateFromAnalysis({ analysis: analysisJob.analysis, estimateInputs });
       if (!estimate.customerApprovalAllowed) {
-        return ctx.reply('لم يُرسل التقدير للعميل لأن مدخلاته غير مكتملة. صحح JSON وأعد إرساله.\n\n' + renderCustomerEstimate(estimate));
+        return ctx.reply('لم يُرسل التقدير للعميل لأن مدخلاته غير مكتملة. صحح JSON وأعد إرساله.\n\n' + renderCustomerProjectEstimate(estimate));
       }
       const saved = await saveProjectCustomerEstimate({
         projectId: estimatePending.projectId, specVersion: estimatePending.specVersion,
@@ -1554,7 +1554,7 @@ bot.on('message:text', async (ctx) => {
       savedEstimateId = String(saved.id);
       pendingCustomerEstimates.delete(userId);
       const rendered = '🧾 تقدير مشروع للمراجعة\nرقم التقدير: #' + saved.id +
-        '\nنسخة المواصفات: v' + saved.spec_version + '\n\n' + renderCustomerEstimate(estimate) +
+        '\nنسخة المواصفات: v' + saved.spec_version + '\n\n' + renderCustomerProjectEstimate(estimate) +
         '\n\nموافقتك هنا تعني قبول النطاق والتكلفة والمدة فقط، ولا تسمح ببدء التنفيذ.';
       const chunks = [];
       for (let i = 0; i < rendered.length; i += 3500) chunks.push(rendered.slice(i, i + 3500));
