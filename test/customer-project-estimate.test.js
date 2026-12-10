@@ -70,6 +70,36 @@ test('estimate calculates dependency critical path and separates confirmed from 
   assert.equal(estimate.approval.executionAllowed, false);
 });
 
+test('duplicate labor roles are rejected even when one entry has no price', () => {
+  assert.throws(() => createCustomerProjectEstimate({
+    ...completeInput,
+    labor: [
+      ...completeInput.labor,
+      { role: ' developer ', payer: 'factory', hours: { min: 1, max: 2 } }
+    ]
+  }), /duplicate labor role/);
+});
+
+test('duplicate AI provider/model/stage combinations are rejected', () => {
+  assert.throws(() => createCustomerProjectEstimate({
+    ...completeInput,
+    aiUsage: [
+      ...completeInput.aiUsage,
+      { ...completeInput.aiUsage[0], provider: 'GEMINI' }
+    ]
+  }), /duplicate AI provider\/model\/stage/);
+});
+
+test('duplicate infrastructure service names are rejected even when one entry has no price', () => {
+  assert.throws(() => createCustomerProjectEstimate({
+    ...completeInput,
+    infrastructure: [
+      ...completeInput.infrastructure,
+      { service: ' staging   compute ', payer: 'customer', quantity: { min: 1, max: 1 } }
+    ]
+  }), /duplicate infrastructure service/);
+});
+
 test('missing pricing or requirements makes the estimate incomplete and never invents a cost', () => {
   const input = {
     ...completeInput,
