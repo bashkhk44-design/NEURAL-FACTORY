@@ -188,6 +188,41 @@ async function authorizeProjectExecution({ estimateId, telegramUserId }) {
   }
 }
 
+async function getProjectCustomerEstimateForResend({ estimateId, adminTelegramId }) {
+  assertAuthorizedManager(adminTelegramId);
+  if (!/^\\d+$/.test(String(estimateId || ''))) {
+    throw new Error('رقم التقدير غير صالح.');
+  }
+  const result = await pool.query(`
+    SELECT e.*, c.telegram_user_id AS customer_telegram_id
+    FROM project_customer_estimates e
+    JOIN client_projects p ON p.id = e.project_id
+    JOIN clients c ON c.id = p.client_id
+    JOIN LATERAL (
+      SELECT version
+      FROM project_specs
+      WHERE project_id = p.id AND status = 'approved'
+      ORDER BY version DESC
+      LIMIT 1
+    ) current_spec ON TRUE
+    WHERE e.id = $1
+      AND p.status = 'spec_approved'
+      AND e.status = 'pending_customer'
+      AND e.spec_version = current_spec.version
+      AND e.estimate_version = (
+        SELECT MAX(latest.estimate_version)
+        FROM project_customer_estimates latest
+        WHERE latest.project_id = e.project_id
+          AND latest.spec_version = e.spec_version
+      )
+    LIMIT 1
+  `, [estimateId]);
+  if (!result.rowCount) {
+    throw new Error('التقدير لم يعد صالحاً لإعادة الإرسال؛ ربما تغيرت المواصفات أو حُسم القرار.');
+  }
+  return result.rows[0];
+}
+
 async function getProjectCustomerExecutionAuthorization({ projectId, specVersion, adminTelegramId }) {
   assertAuthorizedManager(adminTelegramId);
   const result = await pool.query(`
@@ -211,5 +246,6 @@ module.exports = {
   saveProjectCustomerEstimate,
   decideProjectCustomerEstimate,
   authorizeProjectExecution,
-  getProjectCustomerExecutionAuthorization
+  getProjectCustomerExecutionAuthorization,
+  getProjectCustomerEstimateForResend
 };
