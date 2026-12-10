@@ -44,7 +44,7 @@ const {
   createProjectAiJob, getLatestCompletedProjectAiJob,
   recoverInterruptedProjectAiJobs,
   saveProjectCustomerEstimate, decideProjectCustomerEstimate,
-  authorizeProjectExecution, getProjectCustomerExecutionAuthorization,
+  authorizeProjectExecution, getProjectCustomerExecutionAuthorization, getProjectCustomerEstimateForResend,
   getProjectApprovalState, approveProjectMilestone, buildConstructionPoints,
   startIntakeBot, stopIntakeBot, sendProjectClarificationToClient,
   runProjectPipeline, getGeminiModel, getReleaseCandidate, decideRelease,
@@ -1062,6 +1062,31 @@ bot.callbackQuery(/^project:pipeline:(\d+)$/, async (ctx) => {
 });
 
 
+bot.callbackQuery(/^project:estimate:resend:(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  try {
+    const saved = await getProjectCustomerEstimateForResend({
+      estimateId: ctx.match[1], adminTelegramId: ctx.from.id
+    });
+    const rendered = '🧾 تقدير مشروع للمراجعة\nرقم التقدير: #' + saved.id +
+      '\nنسخة المواصفات: v' + saved.spec_version + '\n\n' + renderCustomerEstimate(saved.estimate) +
+      '\n\nموافقتك هنا تعني قبول النطاق والتكلفة والمدة فقط، ولا تسمح ببدء التنفيذ.';
+    const chunks = [];
+    for (let i = 0; i < rendered.length; i += 3500) chunks.push(rendered.slice(i, i + 3500));
+    for (let i = 0; i < chunks.length; i++) {
+      await ctx.api.sendMessage(saved.customer_telegram_id, chunks[i],
+        i === chunks.length - 1 ? { reply_markup: new InlineKeyboard()
+          .text('✅ أوافق على التقدير', 'project:estimate:customer:approved:' + saved.id)
+          .row().text('❌ أرفض التقدير', 'project:estimate:customer:rejected:' + saved.id) } : {});
+    }
+    await ctx.answerCallbackQuery({ text: 'تمت إعادة إرسال التقدير المحفوظ.' });
+    return ctx.reply('✅ أعيد إرسال التقدير #' + saved.id + ' بنفس النسخة والبصمة، دون إنشاء سجل جديد.');
+  } catch (error) {
+    console.error('CUSTOMER ESTIMATE RESEND ERROR:', safeErrorSummary(error, 'Customer estimate resend failed'));
+    return ctx.answerCallbackQuery({ text: 'تعذرت إعادة الإرسال؛ التقدير قديم أو لم يعد بانتظار قرار العميل.' });
+  }
+});
+
 bot.callbackQuery(/^project:estimate:customer:(approved|rejected):(\d+)$/, async (ctx) => {
   try {
     const decision = await decideProjectCustomerEstimate({
@@ -1498,6 +1523,7 @@ bot.on('message:text', async (ctx) => {
     } catch (_) {
       return ctx.reply('صيغة JSON غير صحيحة. أرسل كائناً صالحاً أو أرسل إلغاء.');
     }
+    let savedEstimateId = null;
     try {
       const project = await getApprovedProjectForAnalysis(estimatePending.projectId);
       const analysisJob = await getLatestCompletedProjectAiJob({ projectId: estimatePending.projectId, jobType: 'analysis' });
@@ -1514,6 +1540,7 @@ bot.on('message:text', async (ctx) => {
         projectId: estimatePending.projectId, specVersion: estimatePending.specVersion,
         estimate, adminTelegramId: userId
       });
+      savedEstimateId = String(saved.id);
       pendingCustomerEstimates.delete(userId);
       const rendered = '🧾 تقدير مشروع للمراجعة\nرقم التقدير: #' + saved.id +
         '\nنسخة المواصفات: v' + saved.spec_version + '\n\n' + renderCustomerEstimate(estimate) +
@@ -1529,7 +1556,13 @@ bot.on('message:text', async (ctx) => {
       return ctx.reply('✅ تم حفظ التقدير #' + saved.id + ' وإرساله للعميل. التنفيذ ما زال محظوراً حتى موافقة العميل وتفويضه المستقل.');
     } catch (error) {
       console.error('CUSTOMER ESTIMATE CREATE ERROR:', safeErrorSummary(error, 'Customer estimate creation failed'));
-      return ctx.reply('تعذر إنشاء أو إرسال التقدير. بقيت جلسة الإدخال مفتوحة؛ راجع البيانات وحاول مجدداً.');
+      if (savedEstimateId) {
+        return ctx.reply(
+          '⚠️ تم حفظ التقدير #' + savedEstimateId + ' لكن تعذر إرساله كاملاً. أعد إرسال النسخة المحفوظة دون إنشاء تقدير جديد.',
+          { reply_markup: new InlineKeyboard().text('🔁 إعادة إرسال التقدير #' + savedEstimateId, 'project:estimate:resend:' + savedEstimateId) }
+        );
+      }
+      return ctx.reply('تعذر إنشاء التقدير. بقيت جلسة الإدخال مفتوحة؛ راجع البيانات وحاول مجدداً.');
     }
   }
 
