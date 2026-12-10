@@ -18,7 +18,16 @@ const base = {
     { id: 'hosting', label: 'Hosting', category: 'infrastructure', basis: 'confirmed', unit: 'month', quantity: 1, unitCostUsd: 8, evidence: 'Current provider quote' }
   ],
   contingencyPercent: 10,
-  costCoverageComplete: true
+  costCoverage: {
+    requiredCategories: [
+      { category: 'labor', source: 'project resource plan', evidence: 'Labor is in the approved delivery scope' },
+      { category: 'infrastructure', source: 'hosting review', evidence: 'Hosting is required for this project' }
+    ],
+    assessments: [
+      { category: 'labor', status: 'priced', evidence: 'Implementation cost line included' },
+      { category: 'infrastructure', status: 'priced', evidence: 'Hosting quote cost line included' }
+    ]
+  }
 };
 
 test('builds a transparent estimate with separated confirmed and estimated amounts', () => {
@@ -78,7 +87,7 @@ test('rejects an empty cost breakdown even when caller claims coverage is comple
 });
 
 test('requires explicit complete cost coverage before customer approval', () => {
-  const estimate = createCustomerEstimate({ ...base, costCoverageComplete: false });
+  const estimate = createCustomerEstimate({ ...base, costCoverage: { requiredCategories: [], assessments: [] } });
   assert.equal(estimate.status, 'needs_inputs');
   assert.equal(estimate.customerApprovalAllowed, false);
 });
@@ -158,7 +167,7 @@ test('derives customer estimate from normalized project analysis and a real appr
         label: 'Implementation', category: 'labor', basis: 'estimated',
         unit: 'project', quantity: 1, unitCostUsd: 100, evidence: 'Internal estimate'
       }],
-      costCoverageComplete: true
+      costCoverage: base.costCoverage
     }
   });
   assert.equal(estimate.scopeSummary, 'متجر إلكتروني لعرض المنتجات');
@@ -177,7 +186,7 @@ test('normalized critical project questions override caller-supplied zero and bl
         label: 'Implementation', category: 'labor', basis: 'estimated',
         unit: 'project', quantity: 1, unitCostUsd: 100, evidence: 'Internal estimate'
       }],
-      costCoverageComplete: true
+      costCoverage: base.costCoverage
     }
   });
   assert.equal(analysis.structured.blockingQuestions.length, 1);
@@ -189,4 +198,60 @@ test('blocks customer review when the estimate has no confirmed scope and reject
   const estimate = createCustomerEstimate({ ...base, confirmedRequirements: [] });
   assert.equal(estimate.customerApprovalAllowed, false);
   assert.throws(() => createCustomerEstimate({ ...base, aiUsage: null }), /aiUsage must be an array/);
+});
+
+test('does not trust a caller boolean and requires evidence for every required cost category', () => {
+  const estimate = createCustomerEstimate({ ...base, costCoverageComplete: true, costCoverage: undefined });
+  assert.equal(estimate.costCoverageComplete, false);
+  assert.equal(estimate.customerApprovalAllowed, false);
+  assert.ok(estimate.costCoverage.missingCategories.includes('coverage assessment missing'));
+});
+
+test('blocks coverage when a required category is unassessed or has no matching cost line', () => {
+  const estimate = createCustomerEstimate({
+    ...base,
+    costCoverage: {
+      requiredCategories: [
+        ...base.costCoverage.requiredCategories,
+        { category: 'payment_fees', source: 'payment review', evidence: 'Payment method is in scope' }
+      ],
+      assessments: base.costCoverage.assessments
+    }
+  });
+  assert.equal(estimate.costCoverageComplete, false);
+  assert.equal(estimate.customerApprovalAllowed, false);
+  assert.ok(estimate.costCoverage.missingCategories.some(item => item.startsWith('payment_fees:')));
+});
+
+test('accepts an evidence-backed not-applicable cost category', () => {
+  const costCoverage = {
+    requiredCategories: [
+      ...base.costCoverage.requiredCategories,
+      { category: 'sms', source: 'integration review', evidence: 'No SMS feature is in confirmed scope' }
+    ],
+    assessments: [
+      ...base.costCoverage.assessments,
+      { category: 'sms', status: 'not_applicable', evidence: 'No SMS notification requirement was confirmed' }
+    ]
+  };
+  const estimate = createCustomerEstimate({ ...base, costCoverage });
+  assert.equal(estimate.costCoverageComplete, true);
+  assert.equal(estimate.customerApprovalAllowed, true);
+});
+
+test('rejects duplicate or unsupported cost coverage assessments', () => {
+  assert.throws(() => createCustomerEstimate({
+    ...base,
+    costCoverage: {
+      ...base.costCoverage,
+      assessments: [...base.costCoverage.assessments, base.costCoverage.assessments[0]]
+    }
+  }), /unique/);
+  assert.throws(() => createCustomerEstimate({
+    ...base,
+    costCoverage: {
+      requiredCategories: [{ category: 'labor', source: 'review', evidence: 'scope' }],
+      assessments: [{ category: 'labor', status: 'unknown', evidence: 'not supported' }]
+    }
+  }), /priced\/not_applicable/);
 });
