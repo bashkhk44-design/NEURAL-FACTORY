@@ -44,6 +44,8 @@ function createApprovedOrchestrationPlan(spec, options = {}) {
         : [],
       requiresCustomBuild: analysis.requiresCustomBuild === true
     },
+    // This function is called only after the customer has approved the specification.
+    // It does not represent approval of the estimate, budget, or execution.
     customerApproved: true,
     dryRun: true
   });
@@ -58,7 +60,9 @@ function renderApprovedOrchestrationPlan(plan) {
   const lines = [
     'تقييم العقل المركزي للقدرات (تخطيط فقط):',
     'مسار التخطيط: ' + plan.route,
-    'حالة موافقة العميل: ' + plan.approvalState,
+    'حالة اعتماد المواصفات: ' + (plan.specificationApprovalState === 'approved' ? 'معتمدة' : 'بانتظار الاعتماد'),
+    'حالة اعتماد الميزانية: لم تُقيّم بعد؛ يلزم تقدير منفصل وموافقة صريحة',
+    'تفويض التنفيذ: ' + (plan.executionAuthorization === 'authorized' ? 'مصرّح' : 'غير مصرّح'),
     'القدرات الجاهزة وفق فحص المحول: ' + (plan.readyCapabilities.length ? plan.readyCapabilities.join('، ') : 'لا توجد'),
     'القدرات المحجوبة: ' + (plan.blockedCapabilities.length ? plan.blockedCapabilities.join('، ') : 'لا توجد'),
     'القدرات التي تتطلب بناءً أو مراجعة: ' + (plan.unknownCandidates.length ? plan.unknownCandidates.join('، ') : 'لا توجد'),

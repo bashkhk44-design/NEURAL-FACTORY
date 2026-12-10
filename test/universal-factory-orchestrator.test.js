@@ -42,6 +42,9 @@ test('universal orchestrator defaults off and produces a side-effect-free dry-ru
   assert.deepEqual(plan.readyCapabilities, ['product.store.browse_products']);
   assert.deepEqual(plan.requestedCapabilityKeys, ['product.store.browse_products']);
   assert.equal(plan.requiresCustomerApproval, true);
+  assert.equal(plan.specificationApprovalState, 'pending');
+  assert.equal(plan.budgetApprovalState, 'not_assessed');
+  assert.equal(plan.executionAuthorization, 'not_authorized');
   assert.equal(plan.dispatchAllowed, false);
   assert.deepEqual(plan.sideEffects, []);
 });
@@ -56,6 +59,9 @@ test('enabled flag only enables dry-run planning and missing requirements still 
   });
   assert.equal(plan.featureState, 'enabled_for_dry_run');
   assert.equal(plan.approvalState, 'customer_approved');
+  assert.equal(plan.specificationApprovalState, 'approved');
+  assert.equal(plan.budgetApprovalState, 'not_assessed');
+  assert.equal(plan.executionAuthorization, 'not_authorized');
   assert.equal(plan.route, 'collect_requirements');
   assert.equal(plan.dispatchAllowed, false);
   assert.deepEqual(plan.sideEffects, []);

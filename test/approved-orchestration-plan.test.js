@@ -42,6 +42,9 @@ test('approved orchestration plan consumes saved customer routing metadata in dr
 
   assert.equal(plan.featureState, 'enabled_for_dry_run');
   assert.equal(plan.approvalState, 'customer_approved');
+  assert.equal(plan.specificationApprovalState, 'approved');
+  assert.equal(plan.budgetApprovalState, 'not_assessed');
+  assert.equal(plan.executionAuthorization, 'not_authorized');
   assert.deepEqual(plan.readyCapabilities, ['product.store.browse_products']);
   assert.deepEqual(plan.blockedCapabilities, []);
   assert.equal(plan.dispatchAllowed, false);
@@ -120,5 +123,8 @@ test('rendered report explicitly labels planning as non-executable', () => {
   }, { capabilityAdapter: capabilityAdapter() });
   const report = renderApprovedOrchestrationPlan(plan);
   assert.match(report, /تخطيط فقط/);
+  assert.match(report, /حالة اعتماد المواصفات: معتمدة/);
+  assert.match(report, /حالة اعتماد الميزانية: لم تُقيّم بعد/);
+  assert.match(report, /تفويض التنفيذ: غير مصرّح/);
   assert.match(report, /السماح بالتنفيذ: لا/);
 });
