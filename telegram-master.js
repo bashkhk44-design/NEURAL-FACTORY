@@ -2,7 +2,6 @@ const { safeErrorSummary } = require('./lib/safe-error-summary');
 const { requireApprovedCustomBuildPlan } = require('./orchestration-plan-guard');
 const { createOrchestrationSpecFingerprint } = require('./approved-orchestration-plan');
 const { createCustomerEstimateFromAnalysis, renderCustomerEstimate } = require('./customer-estimate');
-const { deliverCustomerEstimate } = require('./project-customer-estimate-delivery');
 
 function createMasterRuntime(options = {}) {
 const env = options.env || (typeof process !== 'undefined' ? process.env : {});
@@ -1066,6 +1065,7 @@ bot.callbackQuery(/^project:pipeline:(\d+)$/, async (ctx) => {
 bot.callbackQuery(/^project:estimate:resend:(\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
   try {
+    const { deliverCustomerEstimate } = require('./project-customer-estimate-delivery');
     const saved = await getProjectCustomerEstimateForResend({
       estimateId: ctx.match[1], adminTelegramId: ctx.from.id
     });
@@ -1558,6 +1558,7 @@ bot.on('message:text', async (ctx) => {
         '\n\nموافقتك هنا تعني قبول النطاق والتكلفة والمدة فقط، ولا تسمح ببدء التنفيذ.';
       const chunks = [];
       for (let i = 0; i < rendered.length; i += 3500) chunks.push(rendered.slice(i, i + 3500));
+      const { deliverCustomerEstimate } = require('./project-customer-estimate-delivery');
       const delivery = await deliverCustomerEstimate({
         estimateId: String(saved.id),
         estimateSha256: saved.estimate_sha256,
