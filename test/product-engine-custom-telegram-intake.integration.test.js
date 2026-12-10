@@ -18,7 +18,7 @@ test('Telegram custom requirements intake persists a validated request through t
   const { registerCustomerBotHandlers } = require('../customer-bot');
   const { stableJson, sha256 } = require('../product-engine-runtime');
 
-  const suffix = String(Date.now()) + String(Math.floor(Math.random() * 100000));
+  const suffix = Date.now().toString(36) + Math.floor(Math.random() * 100000).toString(36);
   const ownerTelegramUserId = String(760000000000 + Math.floor(Math.random() * 30000000000));
   let clientId, projectId, botId;
   const replies = [];
