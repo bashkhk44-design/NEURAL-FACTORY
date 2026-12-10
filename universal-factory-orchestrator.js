@@ -66,7 +66,12 @@ function createUniversalFactoryOrchestrator({
       blockedCapabilities: Object.freeze(blockedCapabilities),
       unknownCandidates: Object.freeze(unknownCandidates),
       requiresCapabilityBuild: unknownCandidates.length > 0,
+      // Legacy approvalState is retained for compatibility; explicit scopes below
+      // prevent specification approval from being mistaken for budget approval.
       approvalState,
+      specificationApprovalState: customerApproved === true ? 'approved' : 'pending',
+      budgetApprovalState: 'not_assessed',
+      executionAuthorization: 'not_authorized',
       requiresCustomerApproval: customerApproved !== true,
       dispatchAllowed: false,
       sideEffects: Object.freeze([]),
