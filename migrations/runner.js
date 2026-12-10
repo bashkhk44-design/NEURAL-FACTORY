@@ -157,8 +157,21 @@ function createMigrationRunner({
           "SELECT to_regclass('public.schema_migrations') AS table_name"
         );
         if (!ledgerTable.rows[0]?.table_name) {
-          // A genuinely fresh database has no history to reconcile. Create the
-          // ledger with checksum support before applying the first migration.
+          // Never treat an existing application schema as a fresh database.
+          // Without its migration ledger, applying the foundation migration
+          // could mutate an unknown historical schema before reconciliation.
+          const existingApplicationSchema = await client.query(
+            "SELECT EXISTS (SELECT 1 FROM information_schema.tables " +
+            "WHERE table_schema = 'public' AND table_name <> 'schema_migrations') " +
+            "AS has_application_tables"
+          );
+          if (existingApplicationSchema.rows[0]?.has_application_tables === true) {
+            throw new Error(
+              'Migration ledger is missing while application tables already exist; reviewed schema reconciliation is required before any migration'
+            );
+          }
+
+          // Only an empty database may receive a new checksum-capable ledger.
           await client.query(
             'CREATE TABLE schema_migrations (' +
             'version TEXT PRIMARY KEY, description TEXT NOT NULL, ' +

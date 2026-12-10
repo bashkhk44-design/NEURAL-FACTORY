@@ -124,6 +124,13 @@ jobs:
             token_auth_tag TEXT,
             token_fingerprint TEXT
           );
+          -- Existing initialized fixtures must carry their migration ledger.
+          CREATE TABLE schema_migrations (
+            version TEXT PRIMARY KEY,
+            description TEXT NOT NULL,
+            applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            checksum TEXT
+          );
           INSERT INTO clients (telegram_user_id) VALUES (10001);
           INSERT INTO client_projects (client_id) VALUES (1);
           INSERT INTO telegram_bots (name, username) VALUES ('fixture bot', 'fixture_bot');
