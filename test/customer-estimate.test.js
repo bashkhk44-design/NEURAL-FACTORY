@@ -49,7 +49,7 @@ test('builds a transparent estimate with separated confirmed and estimated amoun
   assert.match(report, /توسعة مستقبلية/);
   assert.match(report, /ما لا يشمله التقدير:/);
   assert.match(report, /رسوم بوابة الدفع/);
-  assert.ok(report.split('\\n').length > 1);
+  assert.ok(report.split('\n').length > 1);
 });
 
 test('blocks customer approval when critical questions or unpriced items remain', () => {
