@@ -37,7 +37,7 @@ async function initProjectCustomerEstimatesDatabase() {
 
 async function saveProjectCustomerEstimate({ projectId, specVersion, estimate, adminTelegramId }) {
   assertAuthorizedManager(adminTelegramId);
-  if (!/^\\d+$/.test(String(projectId || '')) ||
+  if (!/^\d+$/.test(String(projectId || '')) ||
       !Number.isInteger(Number(specVersion)) || Number(specVersion) < 1 ||
       !estimate || estimate.schemaVersion !== 1 || estimate.status !== 'ready_for_customer_review' || estimate.customerApprovalAllowed !== true) {
     throw new Error('بيانات تقدير المشروع غير صالحة.');
@@ -81,8 +81,8 @@ async function saveProjectCustomerEstimate({ projectId, specVersion, estimate, a
 }
 
 async function decideProjectCustomerEstimate({ estimateId, telegramUserId, decision }) {
-  if (!/^\\d+$/.test(String(estimateId || '')) ||
-      !/^\\d+$/.test(String(telegramUserId || '')) ||
+  if (!/^\d+$/.test(String(estimateId || '')) ||
+      !/^\d+$/.test(String(telegramUserId || '')) ||
       !['approved', 'rejected'].includes(decision)) {
     throw new Error('قرار العميل غير صالح.');
   }
@@ -137,8 +137,8 @@ async function decideProjectCustomerEstimate({ estimateId, telegramUserId, decis
 }
 
 async function authorizeProjectExecution({ estimateId, telegramUserId }) {
-  if (!/^\\d+$/.test(String(estimateId || '')) ||
-      !/^\\d+$/.test(String(telegramUserId || ''))) {
+  if (!/^\d+$/.test(String(estimateId || '')) ||
+      !/^\d+$/.test(String(telegramUserId || ''))) {
     throw new Error('بيانات تفويض التنفيذ غير صالحة.');
   }
   const client = await pool.connect();
