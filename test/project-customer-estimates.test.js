@@ -119,3 +119,39 @@ test('manager authorization lookup considers only the latest estimate for the cu
   assert.match(query, /ORDER BY estimate_version DESC/);
   assert.match(query, /LIMIT 1/);
 });
+
+
+test('manager can retrieve only the latest pending estimate for the current approved specification to retry delivery', async () => {
+  const row = {
+    id: 71, project_id: 7, spec_version: 3, estimate_version: 2,
+    status: 'pending_customer', estimate: readyEstimate,
+    estimate_sha256: 'a'.repeat(64), customer_telegram_id: '555'
+  };
+  const store = loadEstimateStore({ queryRows: [[row]] });
+  const saved = await store.getProjectCustomerEstimateForResend({
+    estimateId: 71, adminTelegramId: '123'
+  });
+  assert.equal(saved.id, 71);
+  assert.equal(saved.customer_telegram_id, '555');
+  const query = store.calls.find(call => call.scope === 'pool').sql;
+  assert.match(query, /e.status = 'pending_customer'/);
+  assert.match(query, /e.spec_version = current_spec.version/);
+  assert.match(query, /MAX\(latest.estimate_version\)/);
+});
+
+test('resend lookup fails closed when the estimate is no longer current or pending', async () => {
+  const store = loadEstimateStore({ queryRows: [[]] });
+  await assert.rejects(
+    store.getProjectCustomerEstimateForResend({ estimateId: 71, adminTelegramId: '123' }),
+    /لم يعد صالحاً لإعادة الإرسال/
+  );
+});
+
+test('resend lookup rejects invalid estimate IDs before querying storage', async () => {
+  const store = loadEstimateStore();
+  await assert.rejects(
+    store.getProjectCustomerEstimateForResend({ estimateId: '71x', adminTelegramId: '123' }),
+    /رقم التقدير غير صالح/
+  );
+  assert.equal(store.calls.length, 0);
+});
