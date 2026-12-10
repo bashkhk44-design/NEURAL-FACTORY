@@ -39,7 +39,7 @@ async function saveProjectCustomerEstimate({ projectId, specVersion, estimate, a
   assertAuthorizedManager(adminTelegramId);
   if (!/^\\d+$/.test(String(projectId || '')) ||
       !Number.isInteger(Number(specVersion)) || Number(specVersion) < 1 ||
-      !estimate || estimate.schemaVersion !== 1) {
+      !estimate || estimate.schemaVersion !== 1 || estimate.status !== 'ready_for_customer_review' || estimate.customerApprovalAllowed !== true) {
     throw new Error('بيانات تقدير المشروع غير صالحة.');
   }
   const client = await pool.connect();
@@ -100,6 +100,11 @@ async function decideProjectCustomerEstimate({ estimateId, telegramUserId, decis
         ORDER BY version DESC LIMIT 1
       ) s ON TRUE
       WHERE e.id = $1 AND c.telegram_user_id = $2
+        AND e.estimate_version = (
+          SELECT MAX(latest.estimate_version)
+          FROM project_customer_estimates latest
+          WHERE latest.project_id = e.project_id AND latest.spec_version = e.spec_version
+        )
       FOR UPDATE OF e, p
     `, [estimateId, String(telegramUserId)]);
     if (!current.rowCount) throw new Error('التقدير غير موجود أو لا يخص هذا العميل.');
@@ -150,6 +155,11 @@ async function authorizeProjectExecution({ estimateId, telegramUserId }) {
         ORDER BY version DESC LIMIT 1
       ) s ON TRUE
       WHERE e.id = $1 AND c.telegram_user_id = $2
+        AND e.estimate_version = (
+          SELECT MAX(latest.estimate_version)
+          FROM project_customer_estimates latest
+          WHERE latest.project_id = e.project_id AND latest.spec_version = e.spec_version
+        )
       FOR UPDATE OF e, p
     `, [estimateId, String(telegramUserId)]);
     if (!current.rowCount) throw new Error('التقدير غير موجود أو لا يخص هذا العميل.');
@@ -181,12 +191,17 @@ async function authorizeProjectExecution({ estimateId, telegramUserId }) {
 async function getProjectCustomerExecutionAuthorization({ projectId, specVersion, adminTelegramId }) {
   assertAuthorizedManager(adminTelegramId);
   const result = await pool.query(`
-    SELECT id, estimate_version, estimate_sha256, status, execution_authorized_at
-    FROM project_customer_estimates
-    WHERE project_id = $1 AND spec_version = $2
-      AND status = 'approved' AND execution_authorized_at IS NOT NULL
-    ORDER BY estimate_version DESC
-    LIMIT 1
+    SELECT latest.id, latest.estimate_version, latest.estimate_sha256,
+           latest.status, latest.execution_authorized_at
+    FROM (
+      SELECT id, estimate_version, estimate_sha256, status, execution_authorized_at
+      FROM project_customer_estimates
+      WHERE project_id = $1 AND spec_version = $2
+      ORDER BY estimate_version DESC
+      LIMIT 1
+    ) latest
+    WHERE latest.status = 'approved'
+      AND latest.execution_authorized_at IS NOT NULL
   `, [projectId, specVersion]);
   return result.rows[0] || null;
 }
