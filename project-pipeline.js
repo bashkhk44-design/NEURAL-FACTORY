@@ -134,7 +134,7 @@ async function runProjectPipeline({
     adminTelegramId
   });
   if (!customerAuthorization) {
-    throw new Error('التنفيذ محظور حتى يوافق العميل على التقدير ثم يمنح تفويضاً مستقلاً لبدء التنفيذ.');
+    throw new Error('التنفيذ محظور حتى تسجل موافقة العميل على التقدير ثم يمنح تفويضاً مستقلاً لبدء التنفيذ.');
   }
 
   const lock = await acquireProjectPipelineLock(projectId);
