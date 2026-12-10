@@ -1,6 +1,7 @@
 const { safeErrorSummary } = require('./lib/safe-error-summary');
 const { requireApprovedCustomBuildPlan } = require('./orchestration-plan-guard');
 const { createOrchestrationSpecFingerprint } = require('./approved-orchestration-plan');
+const { createCustomerEstimateFromAnalysis, renderCustomerEstimate } = require('./customer-estimate');
 
 function createMasterRuntime(options = {}) {
 const env = options.env || (typeof process !== 'undefined' ? process.env : {});
@@ -42,6 +43,8 @@ const {
   getRunningBotCount, getBotRuntimeStatus,
   createProjectAiJob, getLatestCompletedProjectAiJob,
   recoverInterruptedProjectAiJobs,
+  saveProjectCustomerEstimate, decideProjectCustomerEstimate,
+  authorizeProjectExecution, getProjectCustomerExecutionAuthorization,
   getProjectApprovalState, approveProjectMilestone, buildConstructionPoints,
   startIntakeBot, stopIntakeBot, sendProjectClarificationToClient,
   runProjectPipeline, getGeminiModel, getReleaseCandidate, decideRelease,
@@ -75,6 +78,7 @@ if (!token || !adminId) {
 const bot = botFactory(token);
 const pendingAdds = new Map();
 const pendingCapabilityActions = new Map();
+const pendingCustomerEstimates = new Map();
 
 function isAdmin(ctx) {
   return isPrivateAdmin(ctx, adminId);
@@ -131,7 +135,7 @@ function projectApprovalKeyboard(projectId, designJobId, approvals) {
     .text((designApproved ? '✅ ' : '⬜ ') + 'اعتماد التصميم', `project:approve:design:${projectId}:${designJobId}`);
 
   if (pointsApproved && designApproved) {
-    keyboard.row().text('🚀 تنفيذ المشروع بالكامل', `project:pipeline:${projectId}`);
+    keyboard.row().text('🧾 إعداد تقدير العميل وإرساله', `project:estimate:begin:${projectId}`);
   }
   return keyboard;
 }
@@ -937,6 +941,35 @@ bot.callbackQuery(/^project:approve:(points|design):(\d+):(\d+)$/, async (ctx) =
   }
 });
 
+bot.callbackQuery(/^project:estimate:begin:(\d+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
+  const projectId = Number(ctx.match[1]);
+  try {
+    const project = await getApprovedProjectForAnalysis(projectId);
+    if (!project) throw new Error('المشروع غير متاح أو لا يملك مواصفات معتمدة.');
+    const analysisJob = await getLatestCompletedProjectAiJob({ projectId, jobType: 'analysis' });
+    if (!analysisJob || Number(analysisJob.spec_version) !== Number(project.spec_version) ||
+        !analysisJob.analysis?.structured || !analysisJob.analysis?.orchestrationPlan) {
+      throw new Error('يجب إكمال تحليل AI ANALYST للإصدار الحالي قبل إعداد التقدير.');
+    }
+    pendingCustomerEstimates.set(ctx.from.id, {
+      projectId, specVersion: Number(project.spec_version), customerTelegramId: String(project.telegram_user_id)
+    });
+    await ctx.answerCallbackQuery({ text: 'أرسل تفاصيل التقدير بصيغة JSON.' });
+    return ctx.reply(
+      'أرسل تقدير المشروع ككائن JSON. الحقول المطلوبة: phases وcostItems وcostCoverage. ' +
+      'كل بند تكلفة يحتاج label وcategory وbasis (confirmed أو estimated) وunit وquantity وunitCostUsd وevidence. ' +
+      'كل مرحلة تحتاج name وminDays وmaxDays. لا تضع سعراً غير موثق.\n\n' +
+      'مثال هيكلي:\n' +
+      '`{"phases":[{"name":"التطوير","minDays":4,"maxDays":7,"basis":"estimated"}],"costItems":[{"label":"التطوير","category":"labor","basis":"estimated","unit":"project","quantity":1,"unitCostUsd":100,"evidence":"تقدير داخلي موثق"}],"costCoverage":{"requiredCategories":[{"category":"labor","source":"خطة الموارد","evidence":"العمل ضمن النطاق"}],"assessments":[{"category":"labor","status":"priced","evidence":"يوجد بند تكلفة مطابق"}]},"contingencyPercent":10,"assumptions":[],"exclusions":[]}`\n\n' +
+      'أرسل إلغاء لإلغاء العملية. لن يُرسل شيء للعميل إذا بقيت أسئلة حرجة أو أسعار/فئات تكلفة ناقصة.'
+    );
+  } catch (error) {
+    await ctx.answerCallbackQuery({ text: 'تعذر بدء إعداد التقدير.' });
+    return ctx.reply(error.message || 'تعذر بدء إعداد التقدير.');
+  }
+});
+
 bot.callbackQuery(/^project:pipeline:(\d+)$/, async (ctx) => {
   if (!isAdmin(ctx)) {
     return ctx.answerCallbackQuery({ text: 'غير مصرح لك.' });
@@ -952,7 +985,12 @@ bot.callbackQuery(/^project:pipeline:(\d+)$/, async (ctx) => {
       return ctx.reply('تعذر العثور على مشروع ذي مواصفات معتمدة.');
     }
 
-    await ctx.reply('🚀 بدأ التنفيذ الكامل للمشروع رقم ' + projectId);
+    const authorization = await getProjectCustomerExecutionAuthorization({
+      projectId, specVersion: project.spec_version, adminTelegramId: ctx.from.id
+    });
+    if (!authorization) {
+      return ctx.reply('⛔ التنفيذ غير متاح: ننتظر موافقة العميل على التقدير ثم تفويضه المستقل ببدء التنفيذ.');
+    }
 
     const result = await runProjectPipeline({
       project,
@@ -1012,6 +1050,45 @@ bot.callbackQuery(/^project:pipeline:(\d+)$/, async (ctx) => {
   }
 });
 
+
+bot.callbackQuery(/^project:estimate:customer:(approved|rejected):(\d+)$/, async (ctx) => {
+  try {
+    const decision = await decideProjectCustomerEstimate({
+      estimateId: ctx.match[2], telegramUserId: ctx.from.id, decision: ctx.match[1]
+    });
+    await ctx.answerCallbackQuery({ text: decision.status === 'approved' ? 'تم تسجيل موافقتك على التقدير.' : 'تم تسجيل رفض التقدير.' });
+    if (decision.status === 'approved') {
+      await ctx.reply(
+        '✅ وافقت على نطاق المشروع وتكلفته ومدته. هذه الموافقة لا تبدأ العمل. إذا كنت تريد بدء التنفيذ فعلياً، استخدم التفويض المستقل أدناه.',
+        { reply_markup: new InlineKeyboard().text('🔐 أفوّض المصنع ببدء التنفيذ', 'project:estimate:authorize:' + decision.id) }
+      );
+      await ctx.api.sendMessage(adminId,
+        '✅ وافق العميل على تقدير المشروع #' + decision.id + ' للمشروع #' + decision.project_id +
+        '. ما زال التنفيذ محظوراً حتى يمنح العميل تفويض البدء بشكل مستقل.');
+    } else {
+      await ctx.reply('تم تسجيل رفض التقدير. لن يبدأ التنفيذ.');
+      await ctx.api.sendMessage(adminId, '❌ رفض العميل التقدير #' + decision.id + ' للمشروع #' + decision.project_id + '.');
+    }
+  } catch (error) {
+    await ctx.answerCallbackQuery({ text: 'تعذر تسجيل القرار؛ قد يكون التقدير قديماً أو لا يخص هذا الحساب.' });
+  }
+});
+
+bot.callbackQuery(/^project:estimate:authorize:(\d+)$/, async (ctx) => {
+  try {
+    const authorization = await authorizeProjectExecution({ estimateId: ctx.match[1], telegramUserId: ctx.from.id });
+    await ctx.answerCallbackQuery({ text: 'تم تسجيل تفويض بدء التنفيذ.' });
+    await ctx.reply('🔐 تم تسجيل تفويضك المستقل ببدء التنفيذ. سيبدأ المصنع بعد التحقق من موافقات المديرين.');
+    await ctx.api.sendMessage(
+      adminId,
+      '🔐 منح العميل تفويضاً صريحاً لبدء التنفيذ للمشروع #' + authorization.project_id +
+      '، التقدير #' + authorization.id + '.',
+      { reply_markup: new InlineKeyboard().text('🚀 بدء التنفيذ بعد التحقق', 'project:pipeline:' + authorization.project_id) }
+    );
+  } catch (error) {
+    await ctx.answerCallbackQuery({ text: 'تعذر تسجيل التفويض؛ يجب أن يكون التقدير موافقاً عليه وحديثاً.' });
+  }
+});
 
 bot.callbackQuery(/^project:release:customer:(approved|rejected):(\d+)$/, async (ctx) => {
   try {
@@ -1393,6 +1470,54 @@ bot.on('message:text', async (ctx) => {
 
   const text = ctx.message.text;
   const userId = ctx.from.id;
+
+  const estimatePending = pendingCustomerEstimates.get(userId);
+  if (estimatePending) {
+    if (text === 'إلغاء' || text === 'الغاء') {
+      pendingCustomerEstimates.delete(userId);
+      return ctx.reply('تم إلغاء إعداد التقدير. لم يتم إرسال شيء للعميل.');
+    }
+    let estimateInputs;
+    try {
+      estimateInputs = JSON.parse(text);
+      if (!estimateInputs || typeof estimateInputs !== 'object' || Array.isArray(estimateInputs)) throw new Error('invalid estimate object');
+    } catch (_) {
+      return ctx.reply('صيغة JSON غير صحيحة. أرسل كائناً صالحاً أو أرسل إلغاء.');
+    }
+    try {
+      const project = await getApprovedProjectForAnalysis(estimatePending.projectId);
+      const analysisJob = await getLatestCompletedProjectAiJob({ projectId: estimatePending.projectId, jobType: 'analysis' });
+      if (!project || Number(project.spec_version) !== estimatePending.specVersion ||
+          !analysisJob || Number(analysisJob.spec_version) !== estimatePending.specVersion) {
+        pendingCustomerEstimates.delete(userId);
+        return ctx.reply('تغير إصدار المواصفات أو التحليل. أعد فتح إعداد التقدير من لوحة المشروع.');
+      }
+      const estimate = createCustomerEstimateFromAnalysis({ analysis: analysisJob.analysis, estimateInputs });
+      if (!estimate.customerApprovalAllowed) {
+        return ctx.reply('لم يُرسل التقدير للعميل لأن مدخلاته غير مكتملة. صحح JSON وأعد إرساله.\n\n' + renderCustomerEstimate(estimate));
+      }
+      const saved = await saveProjectCustomerEstimate({
+        projectId: estimatePending.projectId, specVersion: estimatePending.specVersion,
+        estimate, adminTelegramId: userId
+      });
+      pendingCustomerEstimates.delete(userId);
+      const rendered = '🧾 تقدير مشروع للمراجعة\nرقم التقدير: #' + saved.id +
+        '\nنسخة المواصفات: v' + saved.spec_version + '\n\n' + renderCustomerEstimate(estimate) +
+        '\n\nموافقتك هنا تعني قبول النطاق والتكلفة والمدة فقط، ولا تسمح ببدء التنفيذ.';
+      const chunks = [];
+      for (let i = 0; i < rendered.length; i += 3500) chunks.push(rendered.slice(i, i + 3500));
+      for (let i = 0; i < chunks.length; i++) {
+        await ctx.api.sendMessage(estimatePending.customerTelegramId, chunks[i],
+          i === chunks.length - 1 ? { reply_markup: new InlineKeyboard()
+            .text('✅ أوافق على التقدير', 'project:estimate:customer:approved:' + saved.id)
+            .row().text('❌ أرفض التقدير', 'project:estimate:customer:rejected:' + saved.id) } : {});
+      }
+      return ctx.reply('✅ تم حفظ التقدير #' + saved.id + ' وإرساله للعميل. التنفيذ ما زال محظوراً حتى موافقة العميل وتفويضه المستقل.');
+    } catch (error) {
+      console.error('CUSTOMER ESTIMATE CREATE ERROR:', safeErrorSummary(error, 'Customer estimate creation failed'));
+      return ctx.reply('تعذر إنشاء أو إرسال التقدير. بقيت جلسة الإدخال مفتوحة؛ راجع البيانات وحاول مجدداً.');
+    }
+  }
 
   const menuCommands = [
     '🏠 الرئيسية', '/menu',
