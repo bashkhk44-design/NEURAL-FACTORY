@@ -4,6 +4,9 @@ const MAX_CONTINGENCY_PERCENT = 50;
 const MAX_LINE_ITEMS = 200;
 
 function finiteNonNegative(value, field) {
+  if (value === null || value === undefined || (typeof value === 'string' && !value.trim())) {
+    throw new TypeError(field + ' must be a finite non-negative number.');
+  }
   const number = Number(value);
   if (!Number.isFinite(number) || number < 0) throw new TypeError(field + ' must be a finite non-negative number.');
   return number;
@@ -74,19 +77,28 @@ function normalizeAiUsage(entries = []) {
 
 function createCustomerEstimate(input = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('Estimate input must be an object.');
-  const costItemsInput = Array.isArray(input.costItems) ? input.costItems : [];
-  const phasesInput = Array.isArray(input.phases) ? input.phases : [];
+  if (input.costItems !== undefined && !Array.isArray(input.costItems)) throw new TypeError('costItems must be an array.');
+  if (input.phases !== undefined && !Array.isArray(input.phases)) throw new TypeError('phases must be an array.');
+  if (input.unpricedItems !== undefined && !Array.isArray(input.unpricedItems)) throw new TypeError('unpricedItems must be an array.');
+  const costItemsInput = input.costItems === undefined ? [] : input.costItems;
+  const phasesInput = input.phases === undefined ? [] : input.phases;
   if (costItemsInput.length > MAX_LINE_ITEMS) throw new RangeError('Too many cost items.');
   const ai = normalizeAiUsage(input.aiUsage || []);
   const costItems = [...costItemsInput, ...ai.pricedItems].map(normalizeLineItem);
   const phases = phasesInput.map(normalizePhase);
-  const unresolvedCriticalQuestions = finiteNonNegative(input.unresolvedCriticalQuestions || 0, 'unresolvedCriticalQuestions');
+  const unresolvedCriticalQuestions = finiteNonNegative(
+    input.unresolvedCriticalQuestions === undefined ? 0 : input.unresolvedCriticalQuestions,
+    'unresolvedCriticalQuestions'
+  );
   const unpricedItems = [
-    ...(Array.isArray(input.unpricedItems) ? input.unpricedItems.filter(x => typeof x === 'string').map(x => x.trim().slice(0, 180)).filter(Boolean) : []),
+    ...(input.unpricedItems === undefined ? [] : input.unpricedItems.filter(x => typeof x === 'string').map(x => x.trim().slice(0, 180)).filter(Boolean)),
     ...ai.unpricedItems
   ].slice(0, MAX_LINE_ITEMS);
   const costCoverageComplete = input.costCoverageComplete === true;
-  const contingencyPercent = finiteNonNegative(input.contingencyPercent || 0, 'contingencyPercent');
+  const contingencyPercent = finiteNonNegative(
+    input.contingencyPercent === undefined ? 0 : input.contingencyPercent,
+    'contingencyPercent'
+  );
   if (contingencyPercent > MAX_CONTINGENCY_PERCENT) throw new RangeError('contingencyPercent cannot exceed ' + MAX_CONTINGENCY_PERCENT + '.');
 
   const confirmedCostUsd = Number(costItems.filter(x => x.basis === 'confirmed').reduce((sum, x) => sum + x.totalUsd, 0).toFixed(8));
@@ -124,6 +136,36 @@ function createCustomerEstimate(input = {}) {
   });
 }
 
+
+function createCustomerEstimateFromAnalysis({ analysis, estimateInputs = {} } = {}) {
+  if (!analysis || typeof analysis !== 'object' || Array.isArray(analysis) ||
+      !analysis.structured || typeof analysis.structured !== 'object' ||
+      !analysis.orchestrationPlan || typeof analysis.orchestrationPlan !== 'object') {
+    throw new TypeError('A completed project analysis with an orchestration plan is required.');
+  }
+  const plan = analysis.orchestrationPlan;
+  if (plan.mode !== 'dry_run' || plan.dispatchAllowed !== false) {
+    throw new TypeError('Customer estimates require a planning-only orchestration assessment.');
+  }
+  const structured = analysis.structured;
+  const confirmedRequirements = Array.isArray(structured.confirmedRequirements)
+    ? structured.confirmedRequirements.map(item => item && item.statement).filter(value => typeof value === 'string' && value.trim())
+    : [];
+  if (!confirmedRequirements.length) throw new TypeError('Project analysis must contain confirmed requirements.');
+  const questions = Array.isArray(structured.blockingQuestions)
+    ? structured.blockingQuestions
+    : (Array.isArray(structured.openQuestions) ? structured.openQuestions : []);
+  const unresolvedCriticalQuestions = questions.filter(item =>
+    item && ['critical', 'high'].includes(String(item.priority || '').toLowerCase())
+  ).length;
+  return createCustomerEstimate({
+    ...estimateInputs,
+    scopeSummary: structured.summary,
+    confirmedRequirements,
+    unresolvedCriticalQuestions
+  });
+}
+
 function renderCustomerEstimate(estimate) {
   if (!estimate || estimate.schemaVersion !== 1) throw new TypeError('A version 1 customer estimate is required.');
   const money = value => '$' + Number(value).toFixed(2);
@@ -145,4 +187,4 @@ function renderCustomerEstimate(estimate) {
   return lines.join('\n');
 }
 
-module.exports = { createCustomerEstimate, normalizeAiUsage, renderCustomerEstimate };
+module.exports = { createCustomerEstimate, createCustomerEstimateFromAnalysis, normalizeAiUsage, renderCustomerEstimate };
