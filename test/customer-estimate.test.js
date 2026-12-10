@@ -283,3 +283,46 @@ test('bounds the number of cost coverage assessments', () => {
     }
   }), /Too many cost coverage assessments/);
 });
+
+
+test('renders the exact cost categories that still need assessment', () => {
+  const estimate = createCustomerEstimate({
+    ...base,
+    costCoverage: {
+      requiredCategories: [
+        ...base.costCoverage.requiredCategories,
+        { category: 'payment_fees', source: 'payment review', evidence: 'Payment processing is in scope' }
+      ],
+      assessments: base.costCoverage.assessments
+    }
+  });
+  const report = renderCustomerEstimate(estimate);
+  assert.match(report, /فئات التكلفة التي تحتاج استكمالاً:/);
+  assert.match(report, /payment_fees: no assessment/);
+  assert.equal(estimate.customerApprovalAllowed, false);
+});
+
+test('caps total normalized cost lines after adding priced AI usage', () => {
+  const costItems = Array.from({ length: 200 }, (_, index) => ({
+    label: 'Work item ' + index,
+    category: 'labor',
+    basis: 'estimated',
+    unit: 'hour',
+    quantity: 1,
+    unitCostUsd: 1,
+    evidence: 'Internal estimate'
+  }));
+  assert.throws(() => createCustomerEstimate({
+    ...base,
+    costItems,
+    aiUsage: [{
+      provider: 'groq',
+      model: 'example-model',
+      inputTokens: 1000,
+      outputTokens: 1000,
+      inputPerMillionUsd: 1,
+      outputPerMillionUsd: 1,
+      evidence: 'Configured rate'
+    }]
+  }), /Too many total cost items/);
+});
