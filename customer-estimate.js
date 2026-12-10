@@ -99,6 +99,7 @@ function normalizeCostCoverage(coverage, costItems) {
   if (new Set(categoryNames).size !== categoryNames.length) {
     throw new TypeError('Required cost categories must be unique.');
   }
+  if (coverage.assessments.length > MAX_LINE_ITEMS) throw new RangeError('Too many cost coverage assessments.');
   const assessments = coverage.assessments.map((entry, index) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
       throw new TypeError('Cost coverage assessment ' + index + ' must be an object.');
@@ -113,6 +114,10 @@ function normalizeCostCoverage(coverage, costItems) {
   });
   if (new Set(assessments.map(entry => entry.category)).size !== assessments.length) {
     throw new TypeError('Cost coverage assessments must be unique per category.');
+  }
+  const unknownAssessments = assessments.filter(entry => !categoryNames.includes(entry.category));
+  if (unknownAssessments.length) {
+    throw new TypeError('Cost coverage assessments must match required categories.');
   }
   const assessmentByCategory = new Map(assessments.map(entry => [entry.category, entry]));
   const itemCategories = new Set(costItems.map(item => item.category));
