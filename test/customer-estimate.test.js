@@ -167,7 +167,10 @@ test('derives customer estimate from normalized project analysis and a real appr
         label: 'Implementation', category: 'labor', basis: 'estimated',
         unit: 'project', quantity: 1, unitCostUsd: 100, evidence: 'Internal estimate'
       }],
-      costCoverage: base.costCoverage
+      costCoverage: {
+        requiredCategories: [{ category: 'labor', source: 'project resource plan', evidence: 'Labor is in confirmed scope' }],
+        assessments: [{ category: 'labor', status: 'priced', evidence: 'Implementation cost line included' }]
+      }
     }
   });
   assert.equal(estimate.scopeSummary, 'متجر إلكتروني لعرض المنتجات');
@@ -186,7 +189,10 @@ test('normalized critical project questions override caller-supplied zero and bl
         label: 'Implementation', category: 'labor', basis: 'estimated',
         unit: 'project', quantity: 1, unitCostUsd: 100, evidence: 'Internal estimate'
       }],
-      costCoverage: base.costCoverage
+      costCoverage: {
+        requiredCategories: [{ category: 'labor', source: 'project resource plan', evidence: 'Labor is in confirmed scope' }],
+        assessments: [{ category: 'labor', status: 'priced', evidence: 'Implementation cost line included' }]
+      }
     }
   });
   assert.equal(analysis.structured.blockingQuestions.length, 1);
