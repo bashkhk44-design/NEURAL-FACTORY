@@ -55,7 +55,7 @@ function normalizePayer(value, label) {
 }
 
 function registerUniqueKey(seen, value, label) {
-  const normalized = value.normalize('NFKC').trim().replace(/\\s+/gu, ' ').toLocaleLowerCase('en-US');
+    const normalized = value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase('en-US');
   if (seen.has(normalized)) fail('duplicate ' + label + ' entry: ' + value.trim() + '.');
   seen.add(normalized);
 }
