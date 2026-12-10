@@ -104,6 +104,31 @@ test('delivery resumes after confirmed chunks without resending them', async () 
   assert.deepEqual(attempts, ['first part', 'second part']);
 });
 
+test('delivery resumes at the first pending chunk after previously confirmed chunks', async () => {
+  const store = loadDeliveryStore([
+    {
+      estimate_id: '41', estimate_sha256: 'a'.repeat(64),
+      customer_telegram_id: '555', part_index: 0, part_count: 2,
+      message_text: 'first part', status: 'confirmed', telegram_message_id: 10
+    },
+    {
+      estimate_id: '41', estimate_sha256: 'a'.repeat(64),
+      customer_telegram_id: '555', part_index: 1, part_count: 2,
+      message_text: 'second part', status: 'pending'
+    }
+  ]);
+  const attempts = [];
+  const result = await store.deliverCustomerEstimate({
+    ...envelope,
+    sendMessage: async (_chat, message) => {
+      attempts.push(message);
+      return { message_id: 11 };
+    }
+  });
+  assert.equal(result.status, 'delivered');
+  assert.deepEqual(attempts, ['second part']);
+});
+
 test('last chunk alone receives customer decision controls', async () => {
   const store = loadDeliveryStore();
   const options = [];
