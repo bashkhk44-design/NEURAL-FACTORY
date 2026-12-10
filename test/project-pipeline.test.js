@@ -73,6 +73,12 @@ function loadPipeline(overrides = {}) {
       },
       getProjectSecretNames: async () => []
     },
+    './project-customer-estimates': {
+      getProjectCustomerExecutionAuthorization: async () => {
+        state.calls.push('get-customer-execution-authorization');
+        return overrides.customerAuthorization === undefined ? { id: 71 } : overrides.customerAuthorization;
+      }
+    },
     './gemini-analyst': {
       analyzeProject: async options => {
         state.analysisOptions = options;
@@ -201,6 +207,17 @@ test('pipeline refuses to acquire its execution lock until both manager approval
   );
   assert.equal(state.calls.includes('acquire-lock'), false);
   assert.equal(state.calls.includes('analysis'), false);
+});
+
+test('pipeline refuses to start without customer budget approval and separate execution authorization', async () => {
+  const { runProjectPipeline, state } = loadPipeline({ customerAuthorization: null });
+  await assert.rejects(
+    runProjectPipeline({ project: validProject(), adminTelegramId: '123' }),
+    /موافقة العميل على التقدير ثم يمنح تفويضاً مستقلاً/
+  );
+  assert.equal(state.calls.includes('acquire-lock'), false);
+  assert.equal(state.calls.includes('analysis'), false);
+  assert.equal(state.calls.includes('build'), false);
 });
 
 test('orchestrator input without a usable plan fails closed before AI BUILDER', async () => {
