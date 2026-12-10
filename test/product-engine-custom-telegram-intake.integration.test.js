@@ -125,7 +125,7 @@ test('Telegram custom requirements intake persists a validated request through t
     assert.equal(replies.at(-1), 'أرسل قيمة الحقل: features');
     await bot.handleUpdate(update(937000005, 'Collect customer requests\nSend status notifications'));
     assert.equal(replies.at(-1), 'أرسل قيمة الحقل: constraints');
-    await bot.handleUpdate(update(937000006, 'No paid providers or customer secrets'));
+    await bot.handleUpdate(update(937000006, 'Use free options only'));
     assert.equal(replies.at(-1), 'أرسل قيمة الحقل: references');
     await bot.handleUpdate(update(937000007, 'https://example.com/brief\nhttps://example.org/spec'));
     assert.equal(replies.at(-1), 'تم تسجيل طلبك في طابور التنفيذ.');
@@ -139,7 +139,7 @@ test('Telegram custom requirements intake persists a validated request through t
       productType: 'Telegram customer bot',
       audience: 'Small businesses and their customers',
       features: ['Collect customer requests', 'Send status notifications'],
-      constraints: 'No paid providers or customer secrets',
+      constraints: 'Use free options only',
       references: ['https://example.com/brief', 'https://example.org/spec']
     });
 
