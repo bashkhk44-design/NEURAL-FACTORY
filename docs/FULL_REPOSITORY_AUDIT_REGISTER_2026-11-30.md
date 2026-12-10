@@ -262,3 +262,20 @@ This addendum records the current PR/CI evidence for NF-AUD-003. It is a status 
 **NF-AUD-003 disposition: remediation implemented in proposed PRs and CI-validated; finding remains OPEN pending independent security review and explicit merge authorization for the stacked PR chain (#140/#141).** Do not mark the finding closed solely because CI passed.
 
 No Neon DDL/DML/GRANT/migration, Cloudflare deployment, provider activation, production dispatch, or direct-main change was performed as part of this follow-up.
+
+
+## 1C. Current-main verification update (2026-12-10, after PR #149)
+
+This update supersedes earlier PR-state statements in this register where they conflict with the verified state below. It records repository state only; it is not merge, deployment, database, or production authorization.
+
+- Current `main`: `2af7974a3a941b9e3eda669fcf8aeaa3cc03aea7`.
+- PR #146 is now merged. Its fail-closed missing migration-ledger guard is part of `main`; the earlier statement that it was validated but unmerged is historical and no longer current.
+- PR #149 is now merged. It adds the auditable customer project estimate contract, Telegram integration, cost ownership rules (AI provider usage is factory-paid), missing-requirement/assumption/risk rendering, duplicate cost-item rejection, and regression tests. Its merge commit is the current `main` SHA above. Its CI was verified green before merge.
+- PR #147 and #148 remain open and unmerged; they are the current audit-register and master-tracker documentation proposals. Their earlier contents predate #146/#149 merge completion and require this update to be read as the latest status.
+- PR #136 and #125 both add the same audit-register file path. Preserve unique historical findings, but do not merge both copies. Prefer one canonical refreshed register after reconciling their unique content with #147.
+- PR #46 is a historical tracker proposal based on the 2026-11-26 repository state. Preserve its inventory and comparison evidence; do not treat its old counts or baseline as current.
+- PR #44 remains open/Draft and is not safe to merge wholesale. Its migration/bootstrap/reconciliation changes require independent current-main review and fresh read-only target-safety verification. No migration or apply path may be run against shared Staging.
+- PR #45 remains open/Draft and is stacked on #44. Its read-only preflight ideas may be valuable, but its branch must be reconciled against current `main` and separated from unsafe or obsolete stacked changes before adoption.
+- The remaining audit conclusion is unchanged: merged code and green CI do not establish an operational end-to-end factory. Capability execution, persistent hosted workers/queues, recovery, build/test/fix, and delivery still require isolated end-to-end evidence.
+
+No Neon DDL/DML/GRANT/migration, Cloudflare change, secret change, provider activation, production dispatch, or deployment was performed for this update.
