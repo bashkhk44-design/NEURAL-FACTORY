@@ -190,7 +190,7 @@ async function authorizeProjectExecution({ estimateId, telegramUserId }) {
 
 async function getProjectCustomerEstimateForResend({ estimateId, adminTelegramId }) {
   assertAuthorizedManager(adminTelegramId);
-  if (!/^\\d+$/.test(String(estimateId || ''))) {
+  if (!/^[0-9]+$/.test(String(estimateId || ''))) {
     throw new Error('رقم التقدير غير صالح.');
   }
   const result = await pool.query(`
