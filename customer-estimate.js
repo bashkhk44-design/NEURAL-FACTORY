@@ -191,7 +191,8 @@ function createCustomerEstimate(input = {}) {
     customerApprovalAllowed: status === 'ready_for_customer_review',
     scopeSummary,
     confirmedRequirements: Object.freeze(confirmedRequirements.slice(0, 100)),
-    unresolvedCriticalQuestions, costCoverageComplete,\n    costCoverage,
+    unresolvedCriticalQuestions, costCoverageComplete,
+    costCoverage,
     unpricedItems: Object.freeze(unpricedItems),
     phases: Object.freeze(phases), duration,
     costs: Object.freeze({
