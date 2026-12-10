@@ -178,3 +178,60 @@ test('ready estimate integrates with the existing versioned customer-approval pe
     if (previous) require.cache[target] = previous;
   }
 });
+
+
+test('Telegram analysis adapter builds the auditable estimate and renders payer-separated totals', () => {
+  const { createCustomerProjectEstimateFromAnalysis, renderCustomerProjectEstimate } =
+    require('../customer-project-estimate');
+  const analysis = {
+    orchestrationPlan: { mode: 'dry_run', dispatchAllowed: false },
+    structured: {
+      summary: 'منصة خدمة للعملاء',
+      confirmedRequirements: [{ statement: 'استقبال طلبات العملاء' }],
+      blockingQuestions: []
+    }
+  };
+  const estimate = createCustomerProjectEstimateFromAnalysis({
+    analysis,
+    estimateInputs: completeInput
+  });
+  assert.equal(estimate.status, 'ready_for_customer_review');
+  assert.equal(estimate.scope.confirmedRequirements[0], 'استقبال طلبات العملاء');
+  assert.equal(estimate.resources.aiProviders[0].payer, 'factory');
+  assert.equal(estimate.costs.pricedItems.find(item => item.category === 'ai').payer, 'factory');
+  assert.equal(estimate.approval.executionAllowed, false);
+  const rendered = renderCustomerProjectEstimate(estimate);
+  assert.match(rendered, /حصة المصنع:/);
+  assert.match(rendered, /حصة العميل:/);
+  assert.match(rendered, /gemini:gemini-3.8-flash:analysis \[ai\] — factory:/);
+  assert.match(rendered, /تفويض التنفيذ: غير مسموح/);
+});
+
+test('Telegram analysis adapter blocks customer approval while high-priority analysis questions remain', () => {
+  const { createCustomerProjectEstimateFromAnalysis } = require('../customer-project-estimate');
+  const estimate = createCustomerProjectEstimateFromAnalysis({
+    analysis: {
+      orchestrationPlan: { mode: 'dry_run', dispatchAllowed: false },
+      structured: {
+        confirmedRequirements: [{ statement: 'عرض المنتجات' }],
+        blockingQuestions: [{ priority: 'high', question: 'ما بوابة الدفع المطلوبة؟' }]
+      }
+    },
+    estimateInputs: completeInput
+  });
+  assert.equal(estimate.status, 'needs_inputs');
+  assert.equal(estimate.customerApprovalAllowed, false);
+  assert.ok(estimate.scope.missingRequirements.includes('ما بوابة الدفع المطلوبة؟'));
+  assert.equal(estimate.approval.executionAllowed, false);
+});
+
+test('Telegram analysis adapter rejects an orchestration plan that could dispatch execution', () => {
+  const { createCustomerProjectEstimateFromAnalysis } = require('../customer-project-estimate');
+  assert.throws(() => createCustomerProjectEstimateFromAnalysis({
+    analysis: {
+      orchestrationPlan: { mode: 'live', dispatchAllowed: true },
+      structured: { confirmedRequirements: [{ statement: 'عرض المنتجات' }] }
+    },
+    estimateInputs: completeInput
+  }), /planning-only/);
+});
