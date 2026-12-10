@@ -133,6 +133,8 @@ test('manager can retrieve only the latest pending estimate for the current appr
   });
   assert.equal(saved.id, 71);
   assert.equal(saved.customer_telegram_id, '555');
+  assert.equal(saved.estimate_sha256, 'a'.repeat(64));
+  assert.equal(saved.estimate, readyEstimate);
   const query = store.calls.find(call => call.scope === 'pool').sql;
   assert.match(query, /e.status = 'pending_customer'/);
   assert.match(query, /e.spec_version = current_spec.version/);
