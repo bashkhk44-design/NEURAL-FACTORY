@@ -947,6 +947,17 @@ bot.callbackQuery(/^project:estimate:begin:(\d+)$/, async (ctx) => {
   try {
     const project = await getApprovedProjectForAnalysis(projectId);
     if (!project) throw new Error('المشروع غير متاح أو لا يملك مواصفات معتمدة.');
+    const designJob = await getLatestCompletedProjectAiJob({ projectId, jobType: 'design' });
+    if (!designJob || Number(designJob.spec_version) !== Number(project.spec_version)) {
+      throw new Error('يجب إكمال تصميم الإصدار الحالي قبل إعداد التقدير.');
+    }
+    const approvals = await getProjectApprovalState({
+      projectId, specVersion: project.spec_version,
+      designJobId: designJob.id, adminTelegramId: ctx.from.id
+    });
+    if (!approvals?.construction_points_approved || !approvals?.design_approved) {
+      throw new Error('اعتمد نقاط البناء ووثيقة التصميم أولاً قبل إرسال التقدير للعميل.');
+    }
     const analysisJob = await getLatestCompletedProjectAiJob({ projectId, jobType: 'analysis' });
     if (!analysisJob || Number(analysisJob.spec_version) !== Number(project.spec_version) ||
         !analysisJob.analysis?.structured || !analysisJob.analysis?.orchestrationPlan) {
