@@ -165,8 +165,10 @@ function createCustomerProjectEstimate(input = {}) {
   }
 
   const labor = Array.isArray(input.labor) ? input.labor : [];
+  const laborKeys = new Set();
   for (const item of labor) {
     if (!item || typeof item.role !== 'string' || !item.role.trim()) fail('labor entries require a role.');
+    registerUniqueKey(laborKeys, item.role, 'labor role');
     const hours = forecastRange(item.hours, 'labor hours');
     const payer = normalizePayer(item.payer, 'labor');
     if (!item.hourlyRate) {
@@ -181,6 +183,7 @@ function createCustomerProjectEstimate(input = {}) {
   }
 
   const aiUsage = Array.isArray(input.aiUsage) ? input.aiUsage : [];
+  const aiKeys = new Set();
   for (const item of aiUsage) {
     if (!item || typeof item.provider !== 'string' || !item.provider.trim() ||
         typeof item.model !== 'string' || !item.model.trim() ||
@@ -207,10 +210,12 @@ function createCustomerProjectEstimate(input = {}) {
   }
 
   const infrastructure = Array.isArray(input.infrastructure) ? input.infrastructure : [];
+  const infrastructureKeys = new Set();
   for (const item of infrastructure) {
     if (!item || typeof item.service !== 'string' || !item.service.trim()) {
       fail('infrastructure entries require a service name.');
     }
+    registerUniqueKey(infrastructureKeys, item.service, 'infrastructure service');
     const quantity = forecastRange(item.quantity, 'infrastructure quantity');
     const payer = normalizePayer(item.payer, 'infrastructure');
     const periods = forecastRange(item.periods || { min: 1, max: 1, certainty: 'confirmed' }, 'infrastructure periods');
