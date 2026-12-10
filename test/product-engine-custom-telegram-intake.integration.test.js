@@ -181,6 +181,32 @@ test('Telegram custom requirements intake persists a validated request through t
           if (typeof current.name === 'string' && /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(current.name)) {
             item.name = current.name;
           }
+          // Map only exact, fixed application errors to safe diagnostic codes.
+          // Never emit arbitrary error.message text, which may contain user or SQL data.
+          const safeMessages = new Map([
+            ['Engine payload must be a plain JSON object.', 'INVALID_ENGINE_PAYLOAD'],
+            ['Engine payload must be JSON serializable.', 'INVALID_ENGINE_PAYLOAD'],
+            ['Engine payload exceeds the 32 KiB limit.', 'ENGINE_PAYLOAD_TOO_LARGE'],
+            ['Unknown product engine.', 'UNKNOWN_PRODUCT_ENGINE'],
+            ['Product engine is not enabled for runtime execution.', 'PRODUCT_ENGINE_NOT_READY'],
+            ['Customer action is not declared by this product engine.', 'CUSTOMER_ACTION_NOT_DECLARED'],
+            ['No runtime handler is registered for this product engine.', 'RUNTIME_HANDLER_MISSING'],
+            ['Project ownership, approved specification, approved product profile, or bot binding could not be verified.', 'PROJECT_OR_APPROVAL_BINDING_NOT_VERIFIED'],
+            ['Approved product profile snapshot failed integrity or binding verification.', 'APPROVED_PROFILE_INTEGRITY_FAILED'],
+            ['Do not submit secrets or credentials in custom project requirements.', 'CUSTOM_REQUIREMENTS_SECRET_REJECTED'],
+            ['Custom project requirements must be a plain object.', 'CUSTOM_REQUIREMENTS_INVALID'],
+            ['Custom project payload must be an object.', 'CUSTOM_PAYLOAD_INVALID'],
+            ['Idempotency key is invalid.', 'IDEMPOTENCY_KEY_INVALID'],
+            ['Idempotent record could not be recovered.', 'IDEMPOTENT_RECORD_RECOVERY_FAILED'],
+            ['Idempotency key was already used by a different Telegram bot.', 'IDEMPOTENCY_BOT_CONFLICT'],
+            ['Idempotency key was already used for a different request.', 'IDEMPOTENCY_PAYLOAD_CONFLICT'],
+            ['Project ownership could not be verified for this record.', 'RECORD_PROJECT_OWNERSHIP_NOT_VERIFIED']
+          ]);
+          if (typeof current.message === 'string' && safeMessages.has(current.message)) {
+            item.messageCode = safeMessages.get(current.message);
+          } else {
+            item.messageCode = 'UNCLASSIFIED';
+          }
           if (typeof current.code === 'string' && /^[A-Z0-9_]{1,32}$/.test(current.code)) {
             item.code = current.code;
           }
