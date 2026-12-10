@@ -160,6 +160,7 @@ function createCustomerEstimate(input = {}) {
   if (costItemsInput.length > MAX_LINE_ITEMS) throw new RangeError('Too many cost items.');
   const ai = normalizeAiUsage(input.aiUsage === undefined ? [] : input.aiUsage);
   const costItems = [...costItemsInput, ...ai.pricedItems].map(normalizeLineItem);
+  if (costItems.length > MAX_LINE_ITEMS) throw new RangeError('Too many total cost items, including AI usage.');
   const phases = phasesInput.map(normalizePhase);
   const unresolvedCriticalQuestions = finiteNonNegative(
     input.unresolvedCriticalQuestions === undefined ? 0 : input.unresolvedCriticalQuestions,
@@ -247,19 +248,59 @@ function renderCustomerEstimate(estimate) {
   const money = value => '$' + Number(value).toFixed(2);
   const lines = [
     'تقدير المشروع (ليس فاتورة):',
+    'العملة: USD',
     'الحالة: ' + estimate.status,
     'النطاق: ' + (estimate.scopeSummary || 'لم يحدد بعد'),
-    'المدة: ' + (estimate.duration
+    'المدة الإجمالية: ' + (estimate.duration
       ? estimate.duration.minDays + '–' + estimate.duration.maxDays + ' يوم (' + estimate.duration.basis + ', ' + estimate.duration.schedulingAssumption + ')'
       : 'غير متاحة'),
     'تكلفة مؤكدة: ' + money(estimate.costs.confirmedUsd),
     'تكلفة تقديرية: ' + money(estimate.costs.estimatedUsd),
+    'المجموع قبل الاحتياط: ' + money(estimate.costs.subtotalUsd),
     'الاحتياط: ' + estimate.costs.contingencyPercent + '% (' + money(estimate.costs.contingencyUsd) + ')',
     'الإجمالي التقديري: ' + money(estimate.costs.totalUsd),
-    'السماح بطلب موافقة العميل: ' + (estimate.customerApprovalAllowed ? 'نعم، بعد عرض الافتراضات' : 'لا، توجد مدخلات ناقصة')
+    'السماح بطلب موافقة العميل: ' + (estimate.customerApprovalAllowed ? 'نعم، بعد مراجعة التفاصيل' : 'لا، توجد مدخلات ناقصة')
   ];
-  if (estimate.unpricedItems.length) lines.push('بنود بلا سعر: ' + estimate.unpricedItems.join('، '));
-  if (estimate.unresolvedCriticalQuestions) lines.push('أسئلة حرجة معلقة: ' + estimate.unresolvedCriticalQuestions);
+
+  if (estimate.costCoverage && estimate.costCoverage.missingCategories.length) {
+    lines.push('فئات التكلفة التي تحتاج استكمالاً:');
+    for (const category of estimate.costCoverage.missingCategories) lines.push('- ' + category);
+  }
+  if (estimate.confirmedRequirements.length) {
+    lines.push('المتطلبات المؤكدة:');
+    for (const requirement of estimate.confirmedRequirements) lines.push('- ' + requirement);
+  }
+  if (estimate.phases.length) {
+    lines.push('مراحل التنفيذ ومددها:');
+    for (const phase of estimate.phases) {
+      lines.push('- ' + phase.name + ': ' + phase.minDays + '–' + phase.maxDays + ' يوم (' + phase.basis + ')');
+    }
+  }
+  if (estimate.costs.items.length) {
+    lines.push('تفاصيل بنود التكلفة:');
+    for (const item of estimate.costs.items) {
+      lines.push('- ' + item.label + ' [' + item.category + ', ' + item.basis + ']: ' +
+        item.quantity + ' ' + item.unit + ' × ' + money(item.unitCostUsd) +
+        ' = ' + money(item.totalUsd));
+      lines.push('  أساس التسعير: ' + item.evidence);
+      if (item.confidence) lines.push('  مستوى الثقة: ' + item.confidence);
+    }
+  }
+  if (estimate.unpricedItems.length) {
+    lines.push('بنود بلا سعر:');
+    for (const item of estimate.unpricedItems) lines.push('- ' + item);
+  }
+  if (estimate.assumptions.length) {
+    lines.push('الافتراضات:');
+    for (const item of estimate.assumptions) lines.push('- ' + item);
+  }
+  if (estimate.exclusions.length) {
+    lines.push('ما لا يشمله التقدير:');
+    for (const item of estimate.exclusions) lines.push('- ' + item);
+  }
+  if (estimate.unresolvedCriticalQuestions) {
+    lines.push('أسئلة حرجة معلقة: ' + estimate.unresolvedCriticalQuestions);
+  }
   return lines.join('\n');
 }
 

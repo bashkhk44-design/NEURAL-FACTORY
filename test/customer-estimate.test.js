@@ -31,7 +31,7 @@ const base = {
 };
 
 test('builds a transparent estimate with separated confirmed and estimated amounts', () => {
-  const estimate = createCustomerEstimate(base);
+  const estimate = createCustomerEstimate({ ...base, assumptions: ['توسعة مستقبلية'], exclusions: ['رسوم بوابة الدفع'] });
   assert.equal(estimate.status, 'ready_for_customer_review');
   assert.equal(estimate.customerApprovalAllowed, true);
   assert.equal(estimate.costs.confirmedUsd, 8);
@@ -40,7 +40,16 @@ test('builds a transparent estimate with separated confirmed and estimated amoun
   assert.equal(estimate.costs.contingencyUsd, 30.8);
   assert.equal(estimate.costs.totalUsd, 338.8);
   assert.deepEqual(estimate.duration, { minDays: 5, maxDays: 9, basis: 'estimated', schedulingAssumption: 'sequential' });
-  assert.match(renderCustomerEstimate(estimate), /338.80/);
+  const report = renderCustomerEstimate(estimate);
+  assert.match(report, /338.80/);
+  assert.match(report, /Implementation/);
+  assert.match(report, /Internal planning estimate/);
+  assert.match(report, /Discovery: 1–2 يوم/);
+  assert.match(report, /الافتراضات:/);
+  assert.match(report, /توسعة مستقبلية/);
+  assert.match(report, /ما لا يشمله التقدير:/);
+  assert.match(report, /رسوم بوابة الدفع/);
+  assert.ok(report.split('\n').length > 1);
 });
 
 test('blocks customer approval when critical questions or unpriced items remain', () => {
@@ -282,4 +291,47 @@ test('bounds the number of cost coverage assessments', () => {
       }))
     }
   }), /Too many cost coverage assessments/);
+});
+
+
+test('renders the exact cost categories that still need assessment', () => {
+  const estimate = createCustomerEstimate({
+    ...base,
+    costCoverage: {
+      requiredCategories: [
+        ...base.costCoverage.requiredCategories,
+        { category: 'payment_fees', source: 'payment review', evidence: 'Payment processing is in scope' }
+      ],
+      assessments: base.costCoverage.assessments
+    }
+  });
+  const report = renderCustomerEstimate(estimate);
+  assert.match(report, /فئات التكلفة التي تحتاج استكمالاً:/);
+  assert.match(report, /payment_fees: no assessment/);
+  assert.equal(estimate.customerApprovalAllowed, false);
+});
+
+test('caps total normalized cost lines after adding priced AI usage', () => {
+  const costItems = Array.from({ length: 200 }, (_, index) => ({
+    label: 'Work item ' + index,
+    category: 'labor',
+    basis: 'estimated',
+    unit: 'hour',
+    quantity: 1,
+    unitCostUsd: 1,
+    evidence: 'Internal estimate'
+  }));
+  assert.throws(() => createCustomerEstimate({
+    ...base,
+    costItems,
+    aiUsage: [{
+      provider: 'groq',
+      model: 'example-model',
+      inputTokens: 1000,
+      outputTokens: 1000,
+      inputPerMillionUsd: 1,
+      outputPerMillionUsd: 1,
+      evidence: 'Configured rate'
+    }]
+  }), /Too many total cost items/);
 });
