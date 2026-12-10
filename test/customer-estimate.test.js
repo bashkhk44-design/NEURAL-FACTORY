@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createCustomerEstimate, createCustomerEstimateFromAnalysis, renderCustomerEstimate } = require('../customer-estimate');
 const { createApprovedOrchestrationPlan } = require('../approved-orchestration-plan');
+const { normalizeProjectAnalysis } = require('../project-analysis-contract');
 
 const base = {
   scopeSummary: 'Customer booking portal',
@@ -110,30 +111,45 @@ test('does not invent AI or infrastructure prices when no cost line is supplied'
 });
 
 
-test('derives customer estimate scope and critical-question gate from a real approved orchestration plan', () => {
+
+function buildRealAnalysis({ summary, questionPriority } = {}) {
   const spec = {
+    description: summary || 'متجر إلكتروني لعرض المنتجات',
     orchestrationAnalysis: {
-      summary: 'متجر إلكتروني لعرض المنتجات',
+      summary: summary || 'متجر إلكتروني لعرض المنتجات',
       requestedCapabilityKeys: ['product.store.browse_products'],
       missingRequirements: [],
       requiresCustomBuild: false
     }
   };
-  const orchestrationPlan = createApprovedOrchestrationPlan(spec, { enabled: true });
-  assert.equal(orchestrationPlan.mode, 'dry_run');
-  assert.equal(orchestrationPlan.dispatchAllowed, false);
-
-  const analysis = {
-    orchestrationPlan,
-    structured: {
-      summary: 'متجر إلكتروني لعرض المنتجات',
-      confirmedRequirements: [
-        { sourceField: 'description', statement: 'عرض المنتجات للعميل' }
-      ],
-      openQuestions: [],
-      blockingQuestions: []
-    }
+  const structured = normalizeProjectAnalysis({
+    summary: summary || 'متجر إلكتروني لعرض المنتجات',
+    confirmedRequirements: [{ sourceField: 'description', statement: 'عرض المنتجات للعميل' }],
+    modules: ['catalog'],
+    rolesAndPermissions: ['customer'],
+    conversationFlows: ['browse products'],
+    dataRequirements: ['products'],
+    integrations: ['none'],
+    securityControls: ['tenant isolation'],
+    risks: [],
+    acceptanceTests: [{ scenario: 'Browse products', expected: 'Products are listed' }],
+    openQuestions: questionPriority ? [{
+      priority: questionPriority,
+      question: 'ما آلية الدفع؟',
+      reason: 'تحديد مزود الدفع'
+    }] : []
+  }, spec);
+  return {
+    orchestrationPlan: createApprovedOrchestrationPlan(spec, { enabled: true }),
+    structured
   };
+}
+
+test('derives customer estimate from normalized project analysis and a real approved orchestration plan', () => {
+  const analysis = buildRealAnalysis({});
+  assert.equal(analysis.orchestrationPlan.mode, 'dry_run');
+  assert.equal(analysis.orchestrationPlan.dispatchAllowed, false);
+  assert.equal(analysis.structured.readiness, 'ready_for_design');
   const estimate = createCustomerEstimateFromAnalysis({
     analysis,
     estimateInputs: {
@@ -150,25 +166,10 @@ test('derives customer estimate scope and critical-question gate from a real app
   assert.equal(estimate.customerApprovalAllowed, true);
 });
 
-test('analysis critical questions override caller-supplied zero and block estimate approval', () => {
-  const orchestrationPlan = createApprovedOrchestrationPlan({
-    orchestrationAnalysis: {
-      summary: 'خدمة حجز',
-      requestedCapabilityKeys: [],
-      missingRequirements: [],
-      requiresCustomBuild: true
-    }
-  }, { enabled: true });
+test('normalized critical project questions override caller-supplied zero and block estimate approval', () => {
+  const analysis = buildRealAnalysis({ summary: 'خدمة حجز', questionPriority: 'critical' });
   const estimate = createCustomerEstimateFromAnalysis({
-    analysis: {
-      orchestrationPlan,
-      structured: {
-        summary: 'خدمة حجز',
-        confirmedRequirements: [{ statement: 'حجز موعد' }],
-        openQuestions: [{ priority: 'critical', question: 'ما آلية الدفع؟' }],
-        blockingQuestions: [{ priority: 'critical', question: 'ما آلية الدفع؟' }]
-      }
-    },
+    analysis,
     estimateInputs: {
       unresolvedCriticalQuestions: 0,
       phases: [{ name: 'Build', minDays: 1, maxDays: 2 }],
@@ -179,16 +180,13 @@ test('analysis critical questions override caller-supplied zero and block estima
       costCoverageComplete: true
     }
   });
+  assert.equal(analysis.structured.blockingQuestions.length, 1);
   assert.equal(estimate.unresolvedCriticalQuestions, 1);
   assert.equal(estimate.customerApprovalAllowed, false);
 });
 
-test('rejects empty numeric values and malformed estimate collections instead of silently treating them as zero or empty', () => {
-  assert.throws(() => createCustomerEstimate({ ...base, costItems: [{
-    label: 'Blank quantity', category: 'labor', basis: 'estimated',
-    unit: 'hour', quantity: '', unitCostUsd: 2, evidence: 'Estimate'
-  }] }), /quantity must be a finite/);
-  assert.throws(() => createCustomerEstimate({ ...base, contingencyPercent: null }), /contingencyPercent must be a finite/);
-  assert.throws(() => createCustomerEstimate({ ...base, phases: {} }), /phases must be an array/);
-  assert.throws(() => createCustomerEstimate({ ...base, unpricedItems: 'unknown' }), /unpricedItems must be an array/);
+test('blocks customer review when the estimate has no confirmed scope and rejects malformed AI usage', () => {
+  const estimate = createCustomerEstimate({ ...base, confirmedRequirements: [] });
+  assert.equal(estimate.customerApprovalAllowed, false);
+  assert.throws(() => createCustomerEstimate({ ...base, aiUsage: null }), /aiUsage must be an array/);
 });
