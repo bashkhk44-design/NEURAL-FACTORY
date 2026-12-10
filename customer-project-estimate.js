@@ -311,4 +311,100 @@ function createCustomerProjectEstimate(input = {}) {
   });
 }
 
-module.exports = { createCustomerProjectEstimate, computeCriticalPath };
+
+function createCustomerProjectEstimateFromAnalysis({ analysis, estimateInputs = {} } = {}) {
+  if (!analysis || typeof analysis !== 'object' || Array.isArray(analysis) ||
+      !analysis.structured || typeof analysis.structured !== 'object' ||
+      !analysis.orchestrationPlan || typeof analysis.orchestrationPlan !== 'object') {
+    throw new TypeError('A completed project analysis with an orchestration plan is required.');
+  }
+  const plan = analysis.orchestrationPlan;
+  if (plan.mode !== 'dry_run' || plan.dispatchAllowed !== false) {
+    throw new TypeError('Customer estimates require a planning-only orchestration assessment.');
+  }
+  const structured = analysis.structured;
+  const confirmed = Array.isArray(structured.confirmedRequirements)
+    ? structured.confirmedRequirements.map(item => item && item.statement)
+      .filter(value => typeof value === 'string' && value.trim())
+    : [];
+  const questions = Array.isArray(structured.blockingQuestions)
+    ? structured.blockingQuestions
+    : (Array.isArray(structured.openQuestions) ? structured.openQuestions : []);
+  const blockingRequirements = questions
+    .filter(item => item && ['critical', 'high'].includes(String(item.priority || '').toLowerCase()))
+    .map(item => String(item.question || item.statement || 'Unresolved critical project requirement').trim())
+    .filter(Boolean);
+  const suppliedRequirements = estimateInputs.requirements || {};
+  const missing = [
+    ...(Array.isArray(suppliedRequirements.missing) ? suppliedRequirements.missing : []),
+    ...blockingRequirements
+  ];
+  if (!confirmed.length) missing.push('No confirmed project requirements were provided by the analysis.');
+  return createCustomerProjectEstimate({
+    ...estimateInputs,
+    requirements: {
+      ...suppliedRequirements,
+      confirmed,
+      missing,
+      unsupported: Array.isArray(suppliedRequirements.unsupported) ? suppliedRequirements.unsupported : []
+    }
+  });
+}
+
+function renderCustomerProjectEstimate(estimate) {
+  if (!estimate || estimate.schemaVersion !== 1 || !estimate.costs || !estimate.costs.byPayer) {
+    throw new TypeError('A version 1 customer project estimate is required.');
+  }
+  const money = range => Number(range.min).toFixed(2) + '–' + Number(range.max).toFixed(2) + ' ' + estimate.currency;
+  const lines = [
+    'تقدير المشروع (ليس فاتورة):',
+    'الحالة: ' + estimate.status,
+    'العملة: ' + estimate.currency,
+    'المدة الحرجة: ' + (estimate.duration ? money(estimate.duration) + ' يوم' : 'غير متاحة'),
+    'الإجمالي: ' + money(estimate.costs.total),
+    'حصة المصنع: ' + money(estimate.costs.byPayer.factory),
+    'حصة العميل: ' + money(estimate.costs.byPayer.customer),
+    'التكاليف المشتركة: ' + money(estimate.costs.byPayer.shared),
+    'السماح بموافقة العميل: ' + (estimate.customerApprovalAllowed ? 'نعم' : 'لا، توجد مدخلات ناقصة'),
+    'تفويض التنفيذ: غير مسموح قبل موافقة العميل وتفويضه المستقل'
+  ];
+  if (estimate.scope.confirmedRequirements.length) {
+    lines.push('المتطلبات المؤكدة:');
+    for (const item of estimate.scope.confirmedRequirements) lines.push('- ' + item);
+  }
+  if (estimate.scope.missingRequirements.length) {
+    lines.push('متطلبات ناقصة:');
+    for (const item of estimate.scope.missingRequirements) lines.push('- ' + item);
+  }
+  if (estimate.scope.unsupportedFeatures.length) {
+    lines.push('ميزات غير مدعومة حالياً:');
+    for (const item of estimate.scope.unsupportedFeatures) lines.push('- ' + item);
+  }
+  if (estimate.costs.pricedItems.length) {
+    lines.push('تفاصيل التكاليف:');
+    for (const item of estimate.costs.pricedItems) {
+      lines.push('- ' + item.label + ' [' + item.category + '] — ' + item.payer + ': ' + money(item.amount) +
+        ' (' + item.certainty + '; ' + item.source + ')');
+    }
+  }
+  if (estimate.costs.missingCostItems.length) {
+    lines.push('بنود تحتاج تسعيراً:');
+    for (const item of estimate.costs.missingCostItems) lines.push('- ' + item);
+  }
+  if (estimate.risks.length) {
+    lines.push('المخاطر:');
+    for (const item of estimate.risks) lines.push('- ' + item);
+  }
+  if (estimate.assumptions.length) {
+    lines.push('الافتراضات:');
+    for (const item of estimate.assumptions) lines.push('- ' + item);
+  }
+  return lines.join('\\n');
+}
+
+module.exports = {
+  createCustomerProjectEstimate,
+  createCustomerProjectEstimateFromAnalysis,
+  computeCriticalPath,
+  renderCustomerProjectEstimate
+};
