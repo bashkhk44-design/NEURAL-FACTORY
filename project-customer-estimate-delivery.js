@@ -93,12 +93,15 @@ async function deliverCustomerEstimate({ estimateId, estimateSha256, customerTel
         ? { reply_markup: finalReplyMarkup } : {};
       const sent = await sendMessage(String(customerTelegramId), part.message_text, options);
       const messageId = Number.isSafeInteger(sent?.message_id) ? sent.message_id : null;
-      await pool.query(`
+      const persisted = await pool.query(`
         UPDATE project_customer_estimate_delivery_parts
         SET status = 'confirmed', telegram_message_id = $3,
             confirmed_at = NOW(), updated_at = NOW()
         WHERE estimate_id = $1 AND part_index = $2 AND status = 'sending'
       `, [estimateId, part.part_index, messageId]);
+      if (persisted.rowCount !== 1) {
+        return { status: 'blocked_uncertain', confirmed, total: chunks.length, blockedPart: Number(part.part_index) };
+      }
       confirmed++;
     } catch (error) {
       await pool.query(`
