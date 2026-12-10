@@ -2,6 +2,7 @@ const { safeErrorSummary } = require('./lib/safe-error-summary');
 const { requireApprovedCustomBuildPlan } = require('./orchestration-plan-guard');
 const { createOrchestrationSpecFingerprint } = require('./approved-orchestration-plan');
 const { createCustomerEstimateFromAnalysis, renderCustomerEstimate } = require('./customer-estimate');
+const { deliverCustomerEstimate } = require('./project-customer-estimate-delivery');
 
 function createMasterRuntime(options = {}) {
 const env = options.env || (typeof process !== 'undefined' ? process.env : {});
@@ -1073,14 +1074,24 @@ bot.callbackQuery(/^project:estimate:resend:(\d+)$/, async (ctx) => {
       '\n\nموافقتك هنا تعني قبول النطاق والتكلفة والمدة فقط، ولا تسمح ببدء التنفيذ.';
     const chunks = [];
     for (let i = 0; i < rendered.length; i += 3500) chunks.push(rendered.slice(i, i + 3500));
-    for (let i = 0; i < chunks.length; i++) {
-      await ctx.api.sendMessage(saved.customer_telegram_id, chunks[i],
-        i === chunks.length - 1 ? { reply_markup: new InlineKeyboard()
-          .text('✅ أوافق على التقدير', 'project:estimate:customer:approved:' + saved.id)
-          .row().text('❌ أرفض التقدير', 'project:estimate:customer:rejected:' + saved.id) } : {});
+    const delivery = await deliverCustomerEstimate({
+      estimateId: String(saved.id),
+      estimateSha256: saved.estimate_sha256,
+      customerTelegramId: String(saved.customer_telegram_id),
+      chunks,
+      sendMessage: (chatId, message, options) => ctx.api.sendMessage(chatId, message, options),
+      finalReplyMarkup: new InlineKeyboard()
+        .text('✅ أوافق على التقدير', 'project:estimate:customer:approved:' + saved.id)
+        .row().text('❌ أرفض التقدير', 'project:estimate:customer:rejected:' + saved.id)
+    });
+    if (delivery.status !== 'delivered') {
+      await ctx.answerCallbackQuery({ text: 'توقف الإرسال الآلي لحماية العميل من الرسائل المكررة.' });
+      return ctx.reply('⚠️ لم يكتمل الإرسال الآلي. الأجزاء المؤكدة: ' + delivery.confirmed + '/' +
+        delivery.total + '. الجزء الذي يحتاج مراجعة يدوياً: ' + (Number(delivery.blockedPart) + 1) +
+        '. لم نعد إرسال أي جزء غير مؤكد.');
     }
-    await ctx.answerCallbackQuery({ text: 'تمت إعادة إرسال التقدير المحفوظ.' });
-    return ctx.reply('✅ أعيد إرسال التقدير #' + saved.id + ' بنفس النسخة والبصمة، دون إنشاء سجل جديد.');
+    await ctx.answerCallbackQuery({ text: 'اكتمل تسليم التقدير المحفوظ.' });
+    return ctx.reply('✅ اكتمل تسليم التقدير #' + saved.id + ' دون إعادة إرسال الأجزاء المؤكدة.');
   } catch (error) {
     console.error('CUSTOMER ESTIMATE RESEND ERROR:', safeErrorSummary(error, 'Customer estimate resend failed'));
     return ctx.answerCallbackQuery({ text: 'تعذرت إعادة الإرسال؛ التقدير قديم أو لم يعد بانتظار قرار العميل.' });
@@ -1547,13 +1558,20 @@ bot.on('message:text', async (ctx) => {
         '\n\nموافقتك هنا تعني قبول النطاق والتكلفة والمدة فقط، ولا تسمح ببدء التنفيذ.';
       const chunks = [];
       for (let i = 0; i < rendered.length; i += 3500) chunks.push(rendered.slice(i, i + 3500));
-      for (let i = 0; i < chunks.length; i++) {
-        await ctx.api.sendMessage(estimatePending.customerTelegramId, chunks[i],
-          i === chunks.length - 1 ? { reply_markup: new InlineKeyboard()
-            .text('✅ أوافق على التقدير', 'project:estimate:customer:approved:' + saved.id)
-            .row().text('❌ أرفض التقدير', 'project:estimate:customer:rejected:' + saved.id) } : {});
+      const delivery = await deliverCustomerEstimate({
+        estimateId: String(saved.id),
+        estimateSha256: saved.estimate_sha256,
+        customerTelegramId: String(estimatePending.customerTelegramId),
+        chunks,
+        sendMessage: (chatId, message, options) => ctx.api.sendMessage(chatId, message, options),
+        finalReplyMarkup: new InlineKeyboard()
+          .text('✅ أوافق على التقدير', 'project:estimate:customer:approved:' + saved.id)
+          .row().text('❌ أرفض التقدير', 'project:estimate:customer:rejected:' + saved.id)
+      });
+      if (delivery.status !== 'delivered') {
+        throw new Error('Customer estimate delivery paused for manual review: ' + delivery.status);
       }
-      return ctx.reply('✅ تم حفظ التقدير #' + saved.id + ' وإرساله للعميل. التنفيذ ما زال محظوراً حتى موافقة العميل وتفويضه المستقل.');
+      return ctx.reply('✅ تم حفظ التقدير #' + saved.id + ' وتسليم أجزائه. التنفيذ ما زال محظوراً حتى موافقة العميل وتفويضه المستقل.');
     } catch (error) {
       console.error('CUSTOMER ESTIMATE CREATE ERROR:', safeErrorSummary(error, 'Customer estimate creation failed'));
       if (savedEstimateId) {
