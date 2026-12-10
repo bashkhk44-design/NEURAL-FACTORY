@@ -75,6 +75,71 @@ function normalizeAiUsage(entries = []) {
   return { pricedItems, unpricedItems };
 }
 
+function normalizeCostCoverage(coverage, costItems) {
+  if (!coverage || typeof coverage !== 'object' || Array.isArray(coverage)) {
+    return { complete: false, requiredCategories: [], assessments: [], missingCategories: ['coverage assessment missing'] };
+  }
+  if (!Array.isArray(coverage.requiredCategories) || !Array.isArray(coverage.assessments)) {
+    throw new TypeError('costCoverage requires requiredCategories and assessments arrays.');
+  }
+  const requiredCategories = coverage.requiredCategories.map((entry, index) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new TypeError('Required cost category ' + index + ' must be an object.');
+    }
+    const category = String(entry.category || '').trim().slice(0, 60);
+    const source = String(entry.source || '').trim().slice(0, 160);
+    const evidence = String(entry.evidence || '').trim().slice(0, 500);
+    if (!category || !source || !evidence) {
+      throw new TypeError('Required cost categories need category, source, and evidence.');
+    }
+    return Object.freeze({ category, source, evidence });
+  });
+  if (requiredCategories.length > MAX_LINE_ITEMS) throw new RangeError('Too many required cost categories.');
+  const categoryNames = requiredCategories.map(entry => entry.category);
+  if (new Set(categoryNames).size !== categoryNames.length) {
+    throw new TypeError('Required cost categories must be unique.');
+  }
+  const assessments = coverage.assessments.map((entry, index) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new TypeError('Cost coverage assessment ' + index + ' must be an object.');
+    }
+    const category = String(entry.category || '').trim().slice(0, 60);
+    const status = String(entry.status || '').trim();
+    const evidence = String(entry.evidence || '').trim().slice(0, 500);
+    if (!category || !['priced', 'not_applicable'].includes(status) || !evidence) {
+      throw new TypeError('Cost coverage assessments need category, priced/not_applicable status, and evidence.');
+    }
+    return Object.freeze({ category, status, evidence });
+  });
+  if (new Set(assessments.map(entry => entry.category)).size !== assessments.length) {
+    throw new TypeError('Cost coverage assessments must be unique per category.');
+  }
+  const assessmentByCategory = new Map(assessments.map(entry => [entry.category, entry]));
+  const itemCategories = new Set(costItems.map(item => item.category));
+  const missingCategories = [];
+  for (const required of requiredCategories) {
+    const assessment = assessmentByCategory.get(required.category);
+    if (!assessment) {
+      missingCategories.push(required.category + ': no assessment');
+    } else if (assessment.status === 'priced' && !itemCategories.has(required.category)) {
+      missingCategories.push(required.category + ': marked priced but has no matching cost line');
+    } else if (assessment.status === 'not_applicable' && itemCategories.has(required.category)) {
+      missingCategories.push(required.category + ': marked not applicable but has a cost line');
+    }
+  }
+  for (const category of itemCategories) {
+    if (!categoryNames.includes(category)) missingCategories.push(category + ': cost line category not covered');
+  }
+  const complete = requiredCategories.length > 0 && missingCategories.length === 0 &&
+    assessments.length === requiredCategories.length;
+  return {
+    complete,
+    requiredCategories: Object.freeze(requiredCategories),
+    assessments: Object.freeze(assessments),
+    missingCategories: Object.freeze(missingCategories)
+  };
+}
+
 function createCustomerEstimate(input = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('Estimate input must be an object.');
   if (input.costItems !== undefined && !Array.isArray(input.costItems)) throw new TypeError('costItems must be an array.');
@@ -99,7 +164,8 @@ function createCustomerEstimate(input = {}) {
     ...(input.unpricedItems === undefined ? [] : input.unpricedItems.filter(x => typeof x === 'string').map(x => x.trim().slice(0, 180)).filter(Boolean)),
     ...ai.unpricedItems
   ].slice(0, MAX_LINE_ITEMS);
-  const costCoverageComplete = input.costCoverageComplete === true;
+  const costCoverage = normalizeCostCoverage(input.costCoverage, costItems);
+  const costCoverageComplete = costCoverage.complete;
   const contingencyPercent = finiteNonNegative(
     input.contingencyPercent === undefined ? 0 : input.contingencyPercent,
     'contingencyPercent'
@@ -125,7 +191,7 @@ function createCustomerEstimate(input = {}) {
     customerApprovalAllowed: status === 'ready_for_customer_review',
     scopeSummary,
     confirmedRequirements: Object.freeze(confirmedRequirements.slice(0, 100)),
-    unresolvedCriticalQuestions, costCoverageComplete,
+    unresolvedCriticalQuestions, costCoverageComplete,\n    costCoverage,
     unpricedItems: Object.freeze(unpricedItems),
     phases: Object.freeze(phases), duration,
     costs: Object.freeze({
