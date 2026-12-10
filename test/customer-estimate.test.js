@@ -261,3 +261,25 @@ test('rejects duplicate or unsupported cost coverage assessments', () => {
     }
   }), /priced\/not_applicable/);
 });
+
+test('rejects coverage assessments outside the declared required category set', () => {
+  assert.throws(() => createCustomerEstimate({
+    ...base,
+    costCoverage: {
+      requiredCategories: [{ category: 'labor', source: 'review', evidence: 'Labor is in scope' }],
+      assessments: [{ category: 'infrastructure', status: 'priced', evidence: 'Hosting quote' }]
+    }
+  }), /match required categories/);
+});
+
+test('bounds the number of cost coverage assessments', () => {
+  assert.throws(() => createCustomerEstimate({
+    ...base,
+    costCoverage: {
+      requiredCategories: [{ category: 'labor', source: 'review', evidence: 'Labor is in scope' }],
+      assessments: Array.from({ length: 201 }, (_, index) => ({
+        category: 'labor-' + index, status: 'not_applicable', evidence: 'Out of scope'
+      }))
+    }
+  }), /Too many cost coverage assessments/);
+});
