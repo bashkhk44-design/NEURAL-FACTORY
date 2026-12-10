@@ -40,7 +40,9 @@ test('builds a transparent estimate with separated confirmed and estimated amoun
   assert.equal(estimate.costs.contingencyUsd, 30.8);
   assert.equal(estimate.costs.totalUsd, 338.8);
   assert.deepEqual(estimate.duration, { minDays: 5, maxDays: 9, basis: 'estimated', schedulingAssumption: 'sequential' });
-  assert.match(renderCustomerEstimate(estimate), /338.80/);
+  const report = renderCustomerEstimate(estimate);
+  assert.match(report, /338.80/);
+  assert.ok(report.split('\n').length > 1);
 });
 
 test('blocks customer approval when critical questions or unpriced items remain', () => {
