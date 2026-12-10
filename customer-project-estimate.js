@@ -54,6 +54,12 @@ function normalizePayer(value, label) {
   return value;
 }
 
+function registerUniqueKey(seen, value, label) {
+  const normalized = value.normalize('NFKC').trim().replace(/\\s+/gu, ' ').toLocaleLowerCase('en-US');
+  if (seen.has(normalized)) fail('duplicate ' + label + ' entry: ' + value.trim() + '.');
+  seen.add(normalized);
+}
+
 function round(value) {
   return Number(value.toFixed(8));
 }
@@ -181,6 +187,7 @@ function createCustomerProjectEstimate(input = {}) {
         typeof item.stage !== 'string' || !item.stage.trim()) {
       fail('AI usage entries require provider, model, and stage.');
     }
+    registerUniqueKey(aiKeys, [item.provider, item.model, item.stage].join(':'), 'AI provider/model/stage');
     if (item.payer !== undefined && item.payer !== 'factory') {
       fail('AI provider costs are factory-paid and cannot be assigned to the customer.');
     }
