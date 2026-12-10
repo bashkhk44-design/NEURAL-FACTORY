@@ -301,7 +301,7 @@ function renderCustomerEstimate(estimate) {
   if (estimate.unresolvedCriticalQuestions) {
     lines.push('أسئلة حرجة معلقة: ' + estimate.unresolvedCriticalQuestions);
   }
-  return lines.join('\\n');
+  return lines.join('\n');
 }
 
 module.exports = { createCustomerEstimate, createCustomerEstimateFromAnalysis, normalizeAiUsage, renderCustomerEstimate };
