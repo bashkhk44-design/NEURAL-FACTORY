@@ -22,7 +22,7 @@ const base = {
 };
 
 test('builds a transparent estimate with separated confirmed and estimated amounts', () => {
-  const estimate = createCustomerEstimate(base);
+  const estimate = createCustomerEstimate({ ...base, assumptions: ['توسعة مستقبلية'], exclusions: ['رسوم بوابة الدفع'] });
   assert.equal(estimate.status, 'ready_for_customer_review');
   assert.equal(estimate.customerApprovalAllowed, true);
   assert.equal(estimate.costs.confirmedUsd, 8);
