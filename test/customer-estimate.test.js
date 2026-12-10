@@ -2,7 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createCustomerEstimate, renderCustomerEstimate } = require('../customer-estimate');
+const { createCustomerEstimate, createCustomerEstimateFromAnalysis, renderCustomerEstimate } = require('../customer-estimate');
+const { createApprovedOrchestrationPlan } = require('../approved-orchestration-plan');
 
 const base = {
   scopeSummary: 'Customer booking portal',
@@ -106,4 +107,88 @@ test('does not invent AI or infrastructure prices when no cost line is supplied'
   assert.equal(estimate.costs.totalUsd, 0);
   assert.equal(estimate.customerApprovalAllowed, false);
   assert.equal(estimate.unpricedItems.length, 2);
+});
+
+
+test('derives customer estimate scope and critical-question gate from a real approved orchestration plan', () => {
+  const spec = {
+    orchestrationAnalysis: {
+      summary: 'متجر إلكتروني لعرض المنتجات',
+      requestedCapabilityKeys: ['product.store.browse_products'],
+      missingRequirements: [],
+      requiresCustomBuild: false
+    }
+  };
+  const orchestrationPlan = createApprovedOrchestrationPlan(spec, { enabled: true });
+  assert.equal(orchestrationPlan.mode, 'dry_run');
+  assert.equal(orchestrationPlan.dispatchAllowed, false);
+
+  const analysis = {
+    orchestrationPlan,
+    structured: {
+      summary: 'متجر إلكتروني لعرض المنتجات',
+      confirmedRequirements: [
+        { sourceField: 'description', statement: 'عرض المنتجات للعميل' }
+      ],
+      openQuestions: [],
+      blockingQuestions: []
+    }
+  };
+  const estimate = createCustomerEstimateFromAnalysis({
+    analysis,
+    estimateInputs: {
+      phases: [{ name: 'Build', minDays: 2, maxDays: 4, basis: 'estimated' }],
+      costItems: [{
+        label: 'Implementation', category: 'labor', basis: 'estimated',
+        unit: 'project', quantity: 1, unitCostUsd: 100, evidence: 'Internal estimate'
+      }],
+      costCoverageComplete: true
+    }
+  });
+  assert.equal(estimate.scopeSummary, 'متجر إلكتروني لعرض المنتجات');
+  assert.deepEqual(estimate.confirmedRequirements, ['عرض المنتجات للعميل']);
+  assert.equal(estimate.customerApprovalAllowed, true);
+});
+
+test('analysis critical questions override caller-supplied zero and block estimate approval', () => {
+  const orchestrationPlan = createApprovedOrchestrationPlan({
+    orchestrationAnalysis: {
+      summary: 'خدمة حجز',
+      requestedCapabilityKeys: [],
+      missingRequirements: [],
+      requiresCustomBuild: true
+    }
+  }, { enabled: true });
+  const estimate = createCustomerEstimateFromAnalysis({
+    analysis: {
+      orchestrationPlan,
+      structured: {
+        summary: 'خدمة حجز',
+        confirmedRequirements: [{ statement: 'حجز موعد' }],
+        openQuestions: [{ priority: 'critical', question: 'ما آلية الدفع؟' }],
+        blockingQuestions: [{ priority: 'critical', question: 'ما آلية الدفع؟' }]
+      }
+    },
+    estimateInputs: {
+      unresolvedCriticalQuestions: 0,
+      phases: [{ name: 'Build', minDays: 1, maxDays: 2 }],
+      costItems: [{
+        label: 'Implementation', category: 'labor', basis: 'estimated',
+        unit: 'project', quantity: 1, unitCostUsd: 100, evidence: 'Internal estimate'
+      }],
+      costCoverageComplete: true
+    }
+  });
+  assert.equal(estimate.unresolvedCriticalQuestions, 1);
+  assert.equal(estimate.customerApprovalAllowed, false);
+});
+
+test('rejects empty numeric values and malformed estimate collections instead of silently treating them as zero or empty', () => {
+  assert.throws(() => createCustomerEstimate({ ...base, costItems: [{
+    label: 'Blank quantity', category: 'labor', basis: 'estimated',
+    unit: 'hour', quantity: '', unitCostUsd: 2, evidence: 'Estimate'
+  }] }), /quantity must be a finite/);
+  assert.throws(() => createCustomerEstimate({ ...base, contingencyPercent: null }), /contingencyPercent must be a finite/);
+  assert.throws(() => createCustomerEstimate({ ...base, phases: {} }), /phases must be an array/);
+  assert.throws(() => createCustomerEstimate({ ...base, unpricedItems: 'unknown' }), /unpricedItems must be an array/);
 });
