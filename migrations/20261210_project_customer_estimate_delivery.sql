@@ -3,7 +3,7 @@
 BEGIN;
 
 CREATE TABLE project_customer_estimate_delivery_parts (
-  estimate_id BIGINT NOT NULL REFERENCES project_customer_estimates(id) ON DELETE CASCADE,
+  estimate_id BIGINT NOT NULL CHECK (estimate_id > 0),
   estimate_sha256 TEXT NOT NULL CHECK (estimate_sha256 ~ '^[a-f0-9]{64}$'),
   customer_telegram_id BIGINT NOT NULL CHECK (customer_telegram_id > 0),
   part_index INTEGER NOT NULL CHECK (part_index >= 0),
