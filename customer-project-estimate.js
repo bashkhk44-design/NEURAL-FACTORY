@@ -360,7 +360,9 @@ function renderCustomerProjectEstimate(estimate) {
     'تقدير المشروع (ليس فاتورة):',
     'الحالة: ' + estimate.status,
     'العملة: ' + estimate.currency,
-    'المدة الحرجة: ' + (estimate.duration ? money(estimate.duration) + ' يوم' : 'غير متاحة'),
+    'المدة الحرجة: ' + (estimate.duration
+      ? Number(estimate.duration.min).toFixed(2) + '–' + Number(estimate.duration.max).toFixed(2) + ' يوم'
+      : 'غير متاحة'),
     'الإجمالي: ' + money(estimate.costs.total),
     'حصة المصنع: ' + money(estimate.costs.byPayer.factory),
     'حصة العميل: ' + money(estimate.costs.byPayer.customer),
