@@ -148,8 +148,8 @@ test('ready estimate integrates with the existing versioned customer-approval pe
   const client = {
     async query(sql) {
       calls.push(sql);
-      if (/SELECT p\\.id/.test(sql)) return { rows: [{ id: 7 }], rowCount: 1 };
-      if (/SELECT COALESCE\\(MAX\\(estimate_version\\)/.test(sql)) return { rows: [{ next_version: 1 }], rowCount: 1 };
+      if (sql.includes('SELECT p.id')) return { rows: [{ id: 7 }], rowCount: 1 };
+      if (sql.includes('SELECT COALESCE(MAX(estimate_version)')) return { rows: [{ next_version: 1 }], rowCount: 1 };
       if (/INSERT INTO project_customer_estimates/.test(sql)) return { rows: [{ id: 71, status: 'pending_customer' }], rowCount: 1 };
       return { rows: [], rowCount: 1 };
     },
