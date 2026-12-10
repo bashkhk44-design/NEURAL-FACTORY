@@ -31,7 +31,7 @@ const base = {
 };
 
 test('builds a transparent estimate with separated confirmed and estimated amounts', () => {
-  const estimate = createCustomerEstimate(base);
+  const estimate = createCustomerEstimate({ ...base, assumptions: ['توسعة مستقبلية'], exclusions: ['رسوم بوابة الدفع'] });
   assert.equal(estimate.status, 'ready_for_customer_review');
   assert.equal(estimate.customerApprovalAllowed, true);
   assert.equal(estimate.costs.confirmedUsd, 8);
@@ -42,7 +42,14 @@ test('builds a transparent estimate with separated confirmed and estimated amoun
   assert.deepEqual(estimate.duration, { minDays: 5, maxDays: 9, basis: 'estimated', schedulingAssumption: 'sequential' });
   const report = renderCustomerEstimate(estimate);
   assert.match(report, /338.80/);
-  assert.ok(report.split('\n').length > 1);
+  assert.match(report, /Implementation/);
+  assert.match(report, /Internal planning estimate/);
+  assert.match(report, /Discovery: 1–2 يوم/);
+  assert.match(report, /الافتراضات:/);
+  assert.match(report, /توسعة مستقبلية/);
+  assert.match(report, /ما لا يشمله التقدير:/);
+  assert.match(report, /رسوم بوابة الدفع/);
+  assert.ok(report.split('\\n').length > 1);
 });
 
 test('blocks customer approval when critical questions or unpriced items remain', () => {
