@@ -977,7 +977,7 @@ bot.callbackQuery(/^project:estimate:begin:(\d+)$/, async (ctx) => {
     );
   } catch (error) {
     await ctx.answerCallbackQuery({ text: 'تعذر بدء إعداد التقدير.' });
-    return ctx.reply(error.message || 'تعذر بدء إعداد التقدير.');
+    return ctx.reply('تعذر بدء إعداد التقدير. تحقق من حالة المشروع وموافقات المديرين ثم حاول مجدداً.');
   }
 });
 
