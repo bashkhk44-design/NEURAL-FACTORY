@@ -1471,6 +1471,9 @@ bot.on('message:text', async (ctx) => {
   const text = ctx.message.text;
   const userId = ctx.from.id;
 
+  if (['🏠 الرئيسية', '/menu', '🤖 البوتات', '📁 المشاريع', '➕ إضافة بوت', '📊 الإحصائيات', '⚙️ الإعدادات', '🧠 المحركات'].includes(text)) {
+    pendingCustomerEstimates.delete(userId);
+  }
   const estimatePending = pendingCustomerEstimates.get(userId);
   if (estimatePending) {
     if (text === 'إلغاء' || text === 'الغاء') {
