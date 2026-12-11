@@ -7,6 +7,9 @@ const {
   LEGACY_MIGRATION_EVIDENCE,
   buildReconciliationPlan
 } = require('../migrations/reconciliation-plan');
+const {
+  LEGACY_LEDGER_SCHEMA_CHECKS
+} = require('../migrations/runner');
 
 const checksum = 'a'.repeat(64);
 const manifest = {
@@ -82,7 +85,7 @@ test('recovered legacy migrations are preserved and never replayed', () => {
   assert.equal(plan.canRunMigrationRunner, false);
 });
 
-test('legacy rows remain blocked until the migration runner consumes a reviewed plan', () => {
+test('legacy rows remain pending until the runner independently verifies live schema', () => {
   const plan = buildReconciliationPlan({
     ledgerRows: [{ version: '008_customer_bot_transport_mode', checksum: null }],
     approvedChecksums: manifest
@@ -91,6 +94,17 @@ test('legacy rows remain blocked until the migration runner consumes a reviewed 
   assert.equal(plan.entries[0].status, 'legacy_schema_verified_source_recovered');
   assert.equal(plan.entries[0].action, 'preserve_row_no_replay');
   assert.deepEqual(plan.blockingVersions, ['008_customer_bot_transport_mode']);
+});
+
+test('every recovered historical ledger version has a runtime schema verifier', () => {
+  assert.deepEqual(
+    Object.keys(LEGACY_MIGRATION_EVIDENCE).sort(),
+    Object.keys(LEGACY_LEDGER_SCHEMA_CHECKS).sort()
+  );
+  for (const [version, sql] of Object.entries(LEGACY_LEDGER_SCHEMA_CHECKS)) {
+    assert.match(sql, /^SELECT\\s*\\(/i, version + ' verifier must be read-only');
+    assert.equal(sql.includes(';'), false, version + ' verifier must be one SELECT statement');
+  }
 });
 
 test('unexpected checksum values on a legacy row remain unverified blockers', () => {
