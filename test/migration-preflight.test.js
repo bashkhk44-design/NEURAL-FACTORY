@@ -48,11 +48,12 @@ test('preflight opens a READ ONLY transaction and uses SELECT-only statements', 
   assert.equal(report.migrationExecutionAuthorized, false);
   assert.equal(report.isFullyMigrated, true);
   assert.deepEqual(report.verified, ['001_test']);
-  const statements = mock.calls.filter(sql => sql !== 'RELEASE');
+  assert.equal(mock.calls[0], 'BEGIN READ ONLY');
+  assert.equal(mock.calls.at(-2), 'ROLLBACK');
+  const statements = mock.calls.filter(sql => !['BEGIN READ ONLY', 'ROLLBACK', 'RELEASE'].includes(sql));
   assert.ok(statements.length > 0);
   for (const sql of statements) {
     assert.match(sql.trim(), /^SELECT\b/i, 'unexpected non-SELECT statement: ' + sql);
-
   }
 });
 
@@ -62,7 +63,9 @@ test('missing ledger with existing application tables blocks without writes', as
   const report = await buildMigrationPreflight({ pool: mock.pool, migrationsDir: f.dir, approvedMigrationFiles: ['001_test.sql'], approvedMigrationChecksums: { '001_test.sql': getMigrationChecksum(f.sql) } });
   assert.equal(report.preflightPassed, false);
   assert.match(report.blockers[0], /application tables exist/);
-  assert.ok(mock.calls.every(sql => sql === 'RELEASE' || /^SELECT\b/i.test(sql.trim())));
+  assert.ok(mock.calls.includes('BEGIN READ ONLY'));
+  assert.ok(mock.calls.includes('ROLLBACK'));
+  assert.ok(mock.calls.every(sql => ['BEGIN READ ONLY', 'ROLLBACK', 'RELEASE'].includes(sql) || /^SELECT\b/i.test(sql.trim())));
 });
 
 test('missing checksum column blocks without writes', async (t) => {
@@ -113,7 +116,9 @@ test('legacy schema verification executes read-only and preserves the historical
     approvedMigrationChecksums: { '001_test.sql': checksum }
   });
   assert.deepEqual(report.preservedLegacy, [legacyVersion]);
-  const statements = mock.calls.filter(sql => sql !== 'RELEASE');
+  assert.equal(mock.calls[0], 'BEGIN READ ONLY');
+  assert.equal(mock.calls.at(-2), 'ROLLBACK');
+  const statements = mock.calls.filter(sql => !['BEGIN READ ONLY', 'ROLLBACK', 'RELEASE'].includes(sql));
   for (const sql of statements) {
     assert.match(sql.trim(), /^SELECT\b/i, 'unexpected non-SELECT statement: ' + sql);
   }
