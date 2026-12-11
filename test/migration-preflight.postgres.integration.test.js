@@ -39,11 +39,7 @@ test('every legacy migration schema check executes on real PostgreSQL in a read-
         version + ' must return a boolean verification result');
     }
   } finally {
-    try {
-      await client.query('ROLLBACK');
-    } finally {
-      client.release();
-    }
+    client.release();
   }
 });
 
@@ -53,11 +49,18 @@ test('read-only preflight verifies the complete migration manifest on disposable
 
   const client = await pool.connect();
   try {
-    await client.query('BEGIN READ ONLY');
     const readOnlyPool = {
       async connect() {
         return {
-          query: client.query.bind(client),
+          async query(sql, ...args) {
+            const result = await client.query(sql, ...args);
+            if (sql === 'BEGIN READ ONLY') {
+              const state = await client.query('SHOW transaction_read_only');
+              assert.equal(state.rows[0]?.transaction_read_only, 'on',
+                'preflight must enforce transaction_read_only at the PostgreSQL connection');
+            }
+            return result;
+          },
           release() {}
         };
       }
