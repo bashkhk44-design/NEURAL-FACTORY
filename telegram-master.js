@@ -1034,9 +1034,9 @@ bot.callbackQuery(/^project:pipeline:(\d+)$/, async (ctx) => {
       );
       return ctx.reply(
         '✅ تم تنفيذ قدرة عرض منتجات المتجر للمشروع #' + projectId +
-        '\\nعدد المنتجات المعادة: ' + products.length +
-        (productLines.length ? '\\n' + productLines.join('\\n') : '\\nلا توجد منتجات مطابقة حالياً.') +
-        '\\n\\nلم يبدأ بناء مخصص ولم يتم النشر.'
+        '\nعدد المنتجات المعادة: ' + products.length +
+        (productLines.length ? '\n' + productLines.join('\n') : '\nلا توجد منتجات مطابقة حالياً.') +
+        '\n\nلم يبدأ بناء مخصص ولم يتم النشر.'
       );
     }
 
