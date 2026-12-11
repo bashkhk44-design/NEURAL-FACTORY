@@ -3,6 +3,7 @@
 const { listProductEngines } = require('./product-engine-registry');
 const { stableJson, sha256 } = require('./capability-registry');
 const { isProductEngineRuntimeReady } = require('./product-engine-readiness');
+const { isProductEngineCapabilityReady } = require('./product-engine-capability-readiness');
 
 const MAX_PAYLOAD_BYTES = 32 * 1024;
 
@@ -82,7 +83,8 @@ function createProductEngineRuntime({
 
     const engine = engineMap.get(String(productKey));
     if (!engine) throw new Error('Unknown product engine.');
-    if (!isProductEngineRuntimeReady(engine)) {
+    const capabilityReady = isProductEngineCapabilityReady(engine, action);
+    if (!isProductEngineRuntimeReady(engine) && !capabilityReady) {
       throw new Error('Product engine is not enabled for runtime execution.');
     }
     if (!Array.isArray(engine.customerActions) ||
@@ -121,7 +123,17 @@ function createProductEngineRuntime({
         ON catalog.product_key = cp.product_key
        AND catalog.version = cp.product_version
        AND catalog.status = 'active'
-      WHERE NOT EXISTS (
+      WHERE EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements(cp.snapshot->'capabilities') AS requested_cap(value)
+        JOIN product_capabilities requested_pc
+          ON requested_pc.product_key = cp.product_key
+         AND requested_pc.product_version = cp.product_version
+         AND requested_pc.capability_key = requested_cap.value->>'key'
+         AND requested_pc.capability_version = (requested_cap.value->>'version')::integer
+        WHERE requested_cap.value->>'key' = $5
+      )
+        AND NOT EXISTS (
         SELECT 1
         FROM jsonb_array_elements(cp.snapshot->'capabilities') AS snapshot_cap(value)
         LEFT JOIN capability_definitions cd
@@ -160,7 +172,7 @@ function createProductEngineRuntime({
       ORDER BY cp.profile_version DESC
       LIMIT 1
     `, [String(projectId), String(clientTelegramUserId), productKey,
-      botId === null ? null : String(botId)]);
+      botId === null ? null : String(botId), String(action)]);
 
     if (!result.rowCount) {
       throw new Error('Project ownership, approved specification, approved product profile, or bot binding could not be verified.');
@@ -183,6 +195,11 @@ function createProductEngineRuntime({
         !/^[a-f0-9]{64}$/.test(String(record.snapshot_sha256 || '')) ||
         sha256(stableJson(snapshot)) !== record.snapshot_sha256) {
       throw new Error('Approved product profile snapshot failed integrity or binding verification.');
+    }
+
+    if (!snapshot.capabilities.some(capability =>
+      capability && capability.key === String(action))) {
+      throw new Error('Requested customer action is not included in the approved capability profile.');
     }
 
     const context = Object.freeze({
