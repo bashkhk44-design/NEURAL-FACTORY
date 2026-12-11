@@ -202,6 +202,8 @@ jobs:
         run: node --test test/telegram-approval-worker.postgres.integration.test.js
       - name: Exercise customer analyst clarification on disposable PostgreSQL
         run: node --test test/project-spec-clarifications.postgres.integration.test.js
+      - name: Exercise real customer Telegram readiness gate on disposable PostgreSQL
+        run: node --test test/product-engine-customer-runtime-gate.integration.test.js
       - name: Exercise capability registry on disposable PostgreSQL
         run: node --test test/capability-registry.integration.test.js
       - name: Exercise product engine conversation repository on disposable PostgreSQL
@@ -210,8 +212,6 @@ jobs:
         run: node --test test/product-engine-telegram-conversation-outbox.integration.test.js
       - name: Exercise PostgreSQL result notification persistence and delivery retries
         run: node --test test/product-engine-result-notification-postgres.integration.test.js
-      - name: Exercise real customer Telegram readiness gate on disposable PostgreSQL
-        run: node --test test/product-engine-customer-runtime-gate.integration.test.js
       - name: Exercise product engine store records on disposable PostgreSQL
         run: node --test test/product-engine-store.integration.test.js
       - name: Exercise native store catalog and inventory on disposable PostgreSQL
