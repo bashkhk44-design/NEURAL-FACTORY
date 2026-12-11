@@ -5,10 +5,12 @@ const { safeErrorSummary } = require('./lib/safe-error-summary');
 const { createTelegramCorrelationId, getTelegramCorrelationId } = require('./lib/telegram-correlation-id');
 const { listProductEngines, getProductEngine } = require('./product-engine-registry');
 const { isProductEngineRuntimeReady } = require('./product-engine-readiness');
+const { isProductEngineCapabilityReady } = require('./product-engine-capability-readiness');
 const { getConversationActionSchema } = require('./product-engine-conversation-schemas');
 
-function isCustomerEngineReady(engine) {
-  return isProductEngineRuntimeReady(engine);
+function isCustomerEngineReady(engine, action = null) {
+  return isProductEngineRuntimeReady(engine) ||
+    (action !== null && isProductEngineCapabilityReady(engine, action));
 }
 
 function formatCustomerProductMenu(engines = listProductEngines(), adapterReadiness = []) {
@@ -22,9 +24,11 @@ function formatCustomerProductMenu(engines = listProductEngines(), adapterReadin
       ...engine,
       adapterReadiness,
       unresolvedIntegrations: live?.unresolvedIntegrations ||
-        (Array.isArray(adapterReadiness?.missing) ? [...adapterReadiness.missing] : engine.unresolvedIntegrations)
+        (Array.isArray(adapterReadiness?.missing) ? [...adapterReadiness.missing] : engine.unresolvedIntegrations),
+      capabilityReadiness: live?.capabilities || live?.capabilityReadiness || engine.capabilityReadiness
     };
-  }).filter(isCustomerEngineReady);
+  }).filter(engine => isCustomerEngineReady(engine) ||
+    engine.customerActions.some(action => isCustomerEngineReady(engine, action)));
   if (!active.length) {
     return '🧩 خدمات هذا البوت قيد الإعداد حالياً.\n' +
       'لن تظهر أي خدمة قبل اكتمال تكاملاتها واختبارها واعتمادها.';
@@ -124,8 +128,9 @@ function registerCustomerBotHandlers(clientBot, record, {
     if (!engine || !isCustomerEngineReady({
       ...engine,
       adapterReadiness: liveReadiness?.adapterReadiness || liveReadiness,
-      unresolvedIntegrations: liveReadiness?.unresolvedIntegrations || liveReadiness?.missing || []
-    })) {
+      unresolvedIntegrations: liveReadiness?.unresolvedIntegrations || liveReadiness?.missing || [],
+      capabilityReadiness: liveReadiness?.capabilities || liveReadiness?.capabilityReadiness
+    }, action)) {
       await ctx.reply('هذا المحرك غير جاهز للتشغيل حالياً.');
       return;
     }
