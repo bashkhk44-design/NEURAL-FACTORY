@@ -33,7 +33,7 @@ function mockPool({ ledgerExists = true, checksumColumn = true, tables = [], row
   return { pool: { async connect() { return client; } }, calls };
 }
 
-test('preflight uses SELECT-only database statements and never opens a transaction', async (t) => {
+test('preflight opens a READ ONLY transaction and uses SELECT-only statements', async (t) => {
   const f = fixture(t);
   const checksum = getMigrationChecksum(f.sql);
   const mock = mockPool({ rows: [{ version: '001_test', checksum }] });
