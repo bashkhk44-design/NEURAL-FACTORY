@@ -25,7 +25,11 @@ async function buildMigrationPreflight({
   }
 
   const client = await pool.connect();
+  let readOnlyTransactionStarted = false;
   try {
+    await client.query('BEGIN READ ONLY');
+    readOnlyTransactionStarted = true;
+
     const blockers = [];
     const verified = [];
     const pending = [];
@@ -138,7 +142,11 @@ async function buildMigrationPreflight({
       };
     }
   } finally {
-    client.release();
+    try {
+      if (readOnlyTransactionStarted) await client.query('ROLLBACK');
+    } finally {
+      client.release();
+    }
   }
 }
 
