@@ -18,6 +18,20 @@ test('capability registry lifecycle is enforced on disposable PostgreSQL', {
   try {
     pool.options.ssl = false;
 
+    const seededBrowse = await pool.query(
+      `SELECT pc.required, cd.status, cd.config_schema, cd.acceptance_contract
+       FROM product_capabilities pc
+       JOIN capability_definitions cd
+         ON cd.capability_key = pc.capability_key
+        AND cd.version = pc.capability_version
+       WHERE pc.product_key = 'store' AND pc.product_version = 1
+         AND pc.capability_key = 'browse_products' AND pc.capability_version = 1`
+    );
+    assert.equal(seededBrowse.rowCount, 1);
+    assert.equal(seededBrowse.rows[0].required, false);
+    assert.equal(seededBrowse.rows[0].status, 'active');
+    assert.equal(seededBrowse.rows[0].acceptance_contract.readOnly, true);
+
     const client = await pool.query(
       'INSERT INTO clients (telegram_user_id, first_name) VALUES ($1, $2) RETURNING id',
       [telegramUserId, 'Capability registry integration']
@@ -103,6 +117,10 @@ test('capability registry lifecycle is enforced on disposable PostgreSQL', {
       profileId: profile.id, capabilityKey: checkoutKey,
       capabilityVersion: 1, configuration: { currency: 'USD' }
     });
+    await capabilities.addCapability({
+      profileId: profile.id, capabilityKey: 'browse_products',
+      capabilityVersion: 1, configuration: {}
+    });
     await assert.rejects(
       capabilities.approveCapabilityProfile(profile.id, 'ci-manager'),
       /Missing required capability dependency/
@@ -116,7 +134,8 @@ test('capability registry lifecycle is enforced on disposable PostgreSQL', {
     const approved = await capabilities.approveCapabilityProfile(profile.id, 'ci-manager');
     assert.equal(approved.status, 'approved');
     assert.match(approved.snapshot_sha256, /^[a-f0-9]{64}$/);
-    assert.equal(approved.snapshot.capabilities.length, 2);
+    assert.equal(approved.snapshot.capabilities.length, 3);
+    assert.ok(approved.snapshot.capabilities.some(item => item.key === 'browse_products' && item.version === 1));
 
     const extraKey = 'ci_extra_' + suffix;
     await pool.query(
