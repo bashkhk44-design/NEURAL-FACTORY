@@ -153,7 +153,7 @@ test('real customer Telegram command handler exposes only the approved ready Sto
     assert.equal(sessions.rowCount, 1);
 
     const blockedReceipts = await pool.query(
-      'SELECT id FROM product_engine_update_receipts WHERE bot_id = $1 AND update_id = ANY($2::text[])',
+      'SELECT id FROM product_engine_update_receipts WHERE bot_id = $1 AND update_id = ANY($2::bigint[])',
       [botId, [String(blockedStoreUpdate.update_id), String(mediaUpdate.update_id)]]
     );
     assert.equal(blockedReceipts.rowCount, 0);
