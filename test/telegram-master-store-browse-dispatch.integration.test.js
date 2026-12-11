@@ -17,6 +17,62 @@ test('master Telegram pipeline callback dispatches only the approved native Stor
   const { createProductEngineCustomApprovalTelegram } = require('../product-engine-custom-approval-telegram');
   const { createCapabilityProfile, addCapability, approveCapabilityProfile } = require('../project-capabilities');
   const { createMasterRuntime } = require('../telegram-master');
+  const Module = require('node:module');
+  const path = require('node:path');
+
+  // Exercise real pipeline control flow while isolating AI and approval boundaries.
+  // Telegram, Store dispatch, catalog, and PostgreSQL remain real.
+  const pipelineStubs = {
+    './project-db': {
+      createProjectAiJob: async () => ({ id: 91, status: 'queued' }),
+      getLatestCompletedProjectAiJob: async ({ jobType }) => jobType === 'design'
+        ? { id: 31, spec_version: 1, analysis: { artifact: { specVersion: 1, sourceFingerprint: 'a'.repeat(64) } } }
+        : null,
+      getProjectApprovalState: async () => ({ construction_points_approved: true, design_approved: true }),
+      startProjectAiJobAttempt: async () => ({ id: 92, attempt_no: 1 }),
+      completeProjectAiJobAttempt: async () => true,
+      failProjectAiJobAttempt: async () => true,
+      acquireProjectPipelineLock: async () => ({ id: 'master-store-browse-lock' }),
+      releaseProjectPipelineLock: async () => true,
+      getProjectSecretNames: async () => []
+    },
+    './project-customer-estimates': { getProjectCustomerExecutionAuthorization: async () => ({ id: 71 }) },
+    './gemini-analyst': {
+      analyzeProject: async () => ({
+        summary: 'integration analysis',
+        orchestrationPlan: {
+          mode: 'dry_run', route: 'ready_product_capabilities', approvalState: 'customer_approved',
+          requiresCustomerApproval: false, dispatchAllowed: false, sideEffects: [], missingRequirements: [],
+          readyCapabilities: ['product.store.browse_products'], blockedCapabilities: [],
+          unknownCandidates: [], requiresCapabilityBuild: false
+        }
+      })
+    },
+    './ai-builder': { buildProject: async () => { throw new Error('AI BUILDER must not run'); } },
+    './ai-tester': { testProjectBundle: async () => { throw new Error('AI TESTER must not run'); } },
+    './ai-fixer': { fixProject: async () => { throw new Error('AI FIXER must not run'); }, canAttemptFix: () => false },
+    './ai-deployer': { prepareDeployment: async () => { throw new Error('deployment must not run'); } },
+    './project-release': {
+      buildReleaseReport: () => { throw new Error('release must not run'); },
+      createReleaseCandidate: async () => { throw new Error('release must not run'); }
+    }
+  };
+  const pipelinePath = path.resolve(__dirname, '../project-pipeline.js');
+  const previousPipelineCache = require.cache[pipelinePath];
+  const originalModuleLoad = Module._load;
+  let runRealProjectPipeline;
+  delete require.cache[pipelinePath];
+  Module._load = function(request, parent, isMain) {
+    if (Object.prototype.hasOwnProperty.call(pipelineStubs, request)) return pipelineStubs[request];
+    return originalModuleLoad.call(this, request, parent, isMain);
+  };
+  try {
+    ({ runProjectPipeline: runRealProjectPipeline } = require('../project-pipeline'));
+  } finally {
+    Module._load = originalModuleLoad;
+    delete require.cache[pipelinePath];
+    if (previousPipelineCache) require.cache[pipelinePath] = previousPipelineCache;
+  }
 
   const suffix = String(Date.now()) + String(Math.floor(Math.random() * 100000));
   const ownerTelegramUserId = String(700000000000 + Math.floor(Math.random() * 90000000000));
@@ -44,23 +100,11 @@ test('master Telegram pipeline callback dispatches only the approved native Stor
       assert.equal(String(input.adminTelegramId), adminTelegramUserId);
       return authorizationGranted ? { authorized: true } : null;
     },
-    runProjectPipeline: async ({ project, adminTelegramId, dispatchCapability }) => {
+    runProjectPipeline: async input => {
       pipelineCalls += 1;
-      assert.equal(String(project.project_id), String(projectId));
-      assert.equal(String(adminTelegramId), adminTelegramUserId);
-      const result = await dispatchCapability({
-        project,
-        adminTelegramId,
-        capabilityKey: 'product.store.browse_products'
-      });
-      return {
-        completed: false,
-        capabilityDispatchCompleted: true,
-        capabilityResults: [{
-          capabilityKey: 'product.store.browse_products',
-          result
-        }]
-      };
+      assert.equal(String(input.project.project_id), String(projectId));
+      assert.equal(String(input.adminTelegramId), adminTelegramUserId);
+      return runRealProjectPipeline(input);
     }
   };
 
@@ -134,7 +178,7 @@ test('master Telegram pipeline callback dispatches only the approved native Stor
 
     await pool.query(
       `INSERT INTO project_specs (project_id, version, spec, status, approved_at)
-       VALUES ($1, 1, '{"requirements":["browse products"]}'::jsonb, 'approved', NOW())`,
+       VALUES ($1, 1, '{"requirements":["browse products"],"orchestrationAnalysis":{"requestedCapabilityKeys":["product.store.browse_products"]}}'::jsonb, 'approved', NOW())`,
       [projectId]
     );
 
