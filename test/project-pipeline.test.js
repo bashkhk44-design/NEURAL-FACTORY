@@ -86,7 +86,11 @@ function loadPipeline(overrides = {}) {
         if (overrides.analysisError) throw overrides.analysisError;
         const result = overrides.analysisResult || { summary: 'analysis-ok', orchestrationPlan: validOrchestrationPlan() };
         return { ...result, orchestrationPlan: result.orchestrationPlan
-          ? { ...result.orchestrationPlan, sourceFingerprint: createOrchestrationSpecFingerprint(options.project.spec) }
+          ? {
+              ...result.orchestrationPlan,
+              sourceFingerprint: result.orchestrationPlan.sourceFingerprint ||
+                createOrchestrationSpecFingerprint(options.project.spec)
+            }
           : null };
       }
     },
@@ -543,3 +547,49 @@ test('pipeline does not run stages when another execution owns the project lock'
   assert.equal(state.calls.includes('analysis'), false);
   assert.equal(state.lockReleased, 0);
 });
+
+
+for (const route of ['ready_product_capabilities', 'existing_custom_project_pipeline']) {
+  test('pipeline rejects a stale central plan fingerprint before ' + route, async () => {
+    const dispatches = [];
+    const { runProjectPipeline, state } = loadPipeline({
+      analysisResult: {
+        summary: 'analysis-ok',
+        orchestrationPlan: validOrchestrationPlan({
+          route,
+          sourceFingerprint: 'b'.repeat(64),
+          readyCapabilities: route === 'ready_product_capabilities'
+            ? ['product.store.browse_products'] : [],
+          blockedCapabilities: [],
+          unknownCandidates: [],
+          requiresCapabilityBuild: false
+        })
+      }
+    });
+    const result = await runProjectPipeline({
+      project: validProject({
+        spec: {
+          description: 'Test project',
+          orchestrationAnalysis: {
+            requestedCapabilityKeys: route === 'ready_product_capabilities'
+              ? ['product.store.browse_products'] : ['product.custom_ai.generate_report'],
+            requiresCustomBuild: route === 'existing_custom_project_pipeline'
+          }
+        }
+      }),
+      adminTelegramId: '123',
+      dispatchCapability: async input => {
+        dispatches.push(input);
+        return [];
+      }
+    });
+
+    assert.equal(result.completed, false);
+    assert.equal(result.stage, 'orchestration_safety_gate');
+    assert.equal(dispatches.length, 0);
+    assert.equal(state.calls.includes('build'), false);
+    assert.equal(state.deploymentPrepared, 0);
+    assert.equal(state.releaseCreated, 0);
+    assert.equal(state.lockReleased, 1);
+  });
+}
