@@ -28,7 +28,8 @@ function formatCustomerProductMenu(engines = listProductEngines(), adapterReadin
       capabilityReadiness: live?.capabilities || live?.capabilityReadiness || engine.capabilityReadiness
     };
   }).filter(engine => isCustomerEngineReady(engine) ||
-    engine.customerActions.some(action => isCustomerEngineReady(engine, action)));
+    (Array.isArray(engine.customerActions) ? engine.customerActions : [])
+      .some(action => isCustomerEngineReady(engine, action)));
   if (!active.length) {
     return '🧩 خدمات هذا البوت قيد الإعداد حالياً.\n' +
       'لن تظهر أي خدمة قبل اكتمال تكاملاتها واختبارها واعتمادها.';
