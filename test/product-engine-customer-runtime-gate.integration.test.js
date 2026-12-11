@@ -159,7 +159,8 @@ test('real customer Telegram command handler exposes only the approved ready Sto
     assert.equal(blockedReceipts.rowCount, 0);
   } finally {
     if (botId) await pool.query('DELETE FROM telegram_bots WHERE id = $1', [botId]);
-    if (projectId) await pool.query('DELETE FROM client_projects WHERE id = $1', [projectId]);
-    if (clientId) await pool.query('DELETE FROM clients WHERE id = $1', [clientId]);
+    // The approved capability profile and its specification are immutable audit records.
+    // Keep their owning project/client rows in this disposable CI database rather than
+    // attempting a destructive cleanup that the schema intentionally rejects.
   }
 });
