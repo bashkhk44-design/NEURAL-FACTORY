@@ -51,6 +51,15 @@ test('capability registry lifecycle is enforced on disposable PostgreSQL', {
       [projectId, JSON.stringify({ purpose: 'integration fixture' })]
     );
 
+    // Use a fresh product version so this lifecycle test is isolated from other
+    // integration tests that approve profiles for store v1 in the shared CI DB.
+    const productVersion = 2;
+    await pool.query(
+      `INSERT INTO product_catalog (product_key, version, display_name, description)
+       VALUES ('store', $1, 'Store CI lifecycle version', 'Isolated registry lifecycle fixture')`,
+      [productVersion]
+    );
+
     const catalogKey = 'ci_catalog_' + suffix;
     const checkoutKey = 'ci_checkout_' + suffix;
     await pool.query(
@@ -68,8 +77,9 @@ test('capability registry lifecycle is enforced on disposable PostgreSQL', {
     await pool.query(
       `INSERT INTO product_capabilities
        (product_key, product_version, capability_key, capability_version, required)
-       VALUES ('store', 1, $1, 1, FALSE), ('store', 1, $2, 1, TRUE)`,
-      [catalogKey, checkoutKey]
+       VALUES ('store', $3, $1, 1, FALSE), ('store', $3, $2, 1, TRUE),
+              ('store', $3, 'browse_products', 1, FALSE)`,
+      [catalogKey, checkoutKey, productVersion]
     );
     await pool.query(
       `INSERT INTO capability_dependencies
@@ -80,13 +90,13 @@ test('capability registry lifecycle is enforced on disposable PostgreSQL', {
 
     await assert.rejects(
       capabilities.createCapabilityProfile({
-        projectId, specVersion: 99, productKey: 'store', productVersion: 1
+        projectId, specVersion: 99, productKey: 'store', productVersion
       }),
       /approved project specification is required/
     );
 
     const profile = await capabilities.createCapabilityProfile({
-      projectId, specVersion: 1, productKey: 'store', productVersion: 1
+      projectId, specVersion: 1, productKey: 'store', productVersion
     });
     approvedProfileId = profile.id;
     assert.equal(profile.status, 'draft');
@@ -157,16 +167,17 @@ test('capability registry lifecycle is enforced on disposable PostgreSQL', {
     await assert.rejects(
       pool.query(
         `UPDATE product_catalog SET description = 'rewritten'
-         WHERE product_key = 'store' AND version = 1`
+         WHERE product_key = 'store' AND version = $1`,
+        [productVersion]
       ),
       /Versioned product definition content is immutable/
     );
     await assert.rejects(
       pool.query(
         `UPDATE product_capabilities SET required = FALSE
-         WHERE product_key = 'store' AND product_version = 1
+         WHERE product_key = 'store' AND product_version = $2
            AND capability_key = $1 AND capability_version = 1`,
-        [checkoutKey]
+        [checkoutKey, productVersion]
       ),
       /cannot be updated or deleted/
     );
@@ -174,8 +185,8 @@ test('capability registry lifecycle is enforced on disposable PostgreSQL', {
       pool.query(
         `INSERT INTO product_capabilities
          (product_key, product_version, capability_key, capability_version)
-         VALUES ('store', 1, $1, 1)`,
-        [extraKey]
+         VALUES ('store', $2, $1, 1)`,
+        [extraKey, productVersion]
       ),
       /immutable after a profile is approved/
     );
