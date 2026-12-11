@@ -3,7 +3,6 @@
 const { listProductEngines } = require('./product-engine-registry');
 const { stableJson, sha256 } = require('./capability-registry');
 const { isProductEngineRuntimeReady } = require('./product-engine-readiness');
-const { isProductEngineCapabilityReady } = require('./product-engine-capability-readiness');
 
 const MAX_PAYLOAD_BYTES = 32 * 1024;
 
@@ -83,7 +82,7 @@ function createProductEngineRuntime({
 
     const engine = engineMap.get(String(productKey));
     if (!engine) throw new Error('Unknown product engine.');
-    if (!isProductEngineRuntimeReady(engine) && !isProductEngineCapabilityReady(engine, action)) {
+    if (!isProductEngineRuntimeReady(engine)) {
       throw new Error('Product engine is not enabled for runtime execution.');
     }
     if (!Array.isArray(engine.customerActions) ||
