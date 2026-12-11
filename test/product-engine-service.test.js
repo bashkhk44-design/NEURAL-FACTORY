@@ -63,6 +63,54 @@ test('product engine service composes records, nine handlers and guarded dispatc
   assert.equal(pool.queries, 0);
 });
 
+test('store browse capability readiness is independent while dispatch remains disabled', () => {
+  const service = createProductEngineService({ pool: createPool(), authorizeOwner: async () => true });
+  const store = service.engineReadiness.find(item => item.productKey === 'store');
+  assert.equal(store.ready, false);
+  assert.equal(store.capabilities.browse_products.ready, true);
+  assert.deepEqual(store.capabilities.browse_products.missing, []);
+  assert.deepEqual(store.capabilities.browse_products.requiredIntegrations, [
+    'project_scoped_store_catalog'
+  ]);
+  assert.deepEqual(store.capabilities.browse_products.acceptanceEvidence, [
+    'test.store.telegram-postgres-acceptance'
+  ]);
+  const plan = service.capabilityAdapter.planSelection({
+    requestedCapabilityKeys: [
+      'product.store.browse_products',
+      'product.store.request_checkout_quote'
+    ]
+  });
+  assert.deepEqual(plan.selected.map(item => item.capabilityKey), [
+    'product.store.browse_products'
+  ]);
+  assert.deepEqual(plan.blocked.map(item => item.capabilityKey), [
+    'product.store.request_checkout_quote'
+  ]);
+  assert.equal(plan.dispatchAllowed, false);
+  assert.deepEqual(plan.sideEffects, []);
+});
+
+test('custom store adapters are not certified as the native project-scoped catalog', () => {
+  const service = createProductEngineService({
+    pool: createPool(),
+    adapters: { store: { listProducts: async () => [] } }
+  });
+  const store = service.engineReadiness.find(item => item.productKey === 'store');
+  assert.equal(store.capabilities.browse_products.ready, false);
+  assert.deepEqual(store.capabilities.browse_products.missing, [
+    'verified_native_store_catalog'
+  ]);
+  const plan = service.capabilityAdapter.planSelection({
+    requestedCapabilityKeys: ['product.store.browse_products']
+  });
+  assert.deepEqual(plan.selected, []);
+  assert.deepEqual(plan.blocked.map(item => item.capabilityKey), [
+    'product.store.browse_products'
+  ]);
+  assert.equal(plan.dispatchAllowed, false);
+});
+
 test('product engine service rejects incomplete database pools', () => {
   assert.throws(
     () => createProductEngineService({ pool: { query: async () => ({ rows: [] }) } }),

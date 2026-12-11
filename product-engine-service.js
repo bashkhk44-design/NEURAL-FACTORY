@@ -7,6 +7,7 @@ const { isProductEngineRuntimeReady } = require('./product-engine-readiness');
 const { createUniversalCapabilityAdapter } = require('./universal-capability-adapter');
 const { listProductEngines } = require('./product-engine-registry');
 const { inspectProductEngineDependencies } = require('./product-engine-adapter-contracts');
+const STORE_BROWSE_ACCEPTANCE_EVIDENCE = Object.freeze(['test.store.telegram-postgres-acceptance']);
 const { createStoreCatalog } = require('./store-catalog');
 const { createStoreDashboardService } = require('./store-dashboard-service');
 const { createRestaurantCatalog } = require('./restaurant-catalog');
@@ -89,10 +90,24 @@ function createProductEngineService({
       authorizeOwner,
       authorizeStaff
     });
+    const capabilityReadiness = {};
+    if (engine?.productKey === 'store' &&
+        Array.isArray(engine.customerActions) &&
+        engine.customerActions.includes('browse_products')) {
+      const missing = !adapters.store && typeof effectiveAdapters.store?.listProducts === 'function'
+        ? [] : ['verified_native_store_catalog'];
+      capabilityReadiness.browse_products = Object.freeze({
+        ready: missing.length === 0,
+        missing: Object.freeze(missing),
+        requiredIntegrations: Object.freeze(['project_scoped_store_catalog']),
+        acceptanceEvidence: STORE_BROWSE_ACCEPTANCE_EVIDENCE
+      });
+    }
     return {
       ...engine,
       adapterReadiness,
-      unresolvedIntegrations: [...adapterReadiness.missing]
+      unresolvedIntegrations: [...adapterReadiness.missing],
+      capabilityReadiness: Object.freeze(capabilityReadiness)
     };
   });
   const capabilityAdapter = createUniversalCapabilityAdapter({ engines: engineDefinitions });
@@ -192,7 +207,8 @@ function createProductEngineService({
       ready: isProductEngineRuntimeReady(engine),
       adapterReadiness: engine.adapterReadiness,
       unresolvedIntegrations: engine.unresolvedIntegrations,
-      missing: engine.adapterReadiness.missing
+      missing: engine.adapterReadiness.missing,
+      capabilities: engine.capabilityReadiness
     })))
   });
 }

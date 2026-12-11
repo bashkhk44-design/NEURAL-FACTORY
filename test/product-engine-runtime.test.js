@@ -150,6 +150,23 @@ test('dispatch fails closed when concrete adapter readiness is missing', async (
   assert.equal(fixture.handled.length, 0);
 });
 
+test('capability readiness alone never authorizes runtime dispatch', async () => {
+  const fixture = makeFixture({}, {
+    implementationStatus: 'contract_only',
+    adapterReadiness: { ready: false, missing: ['adapters.store.quoteCart'] },
+    capabilityReadiness: {
+      browse_products: {
+        ready: true,
+        missing: [],
+        acceptanceEvidence: ['test.store.telegram-postgres-acceptance']
+      }
+    }
+  });
+  await assert.rejects(fixture.runtime.dispatch(base), /not enabled for runtime execution/);
+  assert.equal(fixture.calls.length, 0);
+  assert.equal(fixture.handled.length, 0);
+});
+
 test('dispatch fails closed while an engine is contract-only', async () => {
   const fixture = makeFixture();
   const runtime = createProductEngineRuntime({
