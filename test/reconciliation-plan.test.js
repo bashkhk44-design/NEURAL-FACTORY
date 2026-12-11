@@ -102,7 +102,7 @@ test('every recovered historical ledger version has a runtime schema verifier', 
     Object.keys(LEGACY_LEDGER_SCHEMA_CHECKS).sort()
   );
   for (const [version, sql] of Object.entries(LEGACY_LEDGER_SCHEMA_CHECKS)) {
-    assert.match(sql, /^SELECT\\s*\\(/i, version + ' verifier must be read-only');
+    assert.match(sql, /^SELECT\s*\(/i, version + ' verifier must be read-only');
     assert.equal(sql.includes(';'), false, version + ' verifier must be one SELECT statement');
   }
 });
