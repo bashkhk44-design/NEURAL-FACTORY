@@ -122,6 +122,31 @@ test('customer engine readiness fails closed for missing or unresolved integrati
   }), false);
 });
 
+test('customer menu exposes only the individually accepted browse capability', () => {
+  const engine = {
+    productKey: 'store',
+    displayName: 'متجر',
+    implementationStatus: 'contract_only',
+    customerFlows: ['browse_products', 'checkout'],
+    customerActions: ['browse_products', 'request_checkout_quote'],
+    requiredIntegrations: ['catalog', 'inventory', 'payments'],
+    acceptanceEvidence: [],
+    unresolvedIntegrations: ['adapters.store.quoteCart'],
+    adapterReadiness: { ready: false, missing: ['adapters.store.quoteCart'] },
+    capabilityReadiness: {
+      browse_products: {
+        ready: true,
+        missing: [],
+        acceptanceEvidence: ['test.store.telegram-postgres-acceptance']
+      }
+    }
+  };
+  const output = formatCustomerProductMenu([engine]);
+  assert.match(output, /1\\. متجر/);
+  assert.equal(isCustomerEngineReady(engine, 'browse_products'), true);
+  assert.equal(isCustomerEngineReady(engine, 'request_checkout_quote'), false);
+});
+
 test('customer product menu fails closed for malformed registry input', () => {
   assert.throws(() => formatCustomerProductMenu(null), /must be an array/);
 });
