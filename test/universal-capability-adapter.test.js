@@ -52,6 +52,39 @@ test('contract-only engines remain blocked even if a readiness callback returns 
   assert.equal(capability.dispatchAllowed, false);
 });
 
+test('a separately accepted capability is selectable while sibling actions stay blocked', () => {
+  const engine = {
+    productKey: 'store',
+    implementationStatus: 'contract_only',
+    customerActions: ['browse_products', 'request_checkout_quote'],
+    privilegedActions: [],
+    internalActions: [],
+    requiredIntegrations: ['catalog', 'inventory', 'payments'],
+    acceptanceEvidence: [],
+    capabilityReadiness: {
+      browse_products: {
+        ready: true,
+        missing: [],
+        acceptanceEvidence: ['test.store.telegram-postgres-acceptance']
+      }
+    }
+  };
+  const adapter = createUniversalCapabilityAdapter({ engines: [engine] });
+  const plan = adapter.planSelection({
+    requestedCapabilityKeys: [
+      'product.store.browse_products',
+      'product.store.request_checkout_quote'
+    ]
+  });
+  assert.deepEqual(plan.selected.map(item => item.capabilityKey), [
+    'product.store.browse_products'
+  ]);
+  assert.deepEqual(plan.blocked.map(item => item.capabilityKey), [
+    'product.store.request_checkout_quote'
+  ]);
+  assert.equal(plan.dispatchAllowed, false);
+});
+
 test('implemented engine actions are selectable only with positive runtime readiness', () => {
   const engine = {
     productKey: 'store',
