@@ -68,7 +68,11 @@ test('Telegram media catalog search enforces approved rights and persists the Po
       query: async (sql, params) => {
         if (String(sql).includes('JOIN LATERAL (')) {
           const snapshot = { schemaVersion: 1, projectId: String(projectId), specVersion: 1,
-            profileVersion: 1, product: { key: 'media', version: 1 }, capabilities: [] };
+            profileVersion: 1, product: { key: 'media', version: 1 }, capabilities: [
+              { key: 'search_catalog', version: 1 },
+              { key: 'request_provider_options', version: 1 },
+              { key: 'approve_provider_option', version: 1 }
+            ] };
           return { rowCount: 1, rows: [{
             project_id: String(projectId), client_id: String(clientId),
             telegram_user_id: ownerTelegramUserId, spec_version: 1,
