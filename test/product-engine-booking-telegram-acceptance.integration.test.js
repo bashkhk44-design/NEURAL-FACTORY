@@ -66,7 +66,7 @@ test('Telegram booking availability intake dispatches through the engine service
       query: async (sql, params) => {
         if (String(sql).includes('JOIN LATERAL (')) {
           const snapshot = { schemaVersion: 1, projectId: String(projectId), specVersion: 1,
-            profileVersion: 1, product: { key: 'booking', version: 1 }, capabilities: [] };
+            profileVersion: 1, product: { key: 'booking', version: 1 }, capabilities: [{ key: 'search_availability', version: 1 }] };
           return { rowCount: 1, rows: [{
             project_id: String(projectId), client_id: String(clientId),
             telegram_user_id: ownerTelegramUserId, spec_version: 1,
