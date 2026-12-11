@@ -340,6 +340,46 @@ test('orchestrator rejects plans that claim dispatch or side effects', async () 
   assert.equal(state.lockReleased, 1);
 });
 
+test('ready store browse capability dispatches through the injected engine boundary after approvals', async () => {
+  const dispatches = [];
+  const { runProjectPipeline, state } = loadPipeline({
+    analysisResult: {
+      summary: 'analysis-ok',
+      orchestrationPlan: validOrchestrationPlan({
+        route: 'ready_product_capabilities',
+        readyCapabilities: ['product.store.browse_products'],
+        blockedCapabilities: [],
+        unknownCandidates: [],
+        requiresCapabilityBuild: false
+      })
+    }
+  });
+  const result = await runProjectPipeline({
+    project: validProject({
+      spec: {
+        description: 'Test project',
+        orchestrationAnalysis: { requestedCapabilityKeys: ['product.store.browse_products'] }
+      }
+    }),
+    adminTelegramId: '123',
+    dispatchCapability: async input => {
+      dispatches.push(input);
+      return [{ productId: 'p1', title: 'Test product' }];
+    }
+  });
+  assert.equal(result.completed, false);
+  assert.equal(result.capabilityDispatchCompleted, true);
+  assert.equal(result.stage, 'capability_dispatch');
+  assert.equal(dispatches.length, 1);
+  assert.equal(dispatches[0].capabilityKey, 'product.store.browse_products');
+  assert.equal(dispatches[0].project.project_id, 7);
+  assert.equal(result.capabilityResults[0].result[0].title, 'Test product');
+  assert.equal(state.calls.includes('build'), false);
+  assert.equal(state.deploymentPrepared, 0);
+  assert.equal(state.releaseCreated, 0);
+  assert.equal(state.lockReleased, 1);
+});
+
 test('orchestrator custom-build route may continue through the approved AI pipeline', async () => {
   const { runProjectPipeline, state } = loadPipeline({
     analysisResult: {

@@ -62,10 +62,13 @@ test('all nine engines report adapter readiness without being promoted to runtim
     assert.deepEqual(readiness.acceptanceEvidence, [], readiness.productKey);
   }
 
+  const store = service.engineReadiness.find(item => item.productKey === 'store');
+  assert.equal(store.capabilities.browse_products.ready, true);
+  assert.equal(store.ready, false);
   assert.deepEqual(pool.calls, { query: 0, connect: 0 });
 });
 
-test('customer dispatch is fail-closed for every engine before any database access', async () => {
+test('customer dispatch allows only the independently ready Store browse action past the readiness gate', async () => {
   const pool = createReadOnlyPool();
   const service = createProductEngineService({
     pool,
@@ -75,18 +78,26 @@ test('customer dispatch is fail-closed for every engine before any database acce
   const engines = listProductEngines();
 
   for (const engine of engines) {
-    await assert.rejects(
-      service.dispatch({
-        clientTelegramUserId: '7001',
-        projectId: '41',
-        productKey: engine.productKey,
-        action: engine.customerActions[0],
-        payload: {}
-      }),
-      /not enabled for runtime execution/,
-      engine.productKey + ' must remain blocked until runtime acceptance is proven'
-    );
+    const input = {
+      clientTelegramUserId: '7001',
+      projectId: '41',
+      productKey: engine.productKey,
+      action: engine.customerActions[0],
+      payload: {}
+    };
+    if (engine.productKey === 'store' && input.action === 'browse_products') {
+      await assert.rejects(
+        service.dispatch(input),
+        /Readiness gate must reject before database access/
+      );
+    } else {
+      await assert.rejects(
+        service.dispatch(input),
+        /not enabled for runtime execution/,
+        engine.productKey + ' must remain blocked until its capability is ready'
+      );
+    }
   }
 
-  assert.deepEqual(pool.calls, { query: 0, connect: 0 });
+  assert.deepEqual(pool.calls, { query: 1, connect: 0 });
 });

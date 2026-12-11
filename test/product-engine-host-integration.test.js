@@ -16,7 +16,8 @@ test('customer bot receives the product engine conversation runtime and exposes 
   assert.match(botRuntime, /createCustomerBot\(record, token, \{ productEngineTelegramRuntime \}\)/);
   assert.match(customerBot, /clientBot\.command\('products'/);
   assert.match(customerBot, /clientBot\.command\('engine'/);
-  assert.match(customerBot, /filter\(isCustomerEngineReady\)/);
+  assert.match(customerBot, /filter\(engine => isCustomerEngineReady\(engine\) \|\|/);
+  assert.match(customerBot, /isProductEngineCapabilityReady/);
   assert.match(customerBot, /conversationScope\(record, ctx\)/);
 });
 

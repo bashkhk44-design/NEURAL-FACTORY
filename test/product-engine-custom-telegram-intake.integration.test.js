@@ -67,7 +67,7 @@ test('Telegram custom requirements intake persists a validated request through t
       query: async (sql, params) => {
         if (String(sql).includes('JOIN LATERAL (')) {
           const snapshot = { schemaVersion: 1, projectId: String(projectId), specVersion: 1,
-            profileVersion: 1, product: { key: 'custom', version: 1 }, capabilities: [] };
+            profileVersion: 1, product: { key: 'custom', version: 1 }, capabilities: [{ key: 'submit_requirements', version: 1 }] };
           return { rowCount: 1, rows: [{
             project_id: String(projectId), client_id: String(clientId),
             telegram_user_id: ownerTelegramUserId, spec_version: 1,

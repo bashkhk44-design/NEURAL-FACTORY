@@ -72,7 +72,7 @@ test('Telegram services request intake dispatches through the engine service and
       query: async (sql, params) => {
         if (String(sql).includes('JOIN LATERAL (')) {
           const snapshot = { schemaVersion: 1, projectId: String(projectId), specVersion: 1,
-            profileVersion: 1, product: { key: 'services', version: 1 }, capabilities: [] };
+            profileVersion: 1, product: { key: 'services', version: 1 }, capabilities: [{ key: 'submit_request', version: 1 }] };
           return { rowCount: 1, rows: [{
             project_id: String(projectId), client_id: String(clientId),
             telegram_user_id: ownerTelegramUserId, spec_version: 1,

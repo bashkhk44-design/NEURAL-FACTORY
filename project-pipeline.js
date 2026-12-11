@@ -100,7 +100,8 @@ async function runProjectPipeline({
   project,
   adminTelegramId,
   onProgress,
-  capabilityAdapter = null
+  capabilityAdapter = null,
+  dispatchCapability = null
 }) {
   if (!project || !project.project_id || !project.spec) {
     throw new Error('المشروع غير مكتمل أو لا يملك مواصفات معتمدة.');
@@ -209,12 +210,46 @@ async function runProjectPipeline({
       }
 
       if (orchestrationPlan.route === 'ready_product_capabilities') {
+        const readyCapabilities = Array.isArray(orchestrationPlan.readyCapabilities)
+          ? orchestrationPlan.readyCapabilities : [];
+        const blockedCapabilities = Array.isArray(orchestrationPlan.blockedCapabilities)
+          ? orchestrationPlan.blockedCapabilities : [];
+        const unknownCandidates = Array.isArray(orchestrationPlan.unknownCandidates)
+          ? orchestrationPlan.unknownCandidates : [];
+        const supportedCapability = 'product.store.browse_products';
+        if (readyCapabilities.length !== 1 || readyCapabilities[0] !== supportedCapability ||
+            blockedCapabilities.length > 0 || unknownCandidates.length > 0 ||
+            orchestrationPlan.requiresCapabilityBuild === true) {
+          return {
+            completed: false,
+            projectId,
+            stage: 'capability_dispatch',
+            analysis,
+            summary: 'لم يبدأ التنفيذ: هذا المسار التجريبي يدعم حالياً قدرة عرض منتجات المتجر وحدها، وأي قدرة أخرى تبقى محظورة حتى ربطها واختبارها.'
+          };
+        }
+        if (typeof dispatchCapability !== 'function') {
+          return {
+            completed: false,
+            projectId,
+            stage: 'capability_dispatch',
+            analysis,
+            summary: 'لم يبدأ التنفيذ: منفّذ القدرة غير متاح في هذا السياق.'
+          };
+        }
+        const capabilityResult = await dispatchCapability({
+          project,
+          adminTelegramId,
+          capabilityKey: supportedCapability
+        });
         return {
           completed: false,
+          capabilityDispatchCompleted: true,
           projectId,
           stage: 'capability_dispatch',
           analysis,
-          summary: 'لم يبدأ AI BUILDER: الخطة تعتمد على قدرات جاهزة، لكن منفّذ توجيه هذه القدرات غير موصول بعد. لم يتم الادعاء بتشغيلها أو إعادة بنائها.'
+          capabilityResults: [{ capabilityKey: supportedCapability, result: capabilityResult }],
+          summary: 'تم تنفيذ قدرة عرض منتجات المتجر عبر منفّذ المحرك بعد اجتياز موافقات المشروع وملف القدرات المعتمد. لم يبدأ بناء مخصص ولم يتم النشر.'
         };
       }
 

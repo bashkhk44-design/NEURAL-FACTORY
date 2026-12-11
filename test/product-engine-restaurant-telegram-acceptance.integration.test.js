@@ -106,7 +106,7 @@ test('Telegram restaurant menu intake dispatches through the real PostgreSQL eng
             specVersion: 1,
             profileVersion: 1,
             product: { key: 'restaurant', version: 1 },
-            capabilities: []
+            capabilities: [{ key: 'browse_menu', version: 1 }]
           };
           return {
             rowCount: 1,

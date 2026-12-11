@@ -75,6 +75,27 @@ test('customer product menu exposes only implemented engines with no unresolved 
   assert.doesNotMatch(output, /وسائط/);
 });
 
+test('customer product menu can expose one ready capability while its engine remains contract-only', () => {
+  const store = {
+    productKey: 'store', displayName: 'متجر', implementationStatus: 'contract_only',
+    customerFlows: ['browse_products'], customerActions: ['browse_products', 'request_checkout_quote'],
+    privilegedActions: [], internalActions: [], requiredIntegrations: ['owner_catalog_management_ui'],
+    acceptanceEvidence: [], unresolvedIntegrations: ['adapters.store.quoteCart']
+  };
+  const live = [{
+    productKey: 'store', ready: false,
+    adapterReadiness: { ready: false, missing: ['adapters.store.quoteCart'] },
+    unresolvedIntegrations: ['adapters.store.quoteCart'],
+    capabilities: {
+      browse_products: {
+        ready: true, missing: [],
+        acceptanceEvidence: ['test.store.telegram-postgres-acceptance']
+      }
+    }
+  }];
+  assert.match(formatCustomerProductMenu([store], live), /1\. متجر/);
+});
+
 test('customer engine readiness fails closed for missing or unresolved integration metadata', () => {
   assert.equal(isCustomerEngineReady({
     implementationStatus: 'implemented',
@@ -274,6 +295,51 @@ test('customer product menu uses live service adapter readiness rather than stal
   );
 });
 
+
+test('customer /engine command permits ready browse capability but blocks sibling Store actions', async () => {
+  const commands = new Map();
+  const started = [];
+  const bot = {
+    command(name, handler) { commands.set(name, handler); return this; },
+    on() { return this; },
+    catch() { return this; }
+  };
+  const runtime = {
+    conversations: {
+      async start(input) { started.push(input); return { prompt: { type: 'question', field: 'query' } }; }
+    },
+    service: {
+      engineReadiness: [{
+        productKey: 'store', ready: false,
+        adapterReadiness: { ready: false, missing: ['adapters.store.quoteCart'] },
+        unresolvedIntegrations: ['adapters.store.quoteCart'],
+        capabilities: {
+          browse_products: {
+            ready: true, missing: [],
+            acceptanceEvidence: ['test.store.telegram-postgres-acceptance']
+          }
+        }
+      }]
+    }
+  };
+  registerCustomerBotHandlers(bot, { id: 17, project_id: 8, client_id: 9, name: 'Store' }, {
+    productEngineTelegramRuntime: runtime
+  });
+  const replies = [];
+  const context = action => ({
+    match: 'store ' + action,
+    update: { update_id: 906, message: { text: '/engine store ' + action } },
+    from: { id: 10 }, chat: { id: 10, type: 'private' },
+    reply: async value => replies.push(value)
+  });
+  await commands.get('engine')(context('browse_products'));
+  assert.equal(started.length, 1);
+  assert.equal(started[0].action, 'browse_products');
+  assert.equal(replies[0], 'ما الذي تبحث عنه؟');
+  await commands.get('engine')(context('request_checkout_quote'));
+  assert.equal(started.length, 1);
+  assert.match(replies[1], /غير جاهز للتشغيل/);
+});
 
 test('customer bot recognizes confirmation field names other than confirmed', async () => {
   const listeners = new Map();

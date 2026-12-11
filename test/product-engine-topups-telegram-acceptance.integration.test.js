@@ -106,7 +106,7 @@ test('Telegram top-up catalog intake dispatches through the real PostgreSQL engi
             specVersion: 1,
             profileVersion: 1,
             product: { key: 'topups', version: 1 },
-            capabilities: []
+            capabilities: [{ key: 'browse_offers', version: 1 }]
           };
           return {
             rowCount: 1,

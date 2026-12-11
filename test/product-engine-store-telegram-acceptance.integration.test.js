@@ -86,13 +86,13 @@ test('Telegram store catalog intake dispatches through the real PostgreSQL engin
     );
     botId = telegramBot.rows[0].id;
 
-    // This test-only readiness fixture opens one engine behind the normal
-    // runtime gate. Tenant/profile lookup is stubbed; downstream Telegram,
-    // store catalog, workflow dispatch, records, outbox and notification paths are real.
+    // The native browse capability is ready independently while the Store engine
+    // remains contract-only. Tenant/profile lookup is stubbed; downstream Telegram,
+    // catalog, workflow, records, outbox and notification paths remain real.
     const acceptedEngines = listProductEngines().map(engine => engine.productKey === 'store'
       ? {
           ...engine,
-          implementationStatus: 'implemented',
+          implementationStatus: 'contract_only',
           acceptanceEvidence: ['test.store.telegram-postgres-acceptance'],
           unresolvedIntegrations: []
         }
@@ -106,7 +106,7 @@ test('Telegram store catalog intake dispatches through the real PostgreSQL engin
             specVersion: 1,
             profileVersion: 1,
             product: { key: 'store', version: 1 },
-            capabilities: []
+            capabilities: [{ key: 'browse_products', version: 1, configuration: {} }]
           };
           return {
             rowCount: 1,
@@ -135,8 +135,16 @@ test('Telegram store catalog intake dispatches through the real PostgreSQL engin
       authorizeOwner: async () => true
     });
     const storeReadiness = service.engineReadiness.find(item => item.productKey === 'store');
-    assert.equal(storeReadiness.ready, true);
+    assert.equal(storeReadiness.ready, false);
+    assert.equal(storeReadiness.capabilities.browse_products.ready, true);
     assert.equal(storeReadiness.adapterReadiness.ready, true);
+    await assert.rejects(service.dispatch({
+      clientTelegramUserId: ownerTelegramUserId,
+      projectId: String(projectId),
+      productKey: 'store',
+      action: 'request_checkout_quote',
+      payload: {}
+    }), /not enabled for runtime execution/);
 
     await service.storeCatalog.createProduct({
       context: {
