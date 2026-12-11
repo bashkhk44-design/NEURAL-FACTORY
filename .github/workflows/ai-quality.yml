@@ -135,6 +135,15 @@ jobs:
           INSERT INTO client_projects (client_id) VALUES (1);
           INSERT INTO telegram_bots (name, username) VALUES ('fixture bot', 'fixture_bot');
           SQL
+      - name: Prepare legacy preflight query fixture on disposable PostgreSQL
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          ALTER TABLE telegram_bots ADD COLUMN webhook_processor TEXT NOT NULL DEFAULT 'node';
+          CREATE TABLE cloudflare_customer_queue_outbox (
+            bot_id BIGINT NOT NULL,
+            state TEXT NOT NULL
+          );
+          SQL
       - name: Apply migration from a clean database
         env:
           STAGING_DATABASE_URL: postgresql://boss:boss_test_password@localhost:5432/neondb
@@ -147,6 +156,12 @@ jobs:
           STAGING_OWNER_DATABASE_URL: postgresql://neondb_owner:ci_owner_password@localhost:5432/neondb
           DATABASE_URL: postgresql://boss:boss_test_password@localhost:5432/production_guard
         run: npm run db:migrate
+      - name: Run read-only migration preflight on disposable PostgreSQL
+        env:
+          STAGING_DATABASE_URL: postgresql://boss:boss_test_password@localhost:5432/neondb
+          STAGING_OWNER_DATABASE_URL: postgresql://neondb_owner:ci_owner_password@localhost:5432/neondb
+          DATABASE_URL: postgresql://boss:boss_test_password@localhost:5432/production_guard
+        run: npm run db:migrate:preflight
       - name: Verify Cloudflare staging ingress least-privilege grants
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'

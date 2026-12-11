@@ -16,7 +16,8 @@
     "start:deployment-preflight-worker": "node deployment-preflight-worker.js",
     "start:platform-worker": "node platform-worker.js",
     "start:platform-webhook": "node platform-webhook.js",
-    "start:project-ai-worker": "node project-ai-worker.js"
+    "start:project-ai-worker": "node project-ai-worker.js",
+    "db:migrate:preflight": "node migrations/preflight.js"
   },
   "keywords": [],
   "type": "commonjs",
