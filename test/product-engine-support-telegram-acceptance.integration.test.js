@@ -106,7 +106,7 @@ test('Telegram support intake dispatches through the real PostgreSQL engine serv
             specVersion: 1,
             profileVersion: 1,
             product: { key: 'support', version: 1 },
-            capabilities: []
+            capabilities: [{ key: 'open_ticket', version: 1 }]
           };
           return {
             rowCount: 1,
