@@ -106,7 +106,7 @@ test('Telegram store catalog intake dispatches through the real PostgreSQL engin
             specVersion: 1,
             profileVersion: 1,
             product: { key: 'store', version: 1 },
-            capabilities: []
+            capabilities: [{ key: 'browse_products', version: 1, configuration: {} }]
           };
           return {
             rowCount: 1,
