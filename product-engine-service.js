@@ -94,11 +94,12 @@ function createProductEngineService({
     if (engine?.productKey === 'store' &&
         Array.isArray(engine.customerActions) &&
         engine.customerActions.includes('browse_products')) {
-      const missing = typeof effectiveAdapters.store?.listProducts === 'function'
-        ? [] : ['adapters.store.listProducts'];
+      const missing = !adapters.store && typeof effectiveAdapters.store?.listProducts === 'function'
+        ? [] : ['verified_native_store_catalog'];
       capabilityReadiness.browse_products = Object.freeze({
         ready: missing.length === 0,
         missing: Object.freeze(missing),
+        requiredIntegrations: Object.freeze(['project_scoped_store_catalog']),
         acceptanceEvidence: STORE_BROWSE_ACCEPTANCE_EVIDENCE
       });
     }
