@@ -93,7 +93,7 @@ test('customer product menu can expose one ready capability while its engine rem
       }
     }
   }];
-  assert.match(formatCustomerProductMenu([store], live), /1\\. متجر/);
+  assert.match(formatCustomerProductMenu([store], live), /1\. متجر/);
 });
 
 test('customer engine readiness fails closed for missing or unresolved integration metadata', () => {
