@@ -394,6 +394,7 @@ test('product engine migrations preserve dependency order and immutable registry
   assert.ok(index('20261123_product_engine_conversation_outbox_fencing.sql') < index('20261123_product_engine_result_notifications.sql'));
   assert.ok(index('20261124_product_capability_registry.sql') < index('20261125_deprecate_games_product.sql'));
   assert.ok(index('20261125_deprecate_games_product.sql') < index('20261126_immutable_registry_definitions.sql'));
+  assert.ok(index('20261126_immutable_registry_definitions.sql') < index('20261211_store_browse_capability.sql'));
 });
 
 test('only nine product engines are active and legacy Games remains a deprecated tombstone', () => {
