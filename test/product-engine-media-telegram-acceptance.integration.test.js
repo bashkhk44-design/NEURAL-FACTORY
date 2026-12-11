@@ -70,6 +70,8 @@ test('Telegram media catalog search enforces approved rights and persists the Po
           const snapshot = { schemaVersion: 1, projectId: String(projectId), specVersion: 1,
             profileVersion: 1, product: { key: 'media', version: 1 }, capabilities: [
               { key: 'search_catalog', version: 1 },
+              { key: 'view_details', version: 1 },
+              { key: 'request_access', version: 1 },
               { key: 'request_provider_options', version: 1 },
               { key: 'approve_provider_option', version: 1 }
             ] };
