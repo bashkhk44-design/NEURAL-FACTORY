@@ -213,11 +213,13 @@ test('capability registry lifecycle is enforced on disposable PostgreSQL', {
     );
     await pool.query(
       `UPDATE product_catalog SET status = 'deprecated'
-       WHERE product_key = 'store' AND version = 1`
+       WHERE product_key = 'store' AND version = $1`,
+      [productVersion]
     );
     await pool.query(
       `UPDATE product_catalog SET status = 'active'
-       WHERE product_key = 'store' AND version = 1`
+       WHERE product_key = 'store' AND version = $1`,
+      [productVersion]
     );
 
     const loaded = await capabilities.getApprovedCapabilityProfile(projectId, 1);
@@ -240,7 +242,7 @@ test('capability registry lifecycle is enforced on disposable PostgreSQL', {
     );
 
     const secondProfile = await capabilities.createCapabilityProfile({
-      projectId, specVersion: 1, productKey: 'store', productVersion: 1
+      projectId, specVersion: 1, productKey: 'store', productVersion
     });
     rejectedProfileId = secondProfile.id;
     const rejected = await capabilities.rejectCapabilityProfile(secondProfile.id, 'Needs owner review');
