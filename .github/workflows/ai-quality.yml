@@ -264,6 +264,8 @@ jobs:
         run: node --test test/product-engine-custom-approval-telegram.postgres.integration.test.js
       - name: Exercise product engine topups records on disposable PostgreSQL
         run: node --test test/product-engine-topups.integration.test.js
+      - name: Exercise master Telegram callback through the real project pipeline and Store PostgreSQL dispatcher
+        run: node --test test/telegram-master-store-browse-dispatch.integration.test.js
       - name: Verify schema, constraints, and preserved rows
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
