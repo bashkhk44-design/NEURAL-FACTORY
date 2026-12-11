@@ -1007,10 +1007,38 @@ bot.callbackQuery(/^project:pipeline:(\d+)$/, async (ctx) => {
       project,
       adminTelegramId: ctx.from.id,
       capabilityAdapter: manualOperationsService?.capabilityAdapter || null,
+      dispatchCapability: async ({ project: targetProject, capabilityKey }) => {
+        if (capabilityKey !== 'product.store.browse_products' ||
+            typeof manualOperationsService?.dispatch !== 'function') {
+          throw new Error('The requested capability dispatcher is unavailable.');
+        }
+        return manualOperationsService.dispatch({
+          clientTelegramUserId: String(targetProject.telegram_user_id || ''),
+          projectId: String(targetProject.project_id || ''),
+          actorTelegramUserId: String(ctx.from.id),
+          productKey: 'store',
+          action: 'browse_products',
+          payload: {}
+        });
+      },
       onProgress: async (message) => {
         await ctx.reply('⚙️ ' + message);
       }
     });
+
+    if (result.capabilityDispatchCompleted) {
+      const dispatched = result.capabilityResults?.[0];
+      const products = Array.isArray(dispatched?.result) ? dispatched.result : [];
+      const productLines = products.slice(0, 15).map(item =>
+        '• ' + String(item?.title || item?.productId || 'منتج').slice(0, 120)
+      );
+      return ctx.reply(
+        '✅ تم تنفيذ قدرة عرض منتجات المتجر للمشروع #' + projectId +
+        '\\nعدد المنتجات المعادة: ' + products.length +
+        (productLines.length ? '\\n' + productLines.join('\\n') : '\\nلا توجد منتجات مطابقة حالياً.') +
+        '\\n\\nلم يبدأ بناء مخصص ولم يتم النشر.'
+      );
+    }
 
     if (!result.completed) {
       return ctx.reply(
