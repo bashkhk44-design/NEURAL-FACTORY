@@ -135,9 +135,12 @@ function buildReconciliationPlan({
     }
   }
 
-  // The current migration runner does not yet consume this plan or accept
-  // legacy versions outside its numbered manifest. Therefore every legacy
-  // row remains a blocker even when its schema evidence is strong.
+  // This planner is deliberately read-only and does not execute the
+  // runner's live, version-specific schema verifiers. Recovered source/schema
+  // evidence is not a substitute for checking the current database, so known
+  // legacy rows remain pending until the runner independently verifies them.
+  // The runner has its own explicit legacy verifier registry and never replays
+  // these historical migrations.
   const blocking = entries.filter(entry => entry.status !== 'verified_current');
 
   return Object.freeze({
