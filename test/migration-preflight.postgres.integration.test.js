@@ -39,7 +39,11 @@ test('every legacy migration schema check executes on real PostgreSQL in a read-
         version + ' must return a boolean verification result');
     }
   } finally {
-    client.release();
+    try {
+      await client.query('ROLLBACK');
+    } finally {
+      client.release();
+    }
   }
 });
 
@@ -76,10 +80,6 @@ test('read-only preflight verifies the complete migration manifest on disposable
     assert.equal(report.inventoryCount, APPROVED_MIGRATION_FILES.length);
     assert.equal(report.verified.length, APPROVED_MIGRATION_FILES.length);
   } finally {
-    try {
-      await client.query('ROLLBACK');
-    } finally {
-      client.release();
-    }
+    client.release();
   }
 });
