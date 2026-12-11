@@ -84,7 +84,7 @@ function createProductEngineRuntime({
     const engine = engineMap.get(String(productKey));
     if (!engine) throw new Error('Unknown product engine.');
     if (!isProductEngineRuntimeReady(engine) && !isProductEngineCapabilityReady(engine, action)) {
-      throw new Error('Product engine capability is not enabled for runtime execution.');
+      throw new Error('Product engine is not enabled for runtime execution.');
     }
     if (!Array.isArray(engine.customerActions) ||
         !engine.customerActions.includes(String(action))) {
