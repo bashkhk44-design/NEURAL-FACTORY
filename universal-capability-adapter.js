@@ -69,7 +69,10 @@ function createUniversalCapabilityAdapter({
           ? getActionOutputContract(engine.productKey, action)
           : null;
         const outputSchema = outputContract?.outputSchema || null;
-        const actionReady = (engineReady || (accessScope === 'customer' && isProductEngineCapabilityReady(engine, action))) &&
+        const capabilityReadiness = engine.capabilityReadiness?.[action] || null;
+        const capabilityReady = accessScope === 'customer' &&
+          isProductEngineCapabilityReady(engine, action);
+        const actionReady = (engineReady || capabilityReady) &&
           (accessScope !== 'customer' || inputSchema !== null);
         capabilities.push(Object.freeze({
           capabilityKey: 'product.' + engine.productKey + '.' + action,
@@ -91,8 +94,12 @@ function createUniversalCapabilityAdapter({
           accessScope,
           implementationStatus: engine.implementationStatus,
           readiness: actionReady ? 'ready' : 'blocked',
-          requiredIntegrations: Object.freeze([...(engine.requiredIntegrations || [])]),
-          acceptanceEvidence: Object.freeze([...(engine.acceptanceEvidence || [])]),
+          requiredIntegrations: Object.freeze([...(capabilityReady
+            ? capabilityReadiness.requiredIntegrations || []
+            : engine.requiredIntegrations || [])]),
+          acceptanceEvidence: Object.freeze([...(capabilityReady
+            ? capabilityReadiness.acceptanceEvidence
+            : engine.acceptanceEvidence || [])]),
           dispatchAllowed: false
         }));
       }
