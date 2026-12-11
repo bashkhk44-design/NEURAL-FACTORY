@@ -9,9 +9,10 @@ const {
 } = require('../product-engine-runtime');
 
 function makeFixture(overrides = {}, engineOverrides = {}) {
-  const snapshot = {
+  const snapshot = overrides.snapshot || {
     schemaVersion: 1, projectId: '41', specVersion: 2, profileVersion: 1,
-    product: { key: 'store', version: 1 }, capabilities: []
+    product: { key: 'store', version: 1 },
+    capabilities: [{ key: 'browse_products', version: 1, configuration: {} }]
   };
   const row = {
     project_id: '41',
@@ -23,7 +24,7 @@ function makeFixture(overrides = {}, engineOverrides = {}) {
     product_key: 'store',
     product_version: 1,
     snapshot,
-    snapshot_sha256: sha256(stableJson(snapshot)),
+    snapshot_sha256: overrides.snapshot_sha256 || sha256(stableJson(snapshot)),
     ...overrides
   };
   const calls = [];
@@ -98,7 +99,8 @@ test('dispatch checks tenant/project ownership and approved profile before invok
   assert.match(fixture.calls[0].sql, /selected_cap\.value->>'key'/);
   assert.match(fixture.calls[0].sql, /cp\.profile_version/);
   assert.match(fixture.calls[0].sql, /b\.project_id = p\.id/);
-  assert.deepEqual(fixture.calls[0].params, ['41', '7001', 'store', null]);
+  assert.match(fixture.calls[0].sql, /requested_cap\.value->>'key' = \$5/);
+  assert.deepEqual(fixture.calls[0].params, ['41', '7001', 'store', null, 'browse_products']);
 });
 
 test('dispatch carries a validated correlation id into the domain handler context', async () => {
@@ -150,6 +152,29 @@ test('dispatch fails closed when concrete adapter readiness is missing', async (
   assert.equal(fixture.handled.length, 0);
 });
 
+test('a ready customer capability can dispatch while sibling engine actions remain blocked', async () => {
+  const fixture = makeFixture({}, {
+    implementationStatus: 'contract_only',
+    adapterReadiness: { ready: false, missing: ['adapters.store.quoteCart'] },
+    capabilityReadiness: {
+      browse_products: {
+        ready: true,
+        missing: [],
+        acceptanceEvidence: ['test.store.telegram-postgres-acceptance']
+      }
+    }
+  });
+  const result = await fixture.runtime.dispatch(base);
+  assert.deepEqual(result, { accepted: true, action: 'browse_products' });
+  assert.equal(fixture.handled.length, 1);
+  await assert.rejects(
+    fixture.runtime.dispatch({ ...base, action: 'request_checkout_quote' }),
+    /not enabled for runtime execution/
+  );
+  assert.equal(fixture.handled.length, 1);
+  assert.equal(fixture.calls.length, 1);
+});
+
 test('capability readiness alone never authorizes runtime dispatch', async () => {
   const fixture = makeFixture({}, {
     implementationStatus: 'contract_only',
@@ -162,8 +187,21 @@ test('capability readiness alone never authorizes runtime dispatch', async () =>
       }
     }
   });
-  await assert.rejects(fixture.runtime.dispatch(base), /not enabled for runtime execution/);
+  await assert.rejects(fixture.runtime.dispatch({ ...base, action: 'request_checkout_quote' }), /not enabled for runtime execution/);
   assert.equal(fixture.calls.length, 0);
+  assert.equal(fixture.handled.length, 0);
+});
+
+test('approved capability profile must explicitly include the requested action', async () => {
+  const snapshot = {
+    schemaVersion: 1, projectId: '41', specVersion: 2, profileVersion: 1,
+    product: { key: 'store', version: 1 }, capabilities: []
+  };
+  const fixture = makeFixture({ snapshot });
+  await assert.rejects(
+    fixture.runtime.dispatch(base),
+    /not included in the approved capability profile/
+  );
   assert.equal(fixture.handled.length, 0);
 });
 
