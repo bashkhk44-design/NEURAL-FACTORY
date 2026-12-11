@@ -91,6 +91,26 @@ test('store browse capability readiness is independent while dispatch remains di
   assert.deepEqual(plan.sideEffects, []);
 });
 
+test('custom store adapters are not certified as the native project-scoped catalog', () => {
+  const service = createProductEngineService({
+    pool: createPool(),
+    adapters: { store: { listProducts: async () => [] } }
+  });
+  const store = service.engineReadiness.find(item => item.productKey === 'store');
+  assert.equal(store.capabilities.browse_products.ready, false);
+  assert.deepEqual(store.capabilities.browse_products.missing, [
+    'verified_native_store_catalog'
+  ]);
+  const plan = service.capabilityAdapter.planSelection({
+    requestedCapabilityKeys: ['product.store.browse_products']
+  });
+  assert.deepEqual(plan.selected, []);
+  assert.deepEqual(plan.blocked.map(item => item.capabilityKey), [
+    'product.store.browse_products'
+  ]);
+  assert.equal(plan.dispatchAllowed, false);
+});
+
 test('product engine service rejects incomplete database pools', () => {
   assert.throws(
     () => createProductEngineService({ pool: { query: async () => ({ rows: [] }) } }),
