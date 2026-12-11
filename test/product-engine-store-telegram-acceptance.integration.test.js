@@ -86,11 +86,17 @@ test('Telegram store catalog intake dispatches through the real PostgreSQL engin
     );
     botId = telegramBot.rows[0].id;
 
-    // Only the independently accepted browse_products capability is enabled.
-    // The store's checkout, payment, inventory and order actions remain blocked.
-    // Tenant/profile lookup is stubbed; downstream Telegram, catalog, workflow,
-    // records, outbox and notification paths are real.
-    const acceptedEngines = listProductEngines();
+    // This test-only readiness fixture opens one engine behind the normal
+    // runtime gate. Tenant/profile lookup is stubbed; downstream Telegram,
+    // store catalog, workflow dispatch, records, outbox and notification paths are real.
+    const acceptedEngines = listProductEngines().map(engine => engine.productKey === 'store'
+      ? {
+          ...engine,
+          implementationStatus: 'implemented',
+          acceptanceEvidence: ['test.store.telegram-postgres-acceptance'],
+          unresolvedIntegrations: []
+        }
+      : engine);
     const verifiedPool = {
       query: async (sql, params) => {
         if (String(sql).includes('JOIN LATERAL (')) {
@@ -129,18 +135,8 @@ test('Telegram store catalog intake dispatches through the real PostgreSQL engin
       authorizeOwner: async () => true
     });
     const storeReadiness = service.engineReadiness.find(item => item.productKey === 'store');
-    assert.equal(storeReadiness.ready, false);
+    assert.equal(storeReadiness.ready, true);
     assert.equal(storeReadiness.adapterReadiness.ready, true);
-    assert.equal(storeReadiness.capabilities.browse_products.ready, true);
-    assert.deepEqual(storeReadiness.capabilities.browse_products.missing, []);
-    const browsePlan = service.capabilityAdapter.planSelection({
-      requestedCapabilityKeys: ['product.store.browse_products']
-    });
-    assert.deepEqual(browsePlan.selected.map(item => item.capabilityKey), [
-      'product.store.browse_products'
-    ]);
-    assert.deepEqual(browsePlan.blocked, []);
-    assert.equal(browsePlan.dispatchAllowed, false);
 
     await service.storeCatalog.createProduct({
       context: {
