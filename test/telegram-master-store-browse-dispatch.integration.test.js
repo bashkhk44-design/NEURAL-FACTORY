@@ -176,7 +176,6 @@ test('master Telegram pipeline callback dispatches only the approved native Stor
     assert.equal(pipelineCalls, 1, 'non-admin callbacks must not reach the pipeline');
     assert.equal(replies.length, replyCount, 'unauthorized callbacks must not send a project result');
   } finally {
-    await runtime.closeWebhookResources().catch(() => {});
     if (projectId) {
       await pool.query(
         'DELETE FROM store_products WHERE project_id = $1 AND product_code = $2',
