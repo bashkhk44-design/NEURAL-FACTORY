@@ -19,7 +19,7 @@ const { fixProject, canAttemptFix } = require('./ai-fixer');
 const { prepareDeployment } = require('./ai-deployer');
 const { buildReleaseReport, createReleaseCandidate } = require('./project-release');
 const { safeErrorSummary } = require('./lib/safe-error-summary');
-const { requireApprovedOrchestrationPlan, requireApprovedCustomBuildPlan } = require('./orchestration-plan-guard');
+const { isApprovedOrchestrationPlan, requireApprovedCustomBuildPlan } = require('./orchestration-plan-guard');
 const { createOrchestrationSpecFingerprint } = require('./approved-orchestration-plan');
 const { getProjectCustomerExecutionAuthorization } = require('./project-customer-estimates');
 
@@ -181,7 +181,7 @@ async function runProjectPipeline({
 
     if (orchestrationPlan) {
       const expectedFingerprint = createOrchestrationSpecFingerprint(project.spec);
-      if (!requireApprovedOrchestrationPlan(orchestrationPlan, 'project pipeline', expectedFingerprint)) {
+      if (!isApprovedOrchestrationPlan(orchestrationPlan, expectedFingerprint)) {
         return {
           completed: false,
           projectId,
