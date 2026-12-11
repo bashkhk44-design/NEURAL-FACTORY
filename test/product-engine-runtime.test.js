@@ -150,7 +150,7 @@ test('dispatch fails closed when concrete adapter readiness is missing', async (
   assert.equal(fixture.handled.length, 0);
 });
 
-test('accepted browse capability dispatches while unrelated store integrations remain blocked', async () => {
+test('capability readiness alone never authorizes runtime dispatch', async () => {
   const fixture = makeFixture({}, {
     implementationStatus: 'contract_only',
     adapterReadiness: { ready: false, missing: ['adapters.store.quoteCart'] },
@@ -162,14 +162,9 @@ test('accepted browse capability dispatches while unrelated store integrations r
       }
     }
   });
-  const result = await fixture.runtime.dispatch(base);
-  assert.deepEqual(result, { accepted: true, action: 'browse_products' });
-  await assert.rejects(
-    fixture.runtime.dispatch({ ...base, action: 'request_checkout_quote' }),
-    /not enabled for runtime execution/
-  );
-  assert.equal(fixture.handled.length, 1);
-  assert.equal(fixture.calls.length, 1);
+  await assert.rejects(fixture.runtime.dispatch(base), /not enabled for runtime execution/);
+  assert.equal(fixture.calls.length, 0);
+  assert.equal(fixture.handled.length, 0);
 });
 
 test('dispatch fails closed while an engine is contract-only', async () => {
