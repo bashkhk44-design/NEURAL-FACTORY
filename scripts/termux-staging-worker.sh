@@ -12,6 +12,9 @@ if [[ ! -f "$CONFIG_FILE" ]]; then
 fi
 
 export DOTENV_CONFIG_PATH="$ROOT_DIR/$CONFIG_FILE"
+# dotenv.config() does not read DOTENV_CONFIG_PATH by itself. Preload dotenv/config
+# so both this script's Node checks and the worker launched by npm load this file.
+export NODE_OPTIONS="${NODE_OPTIONS:+${NODE_OPTIONS} }--require dotenv/config"
 
 if ! command -v node >/dev/null 2>&1; then
   echo "Node.js is required. Install Node.js 22 or newer in Termux."
@@ -32,7 +35,6 @@ fi
 npm ci --ignore-scripts --no-audit --no-fund
 
 node <<'NODE'
-require('dotenv').config();
 const env = process.env;
 const EXPECTED_STAGING_HOST = 'ep-fragrant-cherry-bezpjtkr.c-9.us-east-2.aws.neon.tech';
 const EXPECTED_DATABASE = 'neondb';
@@ -92,7 +94,6 @@ if [[ "$CONFIRM" != "RUN-STAGING-WORKER" ]]; then
 fi
 
 node <<'NODE'
-require('dotenv').config();
 const { Pool } = require('pg');
 (async () => {
   const pool = new Pool({
