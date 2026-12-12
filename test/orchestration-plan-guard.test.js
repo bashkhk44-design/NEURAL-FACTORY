@@ -4,6 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createOrchestrationSpecFingerprint } = require('../approved-orchestration-plan');
 const {
+  isApprovedOrchestrationPlan,
+  requireApprovedOrchestrationPlan,
   isApprovedCustomBuildPlan,
   requireApprovedCustomBuildPlan
 } = require('../orchestration-plan-guard');
@@ -44,3 +46,35 @@ for (const [name, overrides] of [
     );
   });
 }
+
+
+test('general orchestration guard accepts approved routes while preserving requirements routing', () => {
+  for (const route of ['collect_requirements', 'ready_product_capabilities', 'existing_custom_project_pipeline']) {
+    const plan = safePlan({
+      route,
+      missingRequirements: route === 'collect_requirements' ? ['payment method'] : []
+    });
+    assert.equal(isApprovedOrchestrationPlan(plan), true);
+    assert.equal(requireApprovedOrchestrationPlan(plan).route, route);
+  }
+});
+
+test('general orchestration guard rejects stale or unsafe plans for every execution route', () => {
+  const fingerprint = createOrchestrationSpecFingerprint({});
+  for (const route of ['ready_product_capabilities', 'existing_custom_project_pipeline']) {
+    for (const overrides of [
+      { sourceFingerprint: 'b'.repeat(64) },
+      { sourceFingerprint: 'invalid' },
+      { dispatchAllowed: true },
+      { sideEffects: ['provider_call'] },
+      { approvalState: 'awaiting_customer_approval', requiresCustomerApproval: true }
+    ]) {
+      const plan = safePlan({ route, ...overrides });
+      assert.equal(isApprovedOrchestrationPlan(plan, fingerprint), false);
+      assert.throws(
+        () => requireApprovedOrchestrationPlan(plan, 'test', fingerprint),
+        error => error.code === 'ORCHESTRATION_PLAN_REQUIRED'
+      );
+    }
+  }
+});
