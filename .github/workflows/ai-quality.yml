@@ -58,6 +58,7 @@ jobs:
       - name: Validate Termux launcher syntax and root resolution
         run: |
           bash -n scripts/termux-worker.sh
+          bash -n scripts/termux-staging-worker.sh
           grep -Fq 'ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"' scripts/termux-worker.sh
       - name: Run AI quality tests
         run: npm test
