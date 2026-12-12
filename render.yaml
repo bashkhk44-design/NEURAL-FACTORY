@@ -1,14 +1,13 @@
 services:
-  # Staging Telegram/API host. Keep the existing service name so a later
-  # reviewed Blueprint sync can adopt the current Staging web service.
+  # Public HTTPS ingress for the platform Telegram webhooks.
+  # The existing Staging service is retained by name for a reviewed Blueprint adoption.
   - type: web
     name: boss-bot-platform-staging
     runtime: node
     plan: free
     region: ohio
     buildCommand: npm install
-    startCommand: npm start
-    healthCheckPath: /healthz
+    startCommand: npm run start:platform-webhook
     envVars:
       - key: BOSS_DATABASE_TARGET
         value: staging
@@ -16,6 +15,28 @@ services:
         sync: false
       - key: DATABASE_SSL
         value: require
+      - key: MASTER_WEBHOOK_SECRET
+        sync: false
+      - key: INTAKE_WEBHOOK_SECRET
+        sync: false
+
+  # Durable Telegram platform worker; consumes the authenticated webhook inbox.
+  - type: worker
+    name: neural-factory-staging-platform-worker
+    runtime: node
+    plan: starter
+    region: ohio
+    buildCommand: npm install
+    startCommand: npm run start:platform-worker
+    envVars:
+      - key: BOSS_DATABASE_TARGET
+        value: staging
+      - key: STAGING_DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: require
+      - key: PLATFORM_BOT_WEBHOOK_MODE
+        value: enabled
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: INTAKE_BOT_TOKEN
@@ -25,7 +46,7 @@ services:
       - key: BOTS_ENCRYPTION_KEY
         sync: false
 
-  # Durable background processing for queue, project AI, and product engine jobs.
+  # General queue, project-AI, and product-engine background processing.
   - type: worker
     name: neural-factory-staging-worker
     runtime: node
