@@ -1,0 +1,46 @@
+services:
+  # Staging Telegram/API host. Keep the existing service name so a later
+  # reviewed Blueprint sync can adopt the current Staging web service.
+  - type: web
+    name: boss-bot-platform-staging
+    runtime: node
+    plan: free
+    region: ohio
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: BOSS_DATABASE_TARGET
+        value: staging
+      - key: STAGING_DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: require
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: INTAKE_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_ADMIN_ID
+        sync: false
+      - key: BOTS_ENCRYPTION_KEY
+        sync: false
+
+  # Durable background processing for queue, project AI, and product engine jobs.
+  - type: worker
+    name: neural-factory-staging-worker
+    runtime: node
+    plan: starter
+    region: ohio
+    buildCommand: npm install
+    startCommand: npm run worker
+    envVars:
+      - key: BOSS_DATABASE_TARGET
+        value: staging
+      - key: STAGING_DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: require
+      - key: TELEGRAM_ADMIN_ID
+        sync: false
+      - key: BOTS_ENCRYPTION_KEY
+        sync: false
