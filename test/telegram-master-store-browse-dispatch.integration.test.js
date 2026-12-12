@@ -15,6 +15,7 @@ test('master Telegram pipeline callback dispatches only the approved native Stor
   const { createMediaOwnerTelegram } = require('../product-engine-media-owner-telegram');
   const { createProductEngineTelegramRuntime } = require('../product-engine-telegram-runtime');
   const { createProductEngineCustomApprovalTelegram } = require('../product-engine-custom-approval-telegram');
+  const { createOrchestrationSpecFingerprint } = require('../approved-orchestration-plan');
   const { createCapabilityProfile, addCapability, approveCapabilityProfile } = require('../project-capabilities');
   const { createMasterRuntime } = require('../telegram-master');
   const Module = require('node:module');
@@ -38,13 +39,14 @@ test('master Telegram pipeline callback dispatches only the approved native Stor
     },
     './project-customer-estimates': { getProjectCustomerExecutionAuthorization: async () => ({ id: 71 }) },
     './gemini-analyst': {
-      analyzeProject: async () => ({
+      analyzeProject: async ({ project }) => ({
         summary: 'integration analysis',
         orchestrationPlan: {
           mode: 'dry_run', route: 'ready_product_capabilities', approvalState: 'customer_approved',
           requiresCustomerApproval: false, dispatchAllowed: false, sideEffects: [], missingRequirements: [],
           readyCapabilities: ['product.store.browse_products'], blockedCapabilities: [],
-          unknownCandidates: [], requiresCapabilityBuild: false
+          unknownCandidates: [], requiresCapabilityBuild: false,
+          sourceFingerprint: createOrchestrationSpecFingerprint(project.spec)
         }
       })
     },
