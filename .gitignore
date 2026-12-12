@@ -10,3 +10,5 @@ npm-debug.log*
 !.env.worker.example
 
 !.env.platform.example
+
+!.env.worker.staging.example
